@@ -12,24 +12,15 @@ const sp = (x, y, s, c) => `<path d="M${x} ${y - s}Q${x} ${y} ${x + s} ${y}Q${x}
 let N = 0;
 function banner(mood, W = 360, H = 150) {
   const m = MOODS[mood]; const k = ++N;
-  let rays = '';
-  const cx = W * 0.86, cy = H * 0.5;
-  for (let i = 0; i < 16; i++) { const a = (i * 22.5) * Math.PI / 180, b = (i * 22.5 + 9) * Math.PI / 180, R = 420; rays += `<path d="M${cx} ${cy}L${cx + R * Math.cos(a)} ${cy + R * Math.sin(a)}L${cx + R * Math.cos(b)} ${cy + R * Math.sin(b)}Z"/>`; }
+  const cx = W * 0.86;
+  // calm on purpose: a soft gradient and a gentle shade on the left where the why sits; no rays,
+  // stars, sparkles or rain, so the text stays easy to read
   let o = `<defs><linearGradient id="g${k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${m.a}"/><stop offset="1" stop-color="${m.b}"/></linearGradient>
-    <radialGradient id="glow${k}" cx="${cx / W}" cy=".5" r=".45"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+    <linearGradient id="s${k}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".16"/><stop offset=".7" stop-color="#000" stop-opacity="0"/></linearGradient>
+    <radialGradient id="glow${k}" cx="${cx / W}" cy=".5" r=".35"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
     <rect width="${W}" height="${H}" fill="url(#g${k})"/>
-    <g fill="${m.ray}" opacity=".10">${rays}</g>
     <rect width="${W}" height="${H}" fill="url(#glow${k})"/>
-    <circle cx="${-10}" cy="${H + 6}" r="62" fill="${m.blob}" opacity=".35"/>
-    <circle cx="${W * 0.55}" cy="${-30}" r="46" fill="${m.blob}" opacity=".28"/>
-    <path d="M0 ${H - 16} Q ${W * 0.25} ${H - 34} ${W * 0.5} ${H - 14} T ${W} ${H - 18} V ${H} H 0Z" fill="#000" opacity=".08"/>`;
-  if (mood === 'risk') {
-    // falling rain dashes
-    for (let i = 0; i < 14; i++) { const x = (i * 53) % W, y = (i * 37) % H; o += `<path d="M${x} ${y}l-4 10" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".18"/>`; }
-  } else {
-    o += star(W * 0.66, 22, 7, '#ffe14d', .2) + star(W * 0.62, H - 30, 5, '#ffe14d', .5) + sp(W * 0.73, H * 0.82, 5, m.spark) + sp(W * 0.97, 18, 6, m.spark) + sp(W * 0.5, 16, 3.5, '#fff');
-    if (mood === 'done') o += star(W * 0.98, H - 20, 8, '#ffe14d', .1) + sp(W * 0.58, H * 0.5, 4, '#fff') + star(W * 0.42, H - 14, 4.5, '#fff59d', .3);
-  }
+    <rect width="${W}" height="${H}" fill="url(#s${k})"/>`;
   const r = 24, clip = `M0 ${r} Q0 0 ${r} 0 H${W - r} Q${W} 0 ${W} ${r} V${H} H0Z`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}"><defs><clipPath id="c${k}"><path d="${clip}"/></clipPath></defs><g clip-path="url(#c${k})">${o}</g></svg>`;
 }
