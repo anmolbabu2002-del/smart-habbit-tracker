@@ -89,6 +89,7 @@ public class HabitLockPlugin extends Plugin {
         // focus settings: silence notifications (Do Not Disturb), and calls too
         e.putBoolean("focusDnd", call.getBoolean("focusDnd", false));
         e.putBoolean("focusCalls", call.getBoolean("focusCalls", false));
+        e.putBoolean("reminders", call.getBoolean("reminders", true));
         e.putString("why", call.getString("why", ""));
         // the widget's habit list; ticks made on the widget and not yet taken stay ticked
         try {

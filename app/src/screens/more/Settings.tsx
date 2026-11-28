@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { LockSimple, SquaresFour, Moon, SpeakerHigh, DownloadSimple, UploadSimple, User, CheckCircle, WarningCircle } from '@phosphor-icons/react';
+import { LockSimple, Bell, SquaresFour, Moon, SpeakerHigh, DownloadSimple, UploadSimple, User, CheckCircle, WarningCircle } from '@phosphor-icons/react';
 import { useApp, update } from '../../lib/store';
 import { habitLocked, lockStatus, openOverlay, openUsageAccess, syncLock, LOCK_APPS, type LockStatus } from '../../lib/lock';
-import { isNative } from '../../lib/native';
+import { isNative, native } from '../../lib/native';
 import { saveBackup, restoreBackup } from '../../lib/backup';
 import { lockedToast } from '../../lib/actions';
 import { play, setSoundEnabled } from '../../lib/sound';
@@ -68,6 +68,11 @@ export function Settings({ onBack }: { onBack: () => void }) {
           <Switch on={s.theme === 'dark'} />
         </button>
         {isNative && <WidgetRow />}
+        <button type="button" className="set-row" disabled={!isNative} onClick={() => { const on = s.remind === false; update(d => { d.remind = on; }); syncLock(); play('toggle'); if (on) native('LocalNotifications', 'requestPermissions').catch(() => {}); }}>
+          <span className="set-ico orange"><Bell size={22} weight="fill" /></span>
+          <span className="set-text"><b>Habit reminders</b><small>{isNative ? '10:30 AM, 1 PM and 3:30 PM, only while habits are left' : 'Works in the Android app'}</small></span>
+          <Switch on={s.remind !== false} />
+        </button>
         <button type="button" className="set-row" onClick={() => { const on = !s.sound; setSoundEnabled(on); update(d => { d.sound = on; }); if (on) play('toggle'); }}>
           <span className="set-ico mint"><SpeakerHigh size={22} weight="fill" /></span>
           <span className="set-text"><b>Sound effects</b></span>

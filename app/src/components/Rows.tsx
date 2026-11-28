@@ -25,9 +25,11 @@ export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen
   const week = sch.kind === 'weekly' ? `${doneThisWeek(h)} of ${weekTarget(h)} this week` : '';
   const sub = off ? describe(next)
     : changing ? `${describe(next)} · starts tomorrow`
-    : done ? (viaPass ? 'Free pass used' : week || 'Done today')
+    : done ? (viaPass ? 'Free pass used' : week)
     : week ? (isRequired(h) ? `${week} · due today` : week)
-    : photo ? 'Prove it with a photo' : 'Tap when done';
+    : ''; // no "tap to tick" hints: the camera or tick button says it (like the big apps)
+  const strip = sch.kind === 'days' || next.kind === 'days';
+  const showVotes = votes > 0 && !off;
 
   return (
     <Swipe holdOnly actions={[
@@ -39,14 +41,11 @@ export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen
         <span className="habit-tile" style={{ background: `var(--${h.color}-soft)` }}><HabitIcon icon={h.icon} color={h.color} size={30} /></span>
         <span className="habit-text">
           <b>{h.name}</b>
-          <small>
+          {(strip || sub || showVotes) && <small>
             {viaPass && <Ticket size={14} weight="fill" />}
-            {sch.kind === 'days' || next.kind === 'days' ? <WeekStrip h={h} /> : <>
-              {!done && !off && !changing && photo && <Camera size={14} weight="fill" />}
-              {sub}
-            </>}
-            {votes > 0 && !off && <span className="mini-votes" aria-label={`${votes} ${votes === 1 ? 'vote' : 'votes'}`}><IdentificationBadge size={15} weight="fill" />{votes}</span>}
-          </small>
+            {strip ? <WeekStrip h={h} /> : sub}
+            {showVotes && <span className="mini-votes" aria-label={`${votes} ${votes === 1 ? 'vote' : 'votes'}`}><IdentificationBadge size={15} weight="fill" />{votes}</span>}
+          </small>}
         </span>
       </div>
       {off ? null : done ? (

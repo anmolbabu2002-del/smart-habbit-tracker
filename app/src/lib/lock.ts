@@ -68,6 +68,7 @@ export function syncLock() {
       focusLabel: a ? a.label : '',
       focusStrict: !!a && s.focus.wholePhone !== false,
       focusDnd: !!s.focus.silence,
+      reminders: s.remind !== false,
       focusCalls: !!s.focus.silence && !!s.focus.blockCalls,
       why: whyText(),
       widget: shownHabits(s).map(h => ({ id: h.id, name: label(h), color: h.color, photo: needsPhoto(h.name), done: h.history.includes(today()), req: isRequired(h), week: weekLabel(h) }))
@@ -87,6 +88,13 @@ export function onOpenHabits(cb: (app?: string) => void) {
 }
 
 // Notifications from the removed reminders feature: cancel any still scheduled, once.
+/** Android 13+ asks once before an app may notify (for the habit reminders) */
+export function askNotifications() {
+  if (!isNative || getState().remind === false || localStorage.getItem('notifAsked') === '1') return;
+  localStorage.setItem('notifAsked', '1');
+  native('LocalNotifications', 'requestPermissions').catch(() => {});
+}
+
 export function clearOldReminders() {
   if (!isNative || localStorage.getItem('habitRemindersCleared') === '1') return;
   const ids = Array.from({ length: 441 }, (_, i) => ({ id: 7099 + i }));

@@ -45,7 +45,7 @@ const D = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
   fs.mkdirSync(`${RES}/values`, { recursive: true });
   fs.writeFileSync(`${RES}/values/splash_colors.xml`, `<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="splash_bg">#121212</color>
+    <color name="splash_bg">#F7F9FC</color>
 </resources>
 `);
   // home-screen widget (3x density): banner art, Noto sticker and the round buttons
