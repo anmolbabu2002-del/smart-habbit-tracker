@@ -134,6 +134,7 @@ final class HabitLock {
     /** Start or stop the blocking service to match the current state, then plan the next check. */
     static void refresh(Context c) {
         FocusDnd.sync(c); // Do Not Disturb on for a focus session, back to the user's own after
+        HabitReminders.check(c); // 10:30, 1 and 3:30 while habits are left
         boolean active = isLockActive(c);
         if (active && hasUsageAccess(c) && canDrawOverlays(c)) {
             Intent i = new Intent(c, HabitLockService.class);
@@ -195,6 +196,9 @@ final class HabitLock {
         until.set(Calendar.SECOND, 5);
         until.set(Calendar.MILLISECOND, 0);
         if (until.getTimeInMillis() > now) at = Math.min(at, until.getTimeInMillis());
+        // the next habit reminder today (only while habits are left)
+        long remind = HabitReminders.nextAt(c, now);
+        if (remind > 0) at = Math.min(at, remind);
         if (focus) {
             // wake right after the session ends (or in 15 minutes, whichever is first)
             at = Math.min(at, Math.min(focusUntil(c) + 1500L, now + 15 * 60 * 1000L));

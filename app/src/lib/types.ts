@@ -66,6 +66,7 @@ export interface State {
   focus: { sessions: FocusSession[]; lastPlanned: number; lockApps: boolean; active?: ActiveFocus; giveUps?: { day: string; minutes: number }[];
     wholePhone?: boolean; silence?: boolean; blockCalls?: boolean }; // focus settings (whole phone is on unless switched off)
   lock: { enabled: boolean };
+  remind?: boolean;        // habit reminders 10 AM–4 PM (on unless switched off)
   feats: string[];        // milestones already celebrated
   tasksDone: number;      // lifetime count, for milestones
   migrated: boolean;

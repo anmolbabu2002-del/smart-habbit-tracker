@@ -8,7 +8,7 @@ import './styles/app.css';
 import { App } from './App';
 import { restoreIfWiped, getState, update } from './lib/store';
 import { migrateFromV1 } from './lib/migrate';
-import { clearOldReminders, syncLock } from './lib/lock';
+import { askNotifications, clearOldReminders, syncLock } from './lib/lock';
 import { importOldQuote } from './lib/why';
 import { backgroundDownload, needsPhoto, release, warmUp } from './lib/proof';
 import { shownHabits } from './lib/lock';
@@ -41,6 +41,7 @@ async function boot() {
   afterHabitsChanged();
   importOldQuote().finally(syncLock);
   clearOldReminders();
+  setTimeout(askNotifications, 1500);
   setTimeout(dailyBackup, 8000);
   const idle = (window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback || ((f: () => void) => setTimeout(f, 4000));
   idle(() => backgroundDownload(getState().habits.map(h => h.name)));
