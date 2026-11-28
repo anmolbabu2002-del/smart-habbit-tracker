@@ -1,17 +1,18 @@
-// Habit Lock (Android app only): from 4 PM until every habit of the day is done, the social apps
+// Habit Lock (Android app only): from 4 PM (until 9 PM at the latest) until every habit of the day is done, the social apps
 // below are covered by a lock screen. During a focus session with "Lock social apps" on, they are
 // locked until the timer ends. The blocking itself is native (.github/android/HabitLock*.java).
 import { whyText } from './why';
 import { needsPhoto } from './proof';
-import { doneThisWeek, isRequired, isShown, scheduleOn } from './schedule';
+import { doneThisWeek, isRequired, isShown, scheduleOn, weekTarget } from './schedule';
 /** "1/3" for times-a-week habits (shown on the widget), else empty */
-const weekLabel = (h: import('./types').Habit) => { const s = scheduleOn(h); return s.kind === 'weekly' ? `${doneThisWeek(h)}/${s.times}` : ''; };
+const weekLabel = (h: import('./types').Habit) => { const s = scheduleOn(h); return s.kind === 'weekly' ? `${doneThisWeek(h)}/${weekTarget(h)}` : ''; };
 import { native, isNative, listenNative } from './native';
 import { getState } from './store';
 import { today } from './dates';
 import type { State } from './types';
 
 export const LOCK_FROM = 16 * 60; // 4:00 PM
+export const LOCK_UNTIL = 21 * 60; // 9:00 PM
 export const LOCK_APPS = [
   { name: 'Instagram', pkgs: ['com.instagram.android', 'com.instagram.lite'] },
   { name: 'YouTube', pkgs: ['com.google.android.youtube'] },
@@ -35,7 +36,7 @@ const label = (h: { name: string }) => h.name.trim();
 
 /** Habits are holding the apps locked right now */
 export function habitLocked(s: State = getState()) {
-  return isNative && s.lock.enabled && requiredHabits(s).length > 0 && minutesNow() >= LOCK_FROM && !dayWon(s);
+  return isNative && s.lock.enabled && requiredHabits(s).length > 0 && minutesNow() >= LOCK_FROM && minutesNow() < LOCK_UNTIL && !dayWon(s);
 }
 
 /** The end of a focus session that locks apps (epoch ms), or 0 */
@@ -56,6 +57,7 @@ export function syncLock() {
     native(PLUGIN, 'update', {
       enabled: s.lock.enabled,
       lockFrom: LOCK_FROM,
+      lockUntil: LOCK_UNTIL,
       today: today(),
       habitCount: requiredHabits(s).length,
       done: dayWon(s),
@@ -64,17 +66,20 @@ export function syncLock() {
       blocked: LOCK_APPS.flatMap(x => x.pkgs),
       focusUntil: focusLockUntil(s),
       focusLabel: a ? a.label : '',
-      focusStrict: !!a,
+      focusStrict: !!a && s.focus.wholePhone !== false,
+      focusDnd: !!s.focus.silence,
+      focusCalls: !!s.focus.silence && !!s.focus.blockCalls,
       why: whyText(),
       widget: shownHabits(s).map(h => ({ id: h.id, name: label(h), color: h.color, photo: needsPhoto(h.name), done: h.history.includes(today()), req: isRequired(h), week: weekLabel(h) }))
     }).catch(e => console.warn('Habit Lock: update failed', e));
   }, 250);
 }
 
-export type LockStatus = { usageAccess: boolean; overlay: boolean };
-export const lockStatus = () => native<LockStatus>(PLUGIN, 'getStatus').catch(() => ({ usageAccess: false, overlay: false }));
+export type LockStatus = { usageAccess: boolean; overlay: boolean; dnd?: boolean };
+export const lockStatus = () => native<LockStatus>(PLUGIN, 'getStatus').catch((): LockStatus => ({ usageAccess: false, overlay: false, dnd: false }));
 export const openUsageAccess = () => native(PLUGIN, 'openUsageAccessSettings');
 export const openOverlay = () => native(PLUGIN, 'openOverlaySettings');
+export const openDndAccess = () => native(PLUGIN, 'openDndSettings');
 
 /** The lock screen's "Do it now" button opens the app on Today */
 export function onOpenHabits(cb: (app?: string) => void) {

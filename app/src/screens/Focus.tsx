@@ -1,13 +1,14 @@
 import { isShown } from '../lib/schedule';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { LockSimple, CaretDown, Check, PencilSimple, Phone } from '@phosphor-icons/react';
+import { LockSimple, CaretDown, Check, PencilSimple, Phone, GearSix } from '@phosphor-icons/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Mascot } from '../components/Mascot';
 import { HabitIcon } from '../components/HabitIcon';
 import { Sheet } from '../components/Sheet';
+import { FocusSettings } from '../components/FocusSettings';
 import { useApp } from '../lib/store';
 import { doneToday } from '../lib/actions';
-import { dueInfo, fmtMinutes, today } from '../lib/dates';
+import { fmtMinutes, today } from '../lib/dates';
 import { endFocus, remainingMs, startFocus, weekMinutes, elapsedMs, weekGiveUps } from '../lib/focus';
 import { needsPhoto } from '../lib/proof';
 import { isNative, haptic } from '../lib/native';
@@ -24,15 +25,15 @@ const QUIT_PRESSES = 10;
 export function FocusSetup() {
   const s = useApp();
   const picks: Pick[] = useMemo(() => [
-    ...s.tasks.filter(t => !t.doneAt && ['overdue', 'today', 'anytime'].includes(dueInfo(t.due).group))
-      .map((t): Pick => ({ key: 't' + t.id, label: t.title, icon: 'checklist', color: 'blue', kind: dueInfo(t.due).label ? `Task · ${dueInfo(t.due).label.toLowerCase()}` : 'Task', ref: { kind: 'task', id: t.id } })),
     ...s.habits.filter(h => isShown(h) && !doneToday(h))
       .map((h): Pick => ({ key: 'h' + h.id, label: h.name, icon: h.icon, color: h.color, kind: needsPhoto(h.name) ? 'Habit · prove with a photo after' : 'Habit · ticked off when you finish', ref: { kind: 'habit', id: h.id } }))
-  ], [s.tasks, s.habits]);
+  ], [s.habits]);
   const [sel, setSel] = useState<string>(picks[0]?.key || 'other');
   const [other, setOther] = useState('');
   const [mins, setMins] = useState(s.focus.lastPlanned || 50);
   const [picker, setPicker] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const whole = s.focus.wholePhone !== false, silent = !!s.focus.silence;
   const chosen = picks.find(p => p.key === sel);
   const week = weekMinutes(s);
   const weekTotal = week.reduce((n, d) => n + d.minutes, 0);
@@ -46,7 +47,9 @@ export function FocusSetup() {
 
   return (
     <main className="screen">
-      <header className="page-head"><h1>Focus</h1></header>
+      <header className="page-head focus-head"><h1>Focus</h1>
+        <button type="button" className="rd-ic" aria-label="Focus settings" onClick={() => { play('tap'); setSettings(true); }}><GearSix size={24} weight="bold" /></button>
+      </header>
 
       <section className="card focus-hero">
         <div className="fh-time"><b>{mins}</b><span>min</span></div>
@@ -61,7 +64,7 @@ export function FocusSetup() {
           <CaretDown size={18} weight="bold" />
         </button>
         <button type="button" className="btn big block" onClick={start}>Start focus</button>
-        <p className="fh-note"><LockSimple size={14} weight="fill" /> {isNative ? 'Your whole phone locks until the timer ends. Calls still work.' : 'In the Android app, your whole phone locks until the timer ends.'}</p>
+        <p className="fh-note"><LockSimple size={14} weight="fill" /> {!isNative ? 'In the Android app, your whole phone locks until the timer ends.' : `${whole ? 'Your whole phone locks' : 'Social apps lock'} until the timer ends.${silent ? '' : ' Calls still work.'}`}</p>
       </section>
 
       <section className="card week">
@@ -78,6 +81,7 @@ export function FocusSetup() {
         </div>
       </section>
 
+      <FocusSettings open={settings} onClose={() => setSettings(false)} />
       <Sheet open={picker} onClose={() => setPicker(false)} title="Focus on">
         <div className="pick-list">
           {picks.map(p => (
@@ -103,6 +107,7 @@ export function FocusSetup() {
 const MESSAGES: [number, string][] = [[0, 'Settling in. Breathe and begin.'], [0.15, 'You’re in the zone. Keep going!'], [0.5, 'Halfway there!'], [0.8, 'Final stretch. Finish strong!'], [0.97, 'Almost done…']];
 
 export function FocusRun({ a }: { a: ActiveFocus }) {
+  const fs = useApp().focus;
   const [, setTick] = useState(0);
   const [presses, setPresses] = useState(0);
   const halfPlayed = useRef(false);
@@ -170,8 +175,8 @@ export function FocusRun({ a }: { a: ActiveFocus }) {
         </div>
       </div>
       <p className="run-msg">{msg}</p>
-      <div className="run-lock"><LockSimple size={16} weight="fill" /> {isNative ? 'Phone locked until the timer ends' : 'Phone lock works in the Android app'}</div>
-      <div className="run-calls"><Phone size={14} weight="fill" /> Calls still work</div>
+      <div className="run-lock"><LockSimple size={16} weight="fill" /> {!isNative ? 'Phone lock works in the Android app' : fs.wholePhone !== false ? 'Phone locked until the timer ends' : 'Social apps locked until the timer ends'}</div>
+      {!fs.silence && <div className="run-calls"><Phone size={14} weight="fill" /> Calls still work</div>}
       <AnimatePresence>
         {presses > 0 && quitLeft > 0 && (
           <motion.div className="run-quit" key="quit" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
