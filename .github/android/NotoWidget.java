@@ -59,7 +59,9 @@ public class NotoWidget extends AppWidgetProvider {
     static final class Habit {
         String id, name, color;
         String week = ""; // "1/3" for times-a-week habits
-        boolean photo, done, req; // req: counts today (a weekly habit can be on the list without being due yet)
+        boolean photo, done, req;
+        boolean show = true;     // on today's list
+        int[] next;              // its weekdays from tomorrow (0 = Sunday); null = any day // req: counts today (a weekly habit can be on the list without being due yet)
     }
 
     /** Today's habits as the app last sent them; done flags only count if they're from today */
@@ -79,6 +81,21 @@ public class NotoWidget extends AppWidgetProvider {
                 h.done = fresh && o.optBoolean("done", false);
                 h.req = o.optBoolean("req", true);
                 h.week = o.optString("week", "");
+                h.show = o.optBoolean("show", true);
+                JSONArray nd = o.optJSONArray("next");
+                if (nd != null) { h.next = new int[nd.length()]; for (int k = 0; k < nd.length(); k++) h.next[k] = nd.optInt(k); }
+                if (fresh) { if (!h.show) continue; }
+                else {
+                    // a new day and the app not opened yet: go by each habit's days; counts reset
+                    if (h.next != null) {
+                        int wd = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK) - 1;
+                        boolean due = false;
+                        for (int d : h.next) if (d == wd) due = true;
+                        if (!due) continue;
+                    }
+                    h.req = h.week.isEmpty(); // times-a-week: not known until the app opens
+                    h.week = "";
+                }
                 out.add(h);
             }
         } catch (Exception ignored) {
@@ -106,6 +123,10 @@ public class NotoWidget extends AppWidgetProvider {
                 JSONObject o = a.getJSONObject(i);
                 if (id.equals(o.optString("id")) && !o.optBoolean("done") && !o.optBoolean("photo")) {
                     o.put("done", true);
+                    // "1/3" becomes "2/3"
+                    String wk = o.optString("week", "");
+                    int sl = wk.indexOf('/');
+                    if (sl > 0) try { o.put("week", (Integer.parseInt(wk.substring(0, sl)) + 1) + wk.substring(sl)); } catch (Exception ignored) {}
                     changed = true;
                 }
                 if (!o.optBoolean("done") && o.optBoolean("req", true)) pending.put(o.optString("name"));
@@ -133,7 +154,8 @@ public class NotoWidget extends AppWidgetProvider {
     /** Open habits first, then done ones, each in the app's order */
     static List<Habit> ordered(Context c) {
         List<Habit> all = habits(c), order = new ArrayList<>();
-        for (Habit h : all) if (!h.done) order.add(h);
+        for (Habit h : all) if (!h.done && h.req) order.add(h);   // due today
+        for (Habit h : all) if (!h.done && !h.req) order.add(h);  // this week, any day
         for (Habit h : all) if (h.done) order.add(h);
         return order;
     }
@@ -142,7 +164,13 @@ public class NotoWidget extends AppWidgetProvider {
     static RemoteViews row(Context c, Habit h) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.noto_widget_row);
         boolean d = h.done;
-        if (d) {
+        if (d && !h.week.isEmpty()) {
+            // "Run  2/3", done: crossed out, count kept
+            SpannableString s = new SpannableString(h.name + "  " + h.week);
+            s.setSpan(new StrikethroughSpan(), 0, h.name.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            v.setTextViewText(R.id.w_name, s);
+            v.setTextColor(R.id.w_name, c.getResources().getColor(R.color.widget_done_ink));
+        } else if (d) {
             SpannableString s = new SpannableString(h.name);
             s.setSpan(new StrikethroughSpan(), 0, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             v.setTextViewText(R.id.w_name, s);
@@ -173,7 +201,8 @@ public class NotoWidget extends AppWidgetProvider {
         List<Habit> all = habits(c);
         int total = 0, done = 0; // only habits due today count
         for (Habit h : all) if (h.req) { total++; if (h.done) done++; }
-        boolean rest = total == 0 && !all.isEmpty();
+        boolean fresh = HabitLock.today().equals(p.getString("day", ""));
+        boolean rest = fresh && total == 0 && !all.isEmpty();
         boolean allDone = total > 0 && (done == total || HabitLock.today().equals(p.getString("doneDay", "")));
         if (allDone) done = total;
         int left = total - done;
@@ -191,6 +220,7 @@ public class NotoWidget extends AppWidgetProvider {
         v.setTextViewText(R.id.w_why, "“" + (why.isEmpty() ? "I’m not going to stay average." : why) + "”");
         String status;
         if (rest) status = "Rest day \u00B7 nothing due";
+        else if (!fresh && total == 0 && !all.isEmpty()) status = "Tap to see today";
         else if (total == 0) status = "Add your first habit";
         else if (allDone) status = "All done! " + total + " of " + total;
         else if (locked) status = "Apps locked · " + left + " left";

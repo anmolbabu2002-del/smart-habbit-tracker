@@ -22,9 +22,12 @@ export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen
   // a schedule change starts tomorrow; show it now so it doesn't look unsaved
   const next = upcomingSchedule(h);
   const changing = !off && !sameSchedule(sch, next);
-  const week = sch.kind === 'weekly' ? `${doneThisWeek(h)} of ${weekTarget(h)} this week` : '';
-  const sub = off ? describe(next)
-    : changing ? `${describe(next)} · starts tomorrow`
+  const target = sch.kind === 'weekly' ? weekTarget(h) : 0;
+  const week = sch.kind === 'weekly' ? `${doneThisWeek(h)} of ${target} this week${target < sch.times ? ' · short week' : ''}` : '';
+  const metWeek = off && sch.kind === 'weekly' && h.createdAt <= today() && doneThisWeek(h) >= weekTarget(h);
+  const sub = metWeek ? `Done for this week · ${doneThisWeek(h)} of ${weekTarget(h)}`
+    : off ? describe(next)
+    : changing ? (isRequired(h) && !done ? `Due today · ${describe(next)} from tomorrow` : `${describe(next)} from tomorrow`)
     : done ? (viaPass ? 'Free pass used' : week)
     : week ? (isRequired(h) ? `${week} · due today` : week)
     : ''; // no "tap to tick" hints: the camera or tick button says it (like the big apps)

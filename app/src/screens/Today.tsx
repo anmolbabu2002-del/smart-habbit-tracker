@@ -14,6 +14,7 @@ import { requiredHabits, pendingHabits, shownHabits, LOCK_APPS, LOCK_FROM, LOCK_
 import { isNative } from '../lib/native';
 import { stageIndex, streakOf } from '../lib/streak';
 import { longDay, today } from '../lib/dates';
+import { isRequired } from '../lib/schedule';
 import { journal, openReflection, reflectedToday } from '../lib/reflect';
 import { play } from '../lib/sound';
 import { readUsage, type Usage } from '../lib/usage';
@@ -34,6 +35,9 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
   const allDone = required.length > 0 && (left === 0 || s.perfectDays.includes(day));
   const streak = streakOf(s);
   const shown = shownHabits(s);
+  // what counts today (the progress above and the 4 PM lock) vs times-a-week habits that can be done any day
+  const dueList = shown.filter(h => isRequired(h));
+  const weekList = shown.filter(h => !isRequired(h));
   const offToday = s.habits.filter(h => !shown.includes(h));
   const [showOff, setShowOff] = useState(false);
   const [usage, setUsage] = useState<Usage | null>(null);
@@ -93,8 +97,15 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
       {s.habits.length ? (
         <>
           <div className="stack">
-            {shown.map(h => <HabitRow key={h.id} h={h} onOpen={() => setEditHabit(h)} onProve={() => onProve(h)} onView={() => setCalHabit(h)} />)}
+            {dueList.map(h => <HabitRow key={h.id} h={h} onOpen={() => setEditHabit(h)} onProve={() => onProve(h)} onView={() => setCalHabit(h)} />)}
           </div>
+          {!dueList.length && weekList.length > 0 && <p className="due-none">Nothing due today. Get ahead on this week’s habits below.</p>}
+          {weekList.length > 0 && <>
+            <h3 className="week-title">This week <small>any day</small></h3>
+            <div className="stack">
+              {weekList.map(h => <HabitRow key={h.id} h={h} onOpen={() => setEditHabit(h)} onProve={() => onProve(h)} onView={() => setCalHabit(h)} />)}
+            </div>
+          </>}
           {offToday.length > 0 && (
             <div className="not-today">
               <button type="button" className="not-today-head" onClick={() => { play('tap'); setShowOff(v => !v); }} aria-expanded={showOff}>
