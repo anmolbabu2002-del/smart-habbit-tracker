@@ -99,23 +99,24 @@ export function afterHabitsChanged(undo = false) {
   syncLock();
 }
 
-export function saveHabit(input: { id?: string; name: string; icon: string; color: Color; schedule?: Schedule }) {
+/** Saves a new or edited habit. False = refused (a toast says why), so the editor stays open. */
+export function saveHabit(input: { id?: string; name: string; icon: string; color: Color; schedule?: Schedule }): boolean {
   const name = input.name.trim();
-  if (!name) return;
+  if (!name) return false;
   if (input.id) {
     const old = getState().habits.find(h => h.id === input.id);
     if (old && old.name !== name) {
-      if (habitLocked()) { lockedToast('Renaming habits'); return; }
+      if (habitLocked()) { lockedToast('Renaming habits'); return false; }
       // No renaming a finished habit into another one, or a photo habit into an easy tick
-      if (doneToday(old)) { play('locked'); haptic.warning(); toast('It’s done for today. You can rename it tomorrow.', 'lock'); return; }
+      if (doneToday(old)) { play('locked'); haptic.warning(); toast('It’s done for today. You can rename it tomorrow.', 'lock'); return false; }
       if (proofOf(old.name).mode === 'photo' && proofOf(name).mode !== 'photo') {
-        play('locked'); haptic.warning(); toast('A rename can’t turn a photo habit into a tick. Delete it and add a new one instead.', 'lock'); return;
+        play('locked'); haptic.warning(); toast('A rename can’t turn a photo habit into a tick. Delete it and add a new one instead.', 'lock'); return false;
       }
     }
     // a new schedule starts tomorrow, so it can't be used to dodge today
     // (a habit added today changes from today, so that one could dodge the lock; others can't)
     const next = input.schedule ? normalise(input.schedule) : null;
-    if (old && next && !sameSchedule(next, upcomingSchedule(old)) && old.createdAt === today() && habitLocked()) { lockedToast('Changing a new habit’s days'); return; }
+    if (old && next && !sameSchedule(next, upcomingSchedule(old)) && old.createdAt === today() && habitLocked()) { lockedToast('Changing the days of a habit added today'); return false; }
     update(s => {
       const h = s.habits.find(x => x.id === input.id);
       if (!h) return;
@@ -133,6 +134,7 @@ export function saveHabit(input: { id?: string; name: string; icon: string; colo
     haptic.medium();
   }
   afterHabitsChanged();
+  return true;
 }
 
 /** The habit's identity in the user's own words ('' = back to the one from its icon) */

@@ -1122,3 +1122,10 @@ button.bubble:active { transform: scale(0.985); }
 .plant-bar i { display: block; height: 100%; border-radius: 9px; background: var(--hc); transition: width 0.6s; }
 .plant-next { color: var(--ink-soft); font-weight: 800; font-size: 0.85rem; margin-top: 4px; }
 .habit-text small > .mini-votes:first-child { margin-left: 0; }
+
+.swipe-actions.shut { visibility: hidden; } /* behind the card until opened, so no colour peeks out at the corners */
+
+/* Today: what counts today, then this week's flexible habits */
+.week-title { margin: 18px 4px 8px; font-size: 1rem; font-weight: 900; color: var(--ink-soft); display: flex; align-items: baseline; gap: 6px; }
+.week-title small { font-size: 0.8rem; font-weight: 800; color: var(--ink-faint); }
+.due-none { margin: 0 4px; color: var(--ink-soft); font-weight: 700; font-size: 0.9rem; }

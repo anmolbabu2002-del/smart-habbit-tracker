@@ -14,7 +14,7 @@ export function Swipe({ actions, children, className = '', onSwipeRight, holdOnl
   const reveal = () => { ctl.start({ x: -width }); setOpen(true); haptic.tap(); };
   return (
     <div className={'swipe ' + className}>
-      <div className="swipe-actions" style={{ width }}>
+      <div className={'swipe-actions' + (holdOnly && !open ? ' shut' : '')} style={{ width }}>
         {actions.map(a => (
           <button key={a.label} type="button" className={'swipe-btn ' + a.tone} onClick={() => { close(); a.run(); }}>{a.icon}<small>{a.label}</small></button>
         ))}

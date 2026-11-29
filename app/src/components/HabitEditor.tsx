@@ -31,13 +31,13 @@ function RepeatPicker({ value, onChange, changed }: { value: Schedule; onChange:
     if (on && value.days.length <= MIN_PER_WEEK) { play('locked'); setWarn(w => w + 1); return; }
     play('tap');
     const days = on ? value.days.filter(x => x !== d) : [...value.days, d];
-    onChange(days.length >= 7 ? DAILY : { kind: 'days', days });
+    onChange({ kind: 'days', days }); // all 7 is saved as every day (no jumping while you tap)
   };
   const times = value.kind === 'weekly' ? value.times : MIN_PER_WEEK;
   const step = (n: number) => {
     const t = times + n;
     if (t < MIN_PER_WEEK) { play('locked'); setWarn(w => w + 1); return; }
-    if (t > 6) { play('toggle'); onChange(DAILY); return; } // 7 a week is every day
+    if (t > 6) { play('locked'); setWarn(w => w + 1); return; } // 7 a week is every day: pick that instead
     play('tap');
     onChange({ kind: 'weekly', times: t });
   };
@@ -59,12 +59,12 @@ function RepeatPicker({ value, onChange, changed }: { value: Schedule; onChange:
         <motion.div key={'w' + warn} className="rp-times" animate={warn ? { x: [0, -6, 6, -4, 4, 0] } : undefined} transition={{ duration: 0.35 }}>
           <button type="button" className="rp-step" aria-label="Fewer" onClick={() => step(-1)} disabled={times <= MIN_PER_WEEK}>−</button>
           <b>{times} times a week</b>
-          <button type="button" className="rp-step" aria-label="More" onClick={() => step(1)}>+</button>
+          <button type="button" className="rp-step" aria-label="More" onClick={() => step(1)} disabled={times >= 6}>+</button>
         </motion.div>
       )}
       <p className="rp-note">
-        {value.kind === 'days' ? `At least ${MIN_PER_WEEK} days. It only shows up, and only counts, on these days.`
-          : value.kind === 'weekly' ? `Do it on any ${times} days each week. If you fall behind, it’ll show “due today”.`
+        {value.kind === 'days' ? (value.days.length >= 7 ? 'All 7 days: saved as every day.' : `At least ${MIN_PER_WEEK} days. It only shows up, and only counts, on these days.`)
+          : value.kind === 'weekly' ? `Do it on any ${times} days each week. If you fall behind, it’ll show “due today”.${times >= 6 ? ' For all 7, pick Every day.' : ''}`
           : 'Shows up and counts every day.'}
         {changed && <b> Starts tomorrow.</b>}
       </p>
@@ -89,7 +89,7 @@ export function HabitEditor({ open, habit, onClose }: { open: boolean; habit?: H
   }, [open, habit]);
 
   const onName = (v: string) => { setName(v); if (!picked) setIcon(v.trim() ? iconFor(v) : 'star'); };
-  const save = () => { if (!name.trim()) return; saveHabit({ id: habit?.id, name, icon, color: colorFor(icon), schedule: sch }); onClose(); };
+  const save = () => { if (!name.trim()) return; if (saveHabit({ id: habit?.id, name, icon, color: colorFor(icon), schedule: sch })) onClose(); }; // refused: stay open, the toast says why
   const proof = name.trim() ? proofOf(name) : null;
   const color = colorFor(icon);
 
