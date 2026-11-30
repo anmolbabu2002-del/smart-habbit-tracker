@@ -1,9 +1,9 @@
 // Live-photo proof: the app's own camera (no gallery), checked on the phone, never saved.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Check, CameraRotate, Timer, Ticket, ArrowClockwise, ShieldCheck } from '@phosphor-icons/react';
+import { X, Check, CameraRotate, Timer, ArrowClockwise, ShieldCheck } from '@phosphor-icons/react';
 import { check, hold, loadVision, proofOf, release, textFingerprint, useProofEngine, type CheckResult } from '../lib/proof';
-import { completeHabit, passLeft } from '../lib/actions';
+import { completeHabit } from '../lib/actions';
 import { play } from '../lib/sound';
 import { haptic } from '../lib/native';
 import { onBack } from '../lib/back';
@@ -29,8 +29,6 @@ export function ProofCamera({ habit, onClose }: { habit: Habit; onClose: () => v
   const [phase, setPhase] = useState<Phase>('camera');
   const phaseRef = useRef<Phase>('camera');
   phaseRef.current = phase;
-  const [passOpen, setPassOpen] = useState(false);
-  const [fails, setFails] = useState(0); // failed checks this time: after 2, the free pass is offered right on the result
   const [result, setResult] = useState<CheckResult | null>(null);
   const [count, setCount] = useState(0);
   const [camError, setCamError] = useState('');
@@ -130,12 +128,11 @@ export function ProofCamera({ habit, onClose }: { habit: Habit; onClose: () => v
       play('habit');
       setTimeout(() => { onClose(); completeHabit(habit.id, { x: innerWidth / 2, y: innerHeight / 2 }); c.getContext('2d')!.clearRect(0, 0, c.width, c.height); }, 1100);
     } else {
-      setPhase('fail'); setFails(f => f + 1); play('error'); haptic.error();
+      setPhase('fail'); play('error'); haptic.error();
       setTimeout(() => c.getContext('2d')!.clearRect(0, 0, c.width, c.height), 4000);
     }
   }
 
-  const usePass = () => { onClose(); completeHabit(habit.id, { x: innerWidth / 2, y: innerHeight / 2 }, true); };
   // the shutter works at once: only a first-time download (or a failed load) holds it back
   const downloading = !engine.ready && engine.progress > 0 && engine.progress < 1;
   const ready = !downloading && !engine.error;
@@ -181,25 +178,9 @@ export function ProofCamera({ habit, onClose }: { habit: Habit; onClose: () => v
           <b>{phase === 'error' ? 'The photo check didn’t load' : (result as { still?: boolean } | null)?.still ? 'Keep moving' : `Couldn’t see ${habit.name} clearly`}</b>
           <small>{phase === 'error' ? 'Check your internet once, then try again.' : (result as { still?: boolean } | null)?.still ? 'It needs to see you doing it live, not a photo or a screen.' : proof.timer ? 'Prop the phone up so your whole body is in view, then use the timer.' : 'Try again with it clearly in the frame and good light.'}</small>
           <button type="button" className="btn block" onClick={() => { play('tap'); setPhase('camera'); }}><ArrowClockwise size={20} weight="bold" /> Retake</button>
-          {phase === 'fail' && fails >= 2 && passLeft() && (
-            <button type="button" className="btn block ghost cam-use-pass" onClick={usePass}><Ticket size={18} weight="fill" /> Doing it but it won’t see it? Use your free pass</button>
-          )}
         </div>
       )}
 
-      {phase !== 'pass' && phase !== 'checking' && (
-        <div className="cam-pass-wrap">
-          <button type="button" className={'cam-pass-ico' + (passOpen ? ' on' : '')} onClick={() => { play('tap'); setPassOpen(o => !o); }} aria-label="Free pass"><Ticket size={20} weight="fill" /></button>
-          <AnimatePresence>
-            {passOpen && (
-              <motion.div className="cam-pass-pop" initial={{ opacity: 0, y: 8, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8 }}>
-                <span>{passLeft() ? `Your free pass: 1 a week. Using it here counts ${habit.name} as done today.` : 'You’ve used this week’s free pass. A new one comes on Monday.'}</span>
-                {passLeft() && <button type="button" className="btn block" onClick={usePass}>Use free pass</button>}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      )}
     </motion.div>
   );
 }
