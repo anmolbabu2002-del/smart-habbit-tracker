@@ -1145,3 +1145,5 @@ button.bubble:active { transform: scale(0.985); }
 .lh-row b { text-align: center; font-size: 1.15rem; font-weight: 900; }
 .lh-row .rp-step { display: grid; place-items: center; }
 .lh-len { margin: 4px 0 0; text-align: center; color: var(--purple-edge); font-weight: 900; }
+
+.cam-use-pass { margin-top: 8px; display: inline-flex; justify-content: center; align-items: center; gap: 6px; font-size: 0.9rem; }

@@ -30,6 +30,7 @@ export function ProofCamera({ habit, onClose }: { habit: Habit; onClose: () => v
   const phaseRef = useRef<Phase>('camera');
   phaseRef.current = phase;
   const [passOpen, setPassOpen] = useState(false);
+  const [fails, setFails] = useState(0); // failed checks this time: after 2, the free pass is offered right on the result
   const [result, setResult] = useState<CheckResult | null>(null);
   const [count, setCount] = useState(0);
   const [camError, setCamError] = useState('');
@@ -129,7 +130,7 @@ export function ProofCamera({ habit, onClose }: { habit: Habit; onClose: () => v
       play('habit');
       setTimeout(() => { onClose(); completeHabit(habit.id, { x: innerWidth / 2, y: innerHeight / 2 }); c.getContext('2d')!.clearRect(0, 0, c.width, c.height); }, 1100);
     } else {
-      setPhase('fail'); play('error'); haptic.error();
+      setPhase('fail'); setFails(f => f + 1); play('error'); haptic.error();
       setTimeout(() => c.getContext('2d')!.clearRect(0, 0, c.width, c.height), 4000);
     }
   }
@@ -180,6 +181,9 @@ export function ProofCamera({ habit, onClose }: { habit: Habit; onClose: () => v
           <b>{phase === 'error' ? 'The photo check didn’t load' : (result as { still?: boolean } | null)?.still ? 'Keep moving' : `Couldn’t see ${habit.name} clearly`}</b>
           <small>{phase === 'error' ? 'Check your internet once, then try again.' : (result as { still?: boolean } | null)?.still ? 'It needs to see you doing it live, not a photo or a screen.' : proof.timer ? 'Prop the phone up so your whole body is in view, then use the timer.' : 'Try again with it clearly in the frame and good light.'}</small>
           <button type="button" className="btn block" onClick={() => { play('tap'); setPhase('camera'); }}><ArrowClockwise size={20} weight="bold" /> Retake</button>
+          {phase === 'fail' && fails >= 2 && passLeft() && (
+            <button type="button" className="btn block ghost cam-use-pass" onClick={usePass}><Ticket size={18} weight="fill" /> Doing it but it won’t see it? Use your free pass</button>
+          )}
         </div>
       )}
 
@@ -189,7 +193,7 @@ export function ProofCamera({ habit, onClose }: { habit: Habit; onClose: () => v
           <AnimatePresence>
             {passOpen && (
               <motion.div className="cam-pass-pop" initial={{ opacity: 0, y: 8, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8 }}>
-                <span>{passLeft() ? 'Forgot to take the photo? You get one free pass a week.' : 'You’ve used this week’s free pass. A new one comes on Monday.'}</span>
+                <span>{passLeft() ? `Your free pass: 1 a week. Using it here counts ${habit.name} as done today.` : 'You’ve used this week’s free pass. A new one comes on Monday.'}</span>
                 {passLeft() && <button type="button" className="btn block" onClick={usePass}>Use free pass</button>}
               </motion.div>
             )}
