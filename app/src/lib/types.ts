@@ -65,7 +65,11 @@ export interface State {
   passes: Record<string, { habitId: string; day: string }>; // week (Monday ymd) → pass used
   focus: { sessions: FocusSession[]; lastPlanned: number; lockApps: boolean; active?: ActiveFocus; giveUps?: { day: string; minutes: number }[];
     wholePhone?: boolean; silence?: boolean; blockCalls?: boolean }; // focus settings (whole phone is on unless switched off)
-  lock: { enabled: boolean };
+  lock: {
+    enabled: boolean;
+    extra?: { pkg: string; name: string }[];            // apps locked on top of the 5 that always are
+    hours?: { from: string; start: number; end: number }[]; // lock hours (minutes), each from a day on; none = 4–9 PM
+  };
   remind?: boolean;        // habit reminders 10 AM–4 PM (on unless switched off)
   feats: string[];        // milestones already celebrated
   tasksDone: number;      // lifetime count, for milestones

@@ -20,7 +20,14 @@ import java.util.List;
 final class HabitReminders {
     private HabitReminders() {}
 
-    static final int[] SLOTS = {10 * 60 + 30, 13 * 60, 15 * 60 + 30};
+    /** Three times before the lock starts: by default 10:30, 1:00 and 3:30 (lock at 4 PM); the last
+     *  is always 30 minutes before the lock. */
+    static int[] slots(Context c) {
+        int from = HabitLock.prefs(c).getInt("lockFrom", 16 * 60);
+        if (from >= 16 * 60) return new int[] {10 * 60 + 30, 13 * 60, from - 30};
+        int first = Math.max(8 * 60, from - 5 * 60 - 30);
+        return new int[] {first, (first + from - 30) / 2, from - 30};
+    }
     private static final String CHANNEL = "habit_reminders";
     private static final int ID = 7330;
 
@@ -35,7 +42,7 @@ final class HabitReminders {
         Calendar cal = Calendar.getInstance();
         cal.setTimeInMillis(now);
         int m = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
-        for (int s : SLOTS) {
+        for (int s : slots(c)) {
             if (s > m) {
                 cal.set(Calendar.HOUR_OF_DAY, s / 60);
                 cal.set(Calendar.MINUTE, s % 60);
@@ -59,8 +66,9 @@ final class HabitReminders {
         int m = HabitLock.minutesNow();
         SharedPreferences p = HabitLock.prefs(c);
         String today = HabitLock.today();
-        for (int i = 0; i < SLOTS.length; i++) {
-            int s = SLOTS[i];
+        int[] sl = slots(c);
+        for (int i = 0; i < sl.length; i++) {
+            int s = sl[i];
             String key = today + "#" + i;
             if (m >= s && m < s + 30 && !key.equals(p.getString("reminderSent" + i, ""))) {
                 p.edit().putString("reminderSent" + i, key).apply();
@@ -86,12 +94,12 @@ final class HabitReminders {
             title = "Halfway through the day";
             text = n > 0 ? names + (n == 1 ? " is" : " are") + " still waiting." : "Your habits are still waiting.";
         } else {
-            title = lock ? "Apps lock at 4 PM" : "Still time today";
+            title = lock ? "Apps lock at " + clock(p.getInt("lockFrom", 16 * 60)) : "Still time today";
             text = n > 0 ? names + " left. Do " + (n == 1 ? "it" : "one") + " now." : "Your habits are still waiting.";
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel ch = new NotificationChannel(CHANNEL, "Habit reminders", NotificationManager.IMPORTANCE_DEFAULT);
-            ch.setDescription("Up to three reminders between 10 AM and 4 PM while habits are left");
+            ch.setDescription("Up to three reminders before apps lock, while habits are left");
             nm.createNotificationChannel(ch);
         }
         Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
@@ -102,6 +110,11 @@ final class HabitReminders {
         b.setSmallIcon(icon != 0 ? icon : android.R.drawable.ic_popup_reminder);
         if (open != null) b.setContentIntent(PendingIntent.getActivity(c, 7331, open, flags));
         try { nm.notify(ID, b.build()); } catch (Exception ignored) { /* notifications turned off */ }
+    }
+
+    private static String clock(int min) {
+        int h = (min / 60) % 24, m = min % 60, h12 = h % 12 == 0 ? 12 : h % 12;
+        return h12 + (m > 0 ? ":" + (m < 10 ? "0" : "") + m : "") + (h < 12 ? " AM" : " PM");
     }
 
     private static String join(List<String> l) {

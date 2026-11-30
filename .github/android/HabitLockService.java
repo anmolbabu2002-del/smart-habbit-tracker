@@ -379,7 +379,7 @@ public class HabitLockService extends Service {
                 : new Notification.Builder(this);
         b.setContentTitle(focus ? "Focus mode is on" : "Habit Lock is on")
                 .setContentText(text)
-                .setStyle(new Notification.BigTextStyle().bigText(text + "\nInstagram, YouTube, Facebook, Snapchat and TikTok stay locked until then."))
+                .setStyle(new Notification.BigTextStyle().bigText(text + "\nYour locked apps stay locked until then."))
                 .setOngoing(true)
                 .setShowWhen(false);
         int icon = getResources().getIdentifier("ic_stat_habit", "drawable", getPackageName());

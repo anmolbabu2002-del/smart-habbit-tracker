@@ -1,6 +1,16 @@
 package com.anmoljha.ultradian;
 
 import android.content.Context;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
+import android.util.Base64;
+import java.io.ByteArrayOutputStream;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
@@ -173,6 +183,48 @@ public class HabitLockPlugin extends Plugin {
         JSObject r = new JSObject();
         try { r.put("ticks", new JSArray(raw)); } catch (Exception ex) { r.put("ticks", new JSArray()); }
         call.resolve(r);
+    }
+
+    /** Apps on the phone that can be locked: launchable apps, minus the phone's essentials and Ultradian. */
+    @PluginMethod
+    public void listApps(PluginCall call) {
+        new Thread(() -> {
+            Context c = getContext();
+            PackageManager pm = c.getPackageManager();
+            Set<String> skip = new HashSet<>(HabitLock.ALWAYS_ALLOWED);
+            skip.add(c.getPackageName());
+            skip.add("com.android.settings");
+            skip.add("com.miui.securitycenter");
+            try {
+                for (ResolveInfo h : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)) skip.add(h.activityInfo.packageName);
+            } catch (Exception ignored) {}
+            JSArray out = new JSArray();
+            Set<String> seen = new HashSet<>();
+            try {
+                List<ResolveInfo> ris = pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0);
+                for (ResolveInfo ri : ris) {
+                    String pkg = ri.activityInfo.packageName;
+                    if (skip.contains(pkg) || !seen.add(pkg)) continue;
+                    JSObject o = new JSObject();
+                    o.put("pkg", pkg);
+                    o.put("name", String.valueOf(ri.loadLabel(pm)));
+                    try {
+                        Drawable d = ri.loadIcon(pm);
+                        Bitmap b = Bitmap.createBitmap(72, 72, Bitmap.Config.ARGB_8888);
+                        Canvas cv = new Canvas(b);
+                        d.setBounds(0, 0, 72, 72);
+                        d.draw(cv);
+                        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                        b.compress(Bitmap.CompressFormat.PNG, 100, bo);
+                        o.put("icon", "data:image/png;base64," + Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP));
+                    } catch (Exception ignored) {}
+                    out.put(o);
+                }
+            } catch (Exception ignored) {}
+            JSObject r = new JSObject();
+            r.put("apps", out);
+            call.resolve(r);
+        }).start();
     }
 
     /** Screen time of the given apps: today, and the 7 days before (see UsageReport). */
