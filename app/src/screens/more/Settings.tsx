@@ -9,6 +9,7 @@ import { lockedToast } from '../../lib/actions';
 import { play, setSoundEnabled } from '../../lib/sound';
 import { toast } from '../../lib/celebrate';
 import { Page } from './Page';
+import { Sheet } from '../../components/Sheet';
 import { TurnOffCoach } from '../../components/TurnOffCoach';
 import { streakOf } from '../../lib/streak';
 import { widgetStatus, pinWidget, type WidgetStatus } from '../../lib/widget';
@@ -26,6 +27,8 @@ export function Settings({ onBack }: { onBack: () => void }) {
 
   const [coach, setCoach] = useState(false);
   const [appsOpen, setAppsOpen] = useState(false);
+  const [taps, setTaps] = useState(0);
+  const [diag, setDiag] = useState<string | null>(null); // tap 'Habit Lock' 5 times: what the lock saw (for bug reports)
   const [hoursOpen, setHoursOpen] = useState(false);
   const names = lockedAppNames(s), hrs = lockHours(s);
   const setLock = (on: boolean) => { update(d => { d.lock.enabled = on; }); syncLock(); };
@@ -50,7 +53,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
         <input className="set-input" placeholder="Your name" value={name} maxLength={30} onChange={e => setName(e.target.value)} onBlur={() => update(d => { d.name = name.trim(); })} />
       </div>
 
-      <h2 className="section-title">Habit Lock</h2>
+      <h2 className="section-title" onClick={() => { const n = taps + 1; setTaps(n); if (n >= 5) { setTaps(0); native<{ log: string }>('UltradianHabitLock', 'diag').then(r => setDiag(r.log || '(nothing recorded yet)')).catch(() => setDiag('(not available)')); } }}>Habit Lock</h2>
       <div className="card set-group">
         <button type="button" className="set-row" onClick={toggleLock} disabled={!isNative}>
           <span className="set-ico orange"><LockSimple size={22} weight="fill" /></span>
@@ -108,6 +111,10 @@ export function Settings({ onBack }: { onBack: () => void }) {
       </div>
       <p className="fine">Ultradian · made by Anmol Jha</p>
       <LockedAppsSheet open={appsOpen} onClose={() => setAppsOpen(false)} />
+      <Sheet open={diag !== null} onClose={() => setDiag(null)} title="What Habit Lock saw">
+        <p className="fine left">Newest first. Kept only on this phone. Take a screenshot to report a problem.</p>
+        <pre className="diag-log">{diag}</pre>
+      </Sheet>
       <LockHoursSheet open={hoursOpen} onClose={() => setHoursOpen(false)} />
       <TurnOffCoach open={coach} streak={streakOf(s)} onKeep={() => setCoach(false)} onOff={() => { setCoach(false); setLock(false); play('pop'); toast('Habit Lock is off'); }} />
     </Page>

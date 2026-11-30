@@ -1,9 +1,9 @@
 // Live-photo proof: the app's own camera (no gallery), checked on the phone, never saved.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Check, CameraRotate, Timer, Ticket, ArrowClockwise, ShieldCheck } from '@phosphor-icons/react';
+import { X, Check, CameraRotate, Timer, ArrowClockwise, ShieldCheck } from '@phosphor-icons/react';
 import { check, hold, loadVision, proofOf, release, textFingerprint, useProofEngine, type CheckResult } from '../lib/proof';
-import { completeHabit, passLeft } from '../lib/actions';
+import { completeHabit } from '../lib/actions';
 import { play } from '../lib/sound';
 import { haptic } from '../lib/native';
 import { onBack } from '../lib/back';
@@ -29,7 +29,6 @@ export function ProofCamera({ habit, onClose }: { habit: Habit; onClose: () => v
   const [phase, setPhase] = useState<Phase>('camera');
   const phaseRef = useRef<Phase>('camera');
   phaseRef.current = phase;
-  const [passOpen, setPassOpen] = useState(false);
   const [result, setResult] = useState<CheckResult | null>(null);
   const [count, setCount] = useState(0);
   const [camError, setCamError] = useState('');
@@ -134,7 +133,6 @@ export function ProofCamera({ habit, onClose }: { habit: Habit; onClose: () => v
     }
   }
 
-  const usePass = () => { onClose(); completeHabit(habit.id, { x: innerWidth / 2, y: innerHeight / 2 }, true); };
   // the shutter works at once: only a first-time download (or a failed load) holds it back
   const downloading = !engine.ready && engine.progress > 0 && engine.progress < 1;
   const ready = !downloading && !engine.error;
@@ -183,19 +181,6 @@ export function ProofCamera({ habit, onClose }: { habit: Habit; onClose: () => v
         </div>
       )}
 
-      {phase !== 'pass' && phase !== 'checking' && (
-        <div className="cam-pass-wrap">
-          <button type="button" className={'cam-pass-ico' + (passOpen ? ' on' : '')} onClick={() => { play('tap'); setPassOpen(o => !o); }} aria-label="Free pass"><Ticket size={20} weight="fill" /></button>
-          <AnimatePresence>
-            {passOpen && (
-              <motion.div className="cam-pass-pop" initial={{ opacity: 0, y: 8, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8 }}>
-                <span>{passLeft() ? 'Forgot to take the photo? You get one free pass a week.' : 'You’ve used this week’s free pass. A new one comes on Monday.'}</span>
-                {passLeft() && <button type="button" className="btn block" onClick={usePass}>Use free pass</button>}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      )}
     </motion.div>
   );
 }

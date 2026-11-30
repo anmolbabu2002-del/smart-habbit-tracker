@@ -292,6 +292,14 @@ public class HabitLockPlugin extends Plugin {
         call.resolve(r);
     }
 
+    /** What Habit Lock saw lately (on-device diagnostics, shown in Settings) */
+    @PluginMethod
+    public void diag(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("log", Diag.read(getContext()));
+        call.resolve(r);
+    }
+
     /** The web app drew its first screen: the launch screen can go */
     @PluginMethod
     public void appReady(PluginCall call) {

@@ -54,6 +54,8 @@ public class HabitLockService extends Service {
     private String overlayPackage;
     private String foreground = "";
     private long lastQuery = 0;
+    private String lastLocked = null;
+    private long lastLockedAt = 0;
     /** Each activity's last lifecycle event: "pkg/class" -> {event type, time} */
     private final Map<String, long[]> activities = new HashMap<>();
     /** When the lock screen's own buttons sent the user away (the app's "stopped" can come late) */
@@ -116,8 +118,18 @@ public class HabitLockService extends Service {
         String fg = currentForeground();
         String target = HabitLock.shouldBlock(this, fg) ? fg
             : getPackageName().equals(fg) ? null : stillOpenBlocked();
+        long t = System.currentTimeMillis();
+        if (target != null) { lastLocked = target; lastLockedAt = t; }
+        else if (lastLocked != null && t - lastLockedAt < 3000 && t - sentAwayAt > 3000 && fg != null && (fg.contains("home") || fg.contains("launcher"))) {
+            // just left a locked app for the home screen: hold the lock 3 s, so sliding straight back
+            // is still covered while the phone catches up writing the app's "opened again" event
+            target = lastLocked;
+        }
+        String was = overlayPackage;
         if (target != null) showOverlay(target);
         else hideOverlay();
+        if (target == null ? was != null : !target.equals(was))
+            Diag.log(this, target != null ? "LOCK UP for " + Diag.shortName(target) + " (in front: " + Diag.shortName(fg) + ")" : "lock down (in front: " + Diag.shortName(fg) + ")");
         if (System.currentTimeMillis() - lastNotified > 60_000) {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) nm.notify(NOTIFICATION_ID, buildNotification());
@@ -135,6 +147,7 @@ public class HabitLockService extends Service {
     private String currentForeground() {
         UsageStatsManager usm = (UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE);
         if (usm == null) return foreground;
+        Set<String> blockedNow = HabitLock.blocked(this);
         long now = System.currentTimeMillis();
         UsageEvents events;
         long span = (lastQuery == 0 ? 60 : 10) * 60 * 1000L; // first look after (re)starting: the last hour
@@ -152,7 +165,11 @@ public class HabitLockService extends Service {
             if (type == 1 || type == 2 || type == 23) { // resumed, paused, stopped
                 String key = e.getPackageName() + "/" + e.getClassName();
                 long[] last = activities.get(key);
-                if (last == null || e.getTimeStamp() >= last[1]) activities.put(key, new long[] { type, e.getTimeStamp() });
+                if (last == null || e.getTimeStamp() >= last[1]) {
+                    if ((last == null || last[0] != type || last[1] != e.getTimeStamp()) && (blockedNow.contains(e.getPackageName()) || e.getPackageName().contains("home") || e.getPackageName().contains("launcher")))
+                        Diag.log(this, Diag.shortName(e.getPackageName()) + " " + (type == 1 ? "opened" : type == 2 ? "paused" : "closed") + " at " + new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(new java.util.Date(e.getTimeStamp())) + (now - e.getTimeStamp() > 3000 ? " (written " + ((now - e.getTimeStamp()) / 1000) + " s late)" : ""));
+                    activities.put(key, new long[] { type, e.getTimeStamp() });
+                }
             } else if (type == 26 || type == 27) { // phone shut down / started: nothing is open any more
                 activities.clear();
             }
@@ -209,7 +226,10 @@ public class HabitLockService extends Service {
 
     private void showOverlay(String pkg) {
         if (!HabitLock.canDrawOverlays(this) || windowManager == null) return;
-        if (overlay != null && pkg.equals(overlayPackage)) return;
+        // Already showing for this app, and really on screen? Some phones (Xiaomi) quietly take overlay
+        // windows away during the swipe-up gesture; if so it's put back here (checked every tick).
+        if (overlay != null && pkg.equals(overlayPackage) && overlay.isAttachedToWindow() && overlay.getWindowVisibility() == View.VISIBLE) return;
+        if (overlay != null && pkg.equals(overlayPackage)) Diag.log(this, "lock screen was " + (overlay.isAttachedToWindow() ? "hidden" : "removed") + " by the phone: put back");
         hideOverlay();
         String name = appName(pkg);
         List<String> pending = HabitLock.pending(this);
@@ -245,26 +265,6 @@ public class HabitLockService extends Service {
         title.setGravity(Gravity.CENTER);
         title.setPadding(0, dp(12), 0, dp(8));
         box.addView(title);
-
-        // the user's own line ("Your why"), in a soft orange box
-        String why = HabitLock.prefs(this).getString("why", "").trim();
-        if (!why.isEmpty()) {
-            TextView quote = new TextView(this);
-            quote.setText("\u201C" + why + "\u201D");
-            quote.setTextColor(Color.WHITE);
-            quote.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-            quote.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD_ITALIC));
-            quote.setGravity(Gravity.CENTER);
-            quote.setLineSpacing(0, 1.2f);
-            quote.setPadding(dp(16), dp(12), dp(16), dp(12));
-            GradientDrawable qbg = new GradientDrawable();
-            qbg.setColor(Color.argb(46, 255, 140, 66));
-            qbg.setCornerRadius(dp(16));
-            quote.setBackground(qbg);
-            LinearLayout.LayoutParams qp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            qp.bottomMargin = dp(16);
-            box.addView(quote, qp);
-        }
 
         StringBuilder sb = new StringBuilder();
         if (focus) {
