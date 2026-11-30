@@ -1147,3 +1147,5 @@ button.bubble:active { transform: scale(0.985); }
 .lh-len { margin: 4px 0 0; text-align: center; color: var(--purple-edge); font-weight: 900; }
 
 .cam-use-pass { margin-top: 8px; display: inline-flex; justify-content: center; align-items: center; gap: 6px; font-size: 0.9rem; }
+
+.diag-log { margin: 8px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--bg); font-size: 0.72rem; line-height: 1.45; white-space: pre-wrap; word-break: break-word; max-height: 60vh; overflow-y: auto; font-family: ui-monospace, monospace; }
