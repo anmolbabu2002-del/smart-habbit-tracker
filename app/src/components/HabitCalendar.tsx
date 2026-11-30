@@ -209,7 +209,8 @@ function Votes({ habit: opened }: { habit: Habit }) {
   const st = stageOf(votes);
   return (
     <div className="plant-card" style={{ ['--hc' as string]: `var(--${habit.color})`, ['--hs' as string]: `var(--${habit.color}-soft)` }}>
-      <HabitPlant votes={votes} color={habit.color} size={150} />
+      <HabitPlant votes={votes} color={habit.color} size={72} />
+      <span className="plant-info">
       <b className="plant-title">{votes ? `${st.name} · ${votes} ${votes === 1 ? 'vote' : 'votes'}` : 'An empty pot'}</b>
       <button type="button" className="plant-who" onClick={() => { play('tap'); setText(habit.identity || ''); setEdit(true); }} aria-label="Change who this habit makes you">
         for being {who} <PencilSimple size={14} weight="bold" />
@@ -218,6 +219,7 @@ function Votes({ habit: opened }: { habit: Habit }) {
         <div className="plant-bar"><i style={{ width: `${Math.max(4, st.progress * 100)}%` }} /></div>
         <small className="plant-next">{st.toNext} more {st.toNext === 1 ? 'vote' : 'votes'} until it {st.next}</small>
       </>}
+      </span>
     </div>
   );
 }
