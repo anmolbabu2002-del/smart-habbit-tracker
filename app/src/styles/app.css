@@ -1129,3 +1129,6 @@ button.bubble:active { transform: scale(0.985); }
 .week-title { margin: 18px 4px 8px; font-size: 1rem; font-weight: 900; color: var(--ink-soft); display: flex; align-items: baseline; gap: 6px; }
 .week-title small { font-size: 0.8rem; font-weight: 800; color: var(--ink-faint); }
 .due-none { margin: 0 4px; color: var(--ink-soft); font-weight: 700; font-size: 0.9rem; }
+
+.perm-card.tip { cursor: default; }
+.perm-card.tip .btn.small { padding: 8px 14px; font-size: 0.85rem; flex-shrink: 0; }

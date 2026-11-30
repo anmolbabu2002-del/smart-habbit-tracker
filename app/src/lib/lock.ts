@@ -78,7 +78,7 @@ export function syncLock() {
   }, 250);
 }
 
-export type LockStatus = { usageAccess: boolean; overlay: boolean; dnd?: boolean };
+export type LockStatus = { usageAccess: boolean; overlay: boolean; dnd?: boolean; maker?: string };
 export const lockStatus = () => native<LockStatus>(PLUGIN, 'getStatus').catch((): LockStatus => ({ usageAccess: false, overlay: false, dnd: false }));
 export const openUsageAccess = () => native(PLUGIN, 'openUsageAccessSettings');
 export const openOverlay = () => native(PLUGIN, 'openOverlaySettings');

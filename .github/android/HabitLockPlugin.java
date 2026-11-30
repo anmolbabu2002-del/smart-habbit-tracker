@@ -61,6 +61,7 @@ public class HabitLockPlugin extends Plugin {
         r.put("locked", HabitLock.isLockActive(c));
         r.put("running", HabitLockService.running);
         r.put("dnd", FocusDnd.granted(c));
+        r.put("maker", android.os.Build.MANUFACTURER == null ? "" : android.os.Build.MANUFACTURER.toLowerCase());
         call.resolve(r);
     }
 

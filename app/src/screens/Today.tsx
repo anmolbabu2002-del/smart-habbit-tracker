@@ -140,7 +140,19 @@ function PermCard() {
     document.addEventListener('visibilitychange', v);
     return () => document.removeEventListener('visibilitychange', v);
   }, []);
-  if (!st || (st.usageAccess && st.overlay)) return null;
+  const [tipDone, setTipDone] = useState(() => localStorage.getItem('recentsTipDone') === '1');
+  if (!st) return null;
+  // Xiaomi, Redmi and POCO stop apps on "Clear all" unless they're locked in recent apps: one long-press fixes it
+  if (st.usageAccess && st.overlay) {
+    if (tipDone || !/xiaomi|redmi|poco/.test(st.maker || '')) return null;
+    return (
+      <div className="card perm-card tip">
+        <span className="set-ico orange"><LockSimple size={20} weight="fill" /></span>
+        <span><b>Keep Habit Lock on after “Clear all”</b><small>Open recent apps, long-press Ultradian and tap the lock icon.</small></span>
+        <button type="button" className="btn small" onClick={() => { play('tap'); localStorage.setItem('recentsTipDone', '1'); setTipDone(true); }}>Done</button>
+      </div>
+    );
+  }
   const missing = !st.usageAccess ? 'Usage access' : 'Display over other apps';
   return (
     <button type="button" className="card perm-card" onClick={() => { play('tap'); (!st.usageAccess ? openUsageAccess() : openOverlay()).catch(() => {}); }}>
