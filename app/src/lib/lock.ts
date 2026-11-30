@@ -8,7 +8,7 @@ import { doneThisWeek, isRequired, isShown, scheduleOn, upcomingSchedule, weekTa
 const weekLabel = (h: import('./types').Habit) => { const s = scheduleOn(h); return s.kind === 'weekly' ? `${doneThisWeek(h)}/${weekTarget(h)}` : ''; };
 import { native, isNative, listenNative } from './native';
 import { getState, update } from './store';
-import { addDays, today } from './dates';
+import { addDays, nowDate, setClockShift, today } from './dates';
 import type { State } from './types';
 
 export const LOCK_FROM = 16 * 60; // 4:00 PM
@@ -64,7 +64,7 @@ export function setExtraApp(app: { pkg: string; name: string }, on: boolean) {
   return true;
 }
 
-const minutesNow = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+const minutesNow = () => { const d = nowDate(); return d.getHours() * 60 + d.getMinutes(); };
 /** Every habit counts today, including ones added today */
 export function requiredHabits(s: State = getState(), day = today()) {
   return s.habits.filter(h => isRequired(h, day));
@@ -119,6 +119,15 @@ export function syncLock() {
       widget: s.habits.map(h => { const n = upcomingSchedule(h); return { id: h.id, name: label(h), color: h.color, photo: needsPhoto(h.name), done: h.history.includes(today()), req: isRequired(h), show: isShown(h), week: weekLabel(h), next: n.kind === 'days' ? n.days : null }; })
     }).catch(e => console.warn('Habit Lock: update failed', e));
   }, 250);
+}
+
+/** Follow the lock's trusted time (on start and whenever the app comes back) */
+export async function syncClock() {
+  if (!isNative) return;
+  const r = await native<{ now: number; offset: number }>(PLUGIN, 'clock').catch(() => null);
+  if (!r || typeof r.now !== 'number') return;
+  const deviceOffset = -new Date().getTimezoneOffset();
+  setClockShift((r.now - Date.now()) + ((r.offset ?? deviceOffset) - deviceOffset) * 60000);
 }
 
 export type LockStatus = { usageAccess: boolean; overlay: boolean; dnd?: boolean; maker?: string };

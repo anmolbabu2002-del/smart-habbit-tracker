@@ -8,7 +8,7 @@ import './styles/app.css';
 import { App } from './App';
 import { restoreIfWiped, getState, update } from './lib/store';
 import { migrateFromV1 } from './lib/migrate';
-import { askNotifications, clearOldReminders, syncLock } from './lib/lock';
+import { askNotifications, clearOldReminders, syncClock, syncLock } from './lib/lock';
 import { importOldQuote } from './lib/why';
 import { backgroundDownload, needsPhoto, release, warmUp } from './lib/proof';
 import { shownHabits } from './lib/lock';
@@ -29,6 +29,8 @@ async function boot() {
   initSystemBars();
   serviceWorker();
   await restoreIfWiped(['ultradian.v2', 'journalEntries']);
+  await syncClock(); // before anything reads 'today'
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncClock(); });
   migrateFromV1();
   // Habit Lock is on by default (switched on once for people who had it off)
   // remember that habits existed, so an empty list later reads as a clean slate

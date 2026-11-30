@@ -1,7 +1,14 @@
 const pad = (n: number) => String(n).padStart(2, '0');
 
+// The app goes by the same trusted time as Habit Lock (see TrustedClock.java): if the phone's clock
+// or time zone was changed by hand, clockShift moves "now" back to the real time.
+let clockShift = 0;
+export const setClockShift = (ms: number) => { clockShift = Math.abs(ms) > 2 * 60000 ? ms : 0; };
+export const nowMs = () => Date.now() + clockShift;
+export const nowDate = () => new Date(nowMs());
+
 /** Local calendar day as "2026-11-25" */
-export const ymd = (d: Date = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const ymd = (d: Date = nowDate()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const parseYmd = (s: string) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 export const addDays = (s: string, n: number) => { const d = parseYmd(s); d.setDate(d.getDate() + n); return ymd(d); };
 export const today = () => ymd();
@@ -31,7 +38,7 @@ export function dueInfo(due: string | undefined, now = today()): { group: DueGro
 }
 
 export const prettyDay = (s: string) => { const d = parseYmd(s); return `${WEEKDAY[d.getDay()]} · ${d.getDate()} ${MONTH[d.getMonth()]}`; };
-export const longDay = (d = new Date()) => d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
+export const longDay = (d = nowDate()) => d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
 
 export function fmtMinutes(min: number) {
   const h = Math.floor(min / 60), m = Math.round(min % 60);

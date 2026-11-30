@@ -1,7 +1,7 @@
 // Everything that changes data goes through here, so the sounds, haptics, celebrations,
 // streak and Habit Lock always stay in step.
 import { getState, update, uid } from './store';
-import { today, weekOf, addDays } from './dates';
+import { today, weekOf, addDays, nowDate } from './dates';
 import { proofOf } from './proof';
 import { play } from './sound';
 import { haptic } from './native';
@@ -89,7 +89,7 @@ export function afterHabitsChanged(undo = false) {
       const evolvedTo = stageIndex(streak) > stageIndex(prev) ? stageIndex(streak) : undefined;
       setTimeout(() => {
         party({ kind: 'allDone', streak, prev, best: best && streak > 1, evolvedTo });
-        const h = new Date().getHours();
+        const h = nowDate().getHours();
         if (h >= 4 && h < 12) feat('early-bird', 'sun', 'Early bird', 'Every habit done before noon.'); // queued after the party
       }, 650);
     }

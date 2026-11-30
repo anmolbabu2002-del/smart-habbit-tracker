@@ -31,15 +31,19 @@ final class HabitLock {
     private HabitLock() {}
 
     static SharedPreferences prefs(Context c) {
+        TrustedClock.init(c); // every path starts here, so the trusted clock is ready
         return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
+    /** Today and the time of day go by the trusted clock: changing the phone's clock or zone doesn't move them */
     static String today() {
-        return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+        SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+        f.setTimeZone(TrustedClock.zone());
+        return f.format(new Date(TrustedClock.now()));
     }
 
     static int minutesNow() {
-        Calendar cal = Calendar.getInstance();
+        Calendar cal = TrustedClock.calendar();
         return cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
     }
 
@@ -54,7 +58,7 @@ final class HabitLock {
     }
 
     static boolean focusActive(Context c) {
-        return focusUntil(c) > System.currentTimeMillis();
+        return focusUntil(c) > TrustedClock.now();
     }
 
     static String focusLabel(Context c) {

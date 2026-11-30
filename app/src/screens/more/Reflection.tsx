@@ -12,7 +12,7 @@ import { burst, praise, toast } from '../../lib/celebrate';
 import { doneToday } from '../../lib/actions';
 import { requiredHabits } from '../../lib/lock';
 import { isRequired } from '../../lib/schedule';
-import { daysBetween, fmtMinutes, today, ymd } from '../../lib/dates';
+import { daysBetween, fmtMinutes, nowDate, today, ymd } from '../../lib/dates';
 import { haptic } from '../../lib/native';
 import { HabitIcon } from '../../components/HabitIcon';
 import { Page } from './Page';
@@ -79,7 +79,7 @@ const REASONS = ['Tired', 'No time', 'Forgot', 'Didn’t feel like it', 'Somethi
 type Q = { key: string; text: string; kind: 'miss' | 'work' | 'deep'; habit?: string };
 
 /** Tonight's questions, best first: a habit that slipped, a fully done day, then the deep ones */
-export function tonightQuestions(s: State, entries: Entry[], now = new Date()): Q[] {
+export function tonightQuestions(s: State, entries: Entry[], now = nowDate()): Q[] {
   const d = ymd(now), req = requiredHabits(s, d);
   const pending = req.filter(h => !doneToday(h, d));
   const list: Q[] = [];

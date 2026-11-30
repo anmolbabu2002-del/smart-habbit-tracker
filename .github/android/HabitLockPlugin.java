@@ -282,6 +282,16 @@ public class HabitLockPlugin extends Plugin {
         call.resolve();
     }
 
+    /** The time the lock trusts (the app follows it, so changing the phone's clock changes nothing) */
+    @PluginMethod
+    public void clock(PluginCall call) {
+        TrustedClock.init(getContext());
+        JSObject r = new JSObject();
+        r.put("now", TrustedClock.now());
+        r.put("offset", TrustedClock.zone().getOffset(TrustedClock.now()) / 60000);
+        call.resolve(r);
+    }
+
     /** The web app drew its first screen: the launch screen can go */
     @PluginMethod
     public void appReady(PluginCall call) {
