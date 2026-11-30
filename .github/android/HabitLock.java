@@ -31,15 +31,19 @@ final class HabitLock {
     private HabitLock() {}
 
     static SharedPreferences prefs(Context c) {
+        TrustedClock.init(c); // every path starts here, so the trusted clock is ready
         return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
+    /** Today and the time of day go by the trusted clock: changing the phone's clock or zone doesn't move them */
     static String today() {
-        return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+        SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+        f.setTimeZone(TrustedClock.zone());
+        return f.format(new Date(TrustedClock.now()));
     }
 
     static int minutesNow() {
-        Calendar cal = Calendar.getInstance();
+        Calendar cal = TrustedClock.calendar();
         return cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
     }
 
@@ -54,7 +58,7 @@ final class HabitLock {
     }
 
     static boolean focusActive(Context c) {
-        return focusUntil(c) > System.currentTimeMillis();
+        return focusUntil(c) > TrustedClock.now();
     }
 
     static String focusLabel(Context c) {
@@ -157,6 +161,27 @@ final class HabitLock {
      * mood changes at both), or every 15 minutes while the lock is on (restarts the service if
      * the phone killed it).
      */
+    /**
+     * Start the lock again in a moment: used when the app is swiped away or "Clear all" is pressed,
+     * which on many phones (Xiaomi above all) stops the lock with the app. An exact alarm may start
+     * a foreground service from the background, so the lock is back within a couple of seconds.
+     */
+    static void reviveSoon(Context c) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        Intent i = new Intent(c, HabitLockReceiver.class).setAction("com.anmoljha.ultradian.HABIT_LOCK_REVIVE");
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+        PendingIntent pi = PendingIntent.getBroadcast(c, ALARM_REQUEST + 1, i, flags);
+        long at = System.currentTimeMillis() + 1500;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+            else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+            else am.setExact(AlarmManager.RTC_WAKEUP, at, pi);
+        } catch (Exception ignored) {
+            // the regular alarms still bring it back
+        }
+    }
+
     static void scheduleNext(Context c) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;

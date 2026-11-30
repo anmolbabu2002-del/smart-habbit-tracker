@@ -10,10 +10,10 @@ import { HabitEditor } from '../components/HabitEditor';
 import { StreakSheet } from '../components/StreakSheet';
 import { useApp } from '../lib/store';
 import { doneToday } from '../lib/actions';
-import { requiredHabits, pendingHabits, shownHabits, LOCK_APPS, LOCK_FROM, LOCK_UNTIL, lockStatus, openUsageAccess, openOverlay, type LockStatus } from '../lib/lock';
+import { requiredHabits, pendingHabits, shownHabits, lockHours, lockedAppNames, lockStatus, openUsageAccess, openOverlay, type LockStatus } from '../lib/lock';
 import { isNative } from '../lib/native';
 import { stageIndex, streakOf } from '../lib/streak';
-import { longDay, today } from '../lib/dates';
+import { longDay, nowDate, today } from '../lib/dates';
 import { isRequired } from '../lib/schedule';
 import { journal, openReflection, reflectedToday } from '../lib/reflect';
 import { play } from '../lib/sound';
@@ -41,14 +41,14 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
   const offToday = s.habits.filter(h => !shown.includes(h));
   const [showOff, setShowOff] = useState(false);
   const [usage, setUsage] = useState<Usage | null>(null);
-  const [now, setNow] = useState(() => new Date());
+  const [now, setNow] = useState(() => nowDate());
   // screen time: on open, when coming back to the app, and every 2 minutes
   useEffect(() => {
     let alive = true;
-    const load = () => { setNow(new Date()); readUsage().then(u => { if (alive) setUsage(u); }); };
+    const load = () => { setNow(nowDate()); readUsage().then(u => { if (alive) setUsage(u); }); };
     load();
     let n = 0;
-    const t = setInterval(() => { if (++n % 2) setNow(new Date()); else load(); }, 60000); // clock every minute, screen time every 2
+    const t = setInterval(() => { if (++n % 2) setNow(nowDate()); else load(); }, 60000); // clock every minute, screen time every 2
     const v = () => { if (document.visibilityState === 'visible') load(); };
     document.addEventListener('visibilitychange', v);
     return () => { alive = false; clearInterval(t); document.removeEventListener('visibilitychange', v); };
@@ -57,8 +57,8 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
 
 
   const bubble = bubbleFor({
-    habits: s.habits.length, dueToday: required.length, optional: shown.filter(h => !required.includes(h) && !doneToday(h)).map(h => h.name.trim()), hadHabits: !!s.hadHabits, bestStreak: s.bestStreak, left: pendingHabits(s).map(h => h.name.trim()), allDone, lockOn, lockFrom: LOCK_FROM, lockUntil: LOCK_UNTIL,
-    lockApps: LOCK_APPS.length, now, streak, focusMinutes: s.focus.lastPlanned || 50, usage, reflected: reflectedToday(entries)
+    habits: s.habits.length, dueToday: required.length, optional: shown.filter(h => !required.includes(h) && !doneToday(h)).map(h => h.name.trim()), hadHabits: !!s.hadHabits, bestStreak: s.bestStreak, left: pendingHabits(s).map(h => h.name.trim()), allDone, lockOn, lockFrom: lockHours(s).start, lockUntil: lockHours(s).end,
+    lockApps: lockedAppNames(s).length, now, streak, focusMinutes: s.focus.lastPlanned || 50, usage, reflected: reflectedToday(entries)
   });
 
   return (
@@ -140,7 +140,19 @@ function PermCard() {
     document.addEventListener('visibilitychange', v);
     return () => document.removeEventListener('visibilitychange', v);
   }, []);
-  if (!st || (st.usageAccess && st.overlay)) return null;
+  const [tipDone, setTipDone] = useState(() => localStorage.getItem('recentsTipDone') === '1');
+  if (!st) return null;
+  // Xiaomi, Redmi and POCO stop apps on "Clear all" unless they're locked in recent apps: one long-press fixes it
+  if (st.usageAccess && st.overlay) {
+    if (tipDone || !/xiaomi|redmi|poco/.test(st.maker || '')) return null;
+    return (
+      <div className="card perm-card tip">
+        <span className="set-ico orange"><LockSimple size={20} weight="fill" /></span>
+        <span><b>Keep Habit Lock on after “Clear all”</b><small>Open recent apps, long-press Ultradian and tap the lock icon.</small></span>
+        <button type="button" className="btn small" onClick={() => { play('tap'); localStorage.setItem('recentsTipDone', '1'); setTipDone(true); }}>Done</button>
+      </div>
+    );
+  }
   const missing = !st.usageAccess ? 'Usage access' : 'Display over other apps';
   return (
     <button type="button" className="card perm-card" onClick={() => { play('tap'); (!st.usageAccess ? openUsageAccess() : openOverlay()).catch(() => {}); }}>

@@ -59,6 +59,8 @@ public class HabitLockService extends Service {
     /** When the lock screen's own buttons sent the user away (the app's "stopped" can come late) */
     private long sentAwayAt = 0;
     private long lastNotified = 0;
+    /** We're stopping on purpose (nothing to lock), not being killed */
+    private boolean stopping = false;
 
     private final Runnable tick = new Runnable() {
         @Override
@@ -82,6 +84,7 @@ public class HabitLockService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        stopping = false;
         Notification n = buildNotification();
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
@@ -376,7 +379,7 @@ public class HabitLockService extends Service {
                 : new Notification.Builder(this);
         b.setContentTitle(focus ? "Focus mode is on" : "Habit Lock is on")
                 .setContentText(text)
-                .setStyle(new Notification.BigTextStyle().bigText(text + "\nInstagram, YouTube, Facebook, Snapchat and TikTok stay locked until then."))
+                .setStyle(new Notification.BigTextStyle().bigText(text + "\nYour locked apps stay locked until then."))
                 .setOngoing(true)
                 .setShowWhen(false);
         int icon = getResources().getIdentifier("ic_stat_habit", "drawable", getPackageName());
@@ -399,9 +402,17 @@ public class HabitLockService extends Service {
         handler.removeCallbacks(tick);
         hideOverlay();
         running = false;
+        stopping = true;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE);
         else stopForeground(true);
         stopSelf();
+    }
+
+    /** Swiped away from recent apps, or "Clear all": come straight back if the lock should be on */
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        if (HabitLock.isLockActive(this)) HabitLock.reviveSoon(this);
+        super.onTaskRemoved(rootIntent);
     }
 
     @Override
@@ -409,6 +420,8 @@ public class HabitLockService extends Service {
         handler.removeCallbacks(tick);
         hideOverlay();
         running = false;
+        // killed while the lock should be on (not stopped on purpose): restart in a moment
+        if (!stopping && HabitLock.isLockActive(this)) HabitLock.reviveSoon(this);
         super.onDestroy();
     }
 

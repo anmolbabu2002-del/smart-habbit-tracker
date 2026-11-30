@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { LockSimple, Bell, SquaresFour, Moon, SpeakerHigh, DownloadSimple, UploadSimple, User, CheckCircle, WarningCircle } from '@phosphor-icons/react';
+import { LockSimple, Bell, SquaresFour, Moon, SpeakerHigh, DownloadSimple, UploadSimple, User, CheckCircle, WarningCircle, CaretRight, Clock } from '@phosphor-icons/react';
 import { useApp, update } from '../../lib/store';
-import { habitLocked, lockStatus, openOverlay, openUsageAccess, syncLock, LOCK_APPS, type LockStatus } from '../../lib/lock';
+import { habitLocked, lockStatus, openOverlay, openUsageAccess, syncLock, lockHours, lockedAppNames, type LockStatus } from '../../lib/lock';
+import { LockedAppsSheet, LockHoursSheet, hoursText } from '../../components/LockSettings';
 import { isNative, native } from '../../lib/native';
 import { saveBackup, restoreBackup } from '../../lib/backup';
 import { lockedToast } from '../../lib/actions';
@@ -24,13 +25,16 @@ export function Settings({ onBack }: { onBack: () => void }) {
   useEffect(() => { refresh(); const v = () => { if (!document.hidden) refresh(); }; document.addEventListener('visibilitychange', v); return () => document.removeEventListener('visibilitychange', v); }, []);
 
   const [coach, setCoach] = useState(false);
+  const [appsOpen, setAppsOpen] = useState(false);
+  const [hoursOpen, setHoursOpen] = useState(false);
+  const names = lockedAppNames(s), hrs = lockHours(s);
   const setLock = (on: boolean) => { update(d => { d.lock.enabled = on; }); syncLock(); };
   const toggleLock = () => {
     if (s.lock.enabled && habitLocked()) { lockedToast('Turning Habit Lock off'); return; }
     if (s.lock.enabled) { play('tap'); setCoach(true); return; }
     setLock(true);
     play('toggle');
-    toast('Habit Lock on: social apps lock from 4 to 9 PM until your habits are done', 'lock');
+    toast(`Habit Lock on: apps lock ${hoursText(hrs)} until your habits are done`, 'lock');
   };
   const restore = async (f?: File) => {
     if (!f) return;
@@ -50,8 +54,18 @@ export function Settings({ onBack }: { onBack: () => void }) {
       <div className="card set-group">
         <button type="button" className="set-row" onClick={toggleLock} disabled={!isNative}>
           <span className="set-ico orange"><LockSimple size={22} weight="fill" /></span>
-          <span className="set-text"><b>Lock social apps until habits are done</b><small>{isNative ? `4 PM to 9 PM: ${LOCK_APPS.map(a => a.name).join(', ')}` : 'Works in the Android app'}</small></span>
+          <span className="set-text"><b>Lock apps until habits are done</b><small>{isNative ? `${hoursText(hrs)} · ${names.length} apps` : 'Works in the Android app'}</small></span>
           <Switch on={s.lock.enabled} />
+        </button>
+        <button type="button" className="set-row" onClick={() => { play('tap'); setAppsOpen(true); }}>
+          <span className="set-ico red"><SquaresFour size={22} weight="fill" /></span>
+          <span className="set-text"><b>Locked apps</b><small>{names.length <= 6 ? names.join(', ') : `${names.slice(0, 5).join(', ')} and ${names.length - 5} more`}</small></span>
+          <CaretRight size={18} weight="bold" />
+        </button>
+        <button type="button" className="set-row" onClick={() => { play('tap'); setHoursOpen(true); }}>
+          <span className="set-ico purple"><Clock size={22} weight="fill" /></span>
+          <span className="set-text"><b>Lock hours</b><small>{hoursText(hrs)}</small></span>
+          <CaretRight size={18} weight="bold" />
         </button>
         {isNative && <>
           <PermRow ok={st.usageAccess} title="Usage access" text="Lets the lock see which app is open." onClick={() => openUsageAccess().catch(() => {})} />
@@ -93,6 +107,8 @@ export function Settings({ onBack }: { onBack: () => void }) {
         <input ref={file} type="file" accept=".json,application/json" hidden onChange={e => restore(e.target.files?.[0])} />
       </div>
       <p className="fine">Ultradian · made by Anmol Jha</p>
+      <LockedAppsSheet open={appsOpen} onClose={() => setAppsOpen(false)} />
+      <LockHoursSheet open={hoursOpen} onClose={() => setHoursOpen(false)} />
       <TurnOffCoach open={coach} streak={streakOf(s)} onKeep={() => setCoach(false)} onOff={() => { setCoach(false); setLock(false); play('pop'); toast('Habit Lock is off'); }} />
     </Page>
   );

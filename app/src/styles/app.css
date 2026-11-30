@@ -1129,3 +1129,19 @@ button.bubble:active { transform: scale(0.985); }
 .week-title { margin: 18px 4px 8px; font-size: 1rem; font-weight: 900; color: var(--ink-soft); display: flex; align-items: baseline; gap: 6px; }
 .week-title small { font-size: 0.8rem; font-weight: 800; color: var(--ink-faint); }
 .due-none { margin: 0 4px; color: var(--ink-soft); font-weight: 700; font-size: 0.9rem; }
+
+.perm-card.tip { cursor: default; }
+.perm-card.tip .btn.small { padding: 8px 14px; font-size: 0.85rem; flex-shrink: 0; }
+
+/* Habit Lock settings: locked apps and hours */
+.la-core { display: flex; flex-wrap: wrap; gap: 6px; }
+.la-chip { display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 99px; background: var(--orange-soft); color: var(--orange-edge); font-weight: 900; font-size: 0.86rem; }
+.la-list { margin-top: 10px; max-height: 46vh; overflow-y: auto; }
+.la-ico { width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0; background: var(--bg); object-fit: contain; }
+.field-label small { font-weight: 800; color: var(--ink-faint); margin-left: 6px; }
+.lh-card { padding: 8px 14px 12px; display: grid; gap: 4px; }
+.lh-row { display: grid; grid-template-columns: 1fr auto 118px auto; align-items: center; gap: 10px; padding: 6px 0; }
+.lh-row > span { font-weight: 900; color: var(--ink-soft); }
+.lh-row b { text-align: center; font-size: 1.15rem; font-weight: 900; }
+.lh-row .rp-step { display: grid; place-items: center; }
+.lh-len { margin: 4px 0 0; text-align: center; color: var(--purple-edge); font-weight: 900; }
