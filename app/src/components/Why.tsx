@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { PencilSimple } from '@phosphor-icons/react';
 import { Sheet } from './Sheet';
 import { useApp, update } from '../lib/store';
-import { WHY_DEFAULT, whyText } from '../lib/why';
+import { WHY_DEFAULT } from '../lib/why';
 import { syncLock } from '../lib/lock';
 import { play } from '../lib/sound';
 
