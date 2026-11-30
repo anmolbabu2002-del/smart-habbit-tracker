@@ -51,7 +51,3 @@ export function WhyEditor({ open, onClose }: { open: boolean; onClose: () => voi
 }
 
 /** Big version for the hard moments */
-export function WhyQuote({ className = '' }: { className?: string }) {
-  useApp();
-  return <q className={'why-big ' + className}>{whyText()}</q>;
-}
