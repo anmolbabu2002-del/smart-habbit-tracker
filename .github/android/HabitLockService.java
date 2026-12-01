@@ -55,6 +55,9 @@ public class HabitLockService extends Service {
     private String foreground = "";
     private long lastQuery = 0;
     private long foregroundAt = 0;         // when the app in front was opened (event time)
+    private long seenEventAt = 0;          // the newest open event already handled
+    private long reassertUntil = 0;        // after a gesture: put the lock screen back on top until then
+    private long lastAdded = 0;
     private String stuck = null;            // the locked app the lock screen is holding
     private long stuckSince = 0;            // when it started holding it
     private long stuckOpenedAt = 0;         // that app's latest "opened" event
@@ -119,6 +122,9 @@ public class HabitLockService extends Service {
             return;
         }
         String fg = currentForeground();
+        // any new open event (a swipe home, recents, sliding back): put the lock screen back on top a
+        // few times over the next 2.5 s, since some phones hide floating windows during gestures
+        if (foregroundAt != seenEventAt) { seenEventAt = foregroundAt; reassertUntil = System.currentTimeMillis() + 2500; }
         // a "this app is in front" from before a lock-screen button was tapped is stale
         boolean fgFresh = foregroundAt >= sentAwayAt;
         String target = null;
@@ -254,7 +260,10 @@ public class HabitLockService extends Service {
         if (!HabitLock.canDrawOverlays(this) || windowManager == null) return;
         // Already showing for this app, and really on screen? Some phones (Xiaomi) quietly take overlay
         // windows away during the swipe-up gesture; if so it's put back here (checked every tick).
-        if (overlay != null && pkg.equals(overlayPackage) && overlay.isAttachedToWindow() && overlay.getWindowVisibility() == View.VISIBLE) return;
+        long nowMs = System.currentTimeMillis();
+        boolean reassert = nowMs < reassertUntil && nowMs - lastAdded > 650; // just after a gesture or app switch
+        if (overlay != null && pkg.equals(overlayPackage) && overlay.isAttachedToWindow() && overlay.getWindowVisibility() == View.VISIBLE && overlay.isShown() && !reassert) return;
+        if (reassert && overlay != null && pkg.equals(overlayPackage)) Diag.log(this, "lock screen put back on top after a gesture");
         if (overlay != null && pkg.equals(overlayPackage)) Diag.log(this, "lock screen was " + (overlay.isAttachedToWindow() ? "hidden" : "removed") + " by the phone: put back");
         hideOverlay();
         String name = appName(pkg);
@@ -367,10 +376,12 @@ public class HabitLockService extends Service {
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.CENTER;
+        lp.windowAnimations = 0; // no fade in or out (on Xiaomi the default window animation is a fade)
         try {
             windowManager.addView(box, lp);
             overlay = box;
             overlayPackage = pkg;
+            lastAdded = System.currentTimeMillis();
         } catch (Exception ignored) {
             overlay = null;
             overlayPackage = null;
