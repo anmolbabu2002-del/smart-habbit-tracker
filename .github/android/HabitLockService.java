@@ -54,8 +54,11 @@ public class HabitLockService extends Service {
     private String overlayPackage;
     private String foreground = "";
     private long lastQuery = 0;
-    private String lastLocked = null;
-    private long lastLockedAt = 0;
+    private long foregroundAt = 0;         // when the app in front was opened (event time)
+    private String stuck = null;            // the locked app the lock screen is holding
+    private long stuckSince = 0;            // when it started holding it
+    private long stuckOpenedAt = 0;         // that app's latest "opened" event
+    private java.util.Set<String> homes = null;
     /** Each activity's last lifecycle event: "pkg/class" -> {event type, time} */
     private final Map<String, long[]> activities = new HashMap<>();
     /** When the lock screen's own buttons sent the user away (the app's "stopped" can come late) */
@@ -116,15 +119,26 @@ public class HabitLockService extends Service {
             return;
         }
         String fg = currentForeground();
-        String target = HabitLock.shouldBlock(this, fg) ? fg
-            : getPackageName().equals(fg) ? null : stillOpenBlocked();
-        long t = System.currentTimeMillis();
-        if (target != null) { lastLocked = target; lastLockedAt = t; }
-        else if (lastLocked != null && t - lastLockedAt < 3000 && t - sentAwayAt > 3000 && fg != null && (fg.contains("home") || fg.contains("launcher"))) {
-            // just left a locked app for the home screen: hold the lock 3 s, so sliding straight back
-            // is still covered while the phone catches up writing the app's "opened again" event
-            target = lastLocked;
+        // a "this app is in front" from before a lock-screen button was tapped is stale
+        boolean fgFresh = foregroundAt >= sentAwayAt;
+        String target = null;
+        if (fgFresh && HabitLock.shouldBlock(this, fg)) {
+            target = fg;
+            if (!fg.equals(stuck)) { stuck = fg; stuckSince = System.currentTimeMillis(); }
+            stuckOpenedAt = Math.max(stuckOpenedAt, foregroundAt);
+        } else if (stuck != null) {
+            // The lock screen stays until there's a clear reason to take it down. The home screen
+            // or a swipe gesture is never one: during a half swipe some phones log "home opened"
+            // but never log the locked app opening again, so going by events alone left it open.
+            String why = !HabitLock.shouldBlock(this, stuck) ? "lock over"
+                : sentAwayAt >= stuckSince ? "button tapped"
+                : getPackageName().equals(fg) ? "Ultradian opened"
+                : (!isHome(fg) && foregroundAt > stuckOpenedAt) ? Diag.shortName(fg) + " opened"
+                : null;
+            if (why != null) { Diag.log(this, "released " + Diag.shortName(stuck) + ": " + why); stuck = null; stuckOpenedAt = 0; }
+            else target = stuck;
         }
+        // (no other way back: a locked app is held above; anything else in front stays open)
         String was = overlayPackage;
         if (target != null) showOverlay(target);
         else hideOverlay();
@@ -179,7 +193,7 @@ public class HabitLockService extends Service {
             long[] v = it.next();
             if (v[0] == 23 && now - v[1] > span) it.remove();
         }
-        if (pkg != null) foreground = pkg;
+        if (pkg != null) { foreground = pkg; foregroundAt = newest; }
         lastQuery = now;
         return foreground;
     }
@@ -203,6 +217,18 @@ public class HabitLockService extends Service {
             if (v[1] > bestTime) { bestTime = v[1]; best = p; }
         }
         return best;
+    }
+
+    /** The home screen, recents or the system UI (not "another app") */
+    private boolean isHome(String pkg) {
+        if (pkg == null || pkg.isEmpty() || "com.android.systemui".equals(pkg) || pkg.contains("launcher")) return true;
+        if (homes == null) {
+            homes = new java.util.HashSet<>();
+            try {
+                for (android.content.pm.ResolveInfo r : getPackageManager().queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)) homes.add(r.activityInfo.packageName);
+            } catch (Exception ignored) {}
+        }
+        return homes.contains(pkg);
     }
 
     private String appName(String pkg) {
