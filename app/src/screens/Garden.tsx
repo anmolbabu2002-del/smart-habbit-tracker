@@ -114,17 +114,6 @@ function Ground({ w, spots, period, sunSide }: { w: World; spots: Spot[]; period
   return <svg className="g-ground" width={w.W} height={w.H} viewBox={`0 0 ${w.W} ${w.H}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg + shadows + lanterns }} />;
 }
 
-function Butterfly({ i }: { i: number }) {
-  const c = ['#ffb84d', '#9ad0ff', '#ff9ec0'][i % 3];
-  return (
-    <svg className={'g-bfly b' + i} viewBox="-12 -10 24 20" aria-hidden="true">
-      <g className="wl"><path d="M0 0C-4 -9 -12 -9 -11 -2C-10 3 -4 3 0 0Z" fill={c} /><path d="M0 0C-3 4 -8 8 -6 9C-3 9 -1 4 0 0Z" fill={c} opacity=".85" /></g>
-      <g className="wr"><path d="M0 0C4 -9 12 -9 11 -2C10 3 4 3 0 0Z" fill={c} /><path d="M0 0C3 4 8 8 6 9C3 9 1 4 0 0Z" fill={c} opacity=".85" /></g>
-      <rect x="-0.8" y="-4" width="1.6" height="9" rx=".8" fill="#3a2a20" />
-    </svg>
-  );
-}
-
 export function Garden() {
   const s = useApp();
   const habits = s.habits;
@@ -226,8 +215,7 @@ export function Garden() {
         </div>
         <div className={'g-light ' + period} style={{ top: world.hz - 90 }} aria-hidden="true" />
         {(period === 'night' || period === 'dusk') && <Lamps w={world} />}
-        {(period === 'night' || period === 'dusk') && <div className="g-flies" style={{ top: world.hz }} aria-hidden="true">{Array.from({ length: 10 }, (_, i) => <i key={i} style={{ left: `${6 + i * 9.5}%`, top: `${10 + ((i * 29) % 70)}%`, animationDelay: `${-i * 1.3}s`, animationDuration: `${6 + (i % 4)}s` }} />)}</div>}
-        {(period === 'day' || period === 'dawn' || period === 'golden') && habits.length > 0 && <div className="g-flutter" style={{ top: world.hz }} aria-hidden="true"><Butterfly i={0} /><Butterfly i={1} /></div>}
+        {(period === 'night' || period === 'dusk') && <div className="g-flies" style={{ top: world.hz }} aria-hidden="true">{Array.from({ length: 4 }, (_, i) => <i key={i} style={{ left: `${14 + i * 22}%`, top: `${25 + ((i * 29) % 50)}%`, animationDelay: `${-i * 3.1}s`, animationDuration: `${13 + i * 2}s` }} />)}</div>}
       </>}
       <header className="g-head">
         <h1>Garden</h1>
