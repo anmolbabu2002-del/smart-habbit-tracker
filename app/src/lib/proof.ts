@@ -66,7 +66,7 @@ export async function prefetch(withText = false) {
   st.progress = 1; emit();
 }
 
-async function engineURL() {
+export async function engineURL() {
   const c = await caches.open(ENGINE_CACHE);
   let res = await c.match(ENGINE_URL);
   if (!res) { await cacheFile(ENGINE_CACHE, ENGINE_URL, () => {}); res = await c.match(ENGINE_URL); }
