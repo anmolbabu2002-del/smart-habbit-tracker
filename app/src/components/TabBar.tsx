@@ -1,10 +1,11 @@
-import { HouseSimple, Timer, SquaresFour } from '@phosphor-icons/react';
+import { HouseSimple, Timer, Plant, SquaresFour } from '@phosphor-icons/react';
 
-export type Tab = 'today' | 'focus' | 'more';
+export type Tab = 'today' | 'focus' | 'garden' | 'more';
 
 const TABS: { id: Tab; label: string; Icon: typeof HouseSimple }[] = [
   { id: 'today', label: 'Today', Icon: HouseSimple },
   { id: 'focus', label: 'Focus', Icon: Timer },
+  { id: 'garden', label: 'Garden', Icon: Plant },
   { id: 'more', label: 'More', Icon: SquaresFour }
 ];
 

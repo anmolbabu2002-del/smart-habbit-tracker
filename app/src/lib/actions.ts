@@ -1,5 +1,6 @@
 // Everything that changes data goes through here, so the sounds, haptics, celebrations,
 // streak and Habit Lock always stay in step.
+import { speciesFor } from './garden';
 import { getState, update, uid } from './store';
 import { today, weekOf, addDays, nowDate } from './dates';
 import { proofOf } from './proof';
@@ -129,7 +130,7 @@ export function saveHabit(input: { id?: string; name: string; icon: string; colo
     play('pop');
   } else {
     const sch = input.schedule ? normalise(input.schedule) : DAILY;
-    update(s => { s.habits.push({ id: uid(), name, icon: input.icon, color: input.color, createdAt: today(), history: [], ...(sch.kind === 'daily' ? {} : { schedules: [{ from: today(), s: sch }] }) }); s.hadHabits = true; });
+    update(s => { s.habits.push({ id: uid(), name, icon: input.icon, color: input.color, plant: speciesFor({ name, icon: input.icon }), createdAt: today(), history: [], ...(sch.kind === 'daily' ? {} : { schedules: [{ from: today(), s: sch }] }) }); s.hadHabits = true; });
     play('add');
     haptic.medium();
   }

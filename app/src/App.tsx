@@ -11,6 +11,7 @@ import { ProofCamera } from './components/ProofCamera';
 import { Today } from './screens/Today';
 import { FocusSetup, FocusRun } from './screens/Focus';
 import { More, type MorePage } from './screens/More';
+import { Garden } from './screens/Garden';
 const Reflection = lazy(() => import('./screens/more/Reflection').then(m => ({ default: m.Reflection })));
 const Chat = lazy(() => import('./screens/more/Chat').then(m => ({ default: m.Chat })));
 const Meditate = lazy(() => import('./screens/more/Meditate').then(m => ({ default: m.Meditate })));
@@ -26,7 +27,7 @@ import type { Habit } from './lib/types';
 export function App() {
   const s = useApp();
   const q = new URLSearchParams(location.search);
-  const [tab, setTab] = useState<Tab>((['today', 'focus', 'more'].includes(q.get('tab') || '') ? q.get('tab') as Tab : '') || (q.get('page') ? 'more' : 'today'));
+  const [tab, setTab] = useState<Tab>((['today', 'focus', 'garden', 'more'].includes(q.get('tab') || '') ? q.get('tab') as Tab : '') || (q.get('page') ? 'more' : 'today'));
   const [proving, setProving] = useState<Habit | null>(null);
   const [page, setPage] = useState<MorePage | null>((q.get('page') as MorePage) || null);
   const closePage = useCallback(() => setPage(null), []);
@@ -68,6 +69,7 @@ export function App() {
         <motion.div key={tab} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.16 }}>
           {tab === 'today' && <Today onProve={setProving} />}
           {tab === 'focus' && <FocusSetup />}
+          {tab === 'garden' && <Garden />}
           {tab === 'more' && <More open={setPage} />}
         </motion.div>
       </AnimatePresence>

@@ -14,6 +14,7 @@ export interface Habit {
   passDays?: string[];    // days a free pass covered it
   doneAt?: number;        // when it was last ticked off (undo only shortly after)
   identity?: string;      // who it makes you, in the user's words (else from the icon, lib/identity.ts)
+  plant?: string;         // its plant in the garden, chosen once and kept for life (lib/garden.ts)
   schedules?: { from: string; s: Schedule }[]; // schedule changes, each from a day on (none = every day)
 }
 
@@ -76,6 +77,7 @@ export interface State {
   migrated: boolean;
   lockDefaulted?: boolean; // Habit Lock was switched on by default once
   why?: string;
+  gardenSeen?: { day: string; votes: Record<string, number> }; // the garden at the last visit, to show what grew since
   iconArt?: Record<string, string>; // custom habit icons: Phosphor SVG markup or a photo (data URL)
   myIcons?: string[];      // custom icons made so far, latest first (the "Yours" row)
   hadHabits?: boolean;
