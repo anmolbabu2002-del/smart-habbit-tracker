@@ -12,6 +12,13 @@ import { addDays, parseYmd, today } from '../lib/dates';
 import { play } from '../lib/sound';
 import { haptic } from '../lib/native';
 import { Sheet } from '../components/Sheet';
+import { HabitIcon } from '../components/HabitIcon';
+import { Mascot } from '../components/Mascot';
+import { completeHabit, doneToday } from '../lib/actions';
+import { centerOf } from '../lib/celebrate';
+import { proofOf } from '../lib/proof';
+import { isRequired, scheduleOn } from '../lib/schedule';
+import { Check } from '@phosphor-icons/react';
 import type { Habit } from '../lib/types';
 
 type Period = 'dawn' | 'day' | 'golden' | 'dusk' | 'night';
@@ -326,6 +333,9 @@ export function Garden() {
   const lampsC = useRef<HTMLCanvasElement>(null);
   const spotEls = useRef(new Map<string, HTMLButtonElement>());
   const cam = useRef(0), frame = useRef(0);
+  const buddy = useRef<HTMLButtonElement>(null);
+  const [buddyJoy, setBuddyJoy] = useState(0);
+  useEffect(() => { if (!buddyJoy) return; const t = setTimeout(() => setBuddyJoy(0), 1100); return () => clearTimeout(t); }, [buddyJoy]);
   const [size, setSize] = useState<{ W: number; H: number } | null>(null);
 
   useEffect(() => { settlePlants(habits); }, [habits]);
@@ -353,6 +363,12 @@ export function Garden() {
     const z = cam.current, css = getComputedStyle(box.current);
     if (meadow.current) drawMeadow(meadow.current, world, z, css.getPropertyValue('--g-far').trim() || '#8fca7a', css.getPropertyValue('--g-near').trim() || '#4c9e4f', lit);
     if (lampsC.current) drawLamps(lampsC.current, world, z);
+    // the buddy stands on the path just ahead of you, wherever you walk
+    if (buddy.current) {
+      const bt = 0.03, bs = sAt(bt);
+      buddy.current.style.transform = `translate3d(${(pathX(world, z, bt) + pathHalf(world, bt) * 0.15).toFixed(1)}px, ${yAt(world, bt).toFixed(1)}px, 0) scale(${bs.toFixed(3)}) translate(-50%, -92%)`;
+      buddy.current.style.zIndex = String(Math.round((1.5 - bt) * 1000));
+    }
     habits.forEach((h, i) => {
       const el = spotEls.current.get(h.id);
       if (!el) return;
@@ -454,13 +470,21 @@ export function Garden() {
                     {/* a little wooden marker in the soil: the habit and its votes */}
                     {/* standing in the grass just in front of the plant, so it never hides any of it */}
                     <span className={'g-mark ' + (i % 2 ? 'l' : 'r')} style={{ top: `${(base * 100).toFixed(1)}%` }} aria-hidden="true">
-                      <span className={'g-board' + (h.name.length > 24 ? ' xlong' : h.name.length > 14 ? ' long' : '')}><b>{h.name}</b><small>{v} {v === 1 ? 'vote' : 'votes'}</small></span>
+                      <span className={'g-board' + (h.name.length > 24 ? ' xlong' : h.name.length > 14 ? ' long' : '')}>
+                        <span className="g-bico" style={{ background: `var(--${h.color}-soft)` }}><HabitIcon icon={h.icon} color={h.color} size={18} /></span>
+                        <span className="g-btxt"><b>{h.name}</b><small>{v} {v === 1 ? 'vote' : 'votes'}</small></span>
+                      </span>
                     </span>
                     {burst?.id === h.id && <Burst key={burst.n} sp={motionOf(h, target[h.id])} color={h.color} gold={target[h.id] >= 365} />}
                   </button>
                 );
               })}
             </div>
+            <button ref={buddy} type="button" className="g-buddy" aria-label="Your buddy" style={{ width: world.sw * 0.17 }}
+              onClick={() => { haptic.tap(); play('pop'); setBuddyJoy(j => j + 1); }}>
+              <span className="g-buddy-shadow" />
+              <Mascot size={120} mood={buddyJoy || ups.length ? 'cheer' : 'happy'} className={buddyJoy || ups.length ? 'jump' : 'bob'} key={buddyJoy + (ups.length ? 1000 : 0)} />
+            </button>
             <div className={'g-light ' + period} style={{ top: world.hz - 30 }} aria-hidden="true" />
             {period === 'night' && <div className="g-moonlight" style={{ top: world.hz - 30 }} aria-hidden="true" />}
             {lit && <canvas ref={lampsC} className="g-ground" style={{ width: world.W, height: world.H }} aria-hidden="true" />}
@@ -491,6 +515,8 @@ function Stars() {
 
 function PlantDetails({ habit, period }: { habit: Habit; period: Period }) {
   const v = votesNow([habit])[habit.id], st = stageOf(v);
+  const done = doneToday(habit), sch = scheduleOn(habit);
+  const canTick = !done && proofOf(habit.name).mode !== 'photo' && (isRequired(habit) || sch.kind === 'weekly');
   return (
     <div className="g-detail">
       <div className={'g-detail-art ' + period}><Plant habit={habit} votes={v} size="big" light={LIGHT.day} /></div>
@@ -498,9 +524,11 @@ function PlantDetails({ habit, period }: { habit: Habit; period: Period }) {
       <p className="g-kind">{SPECIES_NAME[plantOf(habit)]} · {st.name}</p>
       <p className="g-votes"><b>{v} {v === 1 ? 'vote' : 'votes'}</b> for being {identityOf(habit)}</p>
       {st.toNext > 0 ? <>
-        <div className="g-bar" style={{ ['--hc' as string]: `var(--${habit.color})` }}><i style={{ width: `${Math.max(4, st.progress * 100)}%` }} /></div>
+        <div className="progress g-bar" style={{ ['--hc' as string]: `var(--${habit.color})` }}><i style={{ width: `${Math.max(4, st.progress * 100)}%` }} /></div>
         <small className="g-next">{v === 0 ? 'Your first tick plants the seed.' : `${st.toNext} more ${st.toNext === 1 ? 'vote' : 'votes'} until it ${st.next}`}</small>
       </> : <small className="g-next">Golden. It can’t grow any further, but it keeps every vote.</small>}
+      {canTick && <button type="button" className="btn block big g-tick" onClick={e => completeHabit(habit.id, centerOf(e.currentTarget))}><Check size={22} weight="bold" />Done today, water it</button>}
+      {done && <p className="g-done"><Check size={18} weight="bold" />Watered today</p>}
     </div>
   );
 }
