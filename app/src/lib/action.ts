@@ -17,6 +17,14 @@ type Ort = typeof import('onnxruntime-web');
 let ort: Ort | null = null;
 let session: InferenceSession | null = null;
 let labels: string[] = [];
+// The habit head: a small add-on trained on the model's 2048-number understanding layer (frozen
+// model, Charades home videos) for everyday habits Kinetics lacks. Optional: if its files are
+// missing the video check works exactly as before.
+const HEAD = 'models/habit_head.onnx';
+const HEAD_META = 'models/habit_head.json';
+let head: InferenceSession | null = null;
+let headNames: string[] = [];
+let headTh: number[] = [];
 let loading: Promise<void> | null = null;
 
 /** Load the model (once). Safe to call again; resolves when ready. */
@@ -34,6 +42,14 @@ export function loadAction(): Promise<void> {
     ]);
     session = await mod.InferenceSession.create(buf, { executionProviders: ['wasm'] });
     labels = names;
+    try {
+      const [hb, meta] = await Promise.all([
+        fetch(new URL(HEAD, location.href).href).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }),
+        fetch(new URL(HEAD_META, location.href).href).then(r => { if (!r.ok) throw 0; return r.json() as Promise<{ habits: string[]; thresholds: number[] }>; })
+      ]);
+      head = await mod.InferenceSession.create(hb, { executionProviders: ['wasm'] });
+      headNames = meta.habits; headTh = meta.thresholds;
+    } catch { head = null; }
   })().finally(() => { loading = null; });
   return loading;
 }
@@ -46,6 +62,7 @@ export class Clip {
   private psum: Tensor[] = [];
   private n = 0;
   private logits: Float32Array | null = null;
+  private hs: Float32Array | null = null;
 
   /** A video frame (any canvas), cropped to the centre square */
   async add(frame: HTMLCanvasElement) {
@@ -76,6 +93,10 @@ export class Clip {
     const out = await session.run(feeds);
     const o = (i: number) => out[`serving_default_output_${i}_output`];
     this.logits = o(0).data as Float32Array;
+    if (head && out.features) {
+      const h = await head.run({ features: new ort.Tensor('float32', out.features.data as Float32Array, [1, 2048]) });
+      this.hs = Float32Array.from(h.logits.data as Float32Array, v => 1 / (1 + Math.exp(-v)));
+    }
     for (let c2 = 0; c2 < 11; c2++) {
       const prev = this.hist[c2] || Array.from({ length: DIMS[c2] }, (_, i) => feeds[name(1 + OFFS[c2] + i)]);
       this.hist[c2] = [...prev.slice(1), o(1 + c2)];
@@ -89,6 +110,9 @@ export class Clip {
   }
 
   get frames() { return this.n; }
+
+  /** The habit head's yes-probability for each of its habits (empty without the head) */
+  habitScores() { return this.hs || new Float32Array(0); }
 
   /** Probability of each of the 600 actions */
   probs() {
@@ -136,12 +160,26 @@ export function acceptedActions(habitName: string): Set<string> {
 }
 export const needsMotion = (habitName: string) => ACTIVE.has(proofOf(habitName).category || '');
 
-/** Enough probability on the habit's actions */
+// Which habit-head habits prove each kind of habit (the head's own names, see habit_head.json).
+// Only the ones that tested well: on unseen Charades clips cooking passed 66% and cleaning 62%
+// of real attempts with ~3% false passes; the rest were too often wrong to trust.
+const HEAD_BY_CATEGORY: Record<string, string[]> = { cooking: ['cooking'], cleaning: ['cleaning'] };
+const headFor = (habitName: string) => (HEAD_BY_CATEGORY[proofOf(habitName).category || ''] || []).filter(h => headNames.includes(h));
+
+/** Whether video can judge this habit at all (Kinetics actions or the habit head) */
+export const canJudge = (habitName: string) => acceptedActions(habitName).size > 0 || headFor(habitName).length > 0;
+
+/** Enough probability on the habit's actions, or the habit head says yes */
 export const VIDEO_THRESHOLD = 0.2;
-export function judgeClip(p: Float32Array, habitName: string) {
+export function judgeClip(p: Float32Array, habitName: string, hs: Float32Array = new Float32Array(0)) {
   const ok = acceptedActions(habitName);
   let score = 0;
   labels.forEach((l, i) => { if (ok.has(l)) score += p[i]; });
+  const heads = headFor(habitName);
+  const headPass = heads.some(h => { const i = headNames.indexOf(h); return hs.length > i && hs[i] >= headTh[i]; });
   const order = Array.from(p.keys()).sort((a, b) => p[b] - p[a]).slice(0, 3);
-  return { pass: ok.size > 0 && score >= VIDEO_THRESHOLD, score, known: ok.size > 0, top: order.map(i => ({ label: labels[i], p: p[i] })) };
+  return {
+    pass: (ok.size > 0 && score >= VIDEO_THRESHOLD) || headPass, score, known: ok.size > 0 || heads.length > 0,
+    top: order.map(i => ({ label: labels[i], p: p[i] })), head: heads.map(h => ({ label: h, p: hs[headNames.indexOf(h)] ?? 0 }))
+  };
 }

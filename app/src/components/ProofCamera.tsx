@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { X, Check, CameraRotate, VideoCamera, ArrowClockwise, ShieldCheck } from '@phosphor-icons/react';
 import { check, hold, loadVision, proofOf, release, textFingerprint, useProofEngine } from '../lib/proof';
 import { completeHabit } from '../lib/actions';
-import { Clip, judgeClip, loadAction, needsMotion, acceptedActions } from '../lib/action';
+import { Clip, judgeClip, loadAction, needsMotion, canJudge } from '../lib/action';
 import { play } from '../lib/sound';
 import { haptic } from '../lib/native';
 import { onBack } from '../lib/back';
@@ -157,7 +157,7 @@ export function ProofCamera({ habit, onClose }: { habit: Habit; onClose: () => v
     setLeft(Math.ceil(VIDEO_MS / 1000));
     try { await loadAction(); } catch { stop(); setPhase('error'); play('error'); return; }
     if (phaseRef.current !== 'recording') return;
-    if (!acceptedActions(habit.name).size) { fail('unknown'); return; }
+    if (!canJudge(habit.name)) { fail('unknown'); return; }
     play('shutter'); haptic.medium();
     const active = needsMotion(habit.name);
     const clip = new Clip();
@@ -190,12 +190,12 @@ export function ProofCamera({ habit, onClose }: { habit: Habit; onClose: () => v
         const f = queue.shift();
         if (!f) { await new Promise(r => setTimeout(r, 40)); continue; }
         await clip.add(f);
-        if (clip.frames >= VIDEO_MIN_FRAMES && judgeClip(clip.probs(), habit.name).pass && (!active || motion >= MOTION_MIN)) passed = true;
+        if (clip.frames >= VIDEO_MIN_FRAMES && judgeClip(clip.probs(), habit.name, clip.habitScores()).pass && (!active || motion >= MOTION_MIN)) passed = true;
         if (done && !passed && queue.length && phaseRef.current === 'recording') { phaseRef.current = 'checking'; setPhase('checking'); stop(); }
       }
     } catch { clearInterval(timer); stop(); setPhase('error'); play('error'); return; }
     clearInterval(timer); done = true;
-    const j = judgeClip(clip.probs(), habit.name);
+    const j = judgeClip(clip.probs(), habit.name, clip.habitScores());
     if ((window as unknown as { __proofDebug?: boolean }).__proofDebug) console.log(`[video] ${passed ? 'PASS' : 'FAIL'} ${clip.frames} frames, score ${j.score.toFixed(2)}, motion ${motion.toFixed(1)}, top ${j.top.map(t => t.label + ' ' + t.p.toFixed(2)).join(', ')}`);
     stop();
     if (passed) {
