@@ -1179,10 +1179,14 @@ button.bubble:active { transform: scale(0.985); }
 .garden.dusk .g-cloud, .garden.golden .g-cloud, .garden.dawn .g-cloud { background: rgba(255, 228, 214, 0.78); }
 
 .g-ground, .g-lamps { position: absolute; top: 0; left: 0; pointer-events: none; }
+.g-scroll { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.g-scroll::-webkit-scrollbar { display: none; }
+.g-stage { position: sticky; top: 0; height: 100%; overflow: hidden; }
 .g-world { position: absolute; inset: 0; }
-.g-spot { position: absolute; appearance: none; border: 0; background: none; padding: 0; cursor: pointer; display: block; -webkit-tap-highlight-color: transparent; }
-.g-plant { display: block; overflow: visible; }
-.g-plant.plot { width: 100%; }
+.g-spot { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; appearance: none; border: 0; background: none; padding: 0; cursor: pointer; display: block; -webkit-tap-highlight-color: transparent; }
+.g-pw { position: relative; display: block; width: 100%; }
+.g-under { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.g-plant { position: relative; display: block; width: 100%; height: 100%; overflow: visible; will-change: transform; }
 .g-light { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none;
   -webkit-mask-image: linear-gradient(transparent, #000 40px); mask-image: linear-gradient(transparent, #000 40px); }
 .g-light.day { background: radial-gradient(ellipse at 85% 0%, rgba(255, 244, 200, 0.26), transparent 60%); }
@@ -1193,7 +1197,6 @@ button.bubble:active { transform: scale(0.985); }
 .g-moonlight { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; mix-blend-mode: screen;
   background: radial-gradient(ellipse 90% 60% at 82% 0%, rgba(120, 140, 220, 0.22), transparent 70%), radial-gradient(ellipse 70% 40% at 50% 100%, rgba(0, 0, 0, 0), transparent);
   -webkit-mask-image: linear-gradient(transparent, #000 40px); mask-image: linear-gradient(transparent, #000 40px); }
-.g-lamp { animation: g-glow 2.8s ease-in-out infinite alternate; }
 .garden.night .g-light, .garden.dusk .g-light { -webkit-mask-image: linear-gradient(transparent, #000 26px); mask-image: linear-gradient(transparent, #000 26px); }
 .garden.night .g-glow, .garden.dusk .g-glow { animation: none; opacity: 0.3; }
 
@@ -1210,6 +1213,16 @@ button.bubble:active { transform: scale(0.985); }
 .g-empty-note { margin-top: 14px; padding: 14px 16px; border-radius: 18px; color: #fff; font-weight: 800; background: rgba(18, 36, 64, 0.28); max-width: 80%; }
 
 .g-sway { transform-box: view-box; transform-origin: 100px 236px; animation: g-sway var(--sw, 5s) ease-in-out var(--sd, 0s) infinite alternate; }
+.g-mark { position: absolute; width: max-content; transform: translate(-50%, 0.35em); display: grid; justify-items: center; font-size: 0.7em; pointer-events: none; }
+.g-mark.r { left: 60%; }
+.g-mark.l { left: 40%; }
+.g-mark::after { content: ''; width: 0.28em; height: 0.55em; margin-top: -0.1em; border-radius: 0 0 0.15em 0.15em; background: linear-gradient(90deg, #8a6340, #5f4128); }
+.g-board { display: grid; justify-items: center; max-width: 10.5em; padding: 0.28em 0.7em 0.32em; border-radius: 0.5em; color: #4a3524; line-height: 1.12; text-align: center;
+  background: linear-gradient(#f8ecd3, #e9d4ac); border: 0.12em solid #9a7550; box-shadow: 0 0.18em 0.35em rgba(40, 25, 10, 0.25), inset 0 0.1em 0 rgba(255, 255, 255, 0.6); }
+.g-board b { font-weight: 900; max-width: 100%; text-wrap: balance; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.g-board.long b { font-size: 0.9em; }
+.g-board.xlong b { font-size: 0.8em; }
+.g-board small { margin-top: 0.1em; font-size: 0.78em; font-weight: 800; color: #8a6a48; white-space: nowrap; }
 .g-shadow * { fill: var(--shc) !important; stroke: var(--shc) !important; }
 .g-shadow .g-petal, .g-shadow .g-glow { display: none; }
 .g-spot.rustle .g-sway { animation: g-rustle 0.8s ease-out; }
@@ -1228,7 +1241,7 @@ button.bubble:active { transform: scale(0.985); }
 .g-burst .petal { width: 0.42em; height: 0.34em; border-radius: 60% 60% 60% 0; }
 .g-burst .blade { width: 0.9em; height: 0.16em; border-radius: 100% 0 100% 0; }
 .g-burst .dot { width: 0.2em; height: 0.2em; border-radius: 50%; box-shadow: 0 0 0.3em currentColor; }
-.g-spot.levelup .g-plant.plot { animation: g-pop 1.3s cubic-bezier(0.2, 0.8, 0.2, 1.3); }
+.g-spot.levelup .g-pw { animation: g-pop 1.3s cubic-bezier(0.2, 0.8, 0.2, 1.3); }
 .g-rays { position: absolute; left: 50%; top: 45%; width: 150%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle, rgba(255, 246, 190, 0.95) 0%, rgba(255, 232, 140, 0.5) 30%, transparent 62%), repeating-conic-gradient(rgba(255, 240, 170, 0.5) 0 8deg, transparent 8deg 22deg);
   -webkit-mask: radial-gradient(circle, #000 35%, transparent 70%); mask: radial-gradient(circle, #000 35%, transparent 70%);
@@ -1242,7 +1255,7 @@ button.bubble:active { transform: scale(0.985); }
 .g-sheet { padding-bottom: calc(var(--safe-bottom) + 18px); }
 .g-detail { display: grid; justify-items: center; text-align: center; gap: 4px; }
 .g-detail-art { width: 100%; display: grid; justify-items: center; padding-top: 12px; border-radius: 22px; overflow: hidden; background: linear-gradient(var(--s2), var(--g-far) 70%, var(--g-near)); }
-.g-plant.big { width: 58%; max-width: 230px; margin-bottom: -14px; }
+.g-pw.big { width: 58%; max-width: 230px; margin-bottom: -14px; }
 .g-detail h2 { margin: 12px 0 0; font-size: 1.3rem; font-weight: 900; }
 .g-kind { margin: 0; color: var(--ink-soft); font-weight: 800; }
 .g-votes { margin: 6px 0 4px; font-weight: 800; }
@@ -1271,5 +1284,5 @@ button.bubble:active { transform: scale(0.985); }
 @keyframes g-fly { 0%, 100% { transform: translate(0, 0); opacity: 0; } 35% { opacity: 0.8; } 50% { transform: translate(10px, -12px); opacity: 0.8; } 70% { opacity: 0; } }
 @keyframes g-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .g-sway, .g-petal, .g-glow, .g-lamp, .g-star, .g-cloud, .g-flies i, .g-burst i, .g-spot.rustle .g-sway, .g-empty ellipse, .g-spot.levelup .g-plant.plot, .g-spot.rustle .g-sway, .g-story { animation: none !important; }
+  .g-sway, .g-petal, .g-glow, .g-lamp, .g-star, .g-cloud, .g-flies i, .g-burst i, .g-spot.rustle .g-sway, .g-empty ellipse, .g-spot.levelup .g-pw, .g-story { animation: none !important; }
 }

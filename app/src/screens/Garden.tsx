@@ -50,54 +50,142 @@ function Plant({ habit, votes, fit = votes, size = 'plot', light }: { habit: Hab
   const { top, base } = boxOf(habit, fit);
   const art = useMemo(() => plantArt(plantOf(habit), votes, habit.id, habit.color), [habit.id, habit.color, habit.plant, votes]);
   const sway = useMemo(() => { let h = 0; for (const c of habit.id) h = (h * 31 + c.charCodeAt(0)) | 0; return { ['--sw' as string]: `${4.6 + (Math.abs(h) % 30) / 10}s`, ['--sd' as string]: `-${Math.abs(h) % 50 / 10}s` }; }, [habit.id]);
+  const vb = `0 ${top} 200 ${260 - top}`;
+  // Two layers: the soil and the shadow are drawn once and kept still; only the plant itself
+  // (its own layer) is redrawn as it sways, so the blurred shadow never has to be redone.
   return (
-    <svg className={'g-plant ' + size} viewBox={`0 ${top} 200 ${260 - top}`} style={{ aspectRatio: `200 / ${260 - top}`, transformOrigin: `50% ${(base * 100).toFixed(1)}%` }} aria-hidden="true">
-      <g dangerouslySetInnerHTML={{ __html: art.defs + art.ground }} />
-      {light && votes > 0 && <>
-        <defs><filter id={habit.id + '-sh'} x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation={size === 'big' ? 2.2 : 1.6} /></filter></defs>
-        {/* the plant's own shape, laid flat on the ground and stretched away from the light */}
-        <g className="g-shadow" opacity={light.op} style={{ ['--shc' as string]: light.c }} filter={`url(#${habit.id}-sh)`}
-          transform={`matrix(1 0 ${(-light.sx).toFixed(3)} ${(-light.k).toFixed(3)} ${(light.sx * 236).toFixed(2)} ${(236 * (1 + light.k)).toFixed(2)})`}
-          dangerouslySetInnerHTML={{ __html: art.plant }} />
-        {/* and a soft dark contact patch right where it meets the soil */}
-        <ellipse cx={100 + light.sx * 6} cy="237" rx="24" ry="4.5" fill={light.c} opacity={light.op * 1.1} filter={`url(#${habit.id}-sh)`} />
-      </>}
-      <g className="g-sway" style={sway} dangerouslySetInnerHTML={{ __html: art.plant }} />
-      {votes === 0 && <g className="g-empty"><ellipse cx="100" cy="226" rx="16" ry="5" fill="none" stroke="#fff" strokeOpacity=".8" strokeWidth="2" strokeDasharray="4 4" /></g>}
-    </svg>
+    <span className={'g-pw ' + size} style={{ aspectRatio: `200 / ${260 - top}`, transformOrigin: `50% ${(base * 100).toFixed(1)}%` }} aria-hidden="true">
+      <svg className="g-under" viewBox={vb}>
+        <g dangerouslySetInnerHTML={{ __html: art.defs + art.ground }} />
+        {light && votes > 0 && <>
+          <defs><filter id={habit.id + '-sh' + size} x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation={size === 'big' ? 2.2 : 1.6} /></filter></defs>
+          {/* the plant's own shape, laid flat on the ground and stretched away from the light */}
+          <g className="g-shadow" opacity={light.op} style={{ ['--shc' as string]: light.c }} filter={`url(#${habit.id}-sh${size})`}
+            transform={`matrix(1 0 ${(-light.sx).toFixed(3)} ${(-light.k).toFixed(3)} ${(light.sx * 236).toFixed(2)} ${(236 * (1 + light.k)).toFixed(2)})`}
+            dangerouslySetInnerHTML={{ __html: art.plant }} />
+          {/* and a soft dark contact patch right where it meets the soil */}
+          <ellipse cx={100 + light.sx * 6} cy="237" rx="24" ry="4.5" fill={light.c} opacity={light.op * 1.1} filter={`url(#${habit.id}-sh${size})`} />
+        </>}
+      </svg>
+      <svg className="g-plant" viewBox={vb}>
+        <g className="g-sway" style={sway} dangerouslySetInnerHTML={{ __html: art.plant }} />
+        {votes === 0 && <g className="g-empty"><ellipse cx="100" cy="226" rx="16" ry="5" fill="none" stroke="#fff" strokeOpacity=".8" strokeWidth="2" strokeDasharray="4 4" /></g>}
+      </svg>
+    </span>
   );
 }
 
-// ── the world's geometry: depth t runs from 0 (at your feet) to 1 (the horizon) ──
+// ── the world: a path you walk along. Things sit at a depth z along it; you stand at cam, so a
+// thing is t = z - cam ahead of you (t = 0 at your feet, 1 at the horizon, below 0 behind you).
 type World = { W: number; H: number; ox: number; sw: number; hz: number; by: number };
 const yAt = (w: World, t: number) => w.hz + (w.by - w.hz) * (1 - t) / (1 + 1.3 * t);
 const sAt = (t: number) => 1 / (1 + 1.3 * t);
-const pathX = (w: World, t: number) => w.ox + w.sw / 2 + w.sw * 0.15 * Math.sin(1.1 + t * 4.4) * (1 - t * 0.6);
+const wind = (z: number) => 0.15 * Math.sin(1.1 + z * 4.4); // how far the path bends sideways at depth z
+const pathX = (w: World, cam: number, t: number) => w.ox + w.sw / 2 + w.sw * (wind(cam + t) - wind(cam) * 0.6) * (1 - t * 0.6);
 const pathHalf = (w: World, t: number) => w.sw * 0.15 * (1 - t) + w.sw * 0.012;
 function rng(seed: number) { let a = seed | 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const NEAR = -0.32, FAR = 1.02; // what's drawn: from just behind you to the horizon
 
-type Spot = { h: Habit; t: number; x: number; y: number; w: number; s: number; side: number };
-function layout(w: World, habits: Habit[]): Spot[] {
-  const n = habits.length, step = n > 1 ? Math.min(0.8 / (n - 1), 0.17) : 0;
-  return habits.map((h, i) => {
-    const t = 0.05 + i * step, s = sAt(t), side = i % 2 ? 1 : -1, pw = w.sw * 0.56 * s;
-    let x = pathX(w, t) + side * (pathHalf(w, t) + pw * 0.4 + w.sw * 0.02 * s);
-    x = Math.max(w.ox + pw * 0.42, Math.min(w.ox + w.sw - pw * 0.42, x));
-    return { h, t, x, y: yAt(w, t), w: pw, s, side };
-  });
+/** Where each plant stands: a few plants spread out over the view; many get an even gap and the
+ *  path gets longer. end = how far you can walk: right up to the last plant, so every plant and
+ *  its marker can be seen up close. */
+function placesFor(n: number) {
+  const gap = n > 1 ? Math.max(0.16, Math.min(0.8 / (n - 1), 0.17)) : 0;
+  return { gap, z: (i: number) => 0.05 + i * gap, end: Math.max(0, 0.05 + (n - 1) * gap - 0.18) };
+}
+/** A plant's spot on screen when you stand at cam */
+function spotAt(w: World, cam: number, i: number, z: number) {
+  const t = z - cam, s = sAt(t), side = i % 2 ? 1 : -1, pw = w.sw * 0.56 * s;
+  let x = pathX(w, cam, t) + side * (pathHalf(w, t) + pw * 0.4 + w.sw * 0.02 * s);
+  x = Math.max(w.ox + pw * 0.42, Math.min(w.ox + w.sw - pw * 0.42, x));
+  return { t, s, x, y: yAt(w, t), side };
+}
+const LANTERN_GAP = 0.36, lanternZ = (k: number) => 0.2 + k * LANTERN_GAP;
+const lanternAt = (w: World, cam: number, k: number) => {
+  const t = lanternZ(k) - cam, sc = sAt(t), side = k % 2 ? -1 : 1;
+  return { t, sc, x: pathX(w, cam, t) + side * (pathHalf(w, t) + 8 * sc), y: yAt(w, t) };
+};
+const lanternsIn = (cam: number) => { const out: number[] = []; for (let k = Math.max(0, Math.ceil((cam + NEAR - 0.2) / LANTERN_GAP)); lanternZ(k) - cam <= FAR; k++) out.push(k); return out; };
+
+function sizeCanvas(c: HTMLCanvasElement, w: World) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (c.width !== Math.round(w.W * dpr) || c.height !== Math.round(w.H * dpr)) { c.width = Math.round(w.W * dpr); c.height = Math.round(w.H * dpr); }
+  const g = c.getContext('2d')!; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w.W, w.H);
+  return g;
+}
+function ellipse(g: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, fill: string | CanvasGradient, alpha = 1) {
+  g.globalAlpha = alpha; g.fillStyle = fill; g.beginPath(); g.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), 0, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1;
+}
+function lampBox(g: CanvasRenderingContext2D, x: number, y: number, sc: number, lit: boolean) {
+  const h = 46 * sc, bw = 9 * sc;
+  g.fillStyle = lit ? '#ffe28a' : '#f3ead8'; g.strokeStyle = '#4a3a30'; g.lineWidth = 1.6 * sc;
+  g.fillRect(x - bw / 2, y - h - bw * 1.3, bw, bw * 1.3); g.strokeRect(x - bw / 2, y - h - bw * 1.3, bw, bw * 1.3);
+  g.fillStyle = '#4a3a30'; g.beginPath(); g.moveTo(x - bw * 0.7, y - h - bw * 1.3); g.lineTo(x, y - h - bw * 2); g.lineTo(x + bw * 0.7, y - h - bw * 1.3); g.closePath(); g.fill();
+}
+const FLOWERS = ['#fff', '#ffe27a', '#ffb3c7', '#c7b5ff'];
+
+/** The ground as you stand at cam: meadow, the winding path and its stones, grass, lanterns */
+function drawMeadow(c: HTMLCanvasElement, w: World, cam: number, far: string, near: string, lit: boolean) {
+  const g = sizeCanvas(c, w), { W, H, hz } = w;
+  const m = g.createLinearGradient(0, hz, 0, H); m.addColorStop(0, far); m.addColorStop(1, near);
+  g.fillStyle = m; g.fillRect(0, hz, W, H - hz);
+  // soft lighter patches in the grass
+  for (let cell = Math.floor((cam + FAR) / 0.06); cell >= Math.floor((cam + NEAR) / 0.06); cell--) {
+    const r = rng(cell * 7919 + 13);
+    for (let k = 0; k < 2; k++) {
+      const z = (cell + r()) * 0.06, x = r() * W, a = 0.04 + r() * 0.04, t = z - cam;
+      if (t < NEAR || t > FAR) continue;
+      const sc = sAt(t); ellipse(g, x, yAt(w, t), 60 * sc + 10, 12 * sc + 2, '#fff', a);
+    }
+  }
+  // the path
+  const pts: [number, number, number][] = [];
+  for (let k = 0; k <= 48; k++) { const t = NEAR + ((FAR - NEAR) * k) / 48; pts.push([pathX(w, cam, t), pathHalf(w, t), yAt(w, t)]); }
+  g.beginPath(); pts.forEach(([x, hw, y], i) => i ? g.lineTo(x - hw, y) : g.moveTo(x - hw, y)); for (let i = pts.length - 1; i >= 0; i--) g.lineTo(pts[i][0] + pts[i][1], pts[i][2]); g.closePath();
+  const pg = g.createLinearGradient(0, hz, 0, H); pg.addColorStop(0, '#e2c9a4'); pg.addColorStop(1, '#c79a6a');
+  g.fillStyle = pg; g.fill(); g.strokeStyle = 'rgba(169, 128, 90, 0.35)'; g.lineWidth = 2; g.stroke();
+  // stepping stones
+  for (let k = Math.floor((cam + FAR) / 0.075); k >= Math.ceil((cam + NEAR) / 0.075); k--) {
+    const t = k * 0.075 - cam, hw = pathHalf(w, t), y = yAt(w, t), cx = pathX(w, cam, t) + ((k % 2 + 2) % 2 ? 1 : -1) * hw * 0.25;
+    ellipse(g, cx, y + 1.5 * sAt(t), hw * 0.42, hw * 0.15, '#a07850', 0.35); ellipse(g, cx, y, hw * 0.4, hw * 0.13, '#efe0c8');
+  }
+  // grass tufts and little flowers, back to front
+  g.lineCap = 'round';
+  for (let cell = Math.floor((cam + FAR) / 0.02); cell >= Math.floor((cam + NEAR) / 0.02); cell--) {
+    const r = rng(cell * 40503 + 7);
+    for (let k = 0; k < 2; k++) {
+      const z = (cell + r()) * 0.02, L = (r() * 2 - 1) * 1.7, col = r() < 0.5 ? '#3f9a52' : '#5cb868', flower = r() < 0.16 ? FLOWERS[(r() * 4) | 0] : '', t = z - cam;
+      if (t < NEAR || t > FAR) continue;
+      const px = pathX(w, cam, t), x = px + L * w.sw * (1 - t * 0.55);
+      if (x < -10 || x > W + 10 || Math.abs(x - px) < pathHalf(w, t) + 6) continue;
+      const sc = sAt(t), y = yAt(w, t), h = 9 * sc + 2;
+      g.strokeStyle = col; g.lineWidth = 1.6 * sc + 0.4; g.beginPath();
+      g.moveTo(x - 3 * sc, y); g.lineTo(x - 5 * sc, y - h); g.moveTo(x, y); g.lineTo(x, y - h * 1.25); g.moveTo(x + 3 * sc, y); g.lineTo(x + 5 * sc, y - h); g.stroke();
+      if (flower) ellipse(g, x, y - h * 1.3, 2.2 * sc + 0.6, 2.2 * sc + 0.6, flower);
+    }
+  }
+  // lantern posts
+  for (const k of lanternsIn(cam)) {
+    const l = lanternAt(w, cam, k), h = 46 * l.sc;
+    g.fillStyle = '#4a3a30'; g.fillRect(l.x - 1.4 * l.sc, l.y - h, 2.8 * l.sc, h);
+    lampBox(g, l.x, l.y, l.sc, lit);
+  }
 }
 
-const lanternsAt = (w: World) => [0.2, 0.52].map((t, k) => { const sc = sAt(t); return { sc, x: pathX(w, t) + (k ? -1 : 1) * (pathHalf(w, t) + 8 * sc), y: yAt(w, t), h: 46 * sc, bw: 9 * sc }; });
-const lampBox = (l: { sc: number; x: number; y: number; h: number; bw: number }, lit: boolean) =>
-  `<rect x="${(l.x - l.bw / 2).toFixed(1)}" y="${(l.y - l.h - l.bw * 1.3).toFixed(1)}" width="${l.bw.toFixed(1)}" height="${(l.bw * 1.3).toFixed(1)}" rx="${(2 * l.sc).toFixed(1)}" fill="${lit ? '#ffe28a' : '#f3ead8'}" stroke="#4a3a30" stroke-width="${(1.6 * l.sc).toFixed(1)}"/><path d="M${(l.x - l.bw * 0.7).toFixed(1)} ${(l.y - l.h - l.bw * 1.3).toFixed(1)}L${l.x.toFixed(1)} ${(l.y - l.h - l.bw * 2).toFixed(1)}L${(l.x + l.bw * 0.7).toFixed(1)} ${(l.y - l.h - l.bw * 1.3).toFixed(1)}Z" fill="#4a3a30"/>`;
-
-/** Lit lanterns, drawn above the night tint so they glow */
-function Lamps({ w }: { w: World }) {
-  const html = `<defs><radialGradient id="gl"><stop offset="0" stop-color="#fff1b8" stop-opacity=".95"/><stop offset=".3" stop-color="#ffd86b" stop-opacity=".4"/><stop offset="1" stop-color="#ffcc4d" stop-opacity="0"/></radialGradient></defs>`
-    + `<radialGradient id="glp"><stop offset="0" stop-color="#ffcf73" stop-opacity=".55"/><stop offset=".5" stop-color="#ffb84d" stop-opacity=".18"/><stop offset="1" stop-color="#ffb84d" stop-opacity="0"/></radialGradient>`
-    + lanternsAt(w).map(l => `<ellipse class="g-lamp" cx="${l.x.toFixed(1)}" cy="${(l.y + 2 * l.sc).toFixed(1)}" rx="${(70 * l.sc).toFixed(1)}" ry="${(20 * l.sc).toFixed(1)}" fill="url(#glp)"/>`).join('')
-    + lanternsAt(w).map(l => `<circle class="g-lamp" cx="${l.x.toFixed(1)}" cy="${(l.y - l.h - l.bw * 0.6).toFixed(1)}" r="${(52 * l.sc).toFixed(1)}" fill="url(#gl)"/>${lampBox(l, true)}`).join('');
-  return <svg className="g-lamps" width={w.W} height={w.H} viewBox={`0 0 ${w.W} ${w.H}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: html }} />;
+/** Lit lanterns and the warm light they throw on the ground, drawn above the night tint */
+function drawLamps(c: HTMLCanvasElement, w: World, cam: number) {
+  const g = sizeCanvas(c, w);
+  for (const k of lanternsIn(cam)) {
+    const l = lanternAt(w, cam, k), h = 46 * l.sc, bw = 9 * l.sc;
+    g.save(); g.translate(l.x, l.y + 2 * l.sc); g.scale(1, 20 / 70);
+    const pool = g.createRadialGradient(0, 0, 0, 0, 0, 70 * l.sc);
+    pool.addColorStop(0, 'rgba(255, 207, 115, 0.55)'); pool.addColorStop(0.5, 'rgba(255, 184, 77, 0.18)'); pool.addColorStop(1, 'rgba(255, 184, 77, 0)');
+    g.fillStyle = pool; g.beginPath(); g.arc(0, 0, 70 * l.sc, 0, Math.PI * 2); g.fill(); g.restore();
+    const gy = l.y - h - bw * 0.6, glow = g.createRadialGradient(l.x, gy, 0, l.x, gy, 52 * l.sc);
+    glow.addColorStop(0, 'rgba(255, 241, 184, 0.95)'); glow.addColorStop(0.3, 'rgba(255, 216, 107, 0.4)'); glow.addColorStop(1, 'rgba(255, 204, 77, 0)');
+    g.fillStyle = glow; g.beginPath(); g.arc(l.x, gy, 52 * l.sc, 0, Math.PI * 2); g.fill();
+    lampBox(g, l.x, l.y, l.sc, true);
+  }
 }
 
 /** A mountain range: a ridge of peaks with a little roughness, the face away from the light in
@@ -161,36 +249,10 @@ function mountains(w: World, r: () => number, sunSide: number) {
   return s;
 }
 
-/** The ground: mountains and hills on the horizon, meadow, the winding path, grass, shadows, lanterns */
-function Ground({ w, period, sunSide }: { w: World; period: Period; sunSide: number }) {
-  const lit = period === 'night' || period === 'dusk';
-  const svg = useMemo(() => {
-    const r = rng(7), { W, H, hz } = w;
-    let s = `<defs><linearGradient id="gm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--g-far)"/><stop offset="1" stop-color="var(--g-near)"/></linearGradient>
-      <linearGradient id="gp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2c9a4"/><stop offset="1" stop-color="#c79a6a"/></linearGradient>
-</defs>`;
-    s += mountains(w, r, sunSide);
-    s += `<rect x="0" y="${hz}" width="${W}" height="${H - hz}" fill="url(#gm)"/>`;
-    // meadow patches for texture
-    for (let i = 0; i < 22; i++) { const t = r(), y = yAt(w, t), sc = sAt(t); s += `<ellipse cx="${(r() * W).toFixed(1)}" cy="${y.toFixed(1)}" rx="${(60 * sc + 10).toFixed(1)}" ry="${(12 * sc + 2).toFixed(1)}" fill="#fff" opacity="${(0.04 + r() * 0.04).toFixed(3)}"/>`; }
-    // the path, wide at your feet and narrowing into the distance
-    const L: string[] = [], R: string[] = [];
-    for (let k = 0; k <= 40; k++) { const t = -0.12 + (1.12 * k) / 40, y = yAt(w, t), cx = pathX(w, t), hw = pathHalf(w, t); L.push(`${(cx - hw).toFixed(1)} ${y.toFixed(1)}`); R.unshift(`${(cx + hw).toFixed(1)} ${y.toFixed(1)}`); }
-    s += `<path d="M${L.join('L')}L${R.join('L')}Z" fill="url(#gp)" stroke="#a9805a" stroke-opacity=".35" stroke-width="2"/>`;
-    for (let k = 0; k < 13; k++) { const t = 0.02 + k * 0.075, y = yAt(w, t), hw = pathHalf(w, t), cx = pathX(w, t) + (k % 2 ? 1 : -1) * hw * 0.25; s += `<ellipse cx="${cx.toFixed(1)}" cy="${(y + 1.5 * sAt(t)).toFixed(1)}" rx="${(hw * 0.42).toFixed(1)}" ry="${(hw * 0.15).toFixed(1)}" fill="#a07850" opacity=".35"/><ellipse cx="${cx.toFixed(1)}" cy="${y.toFixed(1)}" rx="${(hw * 0.4).toFixed(1)}" ry="${(hw * 0.13).toFixed(1)}" fill="#efe0c8"/>`; }
-    // grass tufts and little flowers, bigger the closer they are
-    for (let i = 0; i < 90; i++) {
-      const t = Math.pow(r(), 1.4), y = yAt(w, t), sc = sAt(t), x = r() * W;
-      if (Math.abs(x - pathX(w, t)) < pathHalf(w, t) + 6) continue;
-      const hgt = 9 * sc + 2, c = r() < 0.5 ? '#3f9a52' : '#5cb868';
-      s += `<path d="M${(x - 3 * sc).toFixed(1)} ${y.toFixed(1)}l${(-2 * sc).toFixed(1)} ${(-hgt).toFixed(1)}M${x.toFixed(1)} ${y.toFixed(1)}l0 ${(-hgt * 1.25).toFixed(1)}M${(x + 3 * sc).toFixed(1)} ${y.toFixed(1)}l${(2 * sc).toFixed(1)} ${(-hgt).toFixed(1)}" stroke="${c}" stroke-width="${(1.6 * sc + 0.4).toFixed(2)}" stroke-linecap="round" fill="none"/>`;
-      if (i % 6 === 0) s += `<circle cx="${x.toFixed(1)}" cy="${(y - hgt * 1.3).toFixed(1)}" r="${(2.2 * sc + 0.6).toFixed(1)}" fill="${['#fff', '#ffe27a', '#ffb3c7', '#c7b5ff'][i % 4]}"/>`;
-    }
-    return s;
-  }, [w, sunSide]);
-  // two lanterns along the path (their lit lamps are drawn again above the night tint)
-  const lanterns = lanternsAt(w).map(l => `<rect x="${(l.x - 1.4 * l.sc).toFixed(1)}" y="${(l.y - l.h).toFixed(1)}" width="${(2.8 * l.sc).toFixed(1)}" height="${l.h.toFixed(1)}" fill="#4a3a30"/>${lampBox(l, lit)}`).join('');
-  return <svg className="g-ground" width={w.W} height={w.H} viewBox={`0 0 ${w.W} ${w.H}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg + lanterns }} />;
+/** The far scenery, which doesn't move as you walk: mountains, mist and hills on the horizon */
+function Far({ w, sunSide }: { w: World; sunSide: number }) {
+  const html = useMemo(() => mountains(w, rng(7), sunSide), [w, sunSide]);
+  return <svg className="g-ground" width={w.W} height={w.H} viewBox={`0 0 ${w.W} ${w.H}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 // How each plant answers a touch: its movement (CSS m-*) and what flies off it
@@ -253,6 +315,10 @@ export function Garden() {
   const timers = useRef<number[]>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const box = useRef<HTMLDivElement>(null);
+  const meadow = useRef<HTMLCanvasElement>(null);
+  const lampsC = useRef<HTMLCanvasElement>(null);
+  const spotEls = useRef(new Map<string, HTMLButtonElement>());
+  const cam = useRef(0), frame = useRef(0);
   const [size, setSize] = useState<{ W: number; H: number } | null>(null);
 
   useEffect(() => { settlePlants(habits); }, [habits]);
@@ -268,9 +334,39 @@ export function Garden() {
     if (!size) return null;
     const { W, H } = size, sw = Math.min(W, 560);
     const hz = Math.round(Math.max(250, H * 0.4));
-    return { W, H, ox: (W - sw) / 2, sw, hz, by: H - 92 };
+    return { W, H, ox: (W - sw) / 2, sw, hz, by: H - 132 };
   }, [size]);
-  const spots = useMemo(() => world ? layout(world, habits) : [], [world, habits]);
+  const places = useMemo(() => placesFor(habits.length), [habits.length]);
+  const PX = world ? world.H * 1.4 : 1; // how many pixels of scrolling walk one unit of path
+  const lit = period === 'night' || period === 'dusk';
+
+  // draw everything for where you stand: the ground on a canvas, each plant moved into place
+  const paint = () => {
+    if (!world || !box.current) return;
+    const z = cam.current, css = getComputedStyle(box.current);
+    if (meadow.current) drawMeadow(meadow.current, world, z, css.getPropertyValue('--g-far').trim() || '#8fca7a', css.getPropertyValue('--g-near').trim() || '#4c9e4f', lit);
+    if (lampsC.current) drawLamps(lampsC.current, world, z);
+    habits.forEach((h, i) => {
+      const el = spotEls.current.get(h.id);
+      if (!el) return;
+      const p = spotAt(world, z, i, places.z(i));
+      if (p.t < NEAR || p.t > FAR) { el.style.visibility = 'hidden'; return; }
+      const { base } = boxOf(h, target[h.id]);
+      el.style.visibility = 'visible';
+      el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) scale(${p.s.toFixed(4)}) translate(-50%, -${(base * 100).toFixed(1)}%)`;
+      el.style.zIndex = String(Math.round((1.5 - p.t) * 1000));
+      el.style.opacity = String(Math.max(0, Math.min(1, (FAR - p.t) / 0.12)));
+      const mk = el.querySelector<HTMLElement>('.g-mark');
+      if (mk) mk.style.opacity = String(Math.max(0, Math.min(1, (p.s - 0.5) / 0.12)));
+    });
+  };
+  useLayoutEffect(paint);
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  const onScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    cam.current = Math.max(0, Math.min(places.end, e.currentTarget.scrollTop / PX));
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(paint);
+  };
 
   const story = useMemo(() => {
     const from = start.current!, total = habits.reduce((a, h) => a + target[h.id], 0);
@@ -326,39 +422,51 @@ export function Garden() {
 
   return (
     <main className={'garden ' + period} ref={box}>
-      <div className="g-sky" style={world ? { height: world.hz + 4 } : undefined} aria-hidden="true">
-        {period === 'night' ? <Stars /> : <span className={'g-sun ' + period} />}
-        {period === 'night' && <><span className="g-milky" /><span className="g-moon" /></>}
-        {period !== 'night' && <><span className="g-cloud c1" /><span className="g-cloud c2" /></>}
-      </div>
-      {world && <>
-        <Ground w={world} period={period} sunSide={sunSide} />
-        <div className="g-world">
-          {[...spots].sort((a, b) => b.t - a.t).map(p => {
-            const { base } = boxOf(p.h, target[p.h.id]);
-            return (
-              <button key={p.h.id} type="button" aria-label={label(p.h)} onClick={() => tap(p.h)}
-                className={'g-spot m-' + MOVE[motionOf(p.h, target[p.h.id])] + (ups.includes(p.h.id) ? ' levelup' : '') + (rustle === p.h.id ? ' rustle' : '')}
-                style={{ left: p.x, top: p.y, width: p.w, fontSize: p.w / 12, transform: `translate(-50%, -${(base * 100).toFixed(1)}%)` }}>
-                {ups.includes(p.h.id) && <span className="g-rays" />}
-                <Plant habit={p.h} votes={shown[p.h.id] ?? target[p.h.id]} fit={target[p.h.id]} light={LIGHT[period]} />
-                {burst?.id === p.h.id && <Burst key={burst.n} sp={motionOf(p.h, target[p.h.id])} color={p.h.color} gold={target[p.h.id] >= 365} />}
-              </button>
-            );
-          })}
+      <div className="g-scroll" onScroll={onScroll}>
+        <div className="g-stage">
+          <div className="g-sky" style={world ? { height: world.hz + 4 } : undefined} aria-hidden="true">
+            {period === 'night' ? <Stars /> : <span className={'g-sun ' + period} />}
+            {period === 'night' && <><span className="g-milky" /><span className="g-moon" /></>}
+            {period !== 'night' && <><span className="g-cloud c1" /><span className="g-cloud c2" /></>}
+          </div>
+          {world && <>
+            <Far w={world} sunSide={sunSide} />
+            <canvas ref={meadow} className="g-ground" style={{ width: world.W, height: world.H }} aria-hidden="true" />
+            <div className="g-world">
+              {habits.map((h, i) => {
+                const { base } = boxOf(h, target[h.id]), v = shown[h.id] ?? target[h.id];
+                return (
+                  <button key={h.id} type="button" aria-label={label(h)} onClick={() => tap(h)}
+                    ref={el => { if (el) spotEls.current.set(h.id, el); else spotEls.current.delete(h.id); }}
+                    className={'g-spot m-' + MOVE[motionOf(h, target[h.id])] + (ups.includes(h.id) ? ' levelup' : '') + (rustle === h.id ? ' rustle' : '')}
+                    style={{ width: world.sw * 0.56, fontSize: world.sw * 0.56 / 12, visibility: 'hidden' }}>
+                    {ups.includes(h.id) && <span className="g-rays" />}
+                    <Plant habit={h} votes={v} fit={target[h.id]} light={LIGHT[period]} />
+                    {/* a little wooden marker in the soil: the habit and its votes */}
+                    {/* standing in the grass just in front of the plant, so it never hides any of it */}
+                    <span className={'g-mark ' + (i % 2 ? 'l' : 'r')} style={{ top: `${(base * 100).toFixed(1)}%` }} aria-hidden="true">
+                      <span className={'g-board' + (h.name.length > 24 ? ' xlong' : h.name.length > 14 ? ' long' : '')}><b>{h.name}</b><small>{v} {v === 1 ? 'vote' : 'votes'}</small></span>
+                    </span>
+                    {burst?.id === h.id && <Burst key={burst.n} sp={motionOf(h, target[h.id])} color={h.color} gold={target[h.id] >= 365} />}
+                  </button>
+                );
+              })}
+            </div>
+            <div className={'g-light ' + period} style={{ top: world.hz - 30 }} aria-hidden="true" />
+            {period === 'night' && <div className="g-moonlight" style={{ top: world.hz - 30 }} aria-hidden="true" />}
+            {lit && <canvas ref={lampsC} className="g-ground" style={{ width: world.W, height: world.H }} aria-hidden="true" />}
+            {lit && <div className="g-flies" style={{ top: world.hz }} aria-hidden="true">{Array.from({ length: 4 }, (_, i) => <i key={i} style={{ left: `${14 + i * 22}%`, top: `${25 + ((i * 29) % 50)}%`, animationDelay: `${-i * 3.1}s`, animationDuration: `${13 + i * 2}s` }} />)}</div>}
+          </>}
+          <header className="g-head">
+            <h1>Garden</h1>
+            <p>{habits.length ? `${habits.length} ${habits.length === 1 ? 'plant' : 'plants'} · ${total} ${total === 1 ? 'vote' : 'votes'}` : 'Nothing planted yet'}</p>
+            {story.title && <div className="g-story"><b>{story.title}</b>{story.line && <span>{story.line}</span>}</div>}
+            {!story.title && habits.length > 0 && <p className="g-hint">{places.end > 0 ? 'Scroll to walk along the path' : 'Tap a plant to see its habit'}</p>}
+            {habits.length === 0 && <div className="g-empty-note">Add a habit on Today and its plant appears here, along the path. Every tick helps it grow.</div>}
+          </header>
         </div>
-        <div className={'g-light ' + period} style={{ top: world.hz - 30 }} aria-hidden="true" />
-        {period === 'night' && <div className="g-moonlight" style={{ top: world.hz - 30 }} aria-hidden="true" />}
-        {(period === 'night' || period === 'dusk') && <Lamps w={world} />}
-        {(period === 'night' || period === 'dusk') && <div className="g-flies" style={{ top: world.hz }} aria-hidden="true">{Array.from({ length: 4 }, (_, i) => <i key={i} style={{ left: `${14 + i * 22}%`, top: `${25 + ((i * 29) % 50)}%`, animationDelay: `${-i * 3.1}s`, animationDuration: `${13 + i * 2}s` }} />)}</div>}
-      </>}
-      <header className="g-head">
-        <h1>Garden</h1>
-        <p>{habits.length ? `${habits.length} ${habits.length === 1 ? 'plant' : 'plants'} · ${total} ${total === 1 ? 'vote' : 'votes'}` : 'Nothing planted yet'}</p>
-        {story.title && <div className="g-story"><b>{story.title}</b>{story.line && <span>{story.line}</span>}</div>}
-        {!story.title && habits.length > 0 && <p className="g-hint">Tap a plant to see its habit</p>}
-        {habits.length === 0 && <div className="g-empty-note">Add a habit on Today and its plant appears here, along the path. Every tick helps it grow.</div>}
-      </header>
+        {places.end > 0 && <div style={{ height: Math.round(places.end * PX) }} aria-hidden="true" />}
+      </div>
       <Sheet open={!!open} onClose={() => setOpen(null)} className="g-sheet">
         {open && <PlantDetails habit={habits.find(h => h.id === open.id) || open} period={period} />}
       </Sheet>
