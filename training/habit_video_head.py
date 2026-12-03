@@ -201,7 +201,9 @@ VF = f'fps={FPS},scale={S}:{S}:force_original_aspect_ratio=increase,crop={S}:{S}
 def decode(job):
     if LOCAL:   # no videos on the laptop: random frames just to check the pipeline
         return np.random.default_rng(abs(hash(job['vid'])) % 2**32).integers(0, 255, (T, S, S, 3), dtype=np.uint8)
-    cmd = ['ffmpeg', '-v', 'error', '-ss', f"{job['start']:.2f}", '-i', f"Charades_v1_480/{job['vid']}.mp4",
+    # one thread each (2 CPU cores on free Colab), and skip B-frames: at 30 fps there are plenty of
+    # frames left for 5 a second, and decoding is the slow part of this whole run
+    cmd = ['ffmpeg', '-v', 'error', '-threads', '1', '-skip_frame', 'bidir', '-skip_loop_filter', 'all', '-ss', f"{job['start']:.2f}", '-i', f"Charades_v1_480/{job['vid']}.mp4",
            '-t', f'{WIN + 0.4:.2f}', '-an', '-vf', VF, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']
     raw = subprocess.run(cmd, capture_output=True).stdout
     n = len(raw) // (S * S * 3)
@@ -221,17 +223,17 @@ def degrade(clip, r):
         elif op == 'jpeg':
             q = int(r.integers(8, 35)); x = np.stack([cv2.imdecode(cv2.imencode('.jpg', f, [cv2.IMWRITE_JPEG_QUALITY, q])[1], 1) for f in x])
         elif op == 'noise':
-            x = np.clip(x + r.normal(0, r.uniform(5, 20), x.shape), 0, 255).astype(np.uint8)
+            x = np.clip(x + r.standard_normal(x.shape, dtype=np.float32) * np.float32(r.uniform(5, 20)), 0, 255).astype(np.uint8)
         elif op == 'dark':
-            x = np.clip(255 * (x / 255.0) ** r.uniform(1.3, 2.2) * r.uniform(0.45, 0.85), 0, 255).astype(np.uint8)
+            x = np.clip(255 * (np.arange(256) / 255.0) ** r.uniform(1.3, 2.2) * r.uniform(0.45, 0.85), 0, 255).astype(np.uint8)[x]
         elif op == 'contrast':
-            mu = x.mean(); x = np.clip((x - mu) * r.uniform(0.45, 0.8) + mu, 0, 255).astype(np.uint8)
+            mu = x.mean(); x = np.clip((np.arange(256) - mu) * r.uniform(0.45, 0.8) + mu, 0, 255).astype(np.uint8)[x]
         elif op == 'shake':
             x = np.stack([cv2.warpAffine(f, np.float32([[1, 0, r.uniform(-8, 8)], [0, 1, r.uniform(-8, 8)]]), (S, S), borderMode=cv2.BORDER_REFLECT) for f in x])
         elif op == 'lowfps':
             x = x[np.repeat(np.arange(0, T, 2), 2)[:T]]
         elif op == 'color':
-            x = np.clip(x * r.uniform(0.75, 1.25, 3), 0, 255).astype(np.uint8)
+            g = r.uniform(0.75, 1.25, 3); x = np.stack([np.clip(np.arange(256) * g[c], 0, 255).astype(np.uint8)[x[..., c]] for c in range(3)], -1)
     if r.random() < 0.5: x = x[:, :, ::-1]
     return x
 
@@ -242,6 +244,15 @@ nr = np.random.default_rng(11)
 feats = {t: [] for t in KEEP}; meta = []      # meta: (job index, 'clean' | 'poor')
 pend, pmeta = [], []
 
+def prep(j):
+    """Decode one window and make its versions (runs in the worker threads, not the main loop)"""
+    clip = decode(JOBS[j])
+    if clip is None: return j, None
+    r = np.random.default_rng(1000 + j)
+    vers = [('clean', clip if r.random() < 0.5 else clip[:, :, ::-1])]
+    vers += [('poor', degrade(clip, r)) for _ in range(2 if JOBS[j]['split'] == 'train' else 1)]
+    return j, vers
+
 def flush():
     global pend, pmeta
     if not pend: return
@@ -251,11 +262,8 @@ def flush():
 
 t0 = time.time(); done = 0
 with Pool(max(2, (os.cpu_count() or 2) * 2)) as pool:
-    for j, clip in enumerate(pool.imap(decode, JOBS, chunksize=4)):
-        if clip is None: continue
-        split = JOBS[j]['split']
-        vers = [('clean', clip if nr.random() < 0.5 else clip[:, :, ::-1])]
-        vers += [('poor', degrade(clip, nr)) for _ in range(2 if split == 'train' else 1)]
+    for j, vers in pool.imap_unordered(prep, range(len(JOBS)), chunksize=2):
+        if vers is None: continue
         for kind, v in vers: pend.append(v); pmeta.append((j, kind))
         if len(pend) >= B: flush()
         done += 1
