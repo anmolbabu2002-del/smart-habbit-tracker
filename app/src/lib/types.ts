@@ -78,6 +78,7 @@ export interface State {
   lockDefaulted?: boolean; // Habit Lock was switched on by default once
   why?: string;
   gardenSeen?: { day: string; votes: Record<string, number> }; // the garden at the last visit, to show what grew since
+  gardenTips?: { walked?: boolean; tapped?: boolean }; // garden hints already learned: each shows until you've done it once
   iconArt?: Record<string, string>; // custom habit icons: Phosphor SVG markup or a photo (data URL)
   myIcons?: string[];      // custom icons made so far, latest first (the "Yours" row)
   hadHabits?: boolean;

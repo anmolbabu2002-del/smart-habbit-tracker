@@ -1,13 +1,11 @@
 // Bottom sheet: slides up over a dimmed backdrop; tap outside, swipe down or press back to close.
 import { useEffect, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { play } from '../lib/sound';
 import { onBack } from '../lib/back';
 
 export function Sheet({ open, onClose, children, title, className = '' }: { open: boolean; onClose: () => void; children: ReactNode; title?: string; className?: string }) {
   useEffect(() => {
     if (!open) return;
-    play('whoosh');
     const off = onBack(() => { onClose(); return true; });
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     addEventListener('keydown', esc);

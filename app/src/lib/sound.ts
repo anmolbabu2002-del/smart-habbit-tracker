@@ -188,7 +188,12 @@ function bell(c: AudioContext, freq: number, at: number, dur = 0.5, vol = 0.22) 
 
 let comboLevel = 0, comboAt = 0;
 
+// Plain taps, tab switches and closing things make no sound (like the big apps): sound is kept
+// for moments that mean something, so it never gets tiring. The touch still vibrates.
+const SILENT: Sfx[] = ['tap'];
+
 export function play(name: Sfx) {
+  if (SILENT.includes(name)) return;
   const c = audio();
   if (!c) return;
   const t = c.currentTime + 0.01;

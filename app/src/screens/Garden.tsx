@@ -4,7 +4,7 @@
 // growing in front of you; a plant that reaches a new stage gets a moment of its own.
 // It's all flat drawings placed in perspective, so it costs no more than any other screen.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useApp } from '../lib/store';
+import { useApp, update } from '../lib/store';
 import { plantArt, plantHeight } from '../lib/gardenArt';
 import { plantOf, settlePlants, stageOf, stageWords, votesNow, markSeen, SPECIES_NAME } from '../lib/garden';
 import { identityOf } from '../lib/identity';
@@ -263,7 +263,7 @@ const motionOf = (h: Habit, v: number): Motion => {
   return sp === 'oak' ? 'tree' : sp;
 };
 const MOVE: Record<Motion, string> = { tree: 'tree', sakura: 'tree', lemon: 'tree', bamboo: 'bamboo', sunflower: 'sunflower', lavender: 'lavender', rose: 'rose', bonsai: 'bonsai', fern: 'fern', sprout: 'sprout' };
-const TOUCH_SOUND: Record<Motion, Parameters<typeof play>[0]> = { tree: 'rustle', sakura: 'rustle', lemon: 'rustle', bamboo: 'knock', sunflower: 'rustle', lavender: 'rustle', rose: 'rustle', bonsai: 'tap', fern: 'rustle', sprout: 'pop' };
+const TOUCH_SOUND: Record<Motion, Parameters<typeof play>[0]> = { tree: 'rustle', sakura: 'rustle', lemon: 'rustle', bamboo: 'knock', sunflower: 'rustle', lavender: 'rustle', rose: 'rustle', bonsai: 'rustle', fern: 'rustle', sprout: 'pop' };
 type Part = { k: 'leaf' | 'petal' | 'dot' | 'blade'; c: string; x: number; y: number; dx: number; dy: number; r: number; d: number; dl: number; up?: boolean };
 function partsFor(m: Motion, color: string, gold: boolean): Part[] {
   const R = Math.random, P: Part[] = [];
@@ -313,6 +313,13 @@ export function Garden() {
   const [rustle, setRustle] = useState<string | null>(null);
   const [burst, setBurst] = useState<{ id: string; n: number } | null>(null);
   const timers = useRef<number[]>([]);
+  // the "since your last visit" note says its piece, then fades away to leave the view clear
+  const [storyGone, setStoryGone] = useState(false);
+  const [storyOff, setStoryOff] = useState(false);
+  useEffect(() => { const a = setTimeout(() => setStoryGone(true), 7000), b = setTimeout(() => setStoryOff(true), 7700); return () => { clearTimeout(a); clearTimeout(b); }; }, []);
+  // hints show until you've done the thing once, then never again
+  const tips = s.gardenTips || {};
+  const learn = (k: 'walked' | 'tapped') => { if (!tips[k]) update(st => { st.gardenTips = { ...st.gardenTips, [k]: true }; }); };
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const box = useRef<HTMLDivElement>(null);
   const meadow = useRef<HTMLCanvasElement>(null);
@@ -363,6 +370,7 @@ export function Garden() {
   useLayoutEffect(paint);
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
   const onScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    if (e.currentTarget.scrollTop > 24) learn('walked');
     cam.current = Math.max(0, Math.min(places.end, e.currentTarget.scrollTop / PX));
     cancelAnimationFrame(frame.current);
     frame.current = requestAnimationFrame(paint);
@@ -411,6 +419,7 @@ export function Garden() {
   const total = habits.reduce((a, h) => a + target[h.id], 0);
   // a touch: the plant moves in its own way and something flies off it, then its card opens
   const tap = (h: Habit) => {
+    learn('tapped');
     const m = motionOf(h, target[h.id]);
     play(TOUCH_SOUND[m]); haptic.tap();
     timers.current.forEach(clearTimeout);
@@ -460,8 +469,9 @@ export function Garden() {
           <header className="g-head">
             <h1>Garden</h1>
             <p>{habits.length ? `${habits.length} ${habits.length === 1 ? 'plant' : 'plants'} · ${total} ${total === 1 ? 'vote' : 'votes'}` : 'Nothing planted yet'}</p>
-            {story.title && <div className="g-story"><b>{story.title}</b>{story.line && <span>{story.line}</span>}</div>}
-            {!story.title && habits.length > 0 && <p className="g-hint">{places.end > 0 ? 'Scroll to walk along the path' : 'Tap a plant to see its habit'}</p>}
+            {story.title && !storyOff && <div className={'g-story' + (storyGone ? ' gone' : '')}><b>{story.title}</b>{story.line && <span>{story.line}</span>}</div>}
+            {habits.length > 0 && (!story.title || storyOff) && (places.end > 0 && !tips.walked ? <p className="g-hint">Scroll to walk along the path</p>
+              : !tips.tapped ? <p className="g-hint">Tap a plant to see its habit</p> : null)}
             {habits.length === 0 && <div className="g-empty-note">Add a habit on Today and its plant appears here, along the path. Every tick helps it grow.</div>}
           </header>
         </div>
