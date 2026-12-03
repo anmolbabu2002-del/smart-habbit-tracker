@@ -183,8 +183,8 @@ h1 { margin: 2px 0 0; font-size: 1.75rem; font-weight: 900; letter-spacing: -0.0
 
 /* ── Motion ── */
 @keyframes pop { 0% { transform: scale(0.5); } 100% { transform: scale(1); } }
-@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
-.bob { animation: bob 2.6s ease-in-out infinite; flex-shrink: 0; }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+.bob { animation: bob 3.6s ease-in-out infinite; flex-shrink: 0; }
 @media (prefers-reduced-motion: reduce) { .bob, .check-done { animation: none; } }
 
 /* ── Streak flame ── */
@@ -1320,7 +1320,7 @@ button.bubble:active { transform: scale(0.985); }
 .mascot .m-eyes { transform-box: fill-box; transform-origin: center; animation: m-blink 5.2s infinite; }
 .mascot.jump { animation: m-jump 0.9s cubic-bezier(0.3, 0.7, 0.4, 1.4); }
 @keyframes m-blink { 0%, 93%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
-@keyframes m-jump { 0% { transform: translateY(0) scale(1); } 18% { transform: translateY(2px) scale(1.08, 0.9); } 45% { transform: translateY(-16px) scale(0.95, 1.06) rotate(-6deg); } 70% { transform: translateY(0) scale(1.06, 0.94) rotate(3deg); } 100% { transform: none; } }
+@keyframes m-jump { 0% { transform: translateY(0) scale(1); } 20% { transform: translateY(1px) scale(1.03, 0.97); } 50% { transform: translateY(-7px) rotate(-3deg); } 75% { transform: translateY(0) scale(1.02, 0.98) rotate(1deg); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .mascot .m-eyes, .mascot.jump { animation: none; } }
 
 /* the Garden tab answers a tick: the plant grows a bit and a leaf floats up */
