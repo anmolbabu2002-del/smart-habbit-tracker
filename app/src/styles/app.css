@@ -1286,3 +1286,38 @@ button.bubble:active { transform: scale(0.985); }
 @media (prefers-reduced-motion: reduce) {
   .g-sway, .g-petal, .g-glow, .g-lamp, .g-star, .g-cloud, .g-flies i, .g-burst i, .g-spot.rustle .g-sway, .g-empty ellipse, .g-spot.levelup .g-pw, .g-story { animation: none !important; }
 }
+
+
+/* ── Chunky, pressable style (Duolingo-like), in our orange ── */
+/* tiles that are buttons press down onto their edge */
+.more-tile, .focus-cta { transition: transform 0.08s, box-shadow 0.08s; }
+.more-tile:active, .focus-cta:active { transform: translateY(3px); box-shadow: 0 0 0 var(--ce); }
+/* a finished habit: green tile with a green edge */
+.habit.done { --ce: color-mix(in srgb, var(--mint-edge) 70%, transparent); border-color: color-mix(in srgb, var(--mint) 60%, transparent); }
+.check-done { box-shadow: 0 var(--edge) 0 var(--mint-edge); }
+.hero.won { --ce: color-mix(in srgb, var(--mint-edge) 60%, transparent); }
+/* the streak pill and the little add button stand up like buttons */
+.streak-pill { border: 2px solid var(--line); box-shadow: 0 3px 0 var(--line-strong); transition: transform 0.08s, box-shadow 0.08s; }
+.streak-pill:not(.cold) { border-color: color-mix(in srgb, var(--orange) 45%, var(--line)); box-shadow: 0 3px 0 color-mix(in srgb, var(--orange-edge) 55%, var(--line-strong)); }
+.streak-pill:active { transform: translateY(3px); box-shadow: 0 0 0 transparent; }
+.add-mini { width: 34px; height: 34px; background: var(--orange); color: #fff; box-shadow: 0 3px 0 var(--orange-edge); transition: transform 0.08s, box-shadow 0.08s; }
+.add-mini:active { transform: translateY(3px); box-shadow: 0 0 0 var(--orange-edge); }
+/* the speech bubble gets the same outline */
+.bubble { border-width: 2px; }
+.bubble::before { border-left-width: 2px; border-bottom-width: 2px; }
+/* segmented choices (25 / 50 / 90, repeat options) become separate chunky keys */
+.seg { background: none; padding: 0; gap: 8px; }
+.seg button { border: 2px solid var(--line); background: var(--card); box-shadow: 0 3px 0 var(--line-strong); transition: transform 0.08s, box-shadow 0.08s; }
+.seg button:active { transform: translateY(3px); box-shadow: 0 0 0 var(--line-strong); }
+.seg button.on { background: var(--orange-soft); border-color: var(--orange); color: var(--orange-edge); box-shadow: 0 3px 0 var(--orange-edge); }
+/* the bottom tabs: a clear outlined key for where you are */
+.tabbar { border-top-width: 2px; }
+.tab.on .tab-icon { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--orange) 55%, transparent); }
+
+/* the Today character blinks now and then, and jumps for joy when you tick a habit */
+.mascot { flex-shrink: 0; overflow: visible; }
+.mascot .m-eyes { transform-box: fill-box; transform-origin: center; animation: m-blink 5.2s infinite; }
+.mascot.jump { animation: m-jump 0.9s cubic-bezier(0.3, 0.7, 0.4, 1.4); }
+@keyframes m-blink { 0%, 93%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes m-jump { 0% { transform: translateY(0) scale(1); } 18% { transform: translateY(2px) scale(1.08, 0.9); } 45% { transform: translateY(-16px) scale(0.95, 1.06) rotate(-6deg); } 70% { transform: translateY(0) scale(1.06, 0.94) rotate(3deg); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .mascot .m-eyes, .mascot.jump { animation: none; } }

@@ -33,7 +33,7 @@
 
   --radius: 18px;
   --radius-sm: 12px;
-  --edge: 3px; /* height of the 3D bottom edge */
+  --edge: 4px; /* height of the 3D bottom edge */
   --tabbar-h: 62px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -94,29 +94,29 @@ button { font-family: inherit; }
   font-size: 1rem;
   font-weight: 900;
   letter-spacing: 0.005em;
-  box-shadow: 0 var(--edge) 0 var(--e), 0 10px 20px -10px var(--e);
+  box-shadow: 0 var(--edge) 0 var(--e);
   transform: translateY(0);
   transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s;
 }
-.btn:active { transform: translateY(var(--edge)); box-shadow: 0 0 0 var(--e), 0 2px 6px -4px var(--e); }
+.btn:active { transform: translateY(var(--edge)); box-shadow: 0 0 0 var(--e); }
 .btn:disabled { --c: var(--line); --e: var(--line-strong); color: var(--ink-faint); cursor: default; }
 .btn.block { width: 100%; }
 .btn.big { min-height: 52px; font-size: 1.05rem; border-radius: 16px; }
 .btn.mint { --c: var(--mint); --e: var(--mint-edge); }
 .btn.blue { --c: var(--blue); --e: var(--blue-edge); }
 .btn.purple { --c: var(--purple); --e: var(--purple-edge); }
-.btn.ghost { --c: var(--card); --e: var(--line-strong); color: var(--ink); border: 1.5px solid var(--line); }
+.btn.ghost { --c: var(--card); --e: var(--line-strong); color: var(--ink); border: 2px solid var(--line-strong); }
 .btn.round { width: 46px; min-height: 46px; padding: 0; border-radius: 50%; }
 
-/* ── Card: soft, tinted lift instead of a hard grey edge ── */
+/* ── Card: a solid outline with a thicker bottom edge, like a tile you could press ── */
 .card {
   --tint: 47, 53, 66;
+  --ce: var(--line-strong); /* the card's bottom edge colour */
   background: var(--card);
-  border: 1.5px solid var(--line);
+  border: 2px solid var(--line);
   border-radius: var(--radius);
-  box-shadow: 0 1px 0 rgba(var(--tint), 0.04), 0 8px 22px -12px rgba(var(--tint), 0.28);
+  box-shadow: 0 3px 0 var(--ce);
 }
-:root[data-theme='dark'] .card { --tint: 0, 0, 0; box-shadow: 0 10px 24px -14px rgba(0, 0, 0, 0.7); }
 
 /* ── Chip ── */
 .chip {
@@ -125,18 +125,20 @@ button { font-family: inherit; }
   gap: 6px;
   padding: 7px 13px;
   border-radius: 999px;
-  border: 1.5px solid var(--line);
+  border: 2px solid var(--line);
   background: var(--card);
   color: var(--ink-soft);
-  box-shadow: 0 4px 12px -8px rgba(47, 53, 66, 0.3);
+  box-shadow: 0 3px 0 var(--line-strong);
   font-weight: 800;
   font-size: 0.9rem;
   cursor: pointer;
+  transition: transform 0.08s, box-shadow 0.08s;
 }
-.chip.on { background: var(--orange); border-color: var(--orange); color: #fff; box-shadow: 0 6px 14px -8px var(--orange-edge); }
+.chip:active { transform: translateY(3px); box-shadow: 0 0 0 var(--line-strong); }
+.chip.on { background: var(--orange); border-color: var(--orange); color: #fff; box-shadow: 0 3px 0 var(--orange-edge); }
 
 /* ── Progress bar with a glossy highlight ── */
-.progress { height: 12px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.progress { height: 14px; border-radius: 999px; background: var(--line); overflow: hidden; }
 .progress > i {
   display: block; height: 100%; border-radius: inherit;
   background: var(--mint);

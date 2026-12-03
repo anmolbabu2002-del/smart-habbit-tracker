@@ -4,7 +4,7 @@ type Mood = 'happy' | 'cheer' | 'focus' | 'sleepy';
 export function Mascot({ size = 72, mood = 'happy', className }: { size?: number; mood?: Mood; className?: string }) {
   const eyesClosed = mood === 'sleepy' || mood === 'focus';
   return (
-    <svg className={className} width={size} height={size} viewBox="0 0 120 120" aria-hidden="true">
+    <svg className={'mascot' + (className ? ' ' + className : '')} width={size} height={size} viewBox="0 0 120 120" aria-hidden="true">
       {/* shadow */}
       <ellipse cx="60" cy="112" rx="34" ry="5" fill="rgba(0,0,0,0.10)" />
       {/* back cover */}
@@ -29,12 +29,12 @@ export function Mascot({ size = 72, mood = 'happy', className }: { size?: number
           <path d="M66 60 q7 6 14 0" stroke="#2f3542" strokeWidth="4" fill="none" strokeLinecap="round" />
         </>
       ) : (
-        <>
+        <g className="m-eyes">
           <ellipse cx="41" cy="58" rx="6.5" ry="8.5" fill="#2f3542" />
           <ellipse cx="73" cy="58" rx="6.5" ry="8.5" fill="#2f3542" />
           <circle cx="43.5" cy="54.5" r="2.6" fill="#fff" />
           <circle cx="75.5" cy="54.5" r="2.6" fill="#fff" />
-        </>
+        </g>
       )}
       {/* mouth */}
       {mood === 'cheer' ? (
