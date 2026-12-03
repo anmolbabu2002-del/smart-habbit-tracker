@@ -1145,19 +1145,30 @@ button.bubble:active { transform: scale(0.985); }
 .diag-log { margin: 8px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--bg); font-size: 0.72rem; line-height: 1.45; white-space: pre-wrap; word-break: break-word; max-height: 60vh; overflow-y: auto; font-family: ui-monospace, monospace; }
 
 /* ── Garden (2.5D): a path into the distance, plants along it, light by time of day ── */
-.garden { --s1: #5fb8f2; --s2: #cdeaff; --sun: #ffe27a; --g-far: #8fca7a; --g-near: #4c9e4f; --g-hill1: #a9d6a0; --g-hill2: #86c27e; --g-trees: #5f9f62;
+.garden { --s1: #4fa8ee; --s2: #d6eeff; --sun: #ffe27a; --g-far: #8fca7a; --g-near: #4c9e4f; --g-hill1: #9fd08f; --g-hill2: #7dbd70; --g-trees: #3f8a55; --g-trees2: #2f7046;
+  --mt1: #9db3d8; --mt2: #7ea3b8; --snow: #f7faff; --haze: rgba(225, 240, 255, 0.75); --rim: transparent;
   position: relative; height: 100vh; height: 100dvh; overflow: hidden; background: var(--g-near); }
-.garden.dawn { --s1: #8b9ae4; --s2: #ffd0b0; --sun: #ffb98a; }
-.garden.golden { --s1: #ff9a66; --s2: #ffe0a8; --sun: #ffcf6b; }
-.garden.dusk { --s1: #474d8f; --s2: #ec9a7c; --sun: #ff9a7a; }
-.garden.night { --s1: #08112c; --s2: #22305f; }
+.garden.dawn { --s1: #7f8fe0; --s2: #ffd3b5; --sun: #ffb98a; --mt1: #b4a3d4; --mt2: #9590bf; --snow: #ffe6e4; --haze: rgba(255, 214, 205, 0.7);
+  --g-hill1: #a3c48e; --g-hill2: #84b07a; --g-trees: #4c7a5a; --g-trees2: #3c6649; }
+.garden.golden { --s1: #ff9466; --s2: #ffe3a8; --sun: #ffcf6b; --mt1: #d7a08e; --mt2: #b48a86; --snow: #ffeacb; --haze: rgba(255, 214, 160, 0.65);
+  --g-hill1: #b3c67a; --g-hill2: #93b367; --g-trees: #4f7445; --g-trees2: #3e5f37; }
+.garden.dusk { --s1: #3c437f; --s2: #e9967c; --sun: #ff9a7a; --mt1: #7a6ba6; --mt2: #5c5584; --snow: #eed8ee; --haze: rgba(236, 160, 140, 0.38);
+  --g-hill1: #6f8a6c; --g-hill2: #5a7660; --g-trees: #34503f; --g-trees2: #283f33; }
+.garden.night { --s1: #040a22; --s2: #1c2a5e; --mt1: #26336a; --mt2: #1b2654; --snow: #aebde6; --haze: rgba(70, 90, 170, 0.35); --rim: rgba(170, 190, 255, 0.16);
+  --g-hill1: #1c2c4e; --g-hill2: #172645; --g-trees: #0f2530; --g-trees2: #0a1b24; }
 .g-sky { position: absolute; top: 0; left: 0; right: 0; height: 45%; overflow: hidden; background: linear-gradient(var(--s1), var(--s2)); }
 .g-sun { position: absolute; right: 14%; top: calc(var(--safe-top) + 84px); width: 60px; height: 60px; border-radius: 50%;
   background: radial-gradient(circle at 40% 40%, #fffbe6, var(--sun) 62%); box-shadow: 0 0 60px 22px color-mix(in srgb, var(--sun) 55%, transparent); }
-.g-sun.dawn { right: auto; left: 12%; top: auto; bottom: 34px; width: 72px; height: 72px; }
-.g-sun.golden, .g-sun.dusk { top: auto; bottom: 30px; width: 74px; height: 74px; }
-.g-moon { position: absolute; right: 15%; top: calc(var(--safe-top) + 84px); width: 48px; height: 48px; border-radius: 50%; background: #f5f1dc;
-  box-shadow: inset -12px -6px 0 0 #d9d3b4, 0 0 44px 10px rgba(255, 250, 220, 0.22); }
+.g-sun.dawn { right: auto; left: 14%; top: auto; bottom: 66px; width: 70px; height: 70px; }
+.g-sun.golden { top: auto; bottom: 72px; width: 74px; height: 74px; }
+.g-sun.dusk { top: auto; bottom: 50px; width: 78px; height: 78px; }
+.g-moon { position: absolute; right: 15%; top: calc(var(--safe-top) + 84px); width: 46px; height: 46px; border-radius: 50%;
+  background: radial-gradient(circle at 38% 36%, #fffdf2, #ece7d0 72%, #dcd6ba);
+  box-shadow: 0 0 20px 5px rgba(255, 250, 225, 0.3), 0 0 80px 34px rgba(170, 190, 255, 0.14); }
+.garden.night .g-sky::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 45%; background: linear-gradient(transparent, rgba(80, 100, 190, 0.35)); }
+.g-milky { position: absolute; left: -20%; top: 18%; width: 140%; height: 90px; transform: rotate(-24deg); border-radius: 50%; filter: blur(14px);
+  background: linear-gradient(90deg, transparent, rgba(190, 200, 255, 0.13) 30%, rgba(230, 210, 255, 0.16) 55%, rgba(190, 200, 255, 0.1) 75%, transparent); }
+.g-star.big { box-shadow: 0 0 6px 1px rgba(220, 230, 255, 0.8); }
 .g-star { position: absolute; border-radius: 50%; background: #fff; animation: g-twinkle 3s ease-in-out infinite alternate; }
 .g-cloud { position: absolute; left: -140px; width: 120px; height: 34px; border-radius: 40px; background: rgba(255, 255, 255, 0.82); animation: g-drift 420s linear infinite; }
 .g-cloud::before, .g-cloud::after { content: ''; position: absolute; border-radius: 50%; background: inherit; }
@@ -1173,13 +1184,18 @@ button.bubble:active { transform: scale(0.985); }
 .g-plant { display: block; overflow: visible; }
 .g-plant.plot { width: 100%; }
 .g-light { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none;
-  -webkit-mask-image: linear-gradient(transparent, #000 90px); mask-image: linear-gradient(transparent, #000 90px); }
+  -webkit-mask-image: linear-gradient(transparent, #000 40px); mask-image: linear-gradient(transparent, #000 40px); }
 .g-light.day { background: radial-gradient(ellipse at 85% 0%, rgba(255, 244, 200, 0.26), transparent 60%); }
 .g-light.dawn { background: linear-gradient(100deg, rgba(255, 190, 150, 0.22), rgba(140, 110, 200, 0.12)); }
 .g-light.golden { background: linear-gradient(250deg, rgba(255, 160, 70, 0.3), rgba(255, 110, 60, 0.1)); }
-.g-light.dusk { background: linear-gradient(rgba(80, 60, 150, 0.34), rgba(30, 25, 80, 0.42)); }
-.g-light.night { background: linear-gradient(rgba(6, 12, 38, 0.5), rgba(4, 8, 28, 0.62)); }
+.g-light.dusk { mix-blend-mode: multiply; background: linear-gradient(#a99ad6, #7f72b8); }
+.g-light.night { mix-blend-mode: multiply; background: linear-gradient(#38407e, #2a3070 40%, #1f2558); }
+.g-moonlight { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; mix-blend-mode: screen;
+  background: radial-gradient(ellipse 90% 60% at 82% 0%, rgba(120, 140, 220, 0.22), transparent 70%), radial-gradient(ellipse 70% 40% at 50% 100%, rgba(0, 0, 0, 0), transparent);
+  -webkit-mask-image: linear-gradient(transparent, #000 40px); mask-image: linear-gradient(transparent, #000 40px); }
 .g-lamp { animation: g-glow 2.8s ease-in-out infinite alternate; }
+.garden.night .g-light, .garden.dusk .g-light { -webkit-mask-image: linear-gradient(transparent, #000 26px); mask-image: linear-gradient(transparent, #000 26px); }
+.garden.night .g-glow, .garden.dusk .g-glow { animation: none; opacity: 0.3; }
 
 
 .g-head { position: absolute; top: 0; left: 0; right: 0; max-width: 560px; margin: 0 auto; padding: calc(var(--safe-top) + 14px) 16px 0; pointer-events: none; }
@@ -1194,7 +1210,24 @@ button.bubble:active { transform: scale(0.985); }
 .g-empty-note { margin-top: 14px; padding: 14px 16px; border-radius: 18px; color: #fff; font-weight: 800; background: rgba(18, 36, 64, 0.28); max-width: 80%; }
 
 .g-sway { transform-box: view-box; transform-origin: 100px 236px; animation: g-sway var(--sw, 5s) ease-in-out var(--sd, 0s) infinite alternate; }
-.g-spot.rustle .g-sway { animation: g-rustle 0.7s ease-out; }
+.g-shadow * { fill: var(--shc) !important; stroke: var(--shc) !important; }
+.g-shadow .g-petal, .g-shadow .g-glow { display: none; }
+.g-spot.rustle .g-sway { animation: g-rustle 0.8s ease-out; }
+.g-spot.rustle.m-tree .g-sway { animation: g-shake 1.1s ease-out; }
+.g-spot.rustle.m-bamboo .g-sway { animation: g-bend 1.5s ease-out; }
+.g-spot.rustle.m-sunflower .g-sway { animation: g-nod 1.2s ease-out; }
+.g-spot.rustle.m-lavender .g-sway { animation: g-ripple 1.2s ease-out; }
+.g-spot.rustle.m-rose .g-sway { animation: g-bloom 0.9s ease-out; }
+.g-spot.rustle.m-bonsai .g-sway { animation: g-settle 0.8s ease-out; }
+.g-spot.rustle.m-fern .g-sway { animation: g-spring 1.1s ease-out; }
+.g-spot.rustle.m-sprout .g-sway { animation: g-hop 0.7s ease-out; }
+.g-burst { position: absolute; inset: 0; pointer-events: none; }
+.g-burst i { position: absolute; display: block; animation: g-drop 2s cubic-bezier(0.3, 0.1, 0.6, 1) both; }
+.g-burst i.up { animation-name: g-up; animation-timing-function: ease-out; }
+.g-burst .leaf { width: 0.55em; height: 0.34em; border-radius: 0 100% 0 100%; }
+.g-burst .petal { width: 0.42em; height: 0.34em; border-radius: 60% 60% 60% 0; }
+.g-burst .blade { width: 0.9em; height: 0.16em; border-radius: 100% 0 100% 0; }
+.g-burst .dot { width: 0.2em; height: 0.2em; border-radius: 50%; box-shadow: 0 0 0.3em currentColor; }
 .g-spot.levelup .g-plant.plot { animation: g-pop 1.3s cubic-bezier(0.2, 0.8, 0.2, 1.3); }
 .g-rays { position: absolute; left: 50%; top: 45%; width: 150%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle, rgba(255, 246, 190, 0.95) 0%, rgba(255, 232, 140, 0.5) 30%, transparent 62%), repeating-conic-gradient(rgba(255, 240, 170, 0.5) 0 8deg, transparent 8deg 22deg);
@@ -1218,6 +1251,16 @@ button.bubble:active { transform: scale(0.985); }
 .g-next { color: var(--ink-soft); font-weight: 800; }
 
 @keyframes g-sway { from { transform: rotate(-0.9deg); } to { transform: rotate(0.9deg); } }
+@keyframes g-shake { 0% { transform: none; } 14% { transform: skewX(-4.5deg); } 32% { transform: skewX(3.4deg); } 50% { transform: skewX(-2deg); } 68% { transform: skewX(1deg); } 84% { transform: skewX(-0.4deg); } 100% { transform: none; } }
+@keyframes g-bend { 0% { transform: none; } 10% { transform: skewX(-11deg); } 26% { transform: skewX(8deg); } 42% { transform: skewX(-5deg); } 57% { transform: skewX(3deg); } 72% { transform: skewX(-1.5deg); } 86% { transform: skewX(0.6deg); } 100% { transform: none; } }
+@keyframes g-nod { 0% { transform: none; } 18% { transform: skewX(4deg) scaleY(0.95); } 40% { transform: skewX(-2.5deg) scaleY(1.02); } 62% { transform: skewX(1.2deg) scaleY(0.99); } 82% { transform: skewX(-0.4deg); } 100% { transform: none; } }
+@keyframes g-ripple { 0% { transform: none; } 9% { transform: skewX(-5deg); } 20% { transform: skewX(4.5deg); } 31% { transform: skewX(-3.6deg); } 42% { transform: skewX(2.8deg); } 54% { transform: skewX(-2deg); } 66% { transform: skewX(1.2deg); } 80% { transform: skewX(-0.5deg); } 100% { transform: none; } }
+@keyframes g-bloom { 0% { transform: none; } 22% { transform: scale(1.07, 0.96); } 46% { transform: scale(0.97, 1.04); } 70% { transform: scale(1.015, 0.99); } 100% { transform: none; } }
+@keyframes g-settle { 0% { transform: none; } 20% { transform: scale(1.03, 0.96); } 45% { transform: scale(0.99, 1.02); } 70% { transform: scale(1.005, 0.995); } 100% { transform: none; } }
+@keyframes g-spring { 0% { transform: none; } 16% { transform: scale(1.06, 0.88); } 38% { transform: scale(0.97, 1.07); } 60% { transform: scale(1.015, 0.97); } 80% { transform: scale(0.995, 1.01); } 100% { transform: none; } }
+@keyframes g-hop { 0% { transform: none; } 28% { transform: scale(1.12, 0.86); } 55% { transform: scale(0.94, 1.1); } 80% { transform: scale(1.03, 0.97); } 100% { transform: none; } }
+@keyframes g-drop { 0% { transform: translate(0, 0) rotate(0); opacity: 0; } 8% { opacity: 1; } 40% { transform: translate(calc(var(--dx) * -0.5), calc(var(--dy) * 0.35)) rotate(calc(var(--r) * 0.4)); } 70% { transform: translate(calc(var(--dx) * 0.6), calc(var(--dy) * 0.7)) rotate(calc(var(--r) * 0.75)); opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) rotate(var(--r)); opacity: 0; } }
+@keyframes g-up { 0% { transform: translate(0, 0) scale(0.6); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) scale(1); opacity: 0; } }
 @keyframes g-rustle { 0% { transform: rotate(0); } 20% { transform: rotate(-3.5deg); } 45% { transform: rotate(2.6deg); } 70% { transform: rotate(-1.2deg); } 100% { transform: rotate(0); } }
 @keyframes g-pop { 0% { transform: scale(1); } 28% { transform: scale(1.13); } 55% { transform: scale(0.97); } 100% { transform: scale(1); } }
 @keyframes g-rays { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4) rotate(0); } 18% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.25) rotate(60deg); } }
@@ -1228,5 +1271,5 @@ button.bubble:active { transform: scale(0.985); }
 @keyframes g-fly { 0%, 100% { transform: translate(0, 0); opacity: 0; } 35% { opacity: 0.8; } 50% { transform: translate(10px, -12px); opacity: 0.8; } 70% { opacity: 0; } }
 @keyframes g-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .g-sway, .g-petal, .g-glow, .g-lamp, .g-star, .g-cloud, .g-flies i, .g-empty ellipse, .g-spot.levelup .g-plant.plot, .g-spot.rustle .g-sway, .g-story { animation: none !important; }
+  .g-sway, .g-petal, .g-glow, .g-lamp, .g-star, .g-cloud, .g-flies i, .g-burst i, .g-spot.rustle .g-sway, .g-empty ellipse, .g-spot.levelup .g-plant.plot, .g-spot.rustle .g-sway, .g-story { animation: none !important; }
 }

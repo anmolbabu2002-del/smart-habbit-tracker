@@ -5,7 +5,7 @@
 
 export type Sfx =
   | 'tap' | 'toggle' | 'add' | 'pop' | 'check' | 'habit' | 'combo' | 'allDone' | 'streak' | 'evolve'
-  | 'focusStart' | 'focusEnd' | 'feat' | 'locked' | 'error' | 'shutter' | 'whoosh' | 'pass' | 'tick' | 'bowl' | 'breath' | 'chimeIn' | 'chimeOut' | 'chimeHold';
+  | 'focusStart' | 'focusEnd' | 'feat' | 'locked' | 'error' | 'shutter' | 'whoosh' | 'pass' | 'tick' | 'bowl' | 'breath' | 'chimeIn' | 'chimeOut' | 'chimeHold' | 'rustle' | 'knock';
 
 let ctx: AudioContext | null = null;
 let dryBus: GainNode | null = null;
@@ -292,6 +292,15 @@ export function play(name: Sfx) {
     case 'error': // something went wrong: one low, rounded note that sinks
       pluck(c, NOTE(50), t, 0.2, { dur: 0.6, send: 0.1 });
       mallet(c, NOTE(55), t, 0.1, { dur: 0.3, bright: 0.3 });
+      break;
+    case 'rustle': // leaves brushed by a hand: a few soft, airy crackles, left to right
+      for (let i = 0; i < 7; i++) noise(c, t + i * 0.045 + Math.random() * 0.03, 0.07 + Math.random() * 0.06, { vol: 0.035 + Math.random() * 0.025, from: 2200 + Math.random() * 3800, q: 0.9, send: 0.18, pan: -0.5 + i * 0.15 });
+      noise(c, t, 0.35, { vol: 0.02, from: 1500, to: 3500, q: 0.4, send: 0.2 });
+      break;
+    case 'knock': // bamboo canes knocking: two hollow wooden notes
+      mallet(c, NOTE(62), t, 0.16, { dur: 0.22, send: 0.25, bright: 0.25 });
+      mallet(c, NOTE(69), t + 0.09, 0.12, { dur: 0.2, send: 0.25, bright: 0.25 });
+      mallet(c, NOTE(65), t + 0.2, 0.07, { dur: 0.18, send: 0.3, bright: 0.2 });
       break;
     case 'bowl': { // singing bowl: a low tone with slow-beating partials and a long fade
       const f = 196, bus = c.createGain(); out(c, bus, 0.3);
