@@ -2,11 +2,9 @@
 // and insights read from its real history.
 import { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { CaretLeft, CaretRight, Check, X, Ticket, TrendUp, TrendDown, Warning, Trophy, PencilSimple } from '@phosphor-icons/react';
+import { CaretLeft, CaretRight, Check, X, Ticket, TrendUp, TrendDown, Warning, Trophy, PencilSimple, IdentificationBadge } from '@phosphor-icons/react';
 import { Sheet } from './Sheet';
 import { HabitIcon } from './HabitIcon';
-import { HabitPlant } from './HabitPlant';
-import { stageOf } from '../lib/plant';
 import { addDays, parseYmd, today, weekOf, ymd } from '../lib/dates';
 import { identityOf, autoIdentity, votesOf } from '../lib/identity';
 import { setIdentity } from '../lib/actions';
@@ -206,20 +204,12 @@ function Votes({ habit: opened }: { habit: Habit }) {
       </div>
     </div>
   );
-  const st = stageOf(votes);
   return (
-    <div className="plant-card" style={{ ['--hc' as string]: `var(--${habit.color})`, ['--hs' as string]: `var(--${habit.color}-soft)` }}>
-      <HabitPlant votes={votes} color={habit.color} size={72} />
-      <span className="plant-info">
-      <b className="plant-title">{votes ? `${st.name} · ${votes} ${votes === 1 ? 'vote' : 'votes'}` : 'An empty pot'}</b>
-      <button type="button" className="plant-who" onClick={() => { play('tap'); setText(habit.identity || ''); setEdit(true); }} aria-label="Change who this habit makes you">
-        for being {who} <PencilSimple size={14} weight="bold" />
-      </button>
-      {votes === 0 ? <small className="plant-next">Your first tick plants the seed.</small> : st.toNext > 0 && <>
-        <div className="plant-bar"><i style={{ width: `${Math.max(4, st.progress * 100)}%` }} /></div>
-        <small className="plant-next">{st.toNext} more {st.toNext === 1 ? 'vote' : 'votes'} until it {st.next}</small>
-      </>}
-      </span>
-    </div>
+    <button type="button" className="votes" style={{ ['--hc' as string]: `var(--${habit.color})`, ['--hs' as string]: `var(--${habit.color}-soft)` }}
+      onClick={() => { play('tap'); setText(habit.identity || ''); setEdit(true); }} aria-label="Change who this habit makes you">
+      <span className="votes-ico"><IdentificationBadge size={26} weight="fill" /></span>
+      <span className="votes-text"><b>{votes} {votes === 1 ? 'vote' : 'votes'}</b><small>for being {who}</small></span>
+      <PencilSimple size={16} weight="bold" className="votes-pen" />
+    </button>
   );
 }
