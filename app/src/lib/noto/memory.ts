@@ -1,10 +1,10 @@
-// "Let Noto remember": off unless you turn it on. Short notes Noto asked to keep (like
+// "Let Noto remember": on unless you turn it off. Short notes Noto asked to keep (like
 // "Physics exam on Friday"), stored on this phone only. They're sent along while you talk to
 // Noto, and you can read and delete every one.
 export type Note = { text: string; at: number };
 const KEY = 'notoNotes', MAX = 20;
 
-export const memoryOn = () => localStorage.getItem('notoMemory') === 'on';
+export const memoryOn = () => localStorage.getItem('notoMemory') !== 'off';
 export function setMemory(on: boolean) {
   localStorage.setItem('notoMemory', on ? 'on' : 'off');
 }

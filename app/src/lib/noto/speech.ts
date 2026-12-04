@@ -1,68 +1,71 @@
-// Noto's voice and ears, on the phone:
-// - speaking: the phone's own text-to-speech (NotoVoicePlugin on Android, the browser's voice on
-//   the web), pitched up a little. Word-by-word timings keep the mouth in step with the voice.
-// - listening: Android's speech dialog (the app never records audio itself).
-// Nothing here goes to Noto's AI; what you say is typed into the box for you to send.
+// Noto's voice and ears.
+// - Voice: Noto's lines acted out by Gemini's voice (asked for through lib/noto/ask.ts), played
+//   here. While it plays, the mouth opens with the loudness of the sound. Lines Noto says often
+//   (greetings, ritual openers) are kept on the phone after the first time.
+// - Murmur: Noto's own cute sounds (voice.ts), used for quick reactions and whenever the voice
+//   isn't available (offline, or the free daily limit).
+// - Ears: Android's speech dialog (the app never records audio itself).
+import { voiceOut } from '../sound';
 
 export type VoiceMode = 'voice' | 'murmur' | 'off';
-export type VoiceLine = { onRange: (cb: (charIndex: number) => void) => void; done: Promise<void>; stop: () => void };
-
-type Handle = { remove: () => void };
-type Plugin = {
-  speak: (o: { text: string; id: string; pitch: number; rate: number }) => Promise<unknown>;
-  stop: () => Promise<unknown>;
-  listen: (o: { prompt: string }) => Promise<{ text: string }>;
-  available: () => Promise<{ speak: boolean; listen: boolean }>;
-  addListener: (e: string, cb: (d: { id: string; start?: number }) => void) => Promise<Handle> | Handle;
-};
-const plugin = (): Plugin | null => {
-  const c = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean; Plugins?: Record<string, unknown> } }).Capacitor;
-  return c?.isNativePlatform?.() && c.Plugins?.NotoVoice ? (c.Plugins.NotoVoice as Plugin) : null;
-};
-
-const PITCH = 1.35, RATE = 1.05;
-// browsers load their voices lazily: ask early so the first line can use one
-if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.getVoices();
-let seq = 0;
-let current: VoiceLine | null = null;
-
 export function voiceMode(): VoiceMode {
   const m = localStorage.getItem('notoVoice');
   return m === 'murmur' || m === 'off' ? m : 'voice';
 }
 export function setVoiceMode(m: VoiceMode) { localStorage.setItem('notoVoice', m); }
 
-/** Starts saying a line out loud; null when there's no voice to use (then Noto murmurs instead) */
-export function speakLine(text: string): VoiceLine | null {
-  current?.stop();
-  let onRange: ((i: number) => void) | null = null;
+// ── playing a clip ──
+export type Clip = { duration: number; elapsed: () => number; level: () => number; done: Promise<void>; stop: () => void };
+const PITCH = 1.06; // a touch higher and quicker: cuter
+let current: Clip | null = null;
+
+function b64ToBytes(b64: string) { const s = atob(b64); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+
+export async function playClip(b64: string): Promise<Clip | null> {
+  stopClip();
+  const o = voiceOut();
+  if (!o) return null;
+  const { c, send } = o;
+  let buf: AudioBuffer;
+  try { buf = await c.decodeAudioData(b64ToBytes(b64).buffer); } catch { return null; }
+  const src = c.createBufferSource();
+  src.buffer = buf; src.playbackRate.value = PITCH;
+  const an = c.createAnalyser(); an.fftSize = 512;
+  const gain = c.createGain(); gain.gain.value = 1.15;
+  src.connect(an).connect(gain); send(gain, 0.05);
+  const data = new Float32Array(an.fftSize);
+  const start = c.currentTime + 0.02;
   let finish = () => {};
   const done = new Promise<void>(r => { finish = r; });
-  const p = plugin();
-  if (p) {
-    const id = 'noto' + ++seq;
-    const handles: Handle[] = [];
-    let over = false;
-    const end = () => { if (over) return; over = true; handles.forEach(h => h.remove()); finish(); };
-    Promise.all([
-      p.addListener('range', d => { if (d.id === id && d.start != null) onRange?.(d.start); }),
-      p.addListener('done', d => { if (d.id === id) end(); })
-    ]).then(hs => { handles.push(...hs); if (over) hs.forEach(h => h.remove()); return p.speak({ text, id, pitch: PITCH, rate: RATE }); }).catch(end);
-    return (current = { onRange: cb => { onRange = cb; }, done, stop: () => { void p.stop().catch(() => {}); end(); } });
-  }
-  const synth = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
-  if (synth && typeof SpeechSynthesisUtterance !== 'undefined' && synth.getVoices().length) {
-    const u = new SpeechSynthesisUtterance(text);
-    u.pitch = PITCH; u.rate = RATE;
-    u.onboundary = e => onRange?.(e.charIndex);
-    u.onend = u.onerror = () => finish();
-    synth.cancel(); synth.speak(u);
-    return (current = { onRange: cb => { onRange = cb; }, done, stop: () => { synth.cancel(); finish(); } });
-  }
-  return null;
+  src.onended = () => finish();
+  src.start(start);
+  const clip: Clip = {
+    duration: buf.duration / PITCH,
+    elapsed: () => Math.max(0, c.currentTime - start),
+    level: () => { an.getFloatTimeDomainData(data); let s = 0; for (const v of data) s += v * v; return Math.min(1, Math.sqrt(s / data.length) * 7); },
+    done,
+    stop: () => { try { src.stop(); } catch { /* not started */ } finish(); }
+  };
+  return (current = clip);
+}
+export function stopClip() { current?.stop(); current = null; }
+
+// ── lines Noto says often, kept on the phone ──
+const CACHE = 'noto-voice-1';
+const keyOf = (lines: { text: string; feel: string }[]) => 'https://noto.voice/' + encodeURIComponent(lines.map(l => l.feel + ':' + l.text).join('|').slice(0, 600));
+export async function cachedVoice(lines: { text: string; feel: string }[]): Promise<string> {
+  try { const r = await (await caches.open(CACHE)).match(keyOf(lines)); return r ? await r.text() : ''; } catch { return ''; }
+}
+export async function keepVoice(lines: { text: string; feel: string }[], b64: string) {
+  try { await (await caches.open(CACHE)).put(keyOf(lines), new Response(b64)); } catch { /* no cache storage: fine */ }
 }
 
-export function stopSpeaking() { current?.stop(); current = null; }
+// ── ears ──
+type Plugin = { listen: (o: { prompt: string }) => Promise<{ text: string }>; available: () => Promise<{ listen: boolean }> };
+const plugin = (): Plugin | null => {
+  const c = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean; Plugins?: Record<string, unknown> } }).Capacitor;
+  return c?.isNativePlatform?.() && c.Plugins?.NotoVoice ? (c.Plugins.NotoVoice as Plugin) : null;
+};
 
 /** Can Noto hear you on this device? */
 export async function canListen(): Promise<boolean> {
@@ -73,7 +76,7 @@ export async function canListen(): Promise<boolean> {
 
 /** Listens once and returns what was said ('' if nothing) */
 export async function listenOnce(prompt = 'Talk to Noto'): Promise<string> {
-  stopSpeaking();
+  stopClip();
   const p = plugin();
   if (p) { const r = await p.listen({ prompt }); return (r.text || '').trim(); }
   type Rec = { lang: string; interimResults: boolean; maxAlternatives: number; start: () => void; onresult: (e: { results: { 0: { transcript: string } }[] }) => void; onerror: () => void; onend: () => void };

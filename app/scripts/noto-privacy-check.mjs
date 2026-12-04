@@ -29,7 +29,7 @@ if (/setTurns\([^)]*day\.hello/.test(talk) || /role: 'model', text: day\./.test(
 // 3. run buildPayload with a pile of private data mixed in: only the allowed fields may come out
 const js = transformSync(src, { loader: 'ts', format: 'esm' }).code;
 const mod = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));
-const ALLOWED = ['message', 'name', 'style', 'ritual', 'dayPart', 'history', 'memory', 'notes'];
+const ALLOWED = ['message', 'name', 'ritual', 'dayPart', 'history', 'memory', 'notes'];
 if (JSON.stringify([...mod.SENT_FIELDS]) !== JSON.stringify(ALLOWED)) fail('SENT_FIELDS changed: ' + mod.SENT_FIELDS.join(', '));
 const out = mod.buildPayload({
   message: 'plan my day', name: 'Alex Private Surname', style: 'savage', ritual: 'huddle', dayPart: 'morning',
@@ -47,4 +47,10 @@ const truthy = mod.buildPayload({ message: 'hi', memory: 'yes', notes: ['x'] });
 if (truthy.memory || truthy.notes.length) fail('memory must be exactly true to send notes');
 const text = JSON.stringify(out);
 for (const secret of ['secret', 'Surname', 'private', 'a@b.c', '99', '40']) if (text.includes(secret)) fail(`"${secret}" leaked into the payload`);
+// 4. Noto's voice: only Noto's lines and their feeling go out
+if (JSON.stringify([...mod.VOICE_FIELDS]) !== '["speak"]') fail('VOICE_FIELDS changed: ' + mod.VOICE_FIELDS.join(', '));
+const sp = mod.buildSpeech([{ text: 'Hi Alex!', feel: 'joy', habits: ['secret'], streak: 40 }, { text: 'ok', feel: 'DROP TABLE' }, 'secret string', null, { text: 'a' }, { text: 'b' }]);
+if (JSON.stringify(Object.keys(sp)) !== '["speak"]') fail('voice request has fields ' + Object.keys(sp).join(', '));
+for (const l of sp.speak) if (JSON.stringify(Object.keys(l).sort()) !== '["feel","text"]') fail('voice lines carry extra fields: ' + Object.keys(l).join(', '));
+if (sp.speak.length > 4 || JSON.stringify(sp).includes('secret') || JSON.stringify(sp).includes('40') || sp.speak[1].feel !== 'happy') fail('voice request not cleaned: ' + JSON.stringify(sp));
 console.log('Noto privacy check passed: only ' + ALLOWED.join(', ') + ' are sent.');

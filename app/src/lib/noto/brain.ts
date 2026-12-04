@@ -4,7 +4,7 @@
 // never sudden. Nothing here knows about the user's data.
 import { EXPRESSIONS, REST, VISEMES, visemesFor, visemeAt, type ExpressionId, type Face, type Fx, type Gesture, type Viseme } from './face';
 import { babble, hushVoice } from './voice';
-import { speakLine, stopSpeaking, voiceMode } from './speech';
+import { stopClip, voiceMode, type Clip } from './speech';
 
 type Keys = keyof Face;
 const KEYS = Object.keys(REST) as Keys[];
@@ -50,7 +50,7 @@ export class NotoBrain {
   private blinkT0 = -1;
   private glance = { x: 0, y: 0, next: 1.5 };
   private look: { x: number; y: number; until: number } | null = null;
-  private talk: { track: { at: number; v: Viseme }[]; t0: number; end: number; text: string; voice: boolean } | null = null;
+  private talk: { track: { at: number; v: Viseme }[]; t0: number; end: number; text: string; seg: { clip: Clip; from: number; to: number } | null; finished: () => void } | null = null;
   private drag = { x: 0, y: 0, on: false };
   private lastPoke = -9;
   private pokes = 0;
@@ -75,32 +75,32 @@ export class NotoBrain {
     this.gest = { g, t0: this.t, loops };
   }
   lookAt(x: number, y: number, ms = 600) { this.look = { x: clamp(x, -1, 1), y: clamp(y, -1, 1), until: this.t + ms / 1000 }; }
-  /** Says a line: out loud in the phone's voice (the mouth following each word), or murmured,
-   *  or silently; the caption types out along with it. Resolves when the line is finished. */
-  say(s: Say): Promise<void> {
+  /** Says a line. With a voice clip segment (from/to, in seconds of the clip) the mouth opens
+   *  with the sound and the bubble follows the clip; without one Noto murmurs, in the mood of its
+   *  face (or stays silent). Resolves when the line is finished. */
+  say(s: Say, seg?: { clip: Clip; from: number; to: number }): Promise<void> {
     this.wake();
     if (s.feel) this.feel(s.feel, 0);
     if (s.gesture) this.gesture(s.gesture);
-    const charAt: number[] = [];
-    const track = visemesFor(s.text, 62, charAt);
+    const track = visemesFor(s.text, 62);
     const end = track[track.length - 1].at / 1000;
-    const mode = voiceMode();
-    this.hush();
-    const voice = s.quiet || mode !== 'voice' ? null : speakLine(s.text);
-    if (!voice && !s.quiet && mode !== 'off') babble(track);
-    const talk = { track, t0: this.t, end, text: s.text, voice: !!voice };
+    if (this.talk && !this.talk.seg) hushVoice();
+    if (!seg && !s.quiet && voiceMode() !== 'off') babble(track, { feel: this.current });
+    let finished = () => {};
+    const done = new Promise<void>(r => { finished = r; });
+    const talk = { track, t0: this.t, end, text: s.text, seg: seg || null, finished };
+    this.talk?.finished();
     this.talk = talk;
     this.caption = s.text;
     this.captionShown = 0;
     this.captionOff = 0;
     const sleep = (ms: number) => new Promise<void>(res => setTimeout(res, ms));
-    if (!voice) return sleep(end * 1000 + 250);
-    // each word the voice starts re-syncs the mouth and the caption to it
-    voice.onRange(i => { if (this.talk === talk) talk.t0 = this.t - (charAt[Math.min(i, charAt.length - 1)] ?? 0) / 1000; });
-    return Promise.race([voice.done, sleep(end * 2500 + 3000)]).then(() => { if (this.talk === talk) this.endTalk(); }).then(() => sleep(200));
+    if (seg) { void seg.clip.done.then(() => { if (this.talk === talk) this.endTalk(); }); return done.then(() => sleep(60)); }
+    return Promise.race([done, sleep(end * 1000)]).then(() => sleep(250));
   }
-  private endTalk() { this.talk = null; this.captionShown = this.caption.length; this.captionOff = this.t + 2.6; }
-  hush() { if (this.talk) { stopSpeaking(); hushVoice(); } this.talk = null; }
+  private endTalk() { const tk = this.talk; this.talk = null; this.captionShown = this.caption.length; this.captionOff = this.t + 2.6; tk?.finished(); }
+  /** Stops talking (and any voice playing) */
+  hush() { if (this.talk) { if (this.talk.seg) stopClip(); else hushVoice(); this.talk.finished(); } this.talk = null; }
   get talking() { return !!this.talk; }
 
   // ── touch ──
@@ -159,14 +159,16 @@ export class NotoBrain {
 
     // talking: the mouth follows the words
     if (this.talk) {
-      const ms = (t - this.talk.t0) * 1000;
+      const seg = this.talk.seg;
+      // with a voice: where we are in this line of the clip, scaled onto the line's mouth shapes
+      const ms = seg ? Math.max(0, (seg.clip.elapsed() - seg.from) / Math.max(0.2, seg.to - seg.from)) * this.talk.end * 1000 : (t - this.talk.t0) * 1000;
       Object.assign(target, VISEMES[visemeAt(this.talk.track, ms)]);
+      if (seg) { const lv = seg.clip.level(); target.mouthOpen = target.mouthOpen * Math.min(1.25, 0.15 + lv * 1.6); if (lv < 0.04) target.mouthOpen = 0.02; }
       target.mouthSmile = Math.max(target.mouthSmile, 0.1);
       target.lift += Math.max(0, Math.sin(ms / 95)) * 1.2;                // a little bob on the beat
       if (/[?]\s*$/.test(this.talk.text) && ms > this.talk.end * 1000 - 600) target.browY += 0.6, target.tilt -= 5;
       this.captionShown = Math.min(this.talk.text.length, Math.ceil((ms / (this.talk.end * 1000)) * this.talk.text.length * 1.05));
-      // a real voice may still be finishing: hold the last shape until it says it's done
-      if (t > this.talk.t0 + this.talk.end && !this.talk.voice) this.endTalk();
+      if (seg ? seg.clip.elapsed() >= seg.to : t > this.talk.t0 + this.talk.end) this.endTalk();
     }
 
     // gestures (and the expression's own loop, e.g. laughing bounces)

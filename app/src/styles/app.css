@@ -1567,14 +1567,6 @@ button.bubble:active { transform: scale(0.985); }
 .noto-say::after { content: ''; position: absolute; bottom: -8px; left: 50%; width: 14px; height: 14px; background: var(--card);
   border-right: 1.5px solid var(--line); border-bottom: 1.5px solid var(--line); transform: translateX(-50%) rotate(45deg); }
 .noto-say-rest { visibility: hidden; }
-.noto-hint { margin: 6px 0 0; color: var(--ink-soft); font-size: 13px; font-weight: 700; }
-.noto-h { font-size: 15px; font-weight: 900; margin: 18px 2px 8px; color: var(--ink); }
-.noto-chips .chip { padding: 8px 13px; font-size: 14px; }
-.noto-lines { display: grid; gap: 8px; }
-.noto-line { text-align: left; padding: 12px 14px; font-weight: 700; font-size: 15px; color: var(--ink); }
-.noto-mine { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
-.noto-mine .field { flex: 1; margin: 0; }
-.noto-fine { text-align: center; margin-top: 14px; }
 
 /* ── Talk to Noto (NotoTalk) ── */
 .noto-page.talk .page-body { min-height: calc(100% - 70px); display: flex; flex-direction: column; padding-bottom: 0; }
@@ -1630,18 +1622,12 @@ button.bubble:active { transform: scale(0.985); }
 .k-break .nc-what b { color: var(--ink-soft); }
 .nc-keep { width: 100%; margin-top: 6px; display: flex; justify-content: center; align-items: center; gap: 6px; padding: 10px; border-radius: 12px; border: 2px solid var(--line); background: none; font: inherit; font-weight: 900; color: var(--blue-edge); cursor: pointer; }
 /* style and privacy sheet */
-.privacy-card { padding: 14px; display: grid; gap: 8px; }
-.privacy-card p { margin: 0; font-weight: 700; line-height: 1.45; color: var(--ink); font-size: 14px; }
-.privacy-card small { color: var(--ink-soft); font-weight: 700; }
-.privacy-warn { color: var(--orange-edge) !important; }
-.privacy-json { margin: 0; padding: 10px; border-radius: 10px; background: var(--bg); font-size: 12px; white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: auto; }
 .noto-fresh { margin-top: 14px; display: flex; gap: 6px; justify-content: center; align-items: center; }
 .sheet-label { margin: 16px 2px 8px; font-size: 12px; font-weight: 900; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-soft); }
 .sheet-label:first-child { margin-top: 2px; }
 
 .composer .mic.on { animation: mic-pulse 1.1s ease-in-out infinite; }
 @keyframes mic-pulse { 0%, 100% { box-shadow: 0 3px 0 var(--blue-edge), 0 0 0 0 color-mix(in srgb, var(--blue) 45%, transparent); } 50% { box-shadow: 0 3px 0 var(--blue-edge), 0 0 0 10px transparent; } }
-.noto-wear-note { margin: 8px 2px 0; }
 .tl-noted { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; padding: 5px 10px; border-radius: 999px; background: var(--purple-soft); color: var(--purple-edge); font-size: 12px; font-weight: 800; }
 .mem-note { padding: 10px 6px 10px 14px; }
 .mem-empty { margin: 4px 14px 12px; }

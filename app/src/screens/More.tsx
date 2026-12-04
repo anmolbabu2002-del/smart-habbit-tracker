@@ -2,7 +2,7 @@ import { ChatCircleDots, MoonStars, FlowerLotus, GearSix, type Icon } from '@pho
 import { play } from '../lib/sound';
 import type { Color } from '../lib/types';
 
-export type MorePage = 'journal' | 'noto' | 'notoplay' | 'meditate' | 'settings';
+export type MorePage = 'journal' | 'noto' | 'meditate' | 'settings';
 // the app's own places use the same plain icons as Settings; the illustrated ones are for habits
 const TILES: { id: MorePage; title: string; sub: string; icon: Icon; color: Color }[] = [
   { id: 'noto', title: 'Noto', sub: 'Plan, debrief, get unstuck', icon: ChatCircleDots, color: 'blue' },

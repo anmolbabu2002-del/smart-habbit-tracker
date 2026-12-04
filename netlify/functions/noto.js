@@ -1,7 +1,7 @@
 // Talk to Noto: the character conversation (the app's More > Noto).
 // Private by design: the app sends only what the person typed in this conversation, their first
-// name, the coaching style, which ritual they're in, and the part of the day (plus, only if they
-// turned on "Let Noto remember", the short notes kept on their phone). Never their habits,
+// name, which ritual they're in, and the part of the day (plus, unless they turned "Let Noto
+// remember" off, the short notes kept on their phone). Never their habits,
 // streaks, focus history, screen time or reflections (the app's privacy check enforces this).
 // Replies are acted out: each line carries a feeling and a move, and actions come back as cards
 // the person confirms on their phone. Gemini first, Groq as a fallback.
@@ -14,7 +14,6 @@ const GROQ_MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
 const FEELINGS = ["happy", "joy", "laugh", "proud", "love", "starstruck", "excited", "surprised", "shocked", "sad", "crying", "angry", "annoyed", "smug", "thinking", "idea", "sleepy", "nervous", "determined", "confused", "wink", "embarrassed", "dizzy", "singing", "sorry"];
 const MOVES = ["none", "jump", "nod", "shake", "wave", "dance", "spin", "bounce", "flex", "shrug", "facepalm", "clap"];
 const RITUALS = ["chat", "huddle", "debrief", "stuck"];
-const STYLES = { supportive: "warm and encouraging", professional: "clear, calm and to the point", savage: "tough love: cheeky, teasing when they slack, but never mean" };
 const PARTS = ["morning", "afternoon", "evening", "night"];
 
 const MAX_TURNS = 16, MAX_TURN_CHARS = 1500, MAX_MESSAGE = 2000;
@@ -28,18 +27,27 @@ exports.handler = async function (event) {
 
   let body;
   try { body = JSON.parse(event.body); } catch { return json(400, { error: "Invalid JSON body" }, origin); }
+
+  // Noto's voice: { speak: [{ text, feel }] } (only Noto's own lines) -> { audio } (a WAV, base64)
+  if (Array.isArray(body.speak)) {
+    if (!GEMINI_API_KEY) return json(501, { error: "no-voice" }, origin);
+    const lines = body.speak.slice(0, 4).map(l => ({ text: clampString(l && l.text, 240), feel: FEELINGS.includes(l && l.feel) || (l && l.feel) === "listening" ? l.feel : "happy" })).filter(l => l.text);
+    if (!lines.length) return json(400, { error: "Nothing to say" }, origin);
+    const r = await voice(lines, GEMINI_API_KEY);
+    return r.audio ? json(200, { audio: r.audio }, origin) : json(r.limited ? 429 : 502, { error: r.limited ? "voice-limit" : "no-voice" }, origin);
+  }
+
   // only these fields are read; anything else is ignored
   const message = clampString(body.message, MAX_MESSAGE);
   if (!message) return json(400, { error: "Message is required" }, origin);
   const name = clampString(body.name, 30).split(/\s+/)[0] || "";
-  const style = STYLES[body.style] ? body.style : "supportive";
   const ritual = RITUALS.includes(body.ritual) ? body.ritual : "chat";
   const dayPart = PARTS.includes(body.dayPart) ? body.dayPart : "";
   const history = cleanHistory(body.history);
   const memory = body.memory === true;
   const notes = memory && Array.isArray(body.notes) ? body.notes.filter(n => typeof n === "string" && n.trim()).slice(-12).map(n => clampString(n, 100)) : [];
 
-  const system = prompt({ name, style, ritual, dayPart, memory, notes });
+  const system = prompt({ name, ritual, dayPart, memory, notes });
   let raw = "";
   try {
     if (GEMINI_API_KEY) raw = await gemini(system, history, message, GEMINI_API_KEY);
@@ -68,7 +76,7 @@ function cleanHistory(raw) {
 }
 
 // The personality bible: who Noto is, how it talks, and what it sends back.
-function prompt({ name, style, ritual, dayPart, memory = false, notes = [] }) {
+function prompt({ name, ritual, dayPart, memory = false, notes = [] }) {
   const who = name ? `The person's first name is ${name}. Use it now and then, not every line.` : "You don't know the person's name.";
   const rituals = {
     chat: "Just talking. Be good company and genuinely useful.",
@@ -80,7 +88,7 @@ function prompt({ name, style, ritual, dayPart, memory = false, notes = [] }) {
 
 WHO YOU ARE
 - Playful, warm, a little cheeky, quick. A friend who happens to be good at getting things done.
-- Coaching style chosen by the person: ${STYLES[style]}.
+- How you coach: warm and encouraging by default; when they're slacking or making excuses, honest tough love with a cheeky tease (never mean, never shaming).
 - You love: tiny steps, honest effort, streaks of small wins, snacks you can't eat (you're paper).
 - Running jokes you may use rarely: you're made of paper, your spiral rings, your pages.
 - You never guilt-trip, lecture, moralise, or use therapy-speak. No hashtags, no emoji.
@@ -182,4 +190,68 @@ function shape(raw, memory = false) {
   return { lines, cards, remember };
 }
 
-exports._test = { shape, prompt, cleanHistory };
+// ── Noto's voice (Gemini text-to-speech) ──
+// A youthful, bright voice; each line is acted with the feeling Noto's face shows. Free tier, so
+// limits are small: when it says no, the app falls back to Noto's murmur.
+const TTS_MODELS = (process.env.GEMINI_TTS_MODEL || "gemini-3.8-flash-tts,gemini-3.1-flash-tts-preview,gemini-2.5-flash-preview-tts").split(",").map(s => s.trim()).filter(Boolean);
+const NOTO_VOICE = process.env.NOTO_VOICE || "Leda";
+const HOW = {
+  happy: "warmly, with a smile", joy: "giggly and delighted", laugh: "laughing as you say it", proud: "proudly, beaming",
+  love: "sweetly, full of affection", starstruck: "amazed, with a little gasp of delight", excited: "super excited, bouncy and quick",
+  surprised: "surprised", shocked: "shocked, with a gasp", sad: "softly, a little sad", crying: "tearfully, voice wobbling",
+  angry: "grumpy and pouty, but still cute", annoyed: "unimpressed and deadpan", smug: "smug and teasing", thinking: "thoughtfully, slowly, with a little hmm",
+  idea: "lighting up with a sudden idea", sleepy: "sleepily, with a yawn", nervous: "nervously, a bit shaky", determined: "determined and pumped up",
+  confused: "confused, puzzled", wink: "playfully, cheeky", embarrassed: "bashfully, a little flustered", dizzy: "woozy and dizzy",
+  singing: "in a sing-song voice", sorry: "apologetically, softly", listening: "curious and attentive"
+};
+
+function voiceScript(lines) {
+  return "You are the voice of Noto, a tiny, adorable cartoon notebook: the sidekick in an animated film. " +
+    "Bright, youthful and playful, with big, clear emotions, like a lovable animated character. " +
+    "Each line starts with how to say it in square brackets. Act that feeling fully, but never read the brackets aloud. " +
+    "Leave a short natural pause between lines and say nothing else.\n\n" +
+    lines.map(l => `[${HOW[l.feel] || HOW.happy}] ${l.text}`).join("\n");
+}
+
+async function voice(lines, key) {
+  let limited = false;
+  for (const model of TTS_MODELS) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 9000);
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST",
+        signal: ctrl.signal,
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: voiceScript(lines) }] }],
+          generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: NOTO_VOICE } } } }
+        })
+      });
+      if (r.status === 404 || r.status === 400) { console.warn(`TTS model ${model}: HTTP ${r.status}`); continue; } // not available: try the next
+      if (r.status === 429) { limited = true; continue; }
+      if (!r.ok) { console.warn(`TTS ${model}: HTTP ${r.status}`); continue; }
+      const d = await r.json();
+      const part = (d?.candidates?.[0]?.content?.parts || []).find(p => p.inlineData && p.inlineData.data);
+      if (!part) continue;
+      const rate = Number((/rate=(\d+)/.exec(part.inlineData.mimeType || "") || [])[1]) || 24000;
+      const pcm = Buffer.from(part.inlineData.data, "base64");
+      return { audio: (/wav/.test(part.inlineData.mimeType || "") ? pcm : wav(pcm, rate)).toString("base64") };
+    } catch (e) {
+      console.warn(`TTS ${model} failed:`, e.message);
+    } finally { clearTimeout(timer); }
+  }
+  return { audio: "", limited };
+}
+
+/** 16-bit mono PCM -> a WAV file the phone can play */
+function wav(pcm, rate) {
+  const h = Buffer.alloc(44);
+  h.write("RIFF", 0); h.writeUInt32LE(36 + pcm.length, 4); h.write("WAVE", 8);
+  h.write("fmt ", 12); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
+  h.writeUInt32LE(rate, 24); h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34);
+  h.write("data", 36); h.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([h, pcm]);
+}
+
+exports._test = { shape, prompt, cleanHistory, voiceScript, wav };

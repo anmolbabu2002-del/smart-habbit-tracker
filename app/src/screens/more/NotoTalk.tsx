@@ -1,34 +1,28 @@
 // Talk to Noto: face to face with the living character. Pick a ritual (plan my day, evening
 // debrief, I'm stuck) or just talk; Noto acts out every reply and hands you cards to tap.
-// Private by design: only what you type here (plus your first name, style, ritual and the part
-// of the day) is sent, through lib/noto/ask.ts. The conversation itself stays on this phone.
+// Private by design: only what you type here (plus your first name, the ritual, the part of the
+// day and Noto's own notes) is sent, through lib/noto/ask.ts. Never your habits or other data.
 import { useEffect, useRef, useState } from 'react';
-import { PaperPlaneRight, Microphone, ShieldCheck, NotePencil, X, Sparkle, ArrowCounterClockwise, Sun, MoonStars, Lightning, ChatCircle, Check } from '@phosphor-icons/react';
+import { PaperPlaneRight, Microphone, GearSix, NotePencil, X, ArrowCounterClockwise, Sun, MoonStars, Lightning, ChatCircle, Check } from '@phosphor-icons/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Page } from './Page';
 import { Sheet } from '../../components/Sheet';
 import { NotoLive, NotoCaption, useNotoBrain } from '../../components/NotoLive';
 import { NotoCard, PlanCard, keptPlan, firstName, type CardDone } from '../../components/NotoCards';
-import { askNoto, dayPartOf, lastSent, NOTO_PATH, type Ritual, type Style } from '../../lib/noto/ask';
+import { askNoto, dayPartOf, voiceFor, NOTO_PATH, type Ritual } from '../../lib/noto/ask';
 import type { Card, Line } from '../../lib/noto/talk-types';
 import { REACT, pick } from '../../lib/noto/reactions';
 import { notoDay } from '../../lib/noto/day';
 import { forget, forgetAll, memoryOn, notes as keptNotes, remember, setMemory, type Note } from '../../lib/noto/memory';
 import { api } from '../../lib/native';
-import { canListen, listenOnce, setVoiceMode, voiceMode, type VoiceMode } from '../../lib/noto/speech';
+import { cachedVoice, canListen, keepVoice, listenOnce, playClip, setVoiceMode, voiceMode, type Clip, type VoiceMode } from '../../lib/noto/speech';
 import { play } from '../../lib/sound';
 
 type Turn = { id: number; role: 'user' | 'model'; text: string; cards?: Card[]; failed?: boolean; noted?: string[] };
 type Saved = { day: string; ritual: Ritual; turns: Turn[] };
 
-const STYLES: { id: Style; label: string; sub: string }[] = [
-  { id: 'supportive', label: 'Supportive', sub: 'Warm and encouraging' },
-  { id: 'professional', label: 'Straight', sub: 'Clear and to the point' },
-  { id: 'savage', label: 'Tough love', sub: 'Teases you when you slack' }
-];
-
 const VOICES: { id: VoiceMode; label: string; sub: string }[] = [
-  { id: 'voice', label: 'Voice', sub: 'Noto talks out loud, in your phone’s own voice' },
+  { id: 'voice', label: 'Voice', sub: 'Noto talks out loud, with feeling' },
   { id: 'murmur', label: 'Murmur', sub: 'Cute little sounds instead of words' },
   { id: 'off', label: 'Silent', sub: 'Just the speech bubble' }
 ];
@@ -53,15 +47,37 @@ function load(): Saved | null {
   try { const s = JSON.parse(localStorage.getItem('notoTalk') || 'null'); return s && s.day === today() && Array.isArray(s.turns) ? s : null; } catch { return null; }
 }
 let nextId = Date.now();
+const toSpeech = (lines: Line[]) => lines.map(l => ({ text: l.say, feel: l.feel }));
+const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
-export function NotoTalk({ onBack, onPlay }: { onBack: () => void; onPlay: () => void }) {
+// Lines Noto says often get their voice in the background, one request at a time and well
+// spaced (the free voice allows only a few a minute), then kept on the phone for next time.
+const waiting: Line[][] = [];
+let fetching = false;
+function voiceLater(lines: Line[]) {
+  const key = JSON.stringify(toSpeech(lines));
+  if (waiting.some(w => JSON.stringify(toSpeech(w)) === key)) return;
+  waiting.push(lines);
+  if (fetching) return;
+  fetching = true;
+  void (async () => {
+    while (waiting.length) {
+      const next = waiting.shift()!;
+      const b64 = await voiceFor(api(NOTO_PATH), toSpeech(next));
+      if (b64) await keepVoice(toSpeech(next), b64);
+      await sleep(b64 ? 22000 : 60000);
+    }
+    fetching = false;
+  })();
+}
+
+export function NotoTalk({ onBack }: { onBack: () => void }) {
   const brain = useNotoBrain();
   const saved = useRef(load()).current;
   const [ritual, setRitual] = useState<Ritual | null>(saved?.ritual ?? null);
   const [turns, setTurns] = useState<Turn[]>(saved?.turns ?? []);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
-  const [style, setStyle] = useState<Style>((localStorage.getItem('aiPersonality') as Style) || 'supportive');
   const [infoOpen, setInfoOpen] = useState(false);
   const [voice, setVoice] = useState<VoiceMode>(voiceMode);
   const [hears, setHears] = useState(false);
@@ -83,22 +99,38 @@ export function NotoTalk({ onBack, onPlay }: { onBack: () => void; onPlay: () =>
   useEffect(() => {
     const n = firstName();
     const t = setTimeout(() => {
-      if (saved?.turns.length) { void brain.say({ text: `Welcome back${n ? ', ' + n : ''}! Where were we?`, feel: 'joy', gesture: 'wave' }); return; }
-      void brain.say(day.hello);
+      const hi: Line = saved?.turns.length ? { say: `Welcome back${n ? ', ' + n : ''}! Where were we?`, feel: 'joy', move: 'wave' } : { say: day.hello.text, feel: day.hello.feel || 'happy', move: day.hello.gesture || 'none' };
+      void sayOwn([hi]);
     }, 380);
     return () => clearTimeout(t);
   }, [brain, saved, day]);
 
-  /** Noto says lines one after another, each acted out, adding them to the conversation */
-  async function perform(lines: Line[], cards: Card[] = [], noted: string[] = []) {
+  /** Noto says lines one after another, each acted out: in its voice when there's a clip for
+   *  them (split across the lines by length), otherwise murmured. Optionally adds them to the
+   *  conversation (with any cards and notes on the last one). */
+  async function perform(lines: Line[], o: { b64?: string; log?: boolean; cards?: Card[]; noted?: string[] } = {}) {
     speaking.current = true;
+    const clip: Clip | null = o.b64 ? await playClip(o.b64) : null;
+    const weight = lines.map(l => l.say.length + 14), total = weight.reduce((a, b) => a + b, 0);
+    let acc = 0;
     for (let i = 0; i < lines.length; i++) {
       if (!alive.current) return;
       const l = lines[i], last = i === lines.length - 1;
-      setTurns(ts => [...ts, { id: nextId++, role: 'model', text: l.say, cards: last && cards.length ? cards : undefined, noted: last && noted.length ? noted : undefined }]);
-      await brain.say({ text: l.say, feel: l.feel, gesture: l.move });
+      const from = clip ? (clip.duration * acc) / total : 0;
+      acc += weight[i];
+      const to = clip ? (last ? clip.duration + 0.3 : (clip.duration * acc) / total) : 0;
+      if (o.log !== false) setTurns(ts => [...ts, { id: nextId++, role: 'model', text: l.say, cards: last && o.cards?.length ? o.cards : undefined, noted: last && o.noted?.length ? o.noted : undefined }]);
+      await brain.say({ text: l.say, feel: l.feel, gesture: l.move }, clip ? { clip, from, to } : undefined);
     }
     speaking.current = false;
+  }
+
+  /** Noto's own fixed lines (greetings, openers): its voice if kept on the phone, otherwise a
+   *  murmur now and the voice fetched quietly for next time */
+  async function sayOwn(lines: Line[], log = false) {
+    let b64 = '';
+    if (voiceMode() === 'voice') { b64 = await cachedVoice(toSpeech(lines)); if (!b64) voiceLater(lines); }
+    if (alive.current) await perform(lines, { b64, log });
   }
 
   function begin(r: Ritual) {
@@ -106,7 +138,7 @@ export function NotoTalk({ onBack, onPlay }: { onBack: () => void; onPlay: () =>
     brain.hush();
     setRitual(r);
     setTurns([]);
-    void perform(OPENERS[r]);
+    void sayOwn(OPENERS[r], true);
   }
 
   async function send(msg = text) {
@@ -122,13 +154,16 @@ export function NotoTalk({ onBack, onPlay }: { onBack: () => void; onPlay: () =>
     brain.hush();
     brain.feel('thinking');
     try {
-      const reply = await askNoto(api(NOTO_PATH), { message: m, name: firstName(), style, ritual: r, dayPart: dayPartOf(new Date().getHours()), history, memory: mem, notes: mem ? keptNotes().map(n => n.text) : [] });
+      const reply = await askNoto(api(NOTO_PATH), { message: m, name: firstName(), ritual: r, dayPart: dayPartOf(new Date().getHours()), history, memory: mem, notes: mem ? keptNotes().map(n => n.text) : [] });
+      if (!alive.current) return;
+      const noted = remember(reply.remember);
+      if (noted.length) setMemNotes(keptNotes());
+      // Noto's voice for the reply, while it still looks like it's thinking (murmur if none)
+      const b64 = voiceMode() === 'voice' ? await voiceFor(api(NOTO_PATH), toSpeech(reply.lines), 9000) : '';
       if (!alive.current) return;
       brain.feel('happy');
       setBusy(false);
-      const noted = remember(reply.remember);
-      if (noted.length) setMemNotes(keptNotes());
-      await perform(reply.lines, reply.cards, noted);
+      await perform(reply.lines, { b64, cards: reply.cards, noted });
     } catch {
       if (!alive.current) return;
       setBusy(false);
@@ -160,16 +195,14 @@ export function NotoTalk({ onBack, onPlay }: { onBack: () => void; onPlay: () =>
   };
 
   const react = (what: string) => { const l = REACT[what]; if (l && !busy && !speaking.current) void brain.say(pick(l)); };
-  const fresh = () => { play('whoosh'); brain.hush(); setTurns([]); setRitual(null); setInfoOpen(false); void brain.say({ text: 'Fresh page! What shall we do?', feel: 'happy', gesture: 'spin' }); };
-  const sent = infoOpen ? lastSent() : null;
+  const fresh = () => { play('whoosh'); brain.hush(); setTurns([]); setRitual(null); setInfoOpen(false); void sayOwn([{ say: 'Fresh page! What shall we do?', feel: 'happy', move: 'spin' }]); };
   const tod = new Date().getHours();
   const suggested: Ritual = tod >= 18 || tod < 5 ? 'debrief' : tod < 12 ? 'huddle' : 'stuck';
 
   return (
     <Page title="Noto" onBack={onBack} className="noto-page talk"
       action={<>
-        <button type="button" className="rd-ic" onClick={() => { play('tap'); onPlay(); }} aria-label="Play with Noto"><Sparkle size={24} weight="bold" /></button>
-        <button type="button" className="rd-ic" onClick={() => { play('tap'); setInfoOpen(true); }} aria-label="Style and privacy"><ShieldCheck size={24} weight="bold" /></button>
+        <button type="button" className="rd-ic" onClick={() => { play('tap'); setInfoOpen(true); }} aria-label="Noto settings"><GearSix size={24} weight="bold" /></button>
       </>}>
       <div className="noto-stage talk">
         <NotoCaption brain={brain} />
@@ -209,18 +242,10 @@ export function NotoTalk({ onBack, onPlay }: { onBack: () => void; onPlay: () =>
       </form>
 
       <Sheet open={infoOpen} onClose={() => setInfoOpen(false)} title="Noto">
-        <p className="sheet-label">Coaching style</p>
-        <div className="card list">
-          {STYLES.map(p => (
-            <button key={p.id} type="button" className={'task style-pick' + (style === p.id ? ' on' : '')} onClick={() => { play('toggle'); setStyle(p.id); localStorage.setItem('aiPersonality', p.id); }}>
-              <span className="task-text"><b>{p.label}</b><small>{p.sub}</small></span>{style === p.id && <Check size={20} weight="bold" />}
-            </button>
-          ))}
-        </div>
         <p className="sheet-label">Noto’s voice</p>
         <div className="card list">
           {VOICES.map(v => (
-            <button key={v.id} type="button" className={'task style-pick' + (voice === v.id ? ' on' : '')} onClick={() => { play('toggle'); setVoice(v.id); setVoiceMode(v.id); if (v.id !== 'off') void brain.say({ text: v.id === 'voice' ? 'This is my voice!' : 'Mm hm hmm!', feel: 'joy', gesture: 'bounce' }); }}>
+            <button key={v.id} type="button" className={'task style-pick' + (voice === v.id ? ' on' : '')} onClick={() => { play('toggle'); setVoice(v.id); setVoiceMode(v.id); if (v.id !== 'off') void sayOwn([{ say: v.id === 'voice' ? 'Hi! This is my voice!' : 'Mm hm hmm!', feel: 'joy', move: 'bounce' }]); }}>
               <span className="task-text"><b>{v.label}</b><small>{v.sub}</small></span>{voice === v.id && <Check size={20} weight="bold" />}
             </button>
           ))}
@@ -240,14 +265,6 @@ export function NotoTalk({ onBack, onPlay }: { onBack: () => void; onPlay: () =>
           ))}
           {mem && !memNotes.length && <p className="fine mem-empty">Nothing yet. Tell Noto about a goal or a deadline and it’ll keep a note.</p>}
           {memNotes.length > 0 && <button type="button" className="link mem-forget" onClick={() => { play('whoosh'); forgetAll(); setMemNotes([]); }}>Forget everything</button>}
-        </div>
-        <p className="sheet-label">What Noto sends</p>
-        <div className="card privacy-card">
-          <p>Only what you type here, your first name, the style, which ritual you picked and the part of the day{mem ? ', and Noto’s notes' : ''}. It goes to Google’s AI (Gemini) to write Noto’s replies.</p>
-          <p>Never sent: your habits, streaks, focus sessions, screen time or reflections. Cards like “Add habit” are done on your phone.</p>
-          <p>Noto’s voice is made on your phone. When you talk instead of typing, your phone’s speech service turns it into text first.</p>
-          <p className="privacy-warn">Don’t type anything you wouldn’t want stored by Google.</p>
-          {sent ? <><small>Last sent, {new Date(sent.at).toLocaleString()}:</small><pre className="privacy-json">{JSON.stringify(sent.body, null, 2)}</pre></> : <small>Nothing sent yet.</small>}
         </div>
         <button type="button" className="btn block ghost noto-fresh" onClick={fresh}><ArrowCounterClockwise size={18} weight="bold" /> Start a new conversation</button>
       </Sheet>
