@@ -64,12 +64,10 @@ function RepeatPicker({ value, onChange, changed }: { value: Schedule; onChange:
           <button type="button" className="rp-step" aria-label="More" onClick={() => step(1)} disabled={times >= 6}>+</button>
         </motion.div>
       )}
-      <p className="rp-note">
-        {value.kind === 'days' ? (value.days.length >= 7 ? 'All 7 days: saved as every day.' : `At least ${MIN_PER_WEEK} days. It only shows up, and only counts, on these days.`)
-          : value.kind === 'weekly' ? `Do it on any ${times} days each week. If you fall behind, it’ll show “due today”.${times >= 6 ? ' For all 7, pick Every day.' : ''}`
-          : 'Shows up and counts every day.'}
+      {(value.kind !== 'daily' || changed) && <p className="rp-note">
+        {value.kind === 'days' ? (value.days.length >= 7 ? 'All 7 days is every day.' : `At least ${MIN_PER_WEEK} days.`) : value.kind === 'weekly' ? `Any ${times} days each week.` : ''}
         {changed && <b> Starts tomorrow.</b>}
-      </p>
+      </p>}
     </div>
   );
 }
@@ -96,7 +94,7 @@ export function HabitEditor({ open, habit, onClose }: { open: boolean; habit?: H
   const [sch, setSch] = useState<Schedule>(DAILY);
   const [at, setAt] = useState<number | null>(null);
   const [alarm, setAlarm] = useState(false);
-  const [fold, setFold] = useState<'' | 'repeat' | 'remind'>('');
+  const [fold, setFold] = useState<'' | 'repeat' | 'remind' | 'proof'>('');
 
   useEffect(() => {
     if (!open) return;
@@ -111,7 +109,7 @@ export function HabitEditor({ open, habit, onClose }: { open: boolean; habit?: H
   }, [open, habit]);
 
   const onName = (v: string) => { setName(v); if (!picked) setIcon(v.trim() ? iconFor(v) : 'star'); };
-  const save = () => { if (!name.trim()) return; if (saveHabit({ id: habit?.id, name, icon, color: colorFor(icon), schedule: sch, at, alarm })) onClose(); }; // refused: stay open, the toast says why
+  const save = () => { if (!name.trim()) return; if (saveHabit({ id: habit?.id, name, icon, color: colorFor(icon), schedule: sch, at, alarm })) { if (at != null) askToNotify(); onClose(); } }; // refused: stay open, the toast says why
   const proof = name.trim() ? proofOf(name) : null;
   const color = colorFor(icon);
 
@@ -124,21 +122,6 @@ export function HabitEditor({ open, habit, onClose }: { open: boolean; habit?: H
         <input className="field" autoFocus={!habit} placeholder="e.g. Read 10 pages" value={name} maxLength={50}
           onChange={e => onName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') save(); }} />
       </div>
-      {proof && (
-        <p className={'proof-note ' + proof.mode}>
-          {proof.mode === 'photo' ? <><Camera size={16} weight="fill" /> Proved with a live photo</> : <><CheckCircle size={16} weight="fill" /> A simple tick</>}
-        </p>
-      )}
-      <Fold label="Repeat" value={describe(normalise(sch))} open={fold === 'repeat'} onToggle={() => setFold(f => f === 'repeat' ? '' : 'repeat')}>
-        <RepeatPicker value={sch} onChange={setSch} changed={!!habit && habit.createdAt !== today() && !sameSchedule(normalise(sch), upcomingSchedule(habit))} />
-      </Fold>
-      <Fold label="Remind me" value={at == null ? 'Off' : `${clockText(at)} · ${alarm ? 'Alarm' : 'Notification'}`} open={fold === 'remind'}
-        onToggle={() => { if (fold !== 'remind' && at == null) { setAt(8 * 60); askToNotify(); } setFold(f => f === 'remind' ? '' : 'remind'); }}>
-        {at != null && <>
-          <ReminderFields at={at} alarm={alarm} onChange={(a, al) => { setAt(a); setAlarm(al); }} />
-          <button type="button" className="link rm-off" onClick={() => { play('tap'); setAt(null); setAlarm(false); setFold(''); }}>No reminder</button>
-        </>}
-      </Fold>
       <AnimatePresence initial={false}>
         {icons && (
           <motion.div className="icon-grid" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}>
@@ -152,6 +135,21 @@ export function HabitEditor({ open, habit, onClose }: { open: boolean; habit?: H
           </motion.div>
         )}
       </AnimatePresence>
+      <Fold label="Repeat" value={describe(normalise(sch))} open={fold === 'repeat'} onToggle={() => setFold(f => f === 'repeat' ? '' : 'repeat')}>
+        <RepeatPicker value={sch} onChange={setSch} changed={!!habit && habit.createdAt !== today() && !sameSchedule(normalise(sch), upcomingSchedule(habit))} />
+      </Fold>
+      {proof && <Fold label="Proof" value={proof.mode === 'photo' ? 'Live photo' : 'Tick'} open={fold === 'proof'} onToggle={() => setFold(f => f === 'proof' ? '' : 'proof')}>
+        <p className="rp-note">{proof.mode === 'photo'
+          ? <><Camera size={15} weight="fill" /> Something you can show, so it's done with a quick live photo that the phone checks. It can't be ticked without doing it.</>
+          : <><CheckCircle size={15} weight="fill" /> Nothing to photograph, so a tick is enough.</>} Set by the habit's name.</p>
+      </Fold>}
+      <Fold label="Remind me" value={at == null ? 'Off' : `${clockText(at)} · ${alarm ? 'Alarm' : 'Notification'}`} open={fold === 'remind'}
+        onToggle={() => { if (fold !== 'remind' && at == null) setAt(8 * 60); setFold(f => f === 'remind' ? '' : 'remind'); }}>
+        {at != null && <>
+          <ReminderFields at={at} alarm={alarm} onChange={(a, al) => { setAt(a); setAlarm(al); }} />
+          <button type="button" className="link rm-off" onClick={() => { play('tap'); setAt(null); setAlarm(false); setFold(''); }}>No reminder</button>
+        </>}
+      </Fold>
       <div className="hs-actions">
         {habit && <button type="button" className="rd-ic danger" onClick={() => { if (requestDeleteHabit(habit.id)) onClose(); }} aria-label="Delete habit"><Trash size={22} weight="bold" /></button>}
         <button type="button" className="btn block" disabled={!name.trim()} onClick={save}>{habit ? 'Save' : 'Add habit'}</button>

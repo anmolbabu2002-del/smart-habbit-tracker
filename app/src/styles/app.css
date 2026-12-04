@@ -1364,7 +1364,7 @@ button.bubble:active { transform: scale(0.985); }
 .hs-fold-body { padding: 0 12px; }
 .hs-fold-body > :first-child { margin-top: 2px; }
 .hs-fold-body > :last-child { margin-bottom: 12px; }
-.hs-fold .repeat { margin: 0; }
+.hs-fold .repeat { margin: 0 0 12px; }
 /* a habit's own time */
 .rm-fields { display: grid; gap: 10px; }
 .hs-time { font: inherit; font-weight: 900; font-size: 1.15rem; color: var(--ink); padding: 10px 12px; border-radius: 14px; border: 2px solid var(--line); box-shadow: 0 3px 0 var(--line-strong); background: var(--card); width: 100%; }
@@ -1441,3 +1441,4 @@ button.bubble:active { transform: scale(0.985); }
 .cal-sheet .ins { margin-top: 10px; }
 .cal-day.done { background: var(--hc); }
 .cal-day.missed { background: none; border: 1.5px solid color-mix(in srgb, var(--red) 30%, transparent); color: color-mix(in srgb, var(--red-edge) 70%, transparent); }
+.rp-note svg { vertical-align: -2px; margin-right: 2px; }

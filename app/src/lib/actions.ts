@@ -108,7 +108,7 @@ export function saveHabit(input: { id?: string; name: string; icon: string; colo
       // No renaming a finished habit into another one, or a photo habit into an easy tick
       if (doneToday(old)) { play('locked'); haptic.warning(); toast('It’s done for today. You can rename it tomorrow.', 'lock'); return false; }
       if (proofOf(old.name).mode === 'photo' && proofOf(name).mode !== 'photo') {
-        play('locked'); haptic.warning(); toast('A rename can’t turn a photo habit into a tick. Delete it and add a new one instead.', 'lock'); return false;
+        play('locked'); haptic.warning(); toast('This is a photo habit, so that name would skip the photo. Keep a name that matches it.', 'lock'); return false;
       }
     }
     // a new schedule starts tomorrow, so it can't be used to dodge today
