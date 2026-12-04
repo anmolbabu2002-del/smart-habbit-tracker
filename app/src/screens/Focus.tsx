@@ -35,7 +35,7 @@ export function FocusSetup() {
   const [mins, setMins] = useState(clampMins(s.focus.lastPlanned || 50));
   const [picker, setPicker] = useState(false);
   const [settings, setSettings] = useState(false);
-  const whole = s.focus.wholePhone !== false, silent = !!s.focus.silence;
+  const whole = s.focus.wholePhone !== false, silent = !!s.focus.silence && !!s.focus.blockCalls; // calls silenced too
   const chosen = picks.find(p => p.key === sel);
   const week = weekMinutes(s);
   const weekTotal = week.reduce((n, d) => n + d.minutes, 0), best = bestWeekMinutes(s);
@@ -192,7 +192,7 @@ export function FocusRun({ a }: { a: ActiveFocus }) {
       </div>
       <p className="run-msg">Settling in. Breathe and begin.</p>
       <div className="run-lock"><LockSimple size={16} weight="fill" /> {!isNative ? 'Phone lock works in the Android app' : fs.wholePhone !== false ? 'Phone locked until the timer ends' : 'Social apps locked until the timer ends'}</div>
-      {!fs.silence && <div className="run-calls"><Phone size={14} weight="fill" /> Calls still work</div>}
+      {!(fs.silence && fs.blockCalls) && <div className="run-calls"><Phone size={14} weight="fill" /> Calls still work</div>}
       <AnimatePresence>
         {presses > 0 && quitLeft > 0 && (
           <motion.div className="run-quit" key="quit" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>

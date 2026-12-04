@@ -49,13 +49,13 @@ export function FocusSettings({ open, onClose }: { open: boolean; onClose: () =>
         </button>
         <button type="button" className="set-row" disabled={!isNative} onClick={toggleSilence}>
           <span className="set-ico purple"><BellSlash size={22} weight="fill" /></span>
-          <span className="set-text"><b>Silence notifications</b><small>{silence && !dnd ? 'Needs Do Not Disturb access. Tap to allow.' : 'No banners or sounds while you focus. Alarms still ring.'}</small></span>
+          <span className="set-text"><b>Silence notifications</b><small>{silence && !dnd ? 'Needs Do Not Disturb access. Tap to allow.' : 'Nothing shows or sounds while you focus: no banners, badges or shade. Alarms still ring.'}</small></span>
           <Switch on={silence && dnd} />
         </button>
         {silence && dnd && (
           <button type="button" className="set-row" onClick={() => { play('toggle'); set({ blockCalls: !calls }); }}>
             <span className="set-ico red"><PhoneSlash size={22} weight="fill" /></span>
-            <span className="set-text"><b>Silence calls too</b><small>Someone calling twice within 15 minutes still gets through</small></span>
+            <span className="set-text"><b>Silence calls too</b><small>No calls ring until the timer ends</small></span>
             <Switch on={calls} />
           </button>
         )}

@@ -422,7 +422,7 @@ public class HabitLockService extends Service {
             };
             handler.postDelayed(tickClock, 1000);
             String end = new java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(new java.util.Date(untilMs));
-            TextView chip = text(strict ? "Phone locked until " + end + ". Calls still work." : name + " opens again at " + end, 14, "#FFFFFF", true, 0, 0);
+            TextView chip = text(strict ? "Phone locked until " + end + "." + (prefs.getBoolean("focusDnd", false) && prefs.getBoolean("focusCalls", false) ? "" : " Calls still work.") : name + " opens again at " + end, 14, "#FFFFFF", true, 0, 0);
             chip.setPadding(dp(16), dp(10), dp(16), dp(10));
             chip.setBackground(round("#24000000", 14));
             box.addView(chip, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
