@@ -64,10 +64,25 @@ public class NotoWidget extends AppWidgetProvider {
         int at = -1;             // its own time of day (minutes), -1 = none
         boolean alarm;           // ring an alarm at that time
         String nudge = "";       // the words for its reminder
+        int times;               // times a week (its upcoming schedule), 0 = not a times-a-week habit
         int[] next;              // its weekdays from tomorrow (0 = Sunday); null = any day // req: counts today (a weekly habit can be on the list without being due yet)
     }
 
     /** Today's habits as the app last sent them; done flags only count if they're from today */
+    /** The Monday (yyyy-MM-dd) of the week a day falls in; "" if it can't be read */
+    static String mondayOf(String ymd) {
+        try {
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US);
+            java.util.Calendar cal = java.util.Calendar.getInstance();
+            cal.setTime(f.parse(ymd));
+            int back = (cal.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7; // Monday 0 ... Sunday 6
+            cal.add(java.util.Calendar.DAY_OF_MONTH, -back);
+            return f.format(cal.getTime());
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
     static List<Habit> habits(Context c) {
         SharedPreferences p = HabitLock.prefs(c);
         boolean fresh = HabitLock.today().equals(p.getString("day", ""));
@@ -88,19 +103,28 @@ public class NotoWidget extends AppWidgetProvider {
                 h.at = o.optInt("at", -1);
                 h.alarm = o.optBoolean("alarm", false);
                 h.nudge = o.optString("nudge", "");
+                h.times = o.optInt("times", 0);
                 JSONArray nd = o.optJSONArray("next");
                 if (nd != null) { h.next = new int[nd.length()]; for (int k = 0; k < nd.length(); k++) h.next[k] = nd.optInt(k); }
                 if (fresh) { if (!h.show) continue; }
                 else {
-                    // a new day and the app not opened yet: go by each habit's days; counts reset
-                    if (h.next != null) {
-                        int wd = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK) - 1;
+                    // a new day and the app not opened yet: work out today from what was saved
+                    int wd = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK) - 1; // 0 = Sunday
+                    if (h.next != null) { // certain days: on its days only
                         boolean due = false;
                         for (int d : h.next) if (d == wd) due = true;
                         if (!due) continue;
-                    }
-                    h.req = h.week.isEmpty(); // times-a-week: not known until the app opens
-                    h.week = "";
+                        h.req = true;
+                    } else if (!h.week.isEmpty()) { // times a week: this week's count carries over; a new week starts at 0
+                        String[] nm = h.week.split("/");
+                        int doneN = 0, target = h.times;
+                        try { doneN = Integer.parseInt(nm[0].trim()); if (target <= 0) target = Integer.parseInt(nm[1].trim()); } catch (Exception ignored) { /* keep defaults */ }
+                        if (!mondayOf(p.getString("day", "")).equals(mondayOf(HabitLock.today()))) { doneN = 0; if (h.times > 0) target = h.times; }
+                        if (target > 0 && doneN >= target) continue; // this week's target is met: off today's list
+                        int daysLeft = 7 - ((wd + 6) % 7); // Monday 7 ... Sunday 1
+                        h.req = target - doneN >= daysLeft; // due only when it can't wait any longer
+                        h.week = doneN + "/" + target;
+                    } else h.req = true; // every day
                 }
                 out.add(h);
             }

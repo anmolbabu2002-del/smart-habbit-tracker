@@ -19,7 +19,7 @@ import { Mascot } from '../components/Mascot';
 import { completeHabit, doneToday } from '../lib/actions';
 import { centerOf } from '../lib/celebrate';
 import { proofOf } from '../lib/proof';
-import { isRequired, scheduleOn } from '../lib/schedule';
+import { isShown } from '../lib/schedule';
 import { Check } from '@phosphor-icons/react';
 import type { Habit } from '../lib/types';
 
@@ -566,8 +566,8 @@ function Stars() {
 
 function PlantDetails({ habit, period, season }: { habit: Habit; period: Period; season: Season }) {
   const v = votesNow([habit])[habit.id], st = stageOf(v);
-  const done = doneToday(habit), sch = scheduleOn(habit);
-  const canTick = !done && proofOf(habit.name).mode !== 'photo' && (isRequired(habit) || sch.kind === 'weekly');
+  const done = doneToday(habit);
+  const canTick = !done && proofOf(habit.name).mode !== 'photo' && isShown(habit); // the same rule as Today's list
   return (
     <div className="g-detail">
       <div className={'g-detail-art ' + period}><Plant habit={habit} votes={v} size="big" light={LIGHT.day} season={season} /></div>

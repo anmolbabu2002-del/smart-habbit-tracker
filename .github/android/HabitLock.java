@@ -91,7 +91,9 @@ final class HabitLock {
         if (p.getInt("habitCount", 0) <= 0) return false;
         int m = minutesNow();
         if (m < p.getInt("lockFrom", 16 * 60) || m >= p.getInt("lockUntil", 21 * 60)) return false;
-        return !today().equals(p.getString("doneDay", ""));
+        if (today().equals(p.getString("doneDay", ""))) return false;
+        // a new day and the app not opened yet: lock only if something is really due today
+        return today().equals(p.getString("day", "")) || !pending(c).isEmpty();
     }
 
     static Set<String> blocked(Context c) {
@@ -102,7 +104,12 @@ final class HabitLock {
     static List<String> pending(Context c) {
         SharedPreferences p = prefs(c);
         if (today().equals(p.getString("day", ""))) return list(p.getString("pending", "[]"));
-        return list(p.getString("allHabits", "[]"));
+        // a new day and the app not opened yet: what's due today by each habit's own schedule
+        // (not yesterday's list, which would demand a Mon/Wed/Fri habit on a Tuesday)
+        if (p.getString("widget", "").isEmpty()) return list(p.getString("allHabits", "[]")); // saved by an older version
+        List<String> out = new java.util.ArrayList<>();
+        for (NotoWidget.Habit h : NotoWidget.habits(c)) if (h.req) out.add(h.name);
+        return out;
     }
 
     static List<String> list(String json) {
