@@ -21,6 +21,22 @@ const GREEN: Pal = { d: '#2f7d4a', m: '#43a35e', l: '#6fcd7f', h: '#b4f0ae' };
 const DEEP: Pal = { d: '#1f6339', m: '#2e8a4f', l: '#4fb46a', h: '#93e3a3' };
 const GOLD: Pal = { d: '#b9820f', m: '#dca52a', l: '#f4cb52', h: '#fff1a8' };
 const PINK: Pal = { d: '#d9799a', m: '#f2a2bd', l: '#ffc9d9', h: '#fff1f5' };
+// the seasons (by the real calendar): fresh green, deep green, orange and red, then snow
+export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
+export const seasonOf = (d = new Date()): Season => (['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'] as const)[d.getMonth()];
+const SPRING: Pal = { d: '#3b8f4f', m: '#56b866', l: '#86dc86', h: '#c9f7b8' };
+const AUTUMN: Pal = { d: '#b5481f', m: '#e0762c', l: '#f3a63c', h: '#ffd27a' };
+const AUTUMN_RED: Pal = { d: '#93302a', m: '#c94535', l: '#e8774a', h: '#ffb27a' };
+const WINTER: Pal = { d: '#4d6b5e', m: '#6b8a7c', l: '#8fab9e', h: '#c8d8d0' };
+let SEASON: Season = 'summer';
+/** A tree's leaves this season (lemon stays evergreen) */
+function leavesFor(sp: 'oak' | 'sakura' | 'lemon', seed: number): Pal {
+  if (sp === 'lemon') return DEEP;
+  if (SEASON === 'winter') return WINTER;
+  if (SEASON === 'autumn') return seed % 3 === 0 ? AUTUMN_RED : AUTUMN;
+  if (sp === 'sakura') return SEASON === 'spring' ? PINK : GREEN;
+  return SEASON === 'spring' ? SPRING : GREEN;
+}
 const BARK = ['#5e3f2a', '#7d5539', '#a0734c'];
 const DARKBARK = ['#3e2b29', '#57403b', '#77594f'];
 const BLOOM: Record<Color, string[]> = { // rose colours from the habit's colour
@@ -138,7 +154,7 @@ function tree(sp: 'oak' | 'sakura' | 'lemon', v: number, seed: number, id: strin
     sakura: { h: 58 + 60 * g, w0: 9 + 8 * g, w1: 4 + 3 * g, rx: 34 + 40 * g, ry: 0.7, bend: (r() < 0.5 ? -1 : 1) * (10 + r() * 8), pal: PINK, bark: DARKBARK },
     lemon: { h: 40 + 40 * g, w0: 8 + 6 * g, w1: 4 + 3 * g, rx: 30 + 30 * g, ry: 0.92, bend: (r() - 0.5) * 8, pal: DEEP, bark: BARK }
   }[sp];
-  const pal = gold ? GOLD : shape.pal;
+  const pal = gold ? GOLD : leavesFor(sp, seed);
   const lean = (r() - 0.5) * 10, tx = X + lean, ty = Y - shape.h, cx = tx, cy = ty - shape.rx * shape.ry * 0.3;
   const n = Math.min(44, 8 + Math.floor((v - 21) / 3));
   let s = trunk(X, Y, tx, ty, shape.w0, shape.w1, shape.bend, shape.bark, id);
@@ -149,6 +165,7 @@ function tree(sp: 'oak' | 'sakura' | 'lemon', v: number, seed: number, id: strin
   }
   const c = crown(seed, cx, cy, shape.rx, shape.rx * shape.ry, n, pal);
   s += c.s;
+  if (SEASON === 'winter' && !gold) c.blobs.forEach(b => { if (b.y < cy + b.r * 0.2) s += `<ellipse cx="${f(b.x)}" cy="${f(b.y - b.r * 0.55)}" rx="${f(b.r * 0.78)}" ry="${f(b.r * 0.34)}" fill="#fbfdff"/>`; });
   const rr = rng(seed + 19);
   if (sp === 'oak' && v >= 100) { // acorns
     const k = Math.min(12, 2 + Math.floor((v - 100) / 22));
@@ -157,8 +174,8 @@ function tree(sp: 'oak' | 'sakura' | 'lemon', v: number, seed: number, id: strin
       s += `<ellipse cx="${f(x)}" cy="${f(y + 3)}" rx="3.2" ry="4" fill="#b98143"/><path d="M${f(x - 3.8)} ${f(y + 1)}Q${f(x)} ${f(y - 4.5)} ${f(x + 3.8)} ${f(y + 1)}Z" fill="#6b4626"/>`;
     });
   }
-  if (sp === 'sakura') { // blossoms, more with every vote
-    const k = Math.min(34, 4 + Math.floor((v - 21) / 3));
+  if (sp === 'sakura' && (SEASON === 'spring' || SEASON === 'summer' || gold)) { // blossoms, more with every vote (a few left in summer)
+    const k = Math.round(Math.min(34, 4 + Math.floor((v - 21) / 3)) * (SEASON === 'summer' && !gold ? 0.3 : 1));
     c.blobs.slice(0, k).forEach(b => { s += flower5(b.x + (rr() - 0.5) * b.r, b.y + (rr() - 0.6) * b.r, 3.2 + rr() * 1.4, gold ? '#fff6cf' : '#fff', gold ? '#e0a020' : '#f06d95'); });
     if (v >= 50) for (let i = 0; i < 6; i++) {
       const px = cx + (rr() - 0.5) * shape.rx * 1.6, py = cy + rr() * shape.rx * 0.4;
@@ -344,12 +361,13 @@ function fern(v: number, seed: number, gold: boolean) {
 
 let uid = 0;
 /** One plant at `votes` votes, as SVG markup (soil and plant are separate so only the plant sways) */
-export function plantArt(sp: Species, votes: number, seedKey: string, color: Color) {
+export function plantArt(sp: Species, votes: number, seedKey: string, color: Color, season: Season = 'summer') {
+  SEASON = season;
   const seed = hash(seedKey), id = 'gp' + (uid++).toString(36), gold = votes >= 365;
   const bark = sp === 'sakura' ? DARKBARK : BARK;
   const defs = `<defs><linearGradient id="${id}bk" x1="0" x2="1"><stop offset="0" stop-color="${bark[2]}"/><stop offset=".55" stop-color="${bark[1]}"/><stop offset="1" stop-color="${bark[0]}"/></linearGradient>`
     + `<radialGradient id="${id}gl"><stop offset="0" stop-color="#fff3b0" stop-opacity=".95"/><stop offset=".5" stop-color="#ffe066" stop-opacity=".4"/><stop offset="1" stop-color="#ffd84d" stop-opacity="0"/></radialGradient></defs>`;
-  const ground = sp === 'bonsai' && votes >= 21 ? '' : soil(rng(seed + 1), votes > 0 && votes < 7);
+  const ground = sp === 'bonsai' && votes >= 21 ? '' : soil(rng(seed + 1), votes > 0 && votes < 7) + (season === 'winter' ? SNOW_MOUND : '');
   const hue = sp === 'sakura' && votes < 21 ? GREEN : sp === 'lemon' || sp === 'bonsai' ? DEEP : GREEN;
   let plant = '';
   if (votes <= 0) plant = '';
@@ -368,7 +386,8 @@ export function plantArt(sp: Species, votes: number, seedKey: string, color: Col
 }
 
 /** An empty, freshly dug bed waiting for its plant (the empty garden) */
-export const bedArt = (key: string) => soil(rng(hash(key) + 1), true);
+export const bedArt = (key: string, season: Season = 'summer') => soil(rng(hash(key) + 1), true) + (season === 'winter' ? SNOW_MOUND : '');
+const SNOW_MOUND = `<path d="M${X - 40} ${Y + 1}Q${X} ${Y - 12} ${X + 40} ${Y + 1}Q${X} ${Y - 4} ${X - 40} ${Y + 1}Z" fill="#fbfdff" opacity=".92"/>`;
 
 /** About how tall a plant stands above the soil (for fitting its box; drawing may spill a little) */
 export function plantHeight(sp: Species, v: number) {
