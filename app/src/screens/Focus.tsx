@@ -1,6 +1,6 @@
 import { isShown } from '../lib/schedule';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { LockSimple, CaretDown, Check, PencilSimple, Phone, GearSix } from '@phosphor-icons/react';
+import { LockSimple, CaretDown, Check, PencilSimple, Phone, GearSix, Minus, Plus } from '@phosphor-icons/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Mascot } from '../components/Mascot';
 import { HabitIcon } from '../components/HabitIcon';
@@ -9,7 +9,7 @@ import { FocusSettings } from '../components/FocusSettings';
 import { useApp } from '../lib/store';
 import { doneToday } from '../lib/actions';
 import { fmtMinutes, today } from '../lib/dates';
-import { endFocus, remainingMs, startFocus, weekMinutes, elapsedMs, weekGiveUps } from '../lib/focus';
+import { endFocus, remainingMs, startFocus, weekMinutes, elapsedMs, weekGiveUps, bestWeekMinutes } from '../lib/focus';
 import { needsPhoto } from '../lib/proof';
 import { isNative, haptic } from '../lib/native';
 import { onBack } from '../lib/back';
@@ -20,6 +20,9 @@ type Pick = { key: string; label: string; icon: string; color: Color; kind: stri
 const DURATIONS = [{ min: 25, name: 'Sprint' }, { min: 50, name: 'Deep' }, { min: 90, name: 'Long' }];
 const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const QUIT_PRESSES = 10;
+// a custom length: 15 minutes (shorter barely gets going, and would tick a habit too cheaply) to 3 hours (two 90-minute cycles)
+const MIN_FOCUS = 15, MAX_FOCUS = 180, STEP = 5;
+const clampMins = (m: number) => Math.min(MAX_FOCUS, Math.max(MIN_FOCUS, Math.round(m / STEP) * STEP));
 
 export function FocusSetup() {
   const s = useApp();
@@ -29,13 +32,13 @@ export function FocusSetup() {
   ], [s.habits]);
   const [sel, setSel] = useState<string>(picks[0]?.key || 'other');
   const [other, setOther] = useState('');
-  const [mins, setMins] = useState(s.focus.lastPlanned || 50);
+  const [mins, setMins] = useState(clampMins(s.focus.lastPlanned || 50));
   const [picker, setPicker] = useState(false);
   const [settings, setSettings] = useState(false);
   const whole = s.focus.wholePhone !== false, silent = !!s.focus.silence;
   const chosen = picks.find(p => p.key === sel);
   const week = weekMinutes(s);
-  const weekTotal = week.reduce((n, d) => n + d.minutes, 0);
+  const weekTotal = week.reduce((n, d) => n + d.minutes, 0), best = bestWeekMinutes(s);
   const max = Math.max(60, ...week.map(d => d.minutes));
   const todayIdx = week.findIndex(d => d.day === today());
 
@@ -51,7 +54,11 @@ export function FocusSetup() {
       </header>
 
       <section className="card focus-hero">
-        <div className="fh-time"><b>{mins}</b><span>min</span></div>
+        <div className="fh-time">
+          <button type="button" className="fh-step" aria-label="5 minutes less" disabled={mins <= MIN_FOCUS} onClick={() => setMins(m => clampMins(m - STEP))}><Minus size={20} weight="bold" /></button>
+          <div className="fh-num"><b>{mins}</b><span>min</span></div>
+          <button type="button" className="fh-step" aria-label="5 minutes more" disabled={mins >= MAX_FOCUS} onClick={() => setMins(m => clampMins(m + STEP))}><Plus size={20} weight="bold" /></button>
+        </div>
         <div className="seg">
           {DURATIONS.map(d => (
             <button key={d.min} type="button" className={mins === d.min ? 'on' : ''} onClick={() => { play('toggle'); setMins(d.min); }}>{d.min}<small>{d.name}</small></button>
@@ -68,6 +75,7 @@ export function FocusSetup() {
 
       <section className="card week">
         <div className="week-head"><b>This week</b>{weekTotal > 0 && <span>{fmtMinutes(weekTotal)} deep work</span>}</div>
+        {best > 0 && <p className={'best-week' + (weekTotal > 0 && weekTotal >= best ? ' top' : '')}>{weekTotal > 0 && weekTotal >= best ? 'Your best week yet' : `Best week: ${fmtMinutes(best)}`}</p>}
         {weekGiveUps(s) > 0 && <p className="giveups">Gave up {weekGiveUps(s)} {weekGiveUps(s) === 1 ? 'time' : 'times'} this week</p>}
         {weekTotal === 0 ? <p className="week-none">No focus sessions yet this week.</p> : <div className="bars">
           {week.map((d, i) => (
@@ -103,21 +111,27 @@ export function FocusSetup() {
   );
 }
 
-const MESSAGES: [number, string][] = [[0, 'Settling in. Breathe and begin.'], [0.15, 'You’re in the zone. Keep going!'], [0.5, 'Halfway there!'], [0.8, 'Final stretch. Finish strong!'], [0.97, 'Almost done…']];
+// Desk mode: the session starts on the bright orange screen, then after a few seconds settles
+// into a dark, quiet one you can leave on the desk and ignore: a thin ring, the time, nothing
+// that moves or talks. Untouched for 15 seconds it dims further; a tap lifts it back to the
+// same dark screen (never back to orange). No pause, and no buzz or sound halfway.
+const SETTLE_MS = 3500, DIM_MS = 15000;
 
 export function FocusRun({ a }: { a: ActiveFocus }) {
   const fs = useApp().focus;
   const [, setTick] = useState(0);
   const [presses, setPresses] = useState(0);
-  const halfPlayed = useRef(false);
   const ended = useRef(false);
+  const [desk, setDesk] = useState(false);
+  const [dim, setDim] = useState(false);
+  const dimTimer = useRef(0);
+  const wake = () => { setDim(false); clearTimeout(dimTimer.current); dimTimer.current = window.setTimeout(() => setDim(true), DIM_MS); };
   const resetTimer = useRef(0);
   const left = remainingMs(a);
   const total = a.planned * 60000;
   const progress = 1 - left / total;
   const r = 120, c = 2 * Math.PI * r;
   const mm = Math.floor(left / 60000), ss = Math.floor((left % 60000) / 1000);
-  const msg = [...MESSAGES].reverse().find(([k]) => progress >= k)![1];
 
   useEffect(() => {
     const iv = setInterval(() => setTick(t => t + 1), 250);
@@ -125,11 +139,11 @@ export function FocusRun({ a }: { a: ActiveFocus }) {
   }, []);
   useEffect(() => {
     if (left <= 0 && !ended.current) { ended.current = true; endFocus(true); }
-    if (progress >= 0.5 && !halfPlayed.current) {
-      halfPlayed.current = true;
-      if (progress < 0.55) { play('combo'); haptic.success(); }
-    }
   });
+  useEffect(() => {
+    const t = window.setTimeout(() => { setDesk(true); wake(); }, SETTLE_MS);
+    return () => { clearTimeout(t); clearTimeout(dimTimer.current); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The only way out: press Back ten times in a row
   useEffect(() => {
@@ -140,6 +154,7 @@ export function FocusRun({ a }: { a: ActiveFocus }) {
         const next = n + 1;
         if (next >= QUIT_PRESSES && !ended.current) { ended.current = true; endFocus(false); }
         else haptic.medium(); // each press only buzzes; the count on screen says how many are left
+        wake();
         return next;
       });
       return true;
@@ -158,7 +173,9 @@ export function FocusRun({ a }: { a: ActiveFocus }) {
 
   const quitLeft = QUIT_PRESSES - presses;
   return (
-    <motion.main className="focus-run" initial={{ opacity: 0, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}>
+    <motion.main className={'focus-run' + (desk ? ' desk' : '') + (desk && dim ? ' dim' : '')} onPointerDown={() => { if (desk) wake(); }}
+      initial={{ opacity: 0, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}>
+      <div className="run-warm" aria-hidden="true" />
       <div className="run-top">
         <span className="run-task"><HabitIcon icon={a.icon} color="orange" size={24} />{a.label}</span>
       </div>
@@ -168,12 +185,12 @@ export function FocusRun({ a }: { a: ActiveFocus }) {
           <circle cx="145" cy="145" r={r} className="ring-fg" strokeDasharray={c} strokeDashoffset={c * (1 - progress)} />
         </svg>
         <div className="ring-center">
-          <Mascot size={70} mood="focus" />
+          <span className="run-noto"><Mascot size={70} mood="focus" /></span>
           <b>{String(mm).padStart(2, '0')}:{String(ss).padStart(2, '0')}</b>
           <small>of {a.planned} min</small>
         </div>
       </div>
-      <p className="run-msg">{msg}</p>
+      <p className="run-msg">Settling in. Breathe and begin.</p>
       <div className="run-lock"><LockSimple size={16} weight="fill" /> {!isNative ? 'Phone lock works in the Android app' : fs.wholePhone !== false ? 'Phone locked until the timer ends' : 'Social apps locked until the timer ends'}</div>
       {!fs.silence && <div className="run-calls"><Phone size={14} weight="fill" /> Calls still work</div>}
       <AnimatePresence>

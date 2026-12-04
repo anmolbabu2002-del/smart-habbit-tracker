@@ -1533,3 +1533,36 @@ button.bubble:active { transform: scale(0.985); }
 .streak-facts.three small { font-size: 0.72rem; text-align: center; }
 .pass-note { margin: 10px 6px 0; text-align: center; color: var(--purple); font-weight: 800; font-size: 0.8rem; }
 @media (prefers-reduced-motion: reduce) { .wk.pop .wk-dot, .wk.pop .wk-band { animation: none; } }
+
+/* ── Focus desk mode: orange at the start, then a dark, quiet screen to leave on the desk ── */
+.focus-run { background: #0c0e13; isolation: isolate; transition: color 1.2s; }
+.run-warm { position: absolute; inset: 0; z-index: -1; background: radial-gradient(120% 80% at 50% 0%, #ffb27a 0%, var(--orange) 45%, #f06a1c 100%); transition: opacity 1.6s ease; }
+.focus-run > :not(.run-warm) { transition: opacity 1.2s ease; }
+.run-noto { display: block; height: 70px; overflow: hidden; transition: opacity 0.8s, height 1s; }
+.ring-bg, .ring-fg { transition: stroke 1.2s, stroke-width 1.2s, filter 1.2s; }
+.ring-center b, .ring-center small, .run-task, .run-lock, .run-calls { transition: color 1.2s, background 1.2s, text-shadow 1.2s, font-size 1s; }
+.run-msg { transition: opacity 0.8s; }
+.focus-run.desk { color: #e8ebf1; }
+.focus-run.desk .run-warm { opacity: 0; }
+.focus-run.desk .run-noto { opacity: 0; height: 0; }
+.focus-run.desk .run-msg { opacity: 0; }
+.focus-run.desk .ring-bg { stroke: rgba(255, 255, 255, 0.07); stroke-width: 6; }
+.focus-run.desk .ring-fg { stroke: var(--orange); stroke-width: 6; filter: none; }
+.focus-run.desk .ring-center b { font-size: 4.2rem; font-weight: 800; color: #e8ebf1; text-shadow: none; }
+.focus-run.desk .ring-center small { color: #6f7787; opacity: 1; }
+.focus-run.desk .run-task { background: rgba(255, 255, 255, 0.06); color: #9aa2b2; }
+.focus-run.desk .run-lock { background: none; color: #5f6676; }
+.focus-run.desk .run-calls { color: #5f6676; }
+.focus-run.desk .run-quit { background: rgba(255, 255, 255, 0.08); color: #c9ced8; }
+/* untouched for 15 seconds: dimmer still; a tap lifts it back */
+.focus-run.dim > :not(.run-warm):not(.run-msg) { opacity: 0.3; }
+@media (prefers-reduced-motion: reduce) { .run-warm, .focus-run > *, .run-noto, .ring-bg, .ring-fg { transition: none; } }
+
+/* Focus setup: −/+ around the minutes, and the best week */
+.fh-time { align-items: center; gap: 14px; }
+.fh-num { display: flex; align-items: baseline; gap: 6px; min-width: 128px; justify-content: center; }
+.fh-step { appearance: none; width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--line); background: var(--card); color: var(--orange-edge); display: grid; place-items: center; cursor: pointer; box-shadow: 0 3px 0 var(--line); -webkit-tap-highlight-color: transparent; }
+.fh-step:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--line); }
+.fh-step:disabled { color: var(--line-strong); cursor: default; transform: none; }
+.best-week { margin: 2px 0 0; font-size: 0.8rem; font-weight: 800; color: var(--ink-faint); }
+.best-week.top { color: var(--orange-edge); }

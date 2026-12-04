@@ -47,6 +47,12 @@ export function weekMinutes(s: State = getState()) {
 }
 /** Sessions given up this week (Monday to today) */
 export const weekGiveUps = (s: State = getState()) => (s.focus.giveUps || []).filter(g => g.day >= weekOf()).length;
+/** The most focus minutes in any one week (Monday to Sunday) so far */
+export function bestWeekMinutes(s: State = getState()) {
+  const by = new Map<string, number>();
+  for (const x of s.focus.sessions) { const w = weekOf(x.day); by.set(w, (by.get(w) || 0) + x.minutes); }
+  return Math.max(0, ...by.values());
+}
 export const totalMinutes = (s: State = getState()) => s.focus.sessions.reduce((n, x) => n + x.minutes, 0);
 
 export function endFocus(finished: boolean) {
