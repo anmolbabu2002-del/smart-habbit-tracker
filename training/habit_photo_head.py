@@ -17,7 +17,7 @@
 # photo shown on a screen (bezel, glare, screen tint), which must never pass.
 #
 # Run on a GPU runtime: Runtime > Change runtime type > T4 GPU, then Runtime > Run all.
-# About 10-15 minutes. At the end it downloads photo_head.json for app/public/models/.
+# About 25 minutes (preparing the photo copies on Colab's 2 CPU cores is the slow part). At the end it downloads photo_head.json for app/public/models/.
 
 # %% Setup
 import os, sys, subprocess, json, random, time, io, math, zipfile, urllib.request
@@ -270,7 +270,7 @@ if not LOCAL and ship:
 out = {'model': 'Xenova/clip-vit-base-patch32', 'data': 'Stanford 40 Actions (research use)', 'habits': ship,
        'w': [[round(float(x), 5) for x in W[c]] for c in ship], 'b': [round(B[c], 5) for c in ship], 'th': [round(TH[c], 5) for c in ship],
        'report': {c: {k: (v if k == 'ship' or k == 'photos' else [round(float(x), 4) for x in v]) for k, v in report[c].items() if k != 'by_view'} for c in HEADS}}
-json.dump(out, open('photo_head.json', 'w'))
+json.dump(out, open('photo_head.json', 'w'), default=lambda o: o.item() if hasattr(o, 'item') else str(o))  # numpy values
 print(f'photo_head.json: {len(ship)} habits ({", ".join(ship) or "none"}), {os.path.getsize("photo_head.json") / 1024:.0f} KB, total {time.time() - T0:.0f}s')
 if not LOCAL:
     try:
