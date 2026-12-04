@@ -13,6 +13,7 @@ let wetBus: GainNode | null = null;
 let enabled = true;
 
 export function setSoundEnabled(on: boolean) { enabled = on; }
+export function soundEnabled() { return enabled; }
 
 /** A short stereo room: decaying noise, darker as it fades */
 function roomImpulse(c: AudioContext, seconds = 1.6) {
@@ -55,6 +56,12 @@ function audio(): AudioContext | null {
 if (typeof window !== 'undefined') {
   const wake = () => { audio(); window.removeEventListener('pointerdown', wake); };
   window.addEventListener('pointerdown', wake);
+}
+
+/** For other voices (Noto's babble): the audio engine and a way into the same speakers and room */
+export function voiceOut(): { c: AudioContext; send: (node: AudioNode, room?: number) => void } | null {
+  const c = audio();
+  return c ? { c, send: (node, room = 0.12) => out(c, node, room) } : null;
 }
 
 const NOTE = (n: number) => 440 * Math.pow(2, (n - 69) / 12); // MIDI → Hz

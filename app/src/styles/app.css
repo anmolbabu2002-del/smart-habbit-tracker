@@ -1566,3 +1566,25 @@ button.bubble:active { transform: scale(0.985); }
 .fh-step:disabled { color: var(--line-strong); cursor: default; transform: none; }
 .best-week { margin: 2px 0 0; font-size: 0.8rem; font-weight: 800; color: var(--ink-faint); }
 .best-week.top { color: var(--orange-edge); }
+
+/* ── Noto, alive (NotoPlay) ── */
+.noto-stage { position: relative; display: flex; flex-direction: column; align-items: center; padding: 74px 0 10px; margin: 0 -16px 6px;
+  background: radial-gradient(120% 80% at 50% 70%, var(--blue-soft), transparent 70%); }
+.noto-live { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; -webkit-tap-highlight-color: transparent; }
+.noto-live:active { cursor: grabbing; }
+.noto-art { display: block; overflow: visible; }
+.noto-say { position: absolute; top: 8px; left: 50%; transform: translateX(-50%) scale(.92); width: max-content; max-width: min(320px, 86vw);
+  padding: 10px 16px; border-radius: 18px; background: var(--card); color: var(--ink); font-weight: 800; font-size: 16px; line-height: 1.3; text-align: center;
+  box-shadow: 0 2px 0 var(--line-strong), 0 8px 24px rgba(0,0,0,.06); border: 1.5px solid var(--line); opacity: 0; transition: opacity .2s, transform .25s cubic-bezier(.3,1.6,.5,1); }
+.noto-say.on { opacity: 1; transform: translateX(-50%) scale(1); }
+.noto-say::after { content: ''; position: absolute; bottom: -8px; left: 50%; width: 14px; height: 14px; background: var(--card);
+  border-right: 1.5px solid var(--line); border-bottom: 1.5px solid var(--line); transform: translateX(-50%) rotate(45deg); }
+.noto-say-rest { visibility: hidden; }
+.noto-hint { margin: 6px 0 0; color: var(--ink-soft); font-size: 13px; font-weight: 700; }
+.noto-h { font-size: 15px; font-weight: 900; margin: 18px 2px 8px; color: var(--ink); }
+.noto-chips .chip { padding: 8px 13px; font-size: 14px; }
+.noto-lines { display: grid; gap: 8px; }
+.noto-line { text-align: left; padding: 12px 14px; font-weight: 700; font-size: 15px; color: var(--ink); }
+.noto-mine { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
+.noto-mine .field { flex: 1; margin: 0; }
+.noto-fine { text-align: center; margin-top: 14px; }
