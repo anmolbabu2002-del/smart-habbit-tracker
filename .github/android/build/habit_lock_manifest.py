@@ -29,6 +29,12 @@ permissions = '''
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
         <package android:name="com.instagram.android" />
         <package android:name="com.instagram.lite" />
         <package android:name="com.google.android.youtube" />

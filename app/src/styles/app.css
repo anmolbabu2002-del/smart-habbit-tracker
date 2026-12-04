@@ -1638,3 +1638,6 @@ button.bubble:active { transform: scale(0.985); }
 .noto-fresh { margin-top: 14px; display: flex; gap: 6px; justify-content: center; align-items: center; }
 .sheet-label { margin: 16px 2px 8px; font-size: 12px; font-weight: 900; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-soft); }
 .sheet-label:first-child { margin-top: 2px; }
+
+.composer .mic.on { animation: mic-pulse 1.1s ease-in-out infinite; }
+@keyframes mic-pulse { 0%, 100% { box-shadow: 0 3px 0 var(--blue-edge), 0 0 0 0 color-mix(in srgb, var(--blue) 45%, transparent); } 50% { box-shadow: 0 3px 0 var(--blue-edge), 0 0 0 10px transparent; } }

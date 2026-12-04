@@ -18,6 +18,7 @@ public class MainActivity extends BridgeActivity {
         splash.setKeepOnScreenCondition(() -> !webReady && SystemClock.uptimeMillis() - t0 < 2500);
         registerPlugin(SystemBarsPlugin.class);
         registerPlugin(HabitLockPlugin.class);
+        registerPlugin(NotoVoicePlugin.class);
         super.onCreate(savedInstanceState);
     }
 

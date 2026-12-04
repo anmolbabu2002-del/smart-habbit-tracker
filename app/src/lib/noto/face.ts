@@ -69,6 +69,7 @@ export const EXPRESSIONS = {
   embarrassed: { label: 'Embarrassed', face: { eyeOpen: 0, eyeHappy: 1, mouthSmile: 0.5, mouthWide: 0.7, blush: 1, gazeX: -0.8, tilt: -8, armL: -70, armR: -70, squash: 0.06 }, fx: ['sweat'] },
   dizzy: { label: 'Dizzy', face: { mouthOpen: 0.3, mouthSmile: -0.1, mouthSide: 0.6, tilt: 12, blush: 0.4 }, fx: ['dizzy'], loop: 'shiver' },
   singing: { label: 'Singing', face: { eyeOpen: 0, eyeHappy: 1, mouthOpen: 0.5, mouthRound: 0.7, blush: 0.7, tilt: -6, armL: 60, armR: 60 }, fx: ['music'], loop: 'dance' },
+  listening: { label: 'Listening', face: { eyeOpen: 1.12, eyeSize: 1.04, browY: 0.6, mouthSmile: 0.45, mouthWide: 0.85, tilt: -7, gazeY: -0.1, blush: 0.6, armR: 62 } },
   sorry: { label: 'Sorry', face: { eyeOpen: 0.9, browAngle: -0.9, browY: 0.4, mouthSmile: -0.25, mouthWide: 0.7, gazeY: 0.6, blush: 0.6, armL: -55, armR: -55, squash: 0.05 } }
 } satisfies Record<string, Expression>;
 
@@ -93,12 +94,14 @@ const SOUND: [RegExp, Viseme][] = [
 ];
 
 /** A line of text as timed mouth shapes (used until a real voice gives its own timings) */
-export function visemesFor(text: string, charMs = 62): { at: number; v: Viseme }[] {
+/** charAt (optional) is filled with the moment each character starts, to follow a real voice */
+export function visemesFor(text: string, charMs = 62, charAt?: number[]): { at: number; v: Viseme }[] {
   const out: { at: number; v: Viseme }[] = [];
   let t = 0;
   const s = text.toLowerCase();
   for (let i = 0; i < s.length; i++) {
     const ch = s[i];
+    if (charAt) charAt[i] = t;
     if (/[.!?]/.test(ch)) { out.push({ at: t, v: 'rest' }); t += 300; continue; }
     if (/[,;:]/.test(ch)) { out.push({ at: t, v: 'rest' }); t += 170; continue; }
     if (/\s/.test(ch)) { out.push({ at: t, v: 'mid' }); t += charMs * 0.6; continue; }
