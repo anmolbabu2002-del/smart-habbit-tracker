@@ -1,6 +1,7 @@
 // Talk to Noto: the character conversation (the app's More > Noto).
 // Private by design: the app sends only what the person typed in this conversation, their first
-// name, the coaching style, which ritual they're in, and the part of the day. Never their habits,
+// name, the coaching style, which ritual they're in, and the part of the day (plus, only if they
+// turned on "Let Noto remember", the short notes kept on their phone). Never their habits,
 // streaks, focus history, screen time or reflections (the app's privacy check enforces this).
 // Replies are acted out: each line carries a feeling and a move, and actions come back as cards
 // the person confirms on their phone. Gemini first, Groq as a fallback.
@@ -35,8 +36,10 @@ exports.handler = async function (event) {
   const ritual = RITUALS.includes(body.ritual) ? body.ritual : "chat";
   const dayPart = PARTS.includes(body.dayPart) ? body.dayPart : "";
   const history = cleanHistory(body.history);
+  const memory = body.memory === true;
+  const notes = memory && Array.isArray(body.notes) ? body.notes.filter(n => typeof n === "string" && n.trim()).slice(-12).map(n => clampString(n, 100)) : [];
 
-  const system = prompt({ name, style, ritual, dayPart });
+  const system = prompt({ name, style, ritual, dayPart, memory, notes });
   let raw = "";
   try {
     if (GEMINI_API_KEY) raw = await gemini(system, history, message, GEMINI_API_KEY);
@@ -45,7 +48,7 @@ exports.handler = async function (event) {
     try { raw = await groq(system, history, message, GROQ_API_KEY); } catch (e) { console.error("Groq failed:", e.message); }
   }
   if (!raw) return json(502, { error: "Noto is busy right now. Try again in a minute." }, origin);
-  return json(200, shape(raw), origin);
+  return json(200, shape(raw, memory), origin);
 };
 
 function cleanHistory(raw) {
@@ -65,7 +68,7 @@ function cleanHistory(raw) {
 }
 
 // The personality bible: who Noto is, how it talks, and what it sends back.
-function prompt({ name, style, ritual, dayPart }) {
+function prompt({ name, style, ritual, dayPart, memory = false, notes = [] }) {
   const who = name ? `The person's first name is ${name}. Use it now and then, not every line.` : "You don't know the person's name.";
   const rituals = {
     chat: "Just talking. Be good company and genuinely useful.",
@@ -87,7 +90,11 @@ WHO YOU ARE
 ${who}
 ${dayPart ? `It's ${dayPart} for them.` : ""}
 
-THIS CONVERSATION
+${memory ? `MEMORY (they turned on "Let Noto remember"; these notes are kept on their phone)
+${notes.length ? notes.map(n => "- " + n).join("\n") : "- (nothing yet)"}
+Use a note when it genuinely helps; don't recite them. If they tell you something worth remembering for later conversations (a goal, a deadline, an event, a preference about how you coach them), add a short note to "remember" (max 2 per reply, under 12 words each, written about them, e.g. "Physics exam on Friday"). Never note health, money, relationships or anything sensitive unless they explicitly ask you to remember it.
+
+` : ""}THIS CONVERSATION
 ${rituals[ritual]}
 
 HOW YOU TALK
@@ -104,7 +111,7 @@ CARDS (optional, only when genuinely useful; the person confirms each on their p
 At most 2 cards per reply. Never claim something is done; say you've put it on a card for them.
 
 Reply with JSON only:
-{"lines":[{"say":"...","feel":"happy","move":"wave"}],"cards":[]}`;
+{"lines":[{"say":"...","feel":"happy","move":"wave"}],"cards":[]${memory ? ',"remember":[]' : ""}}`;
 }
 
 const SCHEMA = {
@@ -118,6 +125,7 @@ const SCHEMA = {
   },
   required: ["lines"]
 };
+SCHEMA.properties.remember = { type: "ARRAY", items: { type: "STRING" } };
 
 async function gemini(system, history, message, key) {
   const contents = history.map(m => ({ role: m.role, parts: [{ text: m.text }] }));
@@ -149,7 +157,7 @@ async function groq(system, history, message, key) {
 }
 
 // Whatever the model sent, the app gets a clean, safe shape.
-function shape(raw) {
+function shape(raw, memory = false) {
   let d;
   try { d = JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, "")); } catch { d = { lines: [{ say: raw.slice(0, 300), feel: "happy", move: "none" }] }; }
   const str = (s, n) => (typeof s === "string" ? s.replace(/[*_#`]/g, "").replace(/\s+/g, " ").trim().slice(0, n) : "");
@@ -170,7 +178,8 @@ function shape(raw) {
       if (items.length) cards.push({ type: "plan", items });
     }
   }
-  return { lines, cards };
+  const remember = memory && Array.isArray(d.remember) ? d.remember.map(r => str(r, 100)).filter(Boolean).slice(0, 2) : [];
+  return { lines, cards, remember };
 }
 
 exports._test = { shape, prompt, cleanHistory };

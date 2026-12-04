@@ -3,7 +3,7 @@
 // Private by design: only what you type here (plus your first name, style, ritual and the part
 // of the day) is sent, through lib/noto/ask.ts. The conversation itself stays on this phone.
 import { useEffect, useRef, useState } from 'react';
-import { PaperPlaneRight, Microphone, ShieldCheck, Sparkle, ArrowCounterClockwise, Sun, MoonStars, Lightning, ChatCircle, Check } from '@phosphor-icons/react';
+import { PaperPlaneRight, Microphone, ShieldCheck, NotePencil, X, Sparkle, ArrowCounterClockwise, Sun, MoonStars, Lightning, ChatCircle, Check } from '@phosphor-icons/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Page } from './Page';
 import { Sheet } from '../../components/Sheet';
@@ -13,11 +13,12 @@ import { askNoto, dayPartOf, lastSent, NOTO_PATH, type Ritual, type Style } from
 import type { Card, Line } from '../../lib/noto/talk-types';
 import { REACT, pick } from '../../lib/noto/reactions';
 import { notoDay } from '../../lib/noto/day';
+import { forget, forgetAll, memoryOn, notes as keptNotes, remember, setMemory, type Note } from '../../lib/noto/memory';
 import { api } from '../../lib/native';
 import { canListen, listenOnce, setVoiceMode, voiceMode, type VoiceMode } from '../../lib/noto/speech';
 import { play } from '../../lib/sound';
 
-type Turn = { id: number; role: 'user' | 'model'; text: string; cards?: Card[]; failed?: boolean };
+type Turn = { id: number; role: 'user' | 'model'; text: string; cards?: Card[]; failed?: boolean; noted?: string[] };
 type Saved = { day: string; ritual: Ritual; turns: Turn[] };
 
 const STYLES: { id: Style; label: string; sub: string }[] = [
@@ -65,6 +66,8 @@ export function NotoTalk({ onBack, onPlay }: { onBack: () => void; onPlay: () =>
   const [voice, setVoice] = useState<VoiceMode>(voiceMode);
   const [hears, setHears] = useState(false);
   const [listening, setListening] = useState(false);
+  const [mem, setMem] = useState(memoryOn);
+  const [memNotes, setMemNotes] = useState<Note[]>(keptNotes);
   const [plan] = useState(keptPlan);
   const [day] = useState(() => notoDay());
   const end = useRef<HTMLDivElement>(null);
@@ -87,12 +90,12 @@ export function NotoTalk({ onBack, onPlay }: { onBack: () => void; onPlay: () =>
   }, [brain, saved, day]);
 
   /** Noto says lines one after another, each acted out, adding them to the conversation */
-  async function perform(lines: Line[], cards: Card[] = []) {
+  async function perform(lines: Line[], cards: Card[] = [], noted: string[] = []) {
     speaking.current = true;
     for (let i = 0; i < lines.length; i++) {
       if (!alive.current) return;
       const l = lines[i], last = i === lines.length - 1;
-      setTurns(ts => [...ts, { id: nextId++, role: 'model', text: l.say, cards: last && cards.length ? cards : undefined }]);
+      setTurns(ts => [...ts, { id: nextId++, role: 'model', text: l.say, cards: last && cards.length ? cards : undefined, noted: last && noted.length ? noted : undefined }]);
       await brain.say({ text: l.say, feel: l.feel, gesture: l.move });
     }
     speaking.current = false;
@@ -119,11 +122,13 @@ export function NotoTalk({ onBack, onPlay }: { onBack: () => void; onPlay: () =>
     brain.hush();
     brain.feel('thinking');
     try {
-      const reply = await askNoto(api(NOTO_PATH), { message: m, name: firstName(), style, ritual: r, dayPart: dayPartOf(new Date().getHours()), history });
+      const reply = await askNoto(api(NOTO_PATH), { message: m, name: firstName(), style, ritual: r, dayPart: dayPartOf(new Date().getHours()), history, memory: mem, notes: mem ? keptNotes().map(n => n.text) : [] });
       if (!alive.current) return;
       brain.feel('happy');
       setBusy(false);
-      await perform(reply.lines, reply.cards);
+      const noted = remember(reply.remember);
+      if (noted.length) setMemNotes(keptNotes());
+      await perform(reply.lines, reply.cards, noted);
     } catch {
       if (!alive.current) return;
       setBusy(false);
@@ -187,6 +192,7 @@ export function NotoTalk({ onBack, onPlay }: { onBack: () => void; onPlay: () =>
             <motion.div key={t.id} className={'tl ' + t.role + (t.failed ? ' failed' : '')} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
               <p>{t.text}</p>
               {t.cards?.map((c, i) => <NotoCard key={i} card={c} onDone={done} />)}
+              {t.noted?.map(n => <span key={n} className="tl-noted"><NotePencil size={14} weight="fill" /> Noto will remember: {n}</span>)}
             </motion.div>
           ))}
           <AnimatePresence>{busy && <motion.div className="tl model typing" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><i /><i /><i /></motion.div>}</AnimatePresence>
@@ -219,9 +225,25 @@ export function NotoTalk({ onBack, onPlay }: { onBack: () => void; onPlay: () =>
             </button>
           ))}
         </div>
+        <p className="sheet-label">Memory</p>
+        <div className="card list">
+          <button type="button" className="set-row" onClick={() => { play('toggle'); const on = !mem; setMem(on); setMemory(on); }}>
+            <span className="set-ico purple"><NotePencil size={22} weight="fill" /></span>
+            <span className="set-text"><b>Let Noto remember</b><small>Short notes like “Exam on Friday”, kept on this phone and sent along when you talk to Noto</small></span>
+            <span className={'switch' + (mem ? ' on' : '')} aria-hidden="true"><i /></span>
+          </button>
+          {memNotes.map(n => (
+            <div key={n.at} className="task mem-note">
+              <span className="task-text"><b>{n.text}</b><small>{new Date(n.at).toLocaleDateString()}</small></span>
+              <button type="button" className="rd-ic" aria-label={'Forget ' + n.text} onClick={() => { play('whoosh'); forget(n.at); setMemNotes(keptNotes()); }}><X size={18} weight="bold" /></button>
+            </div>
+          ))}
+          {mem && !memNotes.length && <p className="fine mem-empty">Nothing yet. Tell Noto about a goal or a deadline and it’ll keep a note.</p>}
+          {memNotes.length > 0 && <button type="button" className="link mem-forget" onClick={() => { play('whoosh'); forgetAll(); setMemNotes([]); }}>Forget everything</button>}
+        </div>
         <p className="sheet-label">What Noto sends</p>
         <div className="card privacy-card">
-          <p>Only what you type here, your first name, the style, which ritual you picked and the part of the day. It goes to Google’s AI (Gemini) to write Noto’s replies.</p>
+          <p>Only what you type here, your first name, the style, which ritual you picked and the part of the day{mem ? ', and Noto’s notes' : ''}. It goes to Google’s AI (Gemini) to write Noto’s replies.</p>
           <p>Never sent: your habits, streaks, focus sessions, screen time or reflections. Cards like “Add habit” are done on your phone.</p>
           <p>Noto’s voice is made on your phone. When you talk instead of typing, your phone’s speech service turns it into text first.</p>
           <p className="privacy-warn">Don’t type anything you wouldn’t want stored by Google.</p>

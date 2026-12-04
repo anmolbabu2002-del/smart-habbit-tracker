@@ -29,7 +29,7 @@ if (/setTurns\([^)]*day\.hello/.test(talk) || /role: 'model', text: day\./.test(
 // 3. run buildPayload with a pile of private data mixed in: only the allowed fields may come out
 const js = transformSync(src, { loader: 'ts', format: 'esm' }).code;
 const mod = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));
-const ALLOWED = ['message', 'name', 'style', 'ritual', 'dayPart', 'history'];
+const ALLOWED = ['message', 'name', 'style', 'ritual', 'dayPart', 'history', 'memory', 'notes'];
 if (JSON.stringify([...mod.SENT_FIELDS]) !== JSON.stringify(ALLOWED)) fail('SENT_FIELDS changed: ' + mod.SENT_FIELDS.join(', '));
 const out = mod.buildPayload({
   message: 'plan my day', name: 'Alex Private Surname', style: 'savage', ritual: 'huddle', dayPart: 'morning',
@@ -40,6 +40,11 @@ const keys = Object.keys(out).sort();
 if (JSON.stringify(keys) !== JSON.stringify([...ALLOWED].sort())) fail('payload has fields ' + keys.join(', '));
 if (out.name !== 'Alex') fail('more than the first name is sent: ' + out.name);
 for (const t of out.history) if (JSON.stringify(Object.keys(t).sort()) !== '["role","text"]') fail('history turns carry extra fields: ' + Object.keys(t).join(', '));
+if (out.memory !== false || out.notes.length) fail('notes are sent without memory turned on');
+const on = mod.buildPayload({ message: 'hi', memory: true, notes: ['exam on Friday', { secret: 'x' }, 42, 'y'.repeat(500)] });
+if (on.notes.length !== 2 || on.notes[1].length > 100 || JSON.stringify(on.notes).includes('secret')) fail('notes are not cleaned: ' + JSON.stringify(on.notes).slice(0, 120));
+const truthy = mod.buildPayload({ message: 'hi', memory: 'yes', notes: ['x'] });
+if (truthy.memory || truthy.notes.length) fail('memory must be exactly true to send notes');
 const text = JSON.stringify(out);
 for (const secret of ['secret', 'Surname', 'private', 'a@b.c', '99', '40']) if (text.includes(secret)) fail(`"${secret}" leaked into the payload`);
 console.log('Noto privacy check passed: only ' + ALLOWED.join(', ') + ' are sent.');

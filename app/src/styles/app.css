@@ -1642,3 +1642,7 @@ button.bubble:active { transform: scale(0.985); }
 .composer .mic.on { animation: mic-pulse 1.1s ease-in-out infinite; }
 @keyframes mic-pulse { 0%, 100% { box-shadow: 0 3px 0 var(--blue-edge), 0 0 0 0 color-mix(in srgb, var(--blue) 45%, transparent); } 50% { box-shadow: 0 3px 0 var(--blue-edge), 0 0 0 10px transparent; } }
 .noto-wear-note { margin: 8px 2px 0; }
+.tl-noted { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; padding: 5px 10px; border-radius: 999px; background: var(--purple-soft); color: var(--purple-edge); font-size: 12px; font-weight: 800; }
+.mem-note { padding: 10px 6px 10px 14px; }
+.mem-empty { margin: 4px 14px 12px; }
+.mem-forget { display: block; margin: 4px 14px 12px; color: var(--red-edge); }
