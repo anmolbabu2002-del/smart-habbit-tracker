@@ -21,6 +21,11 @@ for (const f of walk(root).filter(f => /\.(ts|tsx)$/.test(f) && f !== askPath)) 
   if (/functions\/noto\b/.test(readFileSync(f, 'utf8'))) fail(`${relative(root, f)} mentions Noto's AI address; only ask.ts may (use askNoto)`);
 }
 
+// 2b. what Noto notices about your day (lib/noto/day.ts) is only spoken, never put in the
+// conversation: nothing that builds the conversation may use it
+const talk = readFileSync(join(root, 'screens/more/NotoTalk.tsx'), 'utf8');
+if (/setTurns\([^)]*day\.hello/.test(talk) || /role: 'model', text: day\./.test(talk)) fail('NotoTalk puts what Noto noticed about your day into the conversation');
+
 // 3. run buildPayload with a pile of private data mixed in: only the allowed fields may come out
 const js = transformSync(src, { loader: 'ts', format: 'esm' }).code;
 const mod = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));

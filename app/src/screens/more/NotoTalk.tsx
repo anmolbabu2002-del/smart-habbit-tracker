@@ -12,6 +12,7 @@ import { NotoCard, PlanCard, keptPlan, firstName, type CardDone } from '../../co
 import { askNoto, dayPartOf, lastSent, NOTO_PATH, type Ritual, type Style } from '../../lib/noto/ask';
 import type { Card, Line } from '../../lib/noto/talk-types';
 import { REACT, pick } from '../../lib/noto/reactions';
+import { notoDay } from '../../lib/noto/day';
 import { api } from '../../lib/native';
 import { canListen, listenOnce, setVoiceMode, voiceMode, type VoiceMode } from '../../lib/noto/speech';
 import { play } from '../../lib/sound';
@@ -65,6 +66,7 @@ export function NotoTalk({ onBack, onPlay }: { onBack: () => void; onPlay: () =>
   const [hears, setHears] = useState(false);
   const [listening, setListening] = useState(false);
   const [plan] = useState(keptPlan);
+  const [day] = useState(() => notoDay());
   const end = useRef<HTMLDivElement>(null);
   const alive = useRef(true);
   const speaking = useRef(false);
@@ -76,14 +78,13 @@ export function NotoTalk({ onBack, onPlay }: { onBack: () => void; onPlay: () =>
 
   // hello: a greeting that fits the time of day (on the phone, nothing sent)
   useEffect(() => {
-    const n = firstName(), h = new Date().getHours();
+    const n = firstName();
     const t = setTimeout(() => {
       if (saved?.turns.length) { void brain.say({ text: `Welcome back${n ? ', ' + n : ''}! Where were we?`, feel: 'joy', gesture: 'wave' }); return; }
-      const hi = h < 12 ? `Morning${n ? ', ' + n : ''}! Want to plan your day?` : h < 18 ? `Hey${n ? ' ' + n : ''}! Stuck on something, or just saying hi?` : `Evening${n ? ', ' + n : ''}! How did today go?`;
-      void brain.say({ text: hi, feel: 'joy', gesture: 'wave' });
+      void brain.say(day.hello);
     }, 380);
     return () => clearTimeout(t);
-  }, [brain, saved]);
+  }, [brain, saved, day]);
 
   /** Noto says lines one after another, each acted out, adding them to the conversation */
   async function perform(lines: Line[], cards: Card[] = []) {
@@ -157,7 +158,7 @@ export function NotoTalk({ onBack, onPlay }: { onBack: () => void; onPlay: () =>
   const fresh = () => { play('whoosh'); brain.hush(); setTurns([]); setRitual(null); setInfoOpen(false); void brain.say({ text: 'Fresh page! What shall we do?', feel: 'happy', gesture: 'spin' }); };
   const sent = infoOpen ? lastSent() : null;
   const tod = new Date().getHours();
-  const suggested: Ritual = tod < 12 ? 'huddle' : tod >= 18 ? 'debrief' : 'stuck';
+  const suggested: Ritual = tod >= 18 || tod < 5 ? 'debrief' : tod < 12 ? 'huddle' : 'stuck';
 
   return (
     <Page title="Noto" onBack={onBack} className="noto-page talk"
@@ -167,7 +168,7 @@ export function NotoTalk({ onBack, onPlay }: { onBack: () => void; onPlay: () =>
       </>}>
       <div className="noto-stage talk">
         <NotoCaption brain={brain} />
-        <NotoLive brain={brain} size={turns.length ? 128 : 168} onReact={react} />
+        <NotoLive brain={brain} size={turns.length ? 128 : 168} onReact={react} wear={day.wear} />
       </div>
 
       {!ritual && !turns.length ? (

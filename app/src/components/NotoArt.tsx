@@ -23,7 +23,9 @@ function sparkle(x: number, y: number, r: number, fill: string, key?: string | n
   return <path key={key} d={`M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z`} fill={fill} />;
 }
 
-export function NotoArt({ f, fx = [], t = 0, size = 160, className, wink = 0 }: { f: Face; fx?: Fx[]; t?: number; size?: number; className?: string; wink?: number }) {
+export type Wear = 'nightcap' | 'party' | 'crown' | null;
+
+export function NotoArt({ f, fx = [], t = 0, size = 160, className, wink = 0, wear = null }: { f: Face; fx?: Fx[]; t?: number; size?: number; className?: string; wink?: number; wear?: Wear }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const has = (x: Fx) => fx.includes(x);
   const sx = (1 + f.squash * 0.6) * f.spin, sy = 1 - f.squash;
@@ -173,6 +175,7 @@ export function NotoArt({ f, fx = [], t = 0, size = 160, className, wink = 0 }: 
         {[52, 68, 84, 100].map((x, i) => (
           <rect key={x} x={x - 3.5} y="32" width="7" height="18" rx="3.5" fill="#fff" stroke="#7a8294" strokeWidth="2.5" transform={`rotate(${f1(ringJig * (i % 2 ? 1 : -0.7))} ${x} 46)`} />
         ))}
+        {wear && hat(wear, t)}
         {!back && f.armL < 0 && arm(-1, f.armL)}
         {!back && f.armR < 0 && arm(1, f.armR)}
       </g>
@@ -182,3 +185,36 @@ export function NotoArt({ f, fx = [], t = 0, size = 160, className, wink = 0 }: 
 }
 
 const deg = (r: number) => (r * 180) / Math.PI;
+
+// Something to wear, sitting on the spiral rings (the rings top out at y 32)
+function hat(w: Exclude<Wear, null>, t: number) {
+  if (w === 'nightcap') {
+    const sway = Math.sin(t * 1.6) * 3;
+    return (
+      <g>
+        <path d={`M48 40Q56 6 ${f1(104 + sway)} ${f1(14 + Math.abs(sway) * 0.4)}Q98 26 112 40Z`} fill="#5b6cff" />
+        <path d="M60 22q6 -3 10 1M76 14q6 -2 9 2M90 24q5 -3 9 1" stroke="#8f9bff" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+        <rect x="44" y="34" width="72" height="11" rx="5.5" fill="#fff" stroke="#d6dbf5" strokeWidth="1.5" />
+        <circle cx={f1(106 + sway)} cy={f1(13 + Math.abs(sway) * 0.4)} r="6.5" fill="#fff" stroke="#d6dbf5" strokeWidth="1.5" />
+      </g>
+    );
+  }
+  if (w === 'party') {
+    return (
+      <g transform="translate(0 7) rotate(-12 80 30) scale(.94) translate(5 2)">
+        <path d="M66 38L80 2L94 38Z" fill="#ff6fa1" />
+        <path d="M71 26L89 26M68.5 32L91.5 32M74 18L86 18M76.5 11L83.5 11" stroke="#ffd84d" strokeWidth="3" strokeLinecap="round" />
+        <ellipse cx="80" cy="38" rx="15" ry="3.4" fill="#e04b84" />
+        {[0, 1, 2, 3, 4].map(i => <circle key={i} cx={80 + Math.cos(i * 1.26 + t * 2) * 5} cy={2 + Math.sin(i * 1.26 + t * 2) * 5} r="2.6" fill={['#ffc800', '#1cb0f6', '#12c79b', '#a560e8', '#ff9600'][i]} />)}
+      </g>
+    );
+  }
+  return (
+    <g>
+      <path d="M58 40L54 16L67 28L79 8L91 28L104 16L100 40Z" fill="#ffc800" stroke="#e0a000" strokeWidth="2.4" strokeLinejoin="round" />
+      <rect x="57" y="34" width="44" height="8" rx="3" fill="#ffb000" />
+      <circle cx="79" cy="28" r="3.6" fill="#ff4b6e" /><circle cx="66" cy="34" r="2.4" fill="#1cb0f6" /><circle cx="92" cy="34" r="2.4" fill="#12c79b" />
+      <path d="M72 17l2 -4" stroke="#fff6c2" strokeWidth="2" strokeLinecap="round" opacity={0.5 + 0.5 * Math.abs(Math.sin(t * 2))} />
+    </g>
+  );
+}

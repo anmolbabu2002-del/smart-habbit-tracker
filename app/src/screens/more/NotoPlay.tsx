@@ -9,6 +9,8 @@ import type { Say } from '../../lib/noto/brain';
 import { getState } from '../../lib/store';
 import { play } from '../../lib/sound';
 import { REACT, pick } from '../../lib/noto/reactions';
+import { notoDay } from '../../lib/noto/day';
+import type { Wear } from '../../components/NotoArt';
 
 const MOVES: { g: Gesture; label: string }[] = [
   { g: 'wave', label: 'Wave' }, { g: 'jump', label: 'Jump' }, { g: 'dance', label: 'Dance' }, { g: 'spin', label: 'Spin' },
@@ -31,6 +33,7 @@ export function NotoPlay({ onBack }: { onBack: () => void }) {
   const brain = useNotoBrain();
   const [mine, setMine] = useState('');
   const [mood, setMood] = useState<ExpressionId>('happy');
+  const [wear, setWear] = useState<Wear>(() => notoDay().wear);
 
   useEffect(() => { const t = setTimeout(() => brain.say(LINES()[0]), 450); return () => { clearTimeout(t); brain.hush(); }; }, [brain]);
 
@@ -50,7 +53,7 @@ export function NotoPlay({ onBack }: { onBack: () => void }) {
 >
       <div className="noto-stage">
         <Caption brain={brain} />
-        <NotoLive brain={brain} size={210} onReact={react} />
+        <NotoLive brain={brain} size={210} onReact={react} wear={wear} />
         <p className="noto-hint">Poke, hold or drag Noto. Shake your phone.</p>
       </div>
 
@@ -65,6 +68,14 @@ export function NotoPlay({ onBack }: { onBack: () => void }) {
       <div className="chips wrap noto-chips">
         {MOVES.map(m => <button key={m.g} type="button" className="chip" onClick={() => { play('tap'); brain.gesture(m.g); }}>{m.label}</button>)}
       </div>
+
+      <h2 className="noto-h">Outfits</h2>
+      <div className="chips wrap noto-chips">
+        {([[null, 'None'], ['nightcap', 'Nightcap'], ['party', 'Party hat'], ['crown', 'Crown']] as [Wear, string][]).map(([w, label]) => (
+          <button key={label} type="button" className={'chip' + (wear === w ? ' on' : '')} onClick={() => { play('tap'); setWear(w); brain.gesture('bounce'); }}>{label}</button>
+        ))}
+      </div>
+      <p className="fine noto-wear-note">Noto picks one itself: a nightcap after 10 PM, a party hat when today’s habits are all done, a crown from a 30-day streak.</p>
 
       <h2 className="noto-h">Talk</h2>
       <div className="noto-lines">

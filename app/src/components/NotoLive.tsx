@@ -2,7 +2,7 @@
 // reacts to being poked, held, dragged and the phone being shaken.
 import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { NotoBrain } from '../lib/noto/brain';
-import { NotoArt } from './NotoArt';
+import { NotoArt, type Wear } from './NotoArt';
 import { haptic } from '../lib/native';
 import { play } from '../lib/sound';
 
@@ -10,7 +10,7 @@ export function useNotoBrain() { return useMemo(() => new NotoBrain(), []); }
 
 type Touch = { x: number; y: number; t: number; id: number; moved: boolean; held: boolean; lastX: number; lastY: number; lastT: number; speed: number };
 
-export function NotoLive({ brain, size = 200, className, onReact }: { brain: NotoBrain; size?: number; className?: string; onReact?: (what: string) => void }) {
+export function NotoLive({ brain, size = 200, className, onReact, wear = null }: { brain: NotoBrain; size?: number; className?: string; onReact?: (what: string) => void; wear?: Wear }) {
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const box = useRef<HTMLDivElement>(null);
   const touch = useRef<Touch | null>(null);
@@ -89,7 +89,7 @@ export function NotoLive({ brain, size = 200, className, onReact }: { brain: Not
   return (
     <div ref={box} className={'noto-live' + (className ? ' ' + className : '')} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
       role="img" aria-label="Noto">
-      <NotoArt f={brain.f} fx={brain.fx} t={brain.t} wink={brain.wink} size={size} />
+      <NotoArt f={brain.f} fx={brain.fx} t={brain.t} wink={brain.wink} size={size} wear={wear} />
     </div>
   );
 }
