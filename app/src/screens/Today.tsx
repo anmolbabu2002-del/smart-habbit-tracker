@@ -134,7 +134,7 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
 
       <HabitEditor open={editHabit !== undefined} habit={editHabit} onClose={() => setEditHabit(undefined)} />
       <StreakSheet open={streakOpen} onClose={() => setStreakOpen(false)} />
-      <HabitCalendar habit={calHabit} onClose={() => setCalHabit(null)} onEdit={h => { setCalHabit(null); setEditHabit(h); }} />
+      <HabitCalendar habit={calHabit} onClose={() => setCalHabit(null)} />
     </main>
   );
 }

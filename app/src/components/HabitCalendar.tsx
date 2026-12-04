@@ -63,7 +63,7 @@ function analyseWeeks(h: Habit) {
     missedWeeks: weeks.filter(w => !w.met).length, target, now, last: weeks.at(-1) };
 }
 
-export function HabitCalendar({ habit, onClose, onEdit }: { habit: Habit | null; onClose: () => void; onEdit?: (h: Habit) => void }) {
+export function HabitCalendar({ habit, onClose }: { habit: Habit | null; onClose: () => void }) {
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const a = useMemo(() => (habit ? analyse(habit) : null), [habit]);
   const wk = useMemo(() => (habit && scheduleOn(habit).kind === 'weekly' ? analyseWeeks(habit) : null), [habit]);
@@ -111,7 +111,6 @@ export function HabitCalendar({ habit, onClose, onEdit }: { habit: Habit | null;
         <span className="habit-tile" style={{ background: `var(--${habit.color}-soft)` }}><HabitIcon icon={habit.icon} color={habit.color} size={30} /></span>
         <span className="cal-title"><b>{habit.name}</b><small>{describe(upcomingSchedule(habit))}</small></span>
         <ReminderChip habit={live || habit} onOpen={() => setRemind(true)} />
-        {onEdit && <button type="button" className="rd-ic cal-edit" aria-label="Edit habit" onClick={() => { play('tap'); onEdit(live || habit); }}><PencilSimple size={18} weight="bold" /></button>}
       </div>
       <ReminderSheet habit={live || habit} open={remind} onClose={() => setRemind(false)} />
       <Votes habit={habit} />
