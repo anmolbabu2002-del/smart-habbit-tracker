@@ -237,7 +237,7 @@ export function NotoTalk({ onBack }: { onBack: () => void }) {
         <textarea rows={1} value={text} maxLength={2000} placeholder={ritual === 'huddle' ? 'Everything on your plate today…' : 'Talk to Noto…'}
           onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }} />
         {hears && !text.trim()
-          ? <button type="button" className={'btn round blue mic' + (listening ? ' on' : '')} disabled={busy} onClick={() => void hear()} aria-label="Talk to Noto"><Microphone size={22} weight="fill" /></button>
+          ? <button type="button" className={'btn round mic' + (listening ? ' on' : '')} disabled={busy} onClick={() => void hear()} aria-label="Talk to Noto"><Microphone size={22} weight="fill" /></button>
           : <button type="submit" className="btn round" disabled={!text.trim() || busy} aria-label="Send"><PaperPlaneRight size={22} weight="fill" /></button>}
       </form>
 
