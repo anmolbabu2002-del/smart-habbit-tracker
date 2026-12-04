@@ -162,7 +162,8 @@ export async function textFingerprint(prompt: string) {
   return (fps[prompt] = v);
 }
 
-export type CheckResult = { pass: boolean; confidence: number; looksLike: string | null };
+/** near: not a pass, but close (a real attempt on a weak camera usually lands here; cheats land far below) */
+export type CheckResult = { pass: boolean; near: boolean; confidence: number; looksLike: string | null };
 
 export async function check(canvas: HTMLCanvasElement, habitName: string): Promise<CheckResult> {
   await loadVision();
@@ -185,7 +186,7 @@ export async function check(canvas: HTMLCanvasElement, habitName: string): Promi
   const probs = ex.map(x => x / sum);
   const best = probs.indexOf(Math.max(...probs));
   const bar = fam.length > 1 ? FAMILY_THRESHOLD : THRESHOLD;
-  return { pass: probs[0] >= bar, confidence: probs[0], looksLike: best === 0 ? null : scenes[best - 1] };
+  return { pass: probs[0] >= bar, near: probs[0] >= bar * 0.8, confidence: probs[0], looksLike: best === 0 ? null : scenes[best - 1] };
 }
 
 /** Soon after launch: download the photo check in the background if any habit needs it */

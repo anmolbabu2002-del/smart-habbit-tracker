@@ -64,7 +64,7 @@ export class Clip {
   private logits: Float32Array | null = null;
   private hs: Float32Array | null = null;
 
-  /** A video frame (any canvas), cropped to the centre square */
+  /** A video frame (any canvas), cropped to the centre square (a square frame goes in whole) */
   async add(frame: HTMLCanvasElement) {
     if (!session || !ort) throw new Error('Video check not loaded');
     const c = document.createElement('canvas');
@@ -177,9 +177,11 @@ export function judgeClip(p: Float32Array, habitName: string, hs: Float32Array =
   labels.forEach((l, i) => { if (ok.has(l)) score += p[i]; });
   const heads = headFor(habitName);
   const headPass = heads.some(h => { const i = headNames.indexOf(h); return hs.length > i && hs[i] >= headTh[i]; });
+  const headNear = heads.some(h => { const i = headNames.indexOf(h); return hs.length > i && hs[i] >= headTh[i] * 0.8; });
   const order = Array.from(p.keys()).sort((a, b) => p[b] - p[a]).slice(0, 3);
   return {
-    pass: (ok.size > 0 && score >= VIDEO_THRESHOLD) || headPass, score, known: ok.size > 0 || heads.length > 0,
+    pass: (ok.size > 0 && score >= VIDEO_THRESHOLD) || headPass, score,
+    near: (ok.size > 0 && score >= VIDEO_THRESHOLD * 0.6) || headNear, // close: see the near-miss rule in frames.ts known: ok.size > 0 || heads.length > 0,
     top: order.map(i => ({ label: labels[i], p: p[i] })), head: heads.map(h => ({ label: h, p: hs[headNames.indexOf(h)] ?? 0 }))
   };
 }

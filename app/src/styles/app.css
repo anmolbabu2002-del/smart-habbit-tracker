@@ -379,6 +379,7 @@ h1 { margin: 2px 0 0; font-size: 1.75rem; font-weight: 900; letter-spacing: -0.0
 .cam-tick { width: 88px; height: 88px; border-radius: 50%; background: #fff; color: var(--mint); display: grid; place-items: center; }
 .spinner { width: 46px; height: 46px; border-radius: 50%; border: 5px solid rgba(255, 255, 255, 0.25); border-top-color: #fff; animation: spin 0.8s linear infinite; }
 .cam-status { margin: 0; text-align: center; font-weight: 800; color: rgba(255, 255, 255, 0.85); min-height: 1.4em; }
+.cam-status.warn { color: #ffcf8a; }
 .cam-controls { display: flex; align-items: center; justify-content: space-around; }
 .cam-side { appearance: none; border: 0; width: 56px; height: 56px; border-radius: 50%; background: rgba(255, 255, 255, 0.12); color: #fff; display: grid; place-items: center; cursor: pointer; position: relative; }
 .cam-side small { position: absolute; bottom: -18px; font-size: 0.72rem; font-weight: 900; }

@@ -5,7 +5,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import { X, Check, CameraRotate, VideoCamera, ArrowClockwise, ShieldCheck } from '@phosphor-icons/react';
 import { check, hold, loadVision, proofOf, release, textFingerprint, useProofEngine } from '../lib/proof';
 import { completeHabit } from '../lib/actions';
-import { Clip, judgeClip, loadAction, needsMotion, canJudge } from '../lib/action';
+import { Clip, judgeClip, loadAction, needsMotion, canJudge, SIZE } from '../lib/action';
+import { frame, square, whole, cropsAway, tune, brighten, light, nearMiss, clearNearMiss } from '../lib/frames';
 import { play } from '../lib/sound';
 import { haptic } from '../lib/native';
 import { onBack } from '../lib/back';
@@ -21,9 +22,12 @@ const WATCH_MS = 6000, WATCH_ACTIVE_MS = 12000;
 // Active habits must move between frames (a still photo or a screen showing someone exercising fails)
 const MOTION_MIN = 4;
 // A transparent poster: without one, Android shows a big "play" image until the camera starts
-// Video: a 5-second countdown (prop the phone up), then up to 8 seconds at 5 frames a second,
-// the rate the action model learned at. It passes early once 3 seconds clearly show the habit.
-const VIDEO_COUNTDOWN = 5, VIDEO_MS = 8000, VIDEO_FPS = 5, VIDEO_MIN_FRAMES = 15;
+// Video: a 5-second countdown (prop the phone up), then up to 8 seconds (12 for active habits:
+// more reps for a slow or grainy camera) at 5 frames a second, the rate the action model learned
+// at. It passes early once 3 seconds clearly show the habit.
+const VIDEO_COUNTDOWN = 5, VIDEO_MS = 8000, VIDEO_ACTIVE_MS = 12000, VIDEO_FPS = 5, VIDEO_MIN_FRAMES = 15;
+// a fresh look from 3 seconds in, so getting into position doesn't water down the reps
+const LATE_FROM = 15;
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 export function ProofCamera({ habit, onClose }: { habit: Habit; onClose: () => void }) {
@@ -36,11 +40,13 @@ export function ProofCamera({ habit, onClose }: { habit: Habit; onClose: () => v
   phaseRef.current = phase;
   const [count, setCount] = useState(0);
   const [left, setLeft] = useState(0);
-  const [failWhy, setFailWhy] = useState<'' | 'still' | 'unknown' | 'video'>('');
+  const [failWhy, setFailWhy] = useState<'' | 'still' | 'unknown' | 'video' | 'near'>('');
+  const [dark, setDark] = useState(false);
   const [camError, setCamError] = useState('');
   const [scan, setScan] = useState({ seen: 0, total: 0, still: false });
   const engine = useProofEngine();
   const proof = proofOf(habit.name);
+  const moving = needsMotion(habit.name);
 
   const stop = () => { stream.current?.getTracks().forEach(t => t.stop()); stream.current = null; };
   const start = useCallback(async () => {
@@ -49,6 +55,7 @@ export function ProofCamera({ habit, onClose }: { habit: Habit; onClose: () => v
     try {
       const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
       stream.current = s;
+      tune(s); // keep exposure and focus adjusting
       if (video.current) { video.current.srcObject = s; await video.current.play().catch(() => {}); }
     } catch (e) {
       setCamError((e as Error)?.name === 'NotAllowedError' ? 'Camera permission is off. Allow it for Ultradian in your phone’s settings.' : 'Couldn’t open the camera.');
@@ -72,6 +79,21 @@ export function ProofCamera({ habit, onClose }: { habit: Habit; onClose: () => v
     return () => { off(); stop(); document.removeEventListener('visibilitychange', vis); release(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Coaching before it starts: a dark room is the most common reason a real attempt fails, so say
+  // so (and ask the camera for more exposure) while there's still time to turn a light on
+  useEffect(() => {
+    if (phase !== 'camera') { setDark(false); return; }
+    let raised = false;
+    const t = setInterval(() => {
+      const v = video.current;
+      if (!v || !stream.current || !v.videoWidth) return;
+      const { mean } = light(v);
+      if (mean < 55) { setDark(true); if (!raised) { raised = true; brighten(stream.current); } }
+      else if (mean > 75) setDark(false);
+    }, 700);
+    return () => clearInterval(t);
+  }, [phase, facing]);
+
   // Video countdown: prop the phone up and get into position (the model loads meanwhile)
   useEffect(() => {
     if (!count) return;
@@ -92,8 +114,9 @@ export function ProofCamera({ habit, onClose }: { habit: Habit; onClose: () => v
     play('shutter');
     haptic.medium();
     const active = !!proof.timer;
-    const w = v.videoWidth || 640, h = v.videoHeight || 480, k = Math.min(1, 640 / Math.max(w, h));
-    const grab = () => { const f = document.createElement('canvas'); f.width = Math.round(w * k); f.height = Math.round(h * k); f.getContext('2d', { willReadFrequently: true })!.drawImage(v, 0, 0, f.width, f.height); return f; };
+    const grab = () => frame(v, 640); // brightened if dim
+    // the photo AI looks at the centre square; if that misses, it also gets the whole view
+    const wideToo = cropsAway(v);
     // a tiny grey version of each frame, to see whether anything moved
     const tiny = (f: HTMLCanvasElement) => { const t = document.createElement('canvas'); t.width = t.height = 24; const x = t.getContext('2d', { willReadFrequently: true })!; x.drawImage(f, 0, 0, 24, 24); const d = x.getImageData(0, 0, 24, 24).data; const g = new Float32Array(576); for (let i = 0; i < 576; i++) g[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3; return g; };
     setScan({ seen: 0, total: 0, still: false });
@@ -103,7 +126,7 @@ export function ProofCamera({ habit, onClose }: { habit: Habit; onClose: () => v
     await loadVision();
     if (phaseRef.current !== 'scanning') return;
     const t0 = Date.now(), limit = active ? WATCH_ACTIVE_MS : WATCH_MS;
-    let passes = 0, recent: boolean[] = [], prev: Float32Array | null = null, motion = 0, n = 0, last: HTMLCanvasElement | null = null;
+    let passes = 0, recent: boolean[] = [], prev: Float32Array | null = null, motion = 0, n = 0, last: HTMLCanvasElement | null = null, near = false;
     try {
       while (Date.now() - t0 < limit) {
         if (phaseRef.current !== 'scanning' || !stream.current) return; // closed meanwhile
@@ -111,7 +134,9 @@ export function ProofCamera({ habit, onClose }: { habit: Habit; onClose: () => v
         const g = tiny(f);
         if (prev) { let d = 0; for (let i = 0; i < 576; i++) d += Math.abs(g[i] - prev[i]); motion = Math.max(motion, d / 576); }
         prev = g;
-        const r = await check(f, habit.name);
+        let r = await check(f, habit.name);
+        if (!r.pass && wideToo) { const r2 = await check(whole(f, 448), habit.name); if (r2.pass || (r2.near && !r.near)) r = r2; }
+        near = near || r.near;
         n++;
         recent = [...recent, r.pass].slice(-WINDOW);
         passes = recent.filter(Boolean).length;
@@ -122,13 +147,17 @@ export function ProofCamera({ habit, onClose }: { habit: Habit; onClose: () => v
         await new Promise(r => setTimeout(r, 250));
       }
     } catch { stop(); setPhase('error'); play('error'); return; }
-    const ok = passes >= NEED && (!active || motion >= MOTION_MIN);
-    if ((window as unknown as { __proofDebug?: boolean }).__proofDebug) console.log(`[proof] ${ok ? 'PASS' : 'FAIL'} after ${n} frames, ${Date.now() - t0}ms, motion ${motion.toFixed(1)}`);
+    let ok = passes >= NEED && (!active || motion >= MOTION_MIN);
+    let why: typeof failWhy = !ok && passes >= NEED ? 'still' : '';
+    // close but not quite, and moving if it should be: the second near-miss within 10 minutes passes
+    if (!ok && !why && (near || passes > 0) && (!active || motion >= MOTION_MIN)) { if (nearMiss(habit.id)) ok = true; else why = 'near'; }
+    if ((window as unknown as { __proofDebug?: boolean }).__proofDebug) console.log(`[proof] ${ok ? 'PASS' : 'FAIL'} after ${n} frames, ${Date.now() - t0}ms, motion ${motion.toFixed(1)}, near ${near}`);
     // freeze the last frame behind the result, then wipe everything (photos are never kept)
     if (last) { c.width = last.width; c.height = last.height; c.getContext('2d')!.drawImage(last, 0, 0); last.getContext('2d')!.clearRect(0, 0, last.width, last.height); }
     stop();
-    setFailWhy(!ok && passes >= NEED ? 'still' : '');
+    setFailWhy(why);
     if (ok) {
+      clearNearMiss(habit.id);
       setPhase('pass');
       play('habit');
       setTimeout(() => { onClose(); completeHabit(habit.id, { x: innerWidth / 2, y: innerHeight / 2 }); c.getContext('2d')!.clearRect(0, 0, c.width, c.height); }, 1100);
@@ -152,56 +181,78 @@ export function ProofCamera({ habit, onClose }: { habit: Habit; onClose: () => v
   async function record() {
     const v = video.current;
     if (!v || !stream.current) return;
+    const active = moving, limit = active ? VIDEO_ACTIVE_MS : VIDEO_MS;
     phaseRef.current = 'recording';
     setPhase('recording');
-    setLeft(Math.ceil(VIDEO_MS / 1000));
+    setLeft(Math.ceil(limit / 1000));
     try { await loadAction(); } catch { stop(); setPhase('error'); play('error'); return; }
     if (phaseRef.current !== 'recording') return;
     if (!canJudge(habit.name)) { fail('unknown'); return; }
     play('shutter'); haptic.medium();
-    const active = needsMotion(habit.name);
-    const clip = new Clip();
-    const queue: HTMLCanvasElement[] = [];
-    let prev: Float32Array | null = null, motion = 0, done = false, passed = false;
-    // a small square frame for the model, plus a tiny grey copy to see whether anything moved
-    const grab = () => {
-      const w = v.videoWidth || 640, h = v.videoHeight || 480, sq = Math.min(w, h);
-      const f = document.createElement('canvas'); f.width = f.height = 172;
-      f.getContext('2d', { willReadFrequently: true })!.drawImage(v, (w - sq) / 2, (h - sq) / 2, sq, sq, 0, 0, 172, 172);
-      const t = document.createElement('canvas'); t.width = t.height = 24; const x = t.getContext('2d', { willReadFrequently: true })!;
-      x.drawImage(f, 0, 0, 24, 24); const d = x.getImageData(0, 0, 24, 24).data; const g = new Float32Array(576);
+    // The main look: the centre square, from the start. If the phone keeps up, two more: the whole
+    // frame (the centre crop cuts off the head and feet of someone lying sideways), and a fresh
+    // start a few seconds in. It passes if any of them is sure.
+    const views: { clip: Clip; wide: boolean; from: number }[] = [{ clip: new Clip(), wide: false, from: 0 }];
+    const wideUseful = cropsAway(v);
+    type Shot = { i: number; sq: HTMLCanvasElement; wide: HTMLCanvasElement | null };
+    const queue: Shot[] = [];
+    let prev: Float32Array | null = null, motion = 0, done = false, passed = false, shots = 0, spent = 0, planned = false;
+    const tiny = document.createElement('canvas'); tiny.width = tiny.height = 24;
+    const tx = tiny.getContext('2d', { willReadFrequently: true })!;
+    const grab = (): Shot => {
+      const f = frame(v, 480); // brightened if dim
+      const sq = square(f, SIZE);
+      tx.drawImage(sq, 0, 0, 24, 24); const d = tx.getImageData(0, 0, 24, 24).data; const g = new Float32Array(576);
       for (let i = 0; i < 576; i++) g[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3;
       if (prev) { let s2 = 0; for (let i = 0; i < 576; i++) s2 += Math.abs(g[i] - prev[i]); motion = Math.max(motion, s2 / 576); }
       prev = g;
-      return f;
+      return { i: shots++, sq, wide: wideUseful ? whole(f, SIZE) : null };
     };
     const t0 = Date.now();
     const timer = setInterval(() => {
       if (done || phaseRef.current !== 'recording' || !stream.current) { clearInterval(timer); return; }
       const el = Date.now() - t0;
-      if (el >= VIDEO_MS) { clearInterval(timer); done = true; return; }
-      setLeft(Math.ceil((VIDEO_MS - el) / 1000));
+      if (el >= limit) { clearInterval(timer); done = true; return; }
+      setLeft(Math.ceil((limit - el) / 1000));
       queue.push(grab());
     }, 1000 / VIDEO_FPS);
+    const sure = () => views.some(w => w.clip.frames >= VIDEO_MIN_FRAMES && judgeClip(w.clip.probs(), habit.name, w.clip.habitScores()).pass);
     try {
       // the model works through the frames in order while filming goes on
       while (!passed && (!done || queue.length)) {
         if (phaseRef.current !== 'recording' && phaseRef.current !== 'checking') { clearInterval(timer); return; } // closed
         const f = queue.shift();
         if (!f) { await new Promise(r => setTimeout(r, 40)); continue; }
-        await clip.add(f);
-        if (clip.frames >= VIDEO_MIN_FRAMES && judgeClip(clip.probs(), habit.name, clip.habitScores()).pass && (!active || motion >= MOTION_MIN)) passed = true;
+        for (const w of views) if (f.i >= w.from) {
+          const t1 = performance.now();
+          await w.clip.add(w.wide && f.wide ? f.wide : f.sq);
+          if (w === views[0] && f.i >= 1 && f.i <= 4) spent += performance.now() - t1; // the first frame warms up
+        }
+        // after a few frames: how many looks this phone can keep up with at 5 frames a second
+        if (!planned && f.i >= 4) {
+          planned = true;
+          const room = Math.floor((1000 / VIDEO_FPS) * 0.85 / Math.max(spent / 4, 1)) - 1;
+          if (room >= 1 && wideUseful) views.push({ clip: new Clip(), wide: true, from: f.i + 1 });
+          if (room >= (wideUseful ? 2 : 1)) views.push({ clip: new Clip(), wide: false, from: LATE_FROM });
+          if ((window as unknown as { __proofDebug?: boolean }).__proofDebug) console.log(`[video] ${(spent / 4).toFixed(0)} ms a frame, ${views.length} looks`);
+        }
+        if (sure() && (!active || motion >= MOTION_MIN)) passed = true;
         if (done && !passed && queue.length && phaseRef.current === 'recording') { phaseRef.current = 'checking'; setPhase('checking'); stop(); }
       }
     } catch { clearInterval(timer); stop(); setPhase('error'); play('error'); return; }
     clearInterval(timer); done = true;
-    const j = judgeClip(clip.probs(), habit.name, clip.habitScores());
-    if ((window as unknown as { __proofDebug?: boolean }).__proofDebug) console.log(`[video] ${passed ? 'PASS' : 'FAIL'} ${clip.frames} frames, score ${j.score.toFixed(2)}, motion ${motion.toFixed(1)}, top ${j.top.map(t => t.label + ' ' + t.p.toFixed(2)).join(', ')}`);
+    const results = views.filter(w => w.clip.frames >= VIDEO_MIN_FRAMES).map(w => judgeClip(w.clip.probs(), habit.name, w.clip.habitScores()));
+    const anyPass = results.some(r => r.pass), anyNear = results.some(r => r.near);
+    if ((window as unknown as { __proofDebug?: boolean }).__proofDebug) console.log(`[video] ${passed ? 'PASS' : 'FAIL'} ${shots} frames, motion ${motion.toFixed(1)}, ` + results.map(j => `score ${j.score.toFixed(2)} (${j.top.map(t => t.label + ' ' + t.p.toFixed(2)).join(', ')})`).join(' | '));
     stop();
+    let why: typeof failWhy = anyPass && active && motion < MOTION_MIN ? 'still' : 'video';
+    // close but not quite, and moving if it should be: the second near-miss within 10 minutes passes
+    if (!passed && why === 'video' && anyNear && (!active || motion >= MOTION_MIN)) { if (nearMiss(habit.id)) passed = true; else why = 'near'; }
     if (passed) {
+      clearNearMiss(habit.id);
       setPhase('pass'); play('habit');
       setTimeout(() => { onClose(); completeHabit(habit.id, { x: innerWidth / 2, y: innerHeight / 2 }); }, 1100);
-    } else fail(j.pass && active && motion < MOTION_MIN ? 'still' : 'video');
+    } else fail(why);
   }
 
   // the shutter works at once: only a first-time download (or a failed load) holds it back
@@ -210,6 +261,9 @@ export function ProofCamera({ habit, onClose }: { habit: Habit; onClose: () => v
   const status = camError || (engine.error ? (navigator.onLine === false ? 'The photo check needs internet once to download. Connect and try again.' : 'Couldn’t load the photo check. Close and try again.')
     : downloading ? `Getting the photo check ready (one-time download)… ${Math.round(engine.progress * 100)}%`
     : proof.timer ? 'Prop your phone up and film yourself doing it, or take a photo.' : `Show ${proof.show} in a photo or a short video.`);
+  // while getting ready: a dark room first, then where to stand during the video countdown
+  const coach = dark ? 'It’s dark here. Turn a light on or face a window.' : count > 0 ? (moving ? 'Step back so all of you is in view' : 'Get your hands and it in view') : '';
+  const statusShown = camError || engine.error ? status : coach || status; // the coaching beats the download progress
 
   return (
     <motion.div className="cam" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 360, damping: 36 }}>
@@ -241,7 +295,7 @@ export function ProofCamera({ habit, onClose }: { habit: Habit; onClose: () => v
       </div>
 
       {phase === 'camera' && <>
-        <p className="cam-status">{status}</p>
+        <p className={'cam-status' + (dark ? ' warn' : '')}>{statusShown}</p>
         <div className="cam-controls">
           <button type="button" className="cam-side" onClick={() => { play('toggle'); setFacing(f => f === 'user' ? 'environment' : 'user'); }} aria-label="Switch camera"><CameraRotate size={26} weight="bold" /></button>
           <button type="button" className="cam-shutter" disabled={!ready || !!camError || count > 0} onClick={snap} aria-label="Take photo"><i /></button>
@@ -251,11 +305,12 @@ export function ProofCamera({ habit, onClose }: { habit: Habit; onClose: () => v
 
       {(phase === 'fail' || phase === 'error') && (
         <div className="cam-result">
-          <b>{phase === 'error' ? 'The check didn’t load' : failWhy === 'still' ? 'Keep moving' : failWhy === 'unknown' ? 'Video can’t check this one' : `Couldn’t see ${habit.name} clearly`}</b>
+          <b>{phase === 'error' ? 'The check didn’t load' : failWhy === 'near' ? 'So close' : failWhy === 'still' ? 'Keep moving' : failWhy === 'unknown' ? 'Video can’t check this one' : `Couldn’t see ${habit.name} clearly`}</b>
           <small>{phase === 'error' ? 'Check your internet once, then try again.'
+            : failWhy === 'near' ? 'Almost had it. One more go in the next 10 minutes counts.'
             : failWhy === 'still' ? 'It needs to see you doing it live, not a photo or a screen.'
             : failWhy === 'unknown' ? `Take a photo of ${proof.show || habit.name} instead.`
-            : failWhy === 'video' ? 'Film it with your whole body or hands in view and good light, or take a photo.'
+            : failWhy === 'video' ? (moving ? 'Lean the phone about 2 m away, sideways if you can, so all of you is in view, with the lights on.' : 'Film it with your hands in view and good light, or take a photo.')
             : proof.timer ? 'Prop the phone up so your whole body is in view and try a video.' : 'Try again with it clearly in the frame and good light.'}</small>
           <button type="button" className="btn block" onClick={() => { play('tap'); setFailWhy(''); setPhase('camera'); }}><ArrowClockwise size={20} weight="bold" /> Retake</button>
         </div>
