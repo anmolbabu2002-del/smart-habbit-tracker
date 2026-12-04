@@ -13,9 +13,11 @@ export function WhyLine() {
   const s = useApp();
   const [open, setOpen] = useState(false);
   const own = !!(s.why || '').trim();
+  // longer lines get smaller, so even the longest (120 letters) stays about three lines
+  const len = own ? s.why!.trim().length : 0, size = len > 85 ? ' long' : len > 50 ? ' mid' : '';
   return (
     <>
-      <button type="button" className={'why' + (own ? ' own' : '')} onClick={() => { play('tap'); setOpen(true); }} aria-label={own ? 'Edit your why' : 'Write your why'}>
+      <button type="button" className={'why' + (own ? ' own' : '') + size} onClick={() => { play('tap'); setOpen(true); }} aria-label={own ? 'Edit your why' : 'Write your why'}>
         <span className="why-mark" aria-hidden="true">“</span>
         {own ? <span className="why-text">{s.why}</span> : (
           // the default line, with a small pencil kept on the same line as its last word
