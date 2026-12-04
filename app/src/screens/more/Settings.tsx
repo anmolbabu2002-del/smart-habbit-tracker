@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { LockSimple, Bell, SquaresFour, Moon, SpeakerHigh, DownloadSimple, UploadSimple, User, CheckCircle, WarningCircle, CaretRight, Clock } from '@phosphor-icons/react';
+import { LockSimple, Bell, SquaresFour, Moon, SpeakerHigh, DownloadSimple, UploadSimple, User, CheckCircle, WarningCircle, CaretRight, Clock, Quotes } from '@phosphor-icons/react';
+import { WhyEditor } from '../../components/Why';
 import { useApp, update } from '../../lib/store';
 import { habitLocked, lockStatus, openOverlay, openUsageAccess, syncLock, lockHours, lockedAppNames, type LockStatus } from '../../lib/lock';
 import { LockedAppsSheet, LockHoursSheet, hoursText } from '../../components/LockSettings';
@@ -26,6 +27,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
   useEffect(() => { refresh(); const v = () => { if (!document.hidden) refresh(); }; document.addEventListener('visibilitychange', v); return () => document.removeEventListener('visibilitychange', v); }, []);
 
   const [coach, setCoach] = useState(false);
+  const [whyOpen, setWhyOpen] = useState(false);
   const [appsOpen, setAppsOpen] = useState(false);
   const [taps, setTaps] = useState(0);
   const [diag, setDiag] = useState<string | null>(null); // tap 'Habit Lock' 5 times: what the lock saw (for bug reports)
@@ -52,6 +54,11 @@ export function Settings({ onBack }: { onBack: () => void }) {
         <span className="set-ico blue"><User size={22} weight="fill" /></span>
         <input className="set-input" placeholder="Your name" value={name} maxLength={30} onChange={e => setName(e.target.value)} onBlur={() => update(d => { d.name = name.trim(); })} />
       </div>
+      <button type="button" className="card set-row" onClick={() => { play('tap'); setWhyOpen(true); }}>
+        <span className="set-ico orange"><Quotes size={22} weight="fill" /></span>
+        <span className="set-text"><b>Your why</b><small>{(s.why || '').trim() || 'Shown on the lock screen'}</small></span>
+      </button>
+      <WhyEditor open={whyOpen} onClose={() => setWhyOpen(false)} />
 
       <h2 className="section-title" onClick={() => { const n = taps + 1; setTaps(n); if (n >= 5) { setTaps(0); native<{ log: string }>('UltradianHabitLock', 'diag').then(r => setDiag(r.log || '(nothing recorded yet)')).catch(() => setDiag('(not available)')); } }}>Habit Lock</h2>
       <div className="card set-group">

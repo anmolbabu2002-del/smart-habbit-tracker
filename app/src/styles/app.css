@@ -1409,3 +1409,20 @@ button.bubble:active { transform: scale(0.985); }
 .garden.s-winter.night { --g-hill1: #38456f; --g-hill2: #2e3a62; --g-trees: #1a2540; --g-trees2: #121b31; }
 /* snow on the trees and beds takes the colour of the light */
 .garden.dawn { --snowcap: #fdeef2; } .garden.golden { --snowcap: #fff0dc; } .garden.dusk { --snowcap: #d6cde8; } .garden.night { --snowcap: #a3b3dc; }
+
+/* Today: a plain title; your why (once written) sits small beneath it */
+.today-title { margin: 0; }
+.why { display: block; max-width: 100%; margin: 4px 0 0; padding: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer;
+  color: var(--ink-soft); font-size: 0.9rem; font-weight: 800; font-style: italic; line-height: 1.35; -webkit-tap-highlight-color: transparent; }
+.why::before { content: none; }
+.why q { quotes: 'C' 'D'; }
+.why:active { opacity: 0.6; }
+
+/* the habit's button: a calm ring in its own colour that fills in when done */
+.habit-go { appearance: none; flex-shrink: 0; width: 44px; height: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  background: var(--card); color: var(--he, var(--hc)); border: 2.5px solid color-mix(in srgb, var(--hc) 65%, transparent); -webkit-tap-highlight-color: transparent; }
+.habit-go:active { transform: scale(0.92); background: var(--hs); }
+.check-done { background: var(--hc, var(--mint)); box-shadow: none; }
+.habit.done { background: var(--card); border-color: var(--line); --ce: var(--line-strong); }
+.habit.done .habit-text b { color: var(--ink-soft); }
+.habit-text small svg { flex-shrink: 0; }

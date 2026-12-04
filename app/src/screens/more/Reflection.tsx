@@ -8,7 +8,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { getState, useApp } from '../../lib/store';
 import { journal, type Entry, type Template } from '../../lib/reflect';
 import { play } from '../../lib/sound';
-import { burst, praise, toast } from '../../lib/celebrate';
+import { toast } from '../../lib/celebrate';
 import { doneToday } from '../../lib/actions';
 import { requiredHabits } from '../../lib/lock';
 import { isRequired } from '../../lib/schedule';
@@ -186,7 +186,7 @@ function Tonight({ s, entries }: { s: State; entries: Entry[] }) {
   function save() {
     if (!saveNight({ ...f, question: cur.text, kind: cur.kind, habit: cur.habit || '' }, null)) { toast('Write a line first'); play('error'); return; }
     play('check'); haptic.success();
-    burst({ x: innerWidth / 2, y: 160, count: 26, power: 0.8 }); praise(innerWidth / 2, 160, 'Saved');
+    toast('Saved', 'good');
   }
   return (
     <section className="card rf-card">
@@ -253,7 +253,7 @@ function Editor({ entry, template, onClose }: { entry: Entry | null; template: T
     const next: Entry = { ...(entry || {}), title, content: html, template, fields, tags: entry?.tags || [], date: entry?.date || Date.now() };
     journal.set(entry ? all.map(e => (e.date === entry.date ? next : e)) : [...all, next]);
     play('check'); haptic.success();
-    if (!entry) { burst({ x: innerWidth / 2, y: 120, count: 26, power: 0.8 }); praise(innerWidth / 2, 120, 'Saved'); }
+    if (!entry) toast('Saved', 'good');
     onClose();
   }
   function del() {

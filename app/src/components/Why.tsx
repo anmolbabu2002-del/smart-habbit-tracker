@@ -1,7 +1,6 @@
 // "Your why": one line in the user's own words. Quiet on Today, and shown again at the moments
 // they're about to give in (locked apps, quitting focus, turning the lock off).
 import { useState } from 'react';
-import { PencilSimple } from '@phosphor-icons/react';
 import { Sheet } from './Sheet';
 import { useApp, update } from '../lib/store';
 import { WHY_DEFAULT } from '../lib/why';
@@ -13,12 +12,11 @@ export function WhyLine() {
   const s = useApp();
   const [open, setOpen] = useState(false);
   const own = !!(s.why || '').trim();
+  if (!own) return null; // written in Settings; Today shows it only once it's yours
   return (
     <>
-      <button type="button" className={'why' + (own ? ' own' : '')} onClick={() => { play('tap'); setOpen(true); }}
-        aria-label={own ? 'Edit your why' : 'Write your why'}>
-        <h1><q>{own ? s.why : WHY_DEFAULT}</q>{own && <PencilSimple className="why-pen" size={15} weight="bold" />}</h1>
-        {!own && <span className="why-cta"><PencilSimple size={13} weight="bold" /> Write your why</span>}
+      <button type="button" className="why" onClick={() => { play('tap'); setOpen(true); }} aria-label="Edit your why">
+        <q>{s.why}</q>
       </button>
       <WhyEditor open={open} onClose={() => setOpen(false)} />
     </>

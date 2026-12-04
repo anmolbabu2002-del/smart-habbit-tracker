@@ -43,8 +43,10 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
   const streak = streakOf(s);
   const shown = shownHabits(s);
   // what counts today (the progress above and the 4 PM lock) vs times-a-week habits that can be done any day
-  const dueList = shown.filter(h => isRequired(h));
-  const weekList = shown.filter(h => !isRequired(h));
+  // habits with a time come first, in the order of the day; the rest keep their own order
+  const byTime = (list: Habit[]) => [...list.filter(h => h.at != null).sort((a, b) => (a.at as number) - (b.at as number)), ...list.filter(h => h.at == null)];
+  const dueList = byTime(shown.filter(h => isRequired(h)));
+  const weekList = byTime(shown.filter(h => !isRequired(h)));
   const offToday = s.habits.filter(h => !shown.includes(h));
   const [showOff, setShowOff] = useState(false);
   const [usage, setUsage] = useState<Usage | null>(null);
@@ -73,6 +75,7 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
       <header className="today-head">
         <div>
           <small className="eyebrow">{longDay()}</small>
+          <h1 className="today-title">Today</h1>
           <WhyLine />
         </div>
         <button type="button" className={'streak-pill' + (streak ? '' : ' cold')} onClick={() => { play('tap'); setStreakOpen(true); }} aria-label={`${streak} day streak`}>

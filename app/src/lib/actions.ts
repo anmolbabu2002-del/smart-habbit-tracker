@@ -6,7 +6,7 @@ import { today, weekOf, addDays, nowDate } from './dates';
 import { proofOf } from './proof';
 import { play } from './sound';
 import { haptic } from './native';
-import { burst, party, praise, randomPraise, toast } from './celebrate';
+import { party, toast } from './celebrate';
 import { freeDayOf, habitStreak as habitStreakFree, streakOf, stageIndex } from './streak';
 import { syncLock, habitLocked, requiredHabits } from './lock';
 import { identityOf } from './identity';
@@ -38,10 +38,7 @@ export function completeHabit(id: string, at?: At, viaPass = false) {
   });
   play(viaPass ? 'pass' : 'habit');
   haptic.success();
-  if (at) {
-    burst({ ...at, count: 34, power: 1.1 });
-    praise(at.x, at.y - 30, randomPraise());
-  }
+  void at; // one tick, one calm moment: the ring fills, a sound and a buzz. Confetti is saved for the day's last habit.
   if (!viaPass) toast(`+1 vote for being ${identityOf(h)}`, 'good'); // every tick is a vote for who you're becoming
   afterHabitsChanged();
 }
