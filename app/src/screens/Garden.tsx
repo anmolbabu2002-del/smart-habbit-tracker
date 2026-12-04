@@ -53,6 +53,9 @@ function boxOf(habit: Habit, fit: number) {
   return { top, base: (236 - top) / (260 - top) };
 }
 
+/** Young plants show bigger in the garden (a seed would be a speck), easing to true size as they grow */
+const youth = (v: number) => v <= 0 ? 1 : v < 7 ? 1.5 : v < 21 ? 1.32 - 0.18 * (v - 7) / 14 : v < 50 ? 1.14 - 0.14 * (v - 21) / 29 : 1;
+
 function Plant({ habit, votes, fit = votes, size = 'plot', light }: { habit: Habit; votes: number; fit?: number; size?: 'plot' | 'big'; light?: Light }) {
   const { top, base } = boxOf(habit, fit);
   const art = useMemo(() => plantArt(plantOf(habit), votes, habit.id, habit.color), [habit.id, habit.color, habit.plant, votes]);
@@ -61,7 +64,7 @@ function Plant({ habit, votes, fit = votes, size = 'plot', light }: { habit: Hab
   // Two layers: the soil and the shadow are drawn once and kept still; only the plant itself
   // (its own layer) is redrawn as it sways, so the blurred shadow never has to be redone.
   return (
-    <span className={'g-pw ' + size} style={{ aspectRatio: `200 / ${260 - top}`, transformOrigin: `50% ${(base * 100).toFixed(1)}%` }} aria-hidden="true">
+    <span className={'g-pw ' + size} style={{ aspectRatio: `200 / ${260 - top}`, transformOrigin: `50% ${(base * 100).toFixed(1)}%`, scale: size === 'plot' ? String(youth(votes)) : undefined }} aria-hidden="true">
       <svg className="g-under" viewBox={vb}>
         <g dangerouslySetInnerHTML={{ __html: art.defs + art.ground }} />
         {light && votes > 0 && <>

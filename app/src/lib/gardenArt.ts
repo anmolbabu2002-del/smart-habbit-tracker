@@ -61,7 +61,7 @@ function crown(seed: number, cx: number, cy: number, rx: number, ry: number, n: 
   return { s, blobs: bl };
 }
 
-function soil(r: () => number) {
+function soil(r: () => number, young = false) {
   let s = `<ellipse cx="${X}" cy="${Y + 6}" rx="52" ry="9" fill="#000" opacity=".12"/>`
     + `<path d="M${X - 46} ${Y + 4}Q${X} ${Y - 12} ${X + 46} ${Y + 4}Q${X} ${Y + 12} ${X - 46} ${Y + 4}Z" fill="#7a5236"/>`
     + `<path d="M${X - 38} ${Y}Q${X} ${Y - 11} ${X + 38} ${Y}Q${X} ${Y - 3} ${X - 38} ${Y}Z" fill="#9a6a45"/>`;
@@ -71,6 +71,13 @@ function soil(r: () => number) {
     const gx = X + (i % 2 ? 1 : -1) * (40 + r() * 22), gy = Y + 4 + r() * 8, c = r() < 0.5 ? '#3f9a52' : '#57b765';
     for (let k = -1; k <= 1; k++) s += leaf(gx + k * 2.5, gy, k * 18 + (r() - 0.5) * 10, 9 + r() * 7, 1.8, c);
   }
+  if (young) { // a freshly dug bed: a ring of little stones
+    const n = 11;
+    for (let i = 0; i < n; i++) {
+      const a = Math.PI * (i / (n - 1)), sx = X - Math.cos(a) * 44, sy = Y + 5 + Math.sin(a) * 6, rx = 3.6 + r() * 1.8;
+      s += `<ellipse cx="${f(sx)}" cy="${f(sy + 1)}" rx="${f(rx)}" ry="${f(rx * 0.62)}" fill="#7d8592"/><ellipse cx="${f(sx - 0.4)}" cy="${f(sy)}" rx="${f(rx * 0.9)}" ry="${f(rx * 0.55)}" fill="${i % 3 ? '#b9c0cb' : '#d4d9e3'}"/>`;
+    }
+  }
   if (r() < 0.6) { const fx = X + (r() < 0.5 ? -58 : 58), fy = Y + 6; s += stroke(`M${fx} ${fy}V${fy - 12}`, '#3f9a52', 1.2) + flower5(fx, fy - 13, 3, r() < 0.5 ? '#fff' : '#ffe27a'); }
   return s;
 }
@@ -78,19 +85,36 @@ function soil(r: () => number) {
 const flower5 = (x: number, y: number, r: number, petal: string, center = '#ffc531') =>
   `<g transform="translate(${f(x)} ${f(y)})">${[0, 72, 144, 216, 288].map(a => `<ellipse cy="${f(-r * 0.6)}" rx="${f(r * 0.46)}" ry="${f(r * 0.6)}" fill="${petal}" transform="rotate(${a})"/>`).join('')}<circle r="${f(r * 0.34)}" fill="${center}"/></g>`;
 
-// ── the first stages, shared ──
-function seedling(v: number, seed: number, hue: Pal) {
+// ── the first stages, shared: every vote shows ──
+const BUD: Partial<Record<Species, string>> = { rose: '#e8475f', sunflower: '#ffc800', lavender: '#9b6fd6', sakura: '#ffb7c9', lemon: '#fffaf0' };
+function seedling(v: number, seed: number, hue: Pal, sp: Species) {
   const r = rng(seed + 7);
-  if (v <= 2) { // a seed in the soil, the first green tip on the second vote
-    let s = `<ellipse cx="${X}" cy="${Y - 4}" rx="7" ry="5" fill="#8a5a33"/><ellipse cx="${X - 2}" cy="${Y - 6}" rx="2.4" ry="1.4" fill="#c4935f"/>`;
-    if (v === 2) s += stroke(`M${X} ${Y - 8}Q${X + 1} ${Y - 13} ${X + 3} ${Y - 15}`, '#4f9a5a', 2.2) + leaf(X + 3, Y - 15, 40, 6, 2.6, hue.l);
+  if (v <= 2) { // vote 1: a seed in a little mound; vote 2: the first shoot breaks through
+    let s = `<path d="M${X - 24} ${Y + 1}Q${X} ${Y - 17} ${X + 24} ${Y + 1}Z" fill="#7a5236"/><path d="M${X - 16} ${Y - 2}Q${X} ${Y - 14} ${X + 16} ${Y - 2}Z" fill="#9a6a45"/>`;
+    if (v === 1) s += `<g transform="translate(${X} ${Y - 12}) rotate(-24) scale(1.45)"><ellipse rx="6" ry="4.2" fill="#a8723f"/><ellipse rx="6" ry="4.2" fill="#d9a86c" transform="translate(-0.6 -0.6) scale(.86)"/><path d="M-4 0Q0 -1.4 4 0" stroke="#a8723f" stroke-width="1" fill="none"/></g>`;
+    else s += stroke(`M${X} ${Y - 7}Q${X - 2} ${Y - 16} ${X + 2} ${Y - 22}`, '#4f9a5a', 2.6)
+      + leaf(X + 2, Y - 22, -48, 9, 4, hue.m, hue.h) + leaf(X + 2, Y - 22, 46, 9, 4, hue.l, hue.h);
     return s;
   }
-  // sprout: a curved stem, two seed leaves and one more leaf for each vote
-  const h = 16 + (v - 3) * 6, tx = X + (r() - 0.5) * 6;
-  let s = stroke(`M${X} ${Y - 2}Q${X - 3} ${f(Y - h * 0.55)} ${f(tx)} ${f(Y - h)}`, '#4f9a5a', 2.6);
-  for (let i = 0; i < v - 3; i++) { const t = 0.35 + i * 0.18, side = i % 2 ? 1 : -1; s += leaf(X + (tx - X) * t - 1, Y - h * t, side * 55, 9, 4, hue.m, hue.h); }
-  s += leaf(tx, Y - h, -50, 12, 5.5, hue.m, hue.h) + leaf(tx, Y - h, 50, 12, 5.5, hue.l, hue.h);
+  // votes 3–6: taller each time, one more pair of leaves, and a bud that shows what it will be
+  const h = 24 + (v - 3) * 10, tx = X + (r() - 0.5) * 6;
+  let s = stroke(`M${X} ${Y - 2}Q${X - 3} ${f(Y - h * 0.55)} ${f(tx)} ${f(Y - h)}`, '#4f9a5a', 2.8 + (v - 3) * 0.25);
+  for (let i = 0; i < (v - 2) * 2 - 1; i++) {
+    const t = 0.28 + i * (0.6 / Math.max(1, (v - 2) * 2 - 1)), side = i % 2 ? 1 : -1;
+    s += leaf(X + (tx - X) * t - 1, Y - h * t, side * (52 + r() * 12), 11 + (v - 3) * 1.2, 4.8, i % 3 ? hue.m : hue.l, hue.h);
+  }
+  const bud = BUD[sp];
+  if (bud && v >= 5) {
+    s += leaf(tx, Y - h + 2, -40, 10, 4.4, hue.m, hue.h) + leaf(tx, Y - h + 2, 40, 10, 4.4, hue.l, hue.h)
+      + `<ellipse cx="${f(tx)}" cy="${f(Y - h - 5)}" rx="${v === 5 ? 3.6 : 4.6}" ry="${v === 5 ? 5 : 6.4}" fill="${bud}" stroke="#4f9a5a" stroke-width=".8"/>`
+      + leaf(tx, Y - h, -22, 6, 2.6, '#4f9a5a') + leaf(tx, Y - h, 22, 6, 2.6, '#4f9a5a');
+  } else if (sp === 'fern' && v >= 5) {
+    s += `<path d="M${f(tx)} ${f(Y - h)}q-1 -9 5 -10q5 0 4 5q-1 3 -4 2" fill="none" stroke="${hue.m}" stroke-width="2.6" stroke-linecap="round"/>`
+      + leaf(tx, Y - h + 4, -55, 12, 5, hue.m, hue.h) + leaf(tx, Y - h + 4, 55, 12, 5, hue.l, hue.h);
+  } else {
+    const l = 14 + (v - 3) * 1.4;
+    s += leaf(tx, Y - h, -48, l, 6, hue.m, hue.h) + leaf(tx, Y - h, 48, l, 6, hue.l, hue.h) + leaf(tx, Y - h, 0, l * 0.8, 4.6, hue.l, hue.h);
+  }
   return s;
 }
 
@@ -325,15 +349,15 @@ export function plantArt(sp: Species, votes: number, seedKey: string, color: Col
   const bark = sp === 'sakura' ? DARKBARK : BARK;
   const defs = `<defs><linearGradient id="${id}bk" x1="0" x2="1"><stop offset="0" stop-color="${bark[2]}"/><stop offset=".55" stop-color="${bark[1]}"/><stop offset="1" stop-color="${bark[0]}"/></linearGradient>`
     + `<radialGradient id="${id}gl"><stop offset="0" stop-color="#fff3b0" stop-opacity=".95"/><stop offset=".5" stop-color="#ffe066" stop-opacity=".4"/><stop offset="1" stop-color="#ffd84d" stop-opacity="0"/></radialGradient></defs>`;
-  const ground = sp === 'bonsai' && votes >= 21 ? '' : soil(rng(seed + 1));
+  const ground = sp === 'bonsai' && votes >= 21 ? '' : soil(rng(seed + 1), votes > 0 && votes < 7);
   const hue = sp === 'sakura' && votes < 21 ? GREEN : sp === 'lemon' || sp === 'bonsai' ? DEEP : GREEN;
   let plant = '';
   if (votes <= 0) plant = '';
-  else if (votes < 7 && sp !== 'bamboo') plant = seedling(votes, seed, hue);
+  else if (votes < 7 && sp !== 'bamboo') plant = seedling(votes, seed, hue, sp);
   else switch (sp) {
     case 'oak': case 'sakura': case 'lemon': plant = votes < 21 ? sapling(votes, seed, hue, bark) : tree(sp, votes, seed, id, gold); break;
     case 'bonsai': plant = votes < 21 ? sapling(votes, seed, hue, bark) : bonsai(votes, seed, id, color, gold); break;
-    case 'bamboo': plant = votes < 3 ? seedling(votes, seed, GREEN) : bamboo(votes, seed, gold); break;
+    case 'bamboo': plant = votes < 3 ? seedling(votes, seed, GREEN, sp) : bamboo(votes, seed, gold); break;
     case 'lavender': plant = lavender(votes, seed, gold); break;
     case 'sunflower': plant = sunflower(votes, seed, gold); break;
     case 'rose': plant = rose(votes, seed, color, gold); break;
@@ -347,8 +371,8 @@ export function plantArt(sp: Species, votes: number, seedKey: string, color: Col
 export function plantHeight(sp: Species, v: number) {
   const g = grow(v);
   if (v <= 0) return 24;
-  if (v < 3) return 30;
-  if (v < 7 && sp !== 'bamboo') return 20 + (v - 3) * 6 + 18;
+  if (v < 3) return 34;
+  if (v < 7 && sp !== 'bamboo') return 24 + (v - 3) * 10 + (v >= 5 ? 16 : 20);
   switch (sp) {
     case 'oak': case 'sakura': case 'lemon': case 'bonsai':
       if (v < 21) return 38 + (v - 7) * 3.2 + 22;
