@@ -116,6 +116,7 @@ export function syncLock() {
       focusDnd: !!s.focus.silence,
       reminders: s.remind !== false,
       streak: streakOf(s),
+      streakIfDone: streakOf({ ...s, perfectDays: s.perfectDays.includes(today()) ? s.perfectDays : [...s.perfectDays, today()] }), // for the widget, when its tick finishes the day
       lockApps: lockedAppNames(s),
       focusCalls: !!s.focus.silence && !!s.focus.blockCalls,
       why: whyText(),

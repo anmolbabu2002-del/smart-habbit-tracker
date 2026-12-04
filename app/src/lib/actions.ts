@@ -7,7 +7,7 @@ import { proofOf } from './proof';
 import { play } from './sound';
 import { haptic } from './native';
 import { party, toast } from './celebrate';
-import { freeDayOf, habitStreak as habitStreakFree, streakOf, stageIndex } from './streak';
+import { habitStreak as habitStreakFree, streakOf, stageIndex, passesLeft, photoPasses, isPerfectWeek } from './streak';
 import { syncLock, habitLocked, requiredHabits } from './lock';
 import { identityOf } from './identity';
 import { DAILY, isShown, normalise, sameSchedule, upcomingSchedule } from './schedule';
@@ -20,8 +20,8 @@ const BRAND = ['#ff8c42', '#ffc800', '#12c79b', '#1cb0f6', '#a560e8', '#ff4b4b']
 export const doneToday = (h: Habit, day = today()) => h.history.includes(day);
 /** Days in a row this one habit was done (ending today, or yesterday if not done yet) */
 export const habitStreak = (h: Habit, day = today()) => habitStreakFree(getState(), h, day).n;
-/** This week's free pass: not used on a photo, and no missed day used it up */
-export const passLeft = (s: State = getState()) => !s.passes[weekOf()] && !freeDayOf(s, weekOf());
+/** Free passes still unused this week */
+export const passLeft = (s: State = getState()) => passesLeft(s);
 
 export function completeHabit(id: string, at?: At, viaPass = false) {
   const day = today();
@@ -33,7 +33,7 @@ export function completeHabit(id: string, at?: At, viaPass = false) {
     x.doneAt = Date.now();
     if (viaPass) {
       x.passDays = [...(x.passDays || []), day];
-      s.passes[weekOf()] = { habitId: id, day };
+      s.passes[weekOf()] = [...photoPasses(s, weekOf()), { habitId: id, day }];
     }
   });
   play(viaPass ? 'pass' : 'habit');
@@ -60,7 +60,8 @@ export function undoHabit(id: string) {
     x.history = x.history.filter(d => d !== day);
     if (x.passDays?.includes(day)) {
       x.passDays = x.passDays.filter(d => d !== day);
-      if (s.passes[weekOf()]?.habitId === id) delete s.passes[weekOf()]; // give the pass back
+      const left = photoPasses(s, weekOf()).filter(p => p.habitId !== id); // give the pass back
+      if (left.length) s.passes[weekOf()] = left; else delete s.passes[weekOf()];
     }
   });
   play('pop');
@@ -94,7 +95,18 @@ export function afterHabitsChanged(undo = false) {
   } else if (!perfect && had && undo) {
     update(d => { d.perfectDays = d.perfectDays.filter(x => x !== day); });
   }
+  perfectWeeks();
   syncLock();
+}
+
+/** A week done every day without a free pass: kept, and celebrated once (this week's on Sunday, or last week's on the next open) */
+function perfectWeeks() {
+  const s = getState(), day = today(), got = s.perfectWeeks || [];
+  const fresh = [addDays(weekOf(day), -7), weekOf(day)].filter(w => !got.includes(w) && isPerfectWeek(s, w, day));
+  if (!fresh.length) return;
+  update(d => { d.perfectWeeks = [...(d.perfectWeeks || []), ...fresh]; });
+  const weeks = got.length + fresh.length;
+  setTimeout(() => party({ kind: 'perfectWeek', weeks }), 700); // queued after the day's party
 }
 
 /** Saves a new or edited habit. False = refused (a toast says why), so the editor stays open. */

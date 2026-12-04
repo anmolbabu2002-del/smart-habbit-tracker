@@ -7,6 +7,7 @@ export type Party =
   | { kind: 'focus'; minutes: number; label: string; icon: string; weekMinutes: number; finished: boolean; proveHabitId?: string }
   | { kind: 'feat'; icon: string; title: string; text: string; kicker?: string }
   | { kind: 'evolve'; from: number; to: number }
+  | { kind: 'perfectWeek'; weeks: number }
   | { kind: 'gaveup'; minutes: number; planned: number; week: number };
 
 let queue: Party[] = [];

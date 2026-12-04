@@ -252,11 +252,20 @@ public class NotoWidget extends AppWidgetProvider {
         if (rest) status = "Rest day \u00B7 nothing due";
         else if (!fresh && total == 0 && !all.isEmpty()) status = "Tap to see today";
         else if (total == 0) status = "Add your first habit";
-        else if (allDone) status = "All done! " + total + " of " + total;
+        else if (allDone) status = "All done";
         else if (locked) status = "Apps locked · " + left + " left";
-        else if (lockOn && !evening) status = done + " of " + total + " done · locks at " + clock(lockFrom);
+        else if (lockOn && !evening) status = done + " of " + total + " · locks " + clock(lockFrom);
         else status = done + " of " + total + " done";
         v.setTextViewText(R.id.w_status, status);
+        // the streak: its flame form and days; faded until today is done (it isn't extended yet)
+        int streak = fresh && allDone ? p.getInt("streakIfDone", p.getInt("streak", 0)) : p.getInt("streak", 0);
+        if (streak > 0) {
+            v.setViewVisibility(R.id.w_streak_pill, View.VISIBLE);
+            v.setImageViewResource(R.id.w_flame, FLAMES[stageOf(streak)]);
+            v.setInt(R.id.w_flame, "setImageAlpha", allDone ? 255 : 120);
+            v.setTextViewText(R.id.w_streak, String.valueOf(streak));
+            v.setTextColor(R.id.w_streak, allDone ? 0xFFE8660F : 0xFF9AA0AD);
+        } else v.setViewVisibility(R.id.w_streak_pill, View.GONE);
         // quiet on purpose: the why is what should catch the eye
         v.setProgressBar(R.id.w_progress, Math.max(total, 1), done, false);
         v.setOnClickPendingIntent(R.id.w_banner, openIntent(c, null, 7310));
@@ -271,6 +280,17 @@ public class NotoWidget extends AppWidgetProvider {
         v.setPendingIntentTemplate(R.id.w_list, PendingIntent.getActivity(c, 7320, tap, PendingIntent.FLAG_UPDATE_CURRENT | mutable));
         v.setOnClickPendingIntent(R.id.w_empty, openIntent(c, null, 7311));
         return v;
+    }
+
+    // the streak's forms (lib/streak.ts STAGES): from these many days on
+    private static final int[] STAGE_MIN = {0, 1, 3, 7, 14, 30, 60, 100, 200, 365};
+    private static final int[] FLAMES = {R.drawable.widget_flame_0, R.drawable.widget_flame_1, R.drawable.widget_flame_2, R.drawable.widget_flame_3, R.drawable.widget_flame_4,
+        R.drawable.widget_flame_5, R.drawable.widget_flame_6, R.drawable.widget_flame_7, R.drawable.widget_flame_8, R.drawable.widget_flame_9};
+
+    static int stageOf(int days) {
+        int k = 0;
+        for (int i = 0; i < STAGE_MIN.length; i++) if (days >= STAGE_MIN[i]) k = i;
+        return k;
     }
 
     private static int flags() {

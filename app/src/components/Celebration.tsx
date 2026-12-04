@@ -4,12 +4,15 @@ import { AnimatePresence, motion } from 'motion/react';
 import { nextParty, rain, burst, useParty, requestProof, type Party } from '../lib/celebrate';
 import { play } from '../lib/sound';
 import { haptic } from '../lib/native';
-import { STAGES, stageIndex, lastWeek, nextStage } from '../lib/streak';
+import { STAGES, stageIndex, lastWeek, nextStage, weekDays } from '../lib/streak';
 import { getState } from '../lib/store';
 import { fmtMinutes } from '../lib/dates';
 import { StreakFlame } from './StreakFlame';
 import { HabitIcon } from './HabitIcon';
 import { Mascot } from './Mascot';
+import { PerfectWeekBadge } from './PerfectWeekBadge';
+import { WeekTrack } from './WeekTrack';
+import { addDays, today, weekOf } from '../lib/dates';
 
 export function CelebrationHost() {
   const p = useParty();
@@ -23,6 +26,7 @@ export function CelebrationHost() {
           {p.kind === 'feat' && <Feat p={p} />}
           {p.kind === 'evolve' && <Evolve from={p.from} to={p.to} onDone={nextParty} />}
           {p.kind === 'gaveup' && <GaveUp p={p} />}
+          {p.kind === 'perfectWeek' && <PerfectWeek p={p} />}
         </motion.div>
       )}
     </AnimatePresence>
@@ -188,6 +192,33 @@ function Feat({ p }: { p: Extract<Party, { kind: 'feat' }> }) {
       <motion.h1 {...rise(0.3)}>{p.title}</motion.h1>
       <motion.p className="party-sub" {...rise(0.4)}>{p.text}</motion.p>
       <motion.button type="button" className="btn big block white" {...rise(0.55)} onClick={() => { play('tap'); nextParty(); }}>Continue</motion.button>
+    </div>
+  );
+}
+
+/** Monday to Sunday done without a free pass: the seven days light up one by one, then the badge */
+function PerfectWeek({ p }: { p: Extract<Party, { kind: 'perfectWeek' }> }) {
+  // the week just finished: this one if today is its Sunday, otherwise last week
+  const t = today(), sunday = addDays(weekOf(t), 6) === t;
+  const days = weekDays(getState(), sunday ? t : addDays(weekOf(t), -1)).map(d => ({ ...d, done: true, free: false, missed: false, future: false, isToday: false }));
+  useEffect(() => {
+    play('allDone');
+    haptic.party();
+    const ticks = days.map((_, i) => setTimeout(() => haptic.tap(), 350 + i * 130));
+    const t2 = setTimeout(() => { play('feat'); haptic.heavy(); rain(1800); burst({ x: innerWidth / 2, y: innerHeight * 0.32, count: 60, power: 1.3, colors: ['#ffc800', '#ffe27a', '#ff8c42', '#ffffff'], shapes: ['star', 'circle'] }); }, 1350);
+    return () => { ticks.forEach(clearTimeout); clearTimeout(t2); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="party-body">
+      <motion.p className="evolve-kicker" {...rise(0)}>Monday to Sunday</motion.p>
+      <motion.div initial={{ scale: 0, rotate: -25 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 240, damping: 13, delay: 1.3 }}>
+        <PerfectWeekBadge size={150} />
+      </motion.div>
+      <motion.h1 {...rise(1.45)}>Perfect week!</motion.h1>
+      <WeekTrack days={days} gold pop />
+      <motion.p className="party-sub" {...rise(1.6)}>Every habit, every day, and not one free pass needed.</motion.p>
+      {p.weeks > 1 && <motion.div className="party-badge" {...pop} transition={{ ...pop.transition, delay: 1.8 }}>{p.weeks} perfect weeks</motion.div>}
+      <motion.button type="button" className="btn big block white" {...rise(1.9)} onClick={() => { play('tap'); nextParty(); }}>Continue</motion.button>
     </div>
   );
 }

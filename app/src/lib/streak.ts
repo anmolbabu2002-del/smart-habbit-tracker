@@ -45,31 +45,84 @@ export function streakOf(s: State, now = today()) {
   return n;
 }
 
+/** Free passes a week (Mon–Sun) */
+export const PASSES_PER_WEEK = 2;
+
+/** Passes spent on a photo that week (older versions could skip a photo with one) */
+export function photoPasses(s: State, week: string) {
+  const p = s.passes[week];
+  return !p ? [] : Array.isArray(p) ? p : [p];
+}
+
 /**
- * One free day a week (Mon–Sun): the first day that week that something due was missed is
- * forgiven, for the streak and for each habit's own streak. It's the same pass that can skip a
- * photo, so if it was used for a photo that week, no missed day is forgiven.
+ * Up to 2 free days a week (Mon–Sun): the first days that week on which something due was missed
+ * are forgiven, for the streak and for each habit's own streak (fewer if a pass went on a photo).
  */
-export function freeDayOf(s: State, week: string, now = today()): string | null {
-  if (s.passes[week]) return null;
-  const done = new Set(s.perfectDays);
-  for (let i = 0; i < 7; i++) {
+export function freeDaysOf(s: State, week: string, now = today()): string[] {
+  let left = PASSES_PER_WEEK - photoPasses(s, week).length;
+  const done = new Set(s.perfectDays), out: string[] = [];
+  for (let i = 0; i < 7 && left > 0; i++) {
     const d = addDays(week, i);
     if (d >= now) break; // today isn't missed yet
     if (!s.habits.some(h => h.createdAt <= d) || done.has(d) || isRestDay(s.habits, d)) continue;
-    return d;
+    out.push(d); left--;
   }
-  return null;
+  return out;
 }
 
-/** Is this day a week's free day? (cached per week) */
+/** Passes still unused this week */
+export const passesLeft = (s: State, now = today()) => {
+  const w = weekOf(now);
+  return Math.max(0, PASSES_PER_WEEK - photoPasses(s, w).length - freeDaysOf(s, w, now).length);
+};
+
+/** Is this day one of its week's free days? (cached per week) */
 export function freeDays(s: State, now = today()) {
-  const byWeek = new Map<string, string | null>();
+  const byWeek = new Map<string, string[]>();
   return (d: string) => {
     const w = weekOf(d);
-    if (!byWeek.has(w)) byWeek.set(w, freeDayOf(s, w, now));
-    return byWeek.get(w) === d;
+    if (!byWeek.has(w)) byWeek.set(w, freeDaysOf(s, w, now));
+    return byWeek.get(w)!.includes(d);
   };
+}
+
+// ── Perfect week: every day Monday to Sunday done, without a free pass ──
+
+/** A day of a week counts toward a perfect week: everything due was done (or nothing was due, and habits existed) */
+function okDay(s: State, d: string, done: Set<string>) {
+  return done.has(d) || (s.habits.some(h => h.createdAt <= d) && isRestDay(s.habits, d));
+}
+
+/** Monday to Sunday of a week, for the streak sheet: done, a free pass, missed, or still to come */
+export function weekDays(s: State, now = today()) {
+  const week = weekOf(now), done = new Set(s.perfectDays), free = freeDaysOf(s, week, now);
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(week, i);
+    const rest = !done.has(d) && d <= now && isRestDay(s.habits, d);
+    return { day: d, done: done.has(d), rest, free: free.includes(d), isToday: d === now, future: d > now, missed: d < now && !okDay(s, d, done) };
+  });
+}
+
+/** This week so far: still on track for a perfect week, and how many days are in */
+export function perfectSoFar(s: State, now = today()) {
+  const week = weekOf(now), done = new Set(s.perfectDays);
+  let n = 0, ok = photoPasses(s, week).length === 0;
+  for (let i = 0; i < 7 && ok; i++) {
+    const d = addDays(week, i);
+    if (d > now) break;
+    if (okDay(s, d, done)) n++;
+    else if (d < now) ok = false; // today can still be done
+  }
+  return { ok, days: ok ? n : 0 };
+}
+
+/** Was this whole week (Monday ymd) perfect? Needs its Sunday to be over, or done */
+export function isPerfectWeek(s: State, week: string, now = today()) {
+  const sun = addDays(week, 6), done = new Set(s.perfectDays);
+  if (sun > now || (sun === now && !done.has(sun))) return false;
+  if (photoPasses(s, week).length) return false;
+  for (let i = 0; i < 7; i++) if (!okDay(s, addDays(week, i), done)) return false;
+  return Array.from({ length: 7 }, (_, i) => addDays(week, i)).some(d => done.has(d));
 }
 
 /** A habit's own streak, with the weekly free day */

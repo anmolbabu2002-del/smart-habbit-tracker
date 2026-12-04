@@ -55,6 +55,8 @@ export interface ActiveFocus {
   lock: boolean;
 }
 
+export type PassUse = { habitId: string; day: string };
+
 export interface State {
   v: 2;
   name: string;
@@ -65,7 +67,8 @@ export interface State {
   perfectDays: string[];  // days every habit was done
   bestStreak: number;
   celebratedDay: string;  // last day the "all done" party ran
-  passes: Record<string, { habitId: string; day: string }>; // week (Monday ymd) → pass used
+  passes: Record<string, PassUse | PassUse[]>; // week (Monday ymd) → passes spent on a photo (older versions)
+  perfectWeeks?: string[]; // Mondays of the weeks done every day without a free pass
   focus: { sessions: FocusSession[]; lastPlanned: number; lockApps: boolean; active?: ActiveFocus; giveUps?: { day: string; minutes: number }[];
     wholePhone?: boolean; silence?: boolean; blockCalls?: boolean }; // focus settings (whole phone is on unless switched off)
   lock: {
