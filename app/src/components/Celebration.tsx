@@ -161,7 +161,7 @@ function FocusDone({ p }: { p: Extract<Party, { kind: 'focus' }> }) {
 }
 
 function GaveUp({ p }: { p: Extract<Party, { kind: 'gaveup' }> }) {
-  useEffect(() => { play('error'); haptic.warning(); }, []);
+  useEffect(() => { play('giveUp'); haptic.warning(); }, []);
   const nth = (n: number) => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
   return (
     <div className="party-body">

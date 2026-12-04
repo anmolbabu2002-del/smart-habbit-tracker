@@ -44,13 +44,30 @@ export const haptic = {
   // a rolling buzz for big celebrations
   party: () => { notify('SUCCESS'); [180, 330, 470].forEach((ms, i) => setTimeout(() => impact(i === 2 ? 'HEAVY' : 'MEDIUM'), ms)); }
 };
+let lastBuzz = 0;
 function impact(style: Impact) {
+  lastBuzz = performance.now();
   if (isNative) native('Haptics', 'impact', { style }).catch(() => {});
   else navigator.vibrate?.(style === 'LIGHT' ? 8 : style === 'MEDIUM' ? 16 : 28);
 }
 function notify(type: 'SUCCESS' | 'WARNING' | 'ERROR') {
+  lastBuzz = performance.now();
   if (isNative) native('Haptics', 'notification', { type }).catch(() => {});
   else navigator.vibrate?.(type === 'SUCCESS' ? [12, 60, 24] : [30, 40, 30]);
+}
+
+/**
+ * Every button, icon, tab, switch and option gives a light tick under the finger, like the big
+ * apps. A tap whose own action already vibrates (ticking a habit, an error) doesn't get a second one.
+ */
+export function tapHaptics() {
+  const TAPPABLE = 'button, a[href], [role="button"], [role="tab"], [role="switch"], label, select, input[type="checkbox"], input[type="radio"], .tappable';
+  document.addEventListener('click', e => {
+    const el = (e.target as Element | null)?.closest?.(TAPPABLE) as HTMLButtonElement | null;
+    if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return;
+    const at = performance.now();
+    setTimeout(() => { if (lastBuzz < at) impact('LIGHT'); }, 0); // after the tap's own handler has run
+  }, true);
 }
 
 /** Big media files (meditation sounds) stream from the website instead of bloating the app */

@@ -96,6 +96,7 @@ public class HabitLockPlugin extends Plugin {
         // focus sessions with "Lock social apps" on: locked until this time (epoch ms)
         e.putLong("focusUntil", call.getData().optLong("focusUntil", 0L));
         e.putString("focusLabel", call.getString("focusLabel", ""));
+        e.putInt("focusMinutes", call.getInt("focusMinutes", 0));
         e.putBoolean("focusStrict", call.getBoolean("focusStrict", false));
         // focus settings: silence notifications (Do Not Disturb), and calls too
         e.putBoolean("focusDnd", call.getBoolean("focusDnd", false));

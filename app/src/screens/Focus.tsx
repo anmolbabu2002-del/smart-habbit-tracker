@@ -139,7 +139,7 @@ export function FocusRun({ a }: { a: ActiveFocus }) {
       setPresses(n => {
         const next = n + 1;
         if (next >= QUIT_PRESSES && !ended.current) { ended.current = true; endFocus(false); }
-        else { play('locked'); haptic.warning(); }
+        else haptic.medium(); // each press only buzzes; the count on screen says how many are left
         return next;
       });
       return true;

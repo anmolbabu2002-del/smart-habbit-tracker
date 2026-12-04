@@ -22,6 +22,7 @@ export interface BubbleCtx {
   focusMinutes: number;     // the user's usual focus length
   usage: Usage | null;
   reflected?: boolean;      // tonight's reflection is written
+  name?: string;            // what Noto calls you (Settings)
 }
 
 const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
@@ -61,6 +62,8 @@ export function bubbleFor(c: BubbleCtx): Bubble | null {
   const u = c.usage;
   const level = levelOf(u, nowMin);
   const togo = `${plural(n, 'habit')} to go`;
+  const you = (c.name || '').trim().split(/\s+/)[0] || ''; // first name only
+  const hi = (text: string, end = '!') => (you ? `${text}, ${you}${end}` : `${text}${end}`);
 
 
   // Screen time phrasing: name the app when one clearly leads, else the total
@@ -77,7 +80,7 @@ export function bubbleFor(c: BubbleCtx): Bubble | null {
       mood: 'happy', tappable
     };
     return {
-      title: 'Let’s build your day!',
+      title: hi('Let’s build your day'),
       line: c.lockOn ? `Add your first habit. ${c.lockApps} apps lock at ${clock(c.lockFrom)} until it’s done.` : 'Start with one small thing you’ll do every day.',
       mood: 'happy', tappable
     };
@@ -99,7 +102,7 @@ export function bubbleFor(c: BubbleCtx): Bubble | null {
   // 2. All done: habits matter more than screen time, so no screen time here
   if (c.allDone) {
     const lines = c.streak > 1 ? [...DONE_LINES, `That’s ${c.streak} days in a row. Keep it going.`] : DONE_LINES;
-    return { title: 'All done for today!', line: pick(lines, c.now), mood: 'cheer', tappable: false };
+    return { title: hi('All done for today'), line: pick(lines, c.now), mood: 'cheer', tappable: false };
   }
 
   // 3. Apps are locked right now
@@ -135,7 +138,7 @@ export function bubbleFor(c: BubbleCtx): Bubble | null {
 
   // 7. A fresh morning
   if (c.dueToday > 0 && n === c.dueToday && nowMin < 12 * 60) {
-    return { title: 'Fresh start.', line: `Begin with ${first}.`, mood: 'happy', tappable };
+    return { title: you ? `Morning, ${you}.` : 'Fresh start.', line: `Begin with ${first}.`, mood: 'happy', tappable };
   }
 
   // 8. Light day on the phone

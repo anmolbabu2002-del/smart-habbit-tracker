@@ -62,6 +62,7 @@ components = '''
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity
             android:name="com.anmoljha.ultradian.AlarmActivity"
+            android:screenOrientation="portrait"
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTask"
@@ -111,6 +112,12 @@ if 'IconNormal' not in xml:
     if n != 1:
         sys.exit('MainActivity launcher intent-filter not found')
     xml = re.sub(r'(</activity>)', r'\1' + aliases.replace('\\', '\\\\'), xml, count=1)
+
+# the app stands upright on phones: no turning sideways
+if 'android:name=".MainActivity"' in xml and 'portrait' not in xml.split('android:name=".MainActivity"')[0].rsplit('<activity', 1)[-1]:
+    xml, n = re.subn(r'<activity(?=[^>]*android:name="\.MainActivity")', '<activity android:screenOrientation="portrait"', xml, count=1)
+    if n != 1:
+        sys.exit('MainActivity not found for portrait')
 
 if 'HabitLockService' not in xml:
     xml = re.sub(r'(\s*)</application>', components + r'\1</application>', xml, count=1)

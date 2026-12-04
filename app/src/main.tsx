@@ -16,7 +16,7 @@ import { today } from './lib/dates';
 import { afterHabitsChanged } from './lib/actions';
 import { dailyBackup } from './lib/backup';
 import { initSystemBars } from './lib/systemBars';
-import { isNative, native } from './lib/native';
+import { isNative, native, tapHaptics } from './lib/native';
 
 function serviceWorker() {
   if (!('serviceWorker' in navigator)) return;
@@ -27,6 +27,7 @@ function serviceWorker() {
 
 async function boot() {
   initSystemBars();
+  tapHaptics();
   serviceWorker();
   await restoreIfWiped(['ultradian.v2', 'journalEntries']);
   await syncClock(); // before anything reads 'today'

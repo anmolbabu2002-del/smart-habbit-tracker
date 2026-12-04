@@ -112,6 +112,7 @@ export function syncLock() {
       blocked: lockedPkgs(s),
       focusUntil: focusLockUntil(s),
       focusLabel: a ? a.label : '',
+      focusMinutes: a ? a.planned : 0, // the lock screen's ring: how much of the session is done
       focusStrict: !!a && s.focus.wholePhone !== false,
       focusDnd: !!s.focus.silence,
       reminders: s.remind !== false,

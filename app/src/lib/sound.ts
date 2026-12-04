@@ -5,7 +5,7 @@
 
 export type Sfx =
   | 'tap' | 'toggle' | 'add' | 'pop' | 'check' | 'habit' | 'combo' | 'allDone' | 'streak' | 'evolve'
-  | 'focusStart' | 'focusEnd' | 'feat' | 'locked' | 'error' | 'shutter' | 'whoosh' | 'pass' | 'tick' | 'bowl' | 'breath' | 'chimeIn' | 'chimeOut' | 'chimeHold' | 'rustle' | 'knock';
+  | 'focusStart' | 'focusEnd' | 'feat' | 'locked' | 'error' | 'giveUp' | 'shutter' | 'whoosh' | 'pass' | 'tick' | 'bowl' | 'breath' | 'chimeIn' | 'chimeOut' | 'chimeHold' | 'rustle' | 'knock';
 
 let ctx: AudioContext | null = null;
 let dryBus: GainNode | null = null;
@@ -188,9 +188,10 @@ function bell(c: AudioContext, freq: number, at: number, dur = 0.5, vol = 0.22) 
 
 let comboLevel = 0, comboAt = 0;
 
-// Plain taps, tab switches and closing things make no sound (like the big apps): sound is kept
-// for moments that mean something, so it never gets tiring. The touch still vibrates.
-const SILENT: Sfx[] = ['tap'];
+// Plain taps, picking an option, tab switches and closing things make no sound (like the big
+// apps): sound is kept for moments that mean something, so it never gets tiring. The touch
+// still vibrates.
+const SILENT: Sfx[] = ['tap', 'toggle'];
 
 export function play(name: Sfx) {
   if (SILENT.includes(name)) return;
@@ -290,13 +291,18 @@ export function play(name: Sfx) {
       noise(c, t, 0.04, { vol: 0.22, from: 3000, q: 0.6, type: 'highpass', send: 0.05 });
       noise(c, t + 0.06, 0.05, { vol: 0.14, from: 2000, q: 0.6, type: 'highpass', send: 0.05 });
       break;
-    case 'locked': // "not now": two soft low notes going down
-      mallet(c, NOTE(62), t, 0.2, { dur: 0.25, send: 0.12, bright: 0.5 });
-      mallet(c, NOTE(57), t + 0.12, 0.2, { dur: 0.35, send: 0.12, bright: 0.5 });
+    case 'locked': // "not now": a light double knock, like tapping on a closed door
+      mallet(c, NOTE(76), t, 0.09, { dur: 0.09, send: 0.06, bright: 0.25 });
+      mallet(c, NOTE(76), t + 0.085, 0.07, { dur: 0.12, send: 0.08, bright: 0.25 });
       break;
-    case 'error': // something went wrong: one low, rounded note that sinks
-      pluck(c, NOTE(50), t, 0.2, { dur: 0.6, send: 0.1 });
-      mallet(c, NOTE(55), t, 0.1, { dur: 0.3, bright: 0.3 });
+    case 'error': // "not quite, try again": two soft glass notes, the second a step lower, kind not sad
+      glock(c, NOTE(83), t, 0.05, { dur: 0.45, send: 0.2 });
+      mallet(c, NOTE(71), t, 0.08, { dur: 0.12, send: 0.1, bright: 0.3 });
+      glock(c, NOTE(79), t + 0.12, 0.05, { dur: 0.7, send: 0.25 });
+      break;
+    case 'giveUp': // a focus session let go: a calm falling chime over a soft chord, an ending not a punishment
+      [79, 76, 72].forEach((n, i) => glock(c, NOTE(n), t + i * 0.16, 0.055, { dur: 1.1, send: 0.35, pan: 0.2 - i * 0.2 }));
+      pad(c, [57, 64], t + 0.1, 1.4, 0.03);
       break;
     case 'rustle': // leaves brushed by a hand: a few soft, airy crackles, left to right
       for (let i = 0; i < 7; i++) noise(c, t + i * 0.045 + Math.random() * 0.03, 0.07 + Math.random() * 0.06, { vol: 0.035 + Math.random() * 0.025, from: 2200 + Math.random() * 3800, q: 0.9, send: 0.18, pan: -0.5 + i * 0.15 });

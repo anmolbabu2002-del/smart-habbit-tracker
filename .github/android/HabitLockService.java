@@ -327,103 +327,182 @@ public class HabitLockService extends Service {
         boolean strict = focus && HabitLock.focusStrict(this);
         android.content.SharedPreferences prefs = HabitLock.prefs(this);
 
-        // Habit Lock: warm, honest and on your side. Focus: calm (you chose it). No emoji.
+        // Vibrant, like the app: Focus is the app's orange countdown screen (you chose it), Habit
+        // Lock a bright violet, warm and on your side. White type, chunky white pills. No emoji.
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
-        box.setPadding(dp(28), dp(52), dp(28), dp(30));
+        box.setPadding(dp(26), dp(48), dp(26), dp(28));
         android.widget.ScrollView root = new android.widget.ScrollView(this);
         root.setFillViewport(true);
         root.setVerticalScrollBarEnabled(false);
         root.setClickable(true); // swallow touches meant for the app underneath
-        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, focus
-                ? new int[] {Color.parseColor("#0F2A3A"), Color.parseColor("#1A1F4A")}
-                : new int[] {Color.parseColor("#1B1F3B"), Color.parseColor("#2B1D40")}));
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, focus
+                ? new int[] {Color.parseColor("#FFB27A"), Color.parseColor("#FF8C42"), Color.parseColor("#F06A1C")}
+                : new int[] {Color.parseColor("#9D7BFF"), Color.parseColor("#7A4DF0"), Color.parseColor("#5A2FD0")});
+        bg.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        bg.setGradientRadius(getResources().getDisplayMetrics().heightPixels * 0.95f);
+        bg.setGradientCenter(0.5f, 0f);
+        root.setBackground(bg);
         root.addView(box, new android.widget.ScrollView.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT));
-
-        box.addView(text(focus ? "FOCUS" : "HABIT LOCK", 12, focus ? "#7FD8C4" : "#FF8C42", true, 0, 0));
-        String accent = focus ? "#2EC4A0" : "#FF8C42";
+        int ink = focus ? Color.parseColor("#F06A1C") : Color.parseColor("#6A3FE6"); // button text, on white
+        int shade = focus ? Color.parseColor("#59A03C00") : Color.parseColor("#59280F80"); // text shadow below white type
 
         if (focus) {
-            // a big live countdown in a soft ring
+            // what you're focusing on, in a white pill
+            String label = HabitLock.focusLabel(this);
+            TextView task = text(label.isEmpty() ? "Deep work" : label, 16, "#FFFFFF", true, 0, 0);
+            task.setPadding(dp(18), dp(10), dp(18), dp(10));
+            task.setBackground(round("#38FFFFFF", 99));
+            task.setSingleLine(true);
+            task.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            box.addView(task, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
             box.addView(space(1f));
-            LinearLayout ring = new LinearLayout(this);
-            ring.setOrientation(LinearLayout.VERTICAL);
-            ring.setGravity(Gravity.CENTER);
-            GradientDrawable rd = new GradientDrawable();
-            rd.setShape(GradientDrawable.OVAL);
-            rd.setStroke(dp(6), Color.parseColor("#24FFFFFF"));
-            ring.setBackground(rd);
+
+            // the big ring: a white band filling up as the session goes, Noto and the time inside
+            final long untilMs = HabitLock.focusUntil(this);
+            final int planned = Math.max(1, prefs.getInt("focusMinutes", 0));
+            final boolean knowLength = prefs.getInt("focusMinutes", 0) > 0;
+            final float band = dp(20);
+            View ringArt = new View(this) {
+                final android.graphics.Paint track = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                final android.graphics.Paint fill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                {
+                    track.setStyle(android.graphics.Paint.Style.STROKE); track.setStrokeWidth(band); track.setColor(Color.parseColor("#40FFFFFF"));
+                    fill.setStyle(android.graphics.Paint.Style.STROKE); fill.setStrokeWidth(band); fill.setColor(Color.WHITE);
+                    fill.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                    fill.setShadowLayer(0.01f, 0, dp(4), Color.parseColor("#59A03C00"));
+                    setLayerType(View.LAYER_TYPE_SOFTWARE, null); // for the band's shadow
+                }
+                @Override protected void onDraw(android.graphics.Canvas cv) {
+                    float m = band / 2 + dp(5), w = getWidth(), h = getHeight();
+                    android.graphics.RectF r = new android.graphics.RectF(m, m, w - m, h - m);
+                    cv.drawArc(r, 0, 360, false, track);
+                    long left = Math.max(0, untilMs - System.currentTimeMillis());
+                    float done = knowLength ? Math.max(0.01f, Math.min(1f, 1f - left / (planned * 60000f))) : 0f;
+                    if (done > 0) cv.drawArc(r, -90, 360 * done, false, fill);
+                }
+            };
+            LinearLayout mid = new LinearLayout(this);
+            mid.setOrientation(LinearLayout.VERTICAL);
+            mid.setGravity(Gravity.CENTER);
+            ImageView noto = new ImageView(this);
+            noto.setImageResource(R.drawable.noto_determined);
+            mid.addView(noto, new LinearLayout.LayoutParams(dp(64), dp(64)));
             String first = countdown();
-            TextView clock = text(first, first.length() > 5 ? 40 : 50, "#FFFFFF", true, 0, 0); // h:mm:ss needs a little more room
-            ring.addView(clock);
-            ring.addView(text("left", 13, "#9FB6C8", false, 0, 0));
-            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(dp(210), dp(210));
-            rp.topMargin = dp(26);
-            rp.bottomMargin = dp(24);
+            TextView clock = text(first, first.length() > 5 ? 44 : 56, "#FFFFFF", true, 0, 0); // h:mm:ss needs a little more room
+            clock.setShadowLayer(0.01f, 0, dp(3), shade);
+            clock.setIncludeFontPadding(false);
+            mid.addView(clock);
+            if (knowLength) mid.addView(text("of " + planned + " min", 14, "#E6FFFFFF", true, dp(4), 0));
+            android.widget.FrameLayout ring = new android.widget.FrameLayout(this);
+            ring.addView(ringArt, new android.widget.FrameLayout.LayoutParams(-1, -1));
+            ring.addView(mid, new android.widget.FrameLayout.LayoutParams(-1, -1));
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(dp(270), dp(270));
+            rp.topMargin = dp(8);
+            rp.bottomMargin = dp(20);
             box.addView(ring, rp);
+
+            final java.util.function.Supplier<String> line = () -> {
+                // the same words as the app's countdown, by how far along the session is
+                float d = knowLength ? 1f - Math.max(0, untilMs - System.currentTimeMillis()) / (planned * 60000f) : 0.2f;
+                return d >= 0.97f ? "Almost done..." : d >= 0.8f ? "Final stretch. Finish strong!" : d >= 0.5f ? "Halfway there!" : d >= 0.15f ? "You're in the zone. Keep going!" : "Settling in. Breathe and begin.";
+            };
+            TextView msg = text(line.get(), 20, "#FFFFFF", true, 0, dp(10));
+            msg.setShadowLayer(0.01f, 0, dp(2), shade);
+            box.addView(msg);
             Runnable tickClock = new Runnable() {
                 @Override public void run() {
                     if (!clock.isAttachedToWindow()) return;
                     clock.setText(countdown());
+                    ringArt.invalidate();
+                    msg.setText(line.get());
                     handler.postDelayed(this, 1000);
                 }
             };
             handler.postDelayed(tickClock, 1000);
-            String label = HabitLock.focusLabel(this);
-            box.addView(text(label.isEmpty() ? "Deep work in progress" : "Focusing on " + label, 22, "#FFFFFF", true, 0, dp(8)));
-            String end = new java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(new java.util.Date(HabitLock.focusUntil(this)));
-            box.addView(text(strict ? "You chose this time. Everything else will be here at " + end + ". Calls still work."
-                    : "You chose this time. " + name + " will be here at " + end + ".", 15.5f, "#B9C6D6", false, 0, 0));
+            String end = new java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(new java.util.Date(untilMs));
+            TextView chip = text(strict ? "Phone locked until " + end + ". Calls still work." : name + " opens again at " + end, 14, "#FFFFFF", true, 0, 0);
+            chip.setPadding(dp(16), dp(10), dp(16), dp(10));
+            chip.setBackground(round("#24000000", 14));
+            box.addView(chip, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
             box.addView(space(1f));
         } else {
             int m = HabitLock.minutesNow(), until = prefs.getInt("lockUntil", 21 * 60);
+            // Noto on a soft white halo
+            android.widget.FrameLayout halo = new android.widget.FrameLayout(this);
+            GradientDrawable hd = new GradientDrawable();
+            hd.setShape(GradientDrawable.OVAL);
+            hd.setColor(Color.parseColor("#2EFFFFFF"));
+            halo.setBackground(hd);
             ImageView noto = new ImageView(this);
             noto.setImageResource(until - m <= 60 ? R.drawable.noto_worried : R.drawable.noto_determined);
-            LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(dp(128), dp(128));
-            np.topMargin = dp(14);
-            np.bottomMargin = dp(6);
-            box.addView(noto, np);
-            box.addView(text(name + " can wait", 26, "#FFFFFF", true, 0, dp(8)));
-            box.addView(text(reason(pending.size()), 15.5f, "#C9CCE0", false, 0, 0));
+            android.widget.FrameLayout.LayoutParams nfp = new android.widget.FrameLayout.LayoutParams(dp(118), dp(118));
+            nfp.gravity = Gravity.CENTER;
+            halo.addView(noto, nfp);
+            LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(dp(150), dp(150));
+            np.topMargin = dp(6);
+            np.bottomMargin = dp(10);
+            box.addView(halo, np);
+            TextView title = text(name + " can wait", 30, "#FFFFFF", true, 0, dp(8));
+            title.setShadowLayer(0.01f, 0, dp(3), shade);
+            box.addView(title);
+            box.addView(text(reason(pending.size()), 16, "#F2FFFFFF", true, 0, 0));
 
             if (!pending.isEmpty()) {
-                TextView lab = text("LEFT TODAY", 12, "#9AA0BD", true, dp(18), dp(8));
+                TextView lab = text("LEFT TODAY", 12, "#CCFFFFFF", true, dp(20), dp(8));
                 lab.setGravity(Gravity.START);
                 box.addView(lab, wide(LinearLayout.LayoutParams.WRAP_CONTENT));
                 int shown = 0;
                 for (String h : pending) {
-                    if (shown == 4) { box.addView(text("and " + (pending.size() - 4) + " more", 14, "#9AA0BD", false, dp(2), 0)); break; }
-                    TextView row = text(h, 15, "#FFFFFF", true, 0, 0);
+                    if (shown == 4) { box.addView(text("and " + (pending.size() - 4) + " more", 14, "#E6FFFFFF", true, dp(2), 0)); break; }
+                    TextView row = text(h, 16, "#FFFFFF", true, 0, 0);
                     row.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-                    row.setPadding(dp(14), dp(11), dp(14), dp(11));
-                    row.setBackground(round("#0FFFFFFF", 14));
+                    row.setPadding(dp(16), dp(13), dp(16), dp(13));
+                    row.setBackground(round("#30FFFFFF", 16));
                     GradientDrawable dot = new GradientDrawable();
                     dot.setShape(GradientDrawable.OVAL);
-                    dot.setStroke(dp(2), orange);
-                    dot.setSize(dp(12), dp(12));
+                    dot.setStroke(dp(2.5f), Color.WHITE);
+                    dot.setSize(dp(16), dp(16));
                     row.setCompoundDrawablesRelativeWithIntrinsicBounds(dot, null, null, null);
-                    row.setCompoundDrawablePadding(dp(10));
+                    row.setCompoundDrawablePadding(dp(12));
                     LinearLayout.LayoutParams lp2 = wide(LinearLayout.LayoutParams.WRAP_CONTENT);
-                    lp2.bottomMargin = dp(6);
+                    lp2.bottomMargin = dp(8);
                     box.addView(row, lp2);
                     shown++;
                 }
             }
             int streak = prefs.getInt("streak", 0);
-            if (streak > 0) box.addView(text("Your " + streak + "-day streak is on the line.", 14, "#FFB37A", true, dp(10), 0));
-            box.addView(text("Finish " + (pending.size() == 1 ? "it" : "them") + " and " + name + " opens right back up.", 13.5f, "#9AA0BD", false, dp(6), 0));
+            if (streak > 0) {
+                TextView st = text("Your " + streak + "-day streak is on the line", 14, "#FFFFFF", true, 0, 0);
+                st.setPadding(dp(14), dp(8), dp(14), dp(8));
+                st.setBackground(round("#FF8C42", 99));
+                LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                sp.topMargin = dp(10);
+                box.addView(st, sp);
+            }
+            box.addView(text("Finish " + (pending.size() == 1 ? "it" : "them") + " and " + name + " opens right back up.", 14, "#E6FFFFFF", false, dp(10), 0));
             box.addView(space(1f));
         }
 
+        // the main button: a chunky white pill with a darker edge under it, like the app's
         Button prove = new Button(this);
         prove.setText(focus ? "Back to focus" : "Do " + (pending.size() == 1 ? "it" : "them") + " now");
         prove.setAllCaps(false);
-        prove.setTextColor(focus ? Color.parseColor("#06251C") : Color.WHITE);
-        prove.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        prove.setTextColor(ink);
+        prove.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         prove.setTypeface(Typeface.DEFAULT_BOLD);
-        prove.setBackground(round(accent, 28));
+        prove.setStateListAnimator(null);
+        GradientDrawable edge = new GradientDrawable();
+        edge.setColor(Color.parseColor(focus ? "#33A03C00" : "#33280F80"));
+        edge.setCornerRadius(dp(28));
+        android.graphics.drawable.LayerDrawable pill = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] {edge, round("#FFFFFF", 28)});
+        pill.setLayerInset(0, 0, dp(4), 0, 0);
+        pill.setLayerInset(1, 0, 0, 0, dp(4));
+        prove.setBackground(pill);
+        prove.setPadding(0, 0, 0, dp(4));
         prove.setOnClickListener(v -> {
+            v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
             sentAwayAt = System.currentTimeMillis();
             Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
             if (open != null) {
@@ -434,17 +513,19 @@ public class HabitLockService extends Service {
             }
             hideOverlay();
         });
-        LinearLayout.LayoutParams pp = wide(dp(56));
-        pp.topMargin = dp(20);
+        LinearLayout.LayoutParams pp = wide(dp(60));
+        pp.topMargin = dp(22);
         box.addView(prove, pp);
 
         Button home = new Button(this);
         home.setText(focus ? "Go to home screen" : "Not now");
         home.setAllCaps(false);
-        home.setTextColor(Color.parseColor("#C9CCE0"));
+        home.setTextColor(Color.parseColor("#F2FFFFFF"));
         home.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        home.setTypeface(Typeface.DEFAULT_BOLD);
         home.setBackgroundColor(Color.TRANSPARENT);
         home.setOnClickListener(v -> {
+            v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
             sentAwayAt = System.currentTimeMillis();
             Intent h = new Intent(Intent.ACTION_MAIN);
             h.addCategory(Intent.CATEGORY_HOME);
