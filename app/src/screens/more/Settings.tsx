@@ -50,14 +50,16 @@ export function Settings({ onBack }: { onBack: () => void }) {
   return (
     <Page title="Settings" onBack={onBack}>
       <h2 className="section-title">You</h2>
-      <div className="card set-row">
+      <div className="card set-group">
+        <div className="set-row">
         <span className="set-ico blue"><User size={22} weight="fill" /></span>
         <input className="set-input" placeholder="Your name" value={name} maxLength={30} onChange={e => setName(e.target.value)} onBlur={() => update(d => { d.name = name.trim(); })} />
-      </div>
-      <button type="button" className="card set-row" onClick={() => { play('tap'); setWhyOpen(true); }}>
+        </div>
+        <button type="button" className="set-row" onClick={() => { play('tap'); setWhyOpen(true); }}>
         <span className="set-ico orange"><Quotes size={22} weight="fill" /></span>
         <span className="set-text"><b>Your why</b><small>{(s.why || '').trim() || 'Shown on the lock screen'}</small></span>
-      </button>
+        </button>
+      </div>
       <WhyEditor open={whyOpen} onClose={() => setWhyOpen(false)} />
 
       <h2 className="section-title" onClick={() => { const n = taps + 1; setTaps(n); if (n >= 5) { setTaps(0); native<{ log: string }>('UltradianHabitLock', 'diag').then(r => setDiag(r.log || '(nothing recorded yet)')).catch(() => setDiag('(not available)')); } }}>Habit Lock</h2>
@@ -94,7 +96,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
         {isNative && <WidgetRow />}
         <button type="button" className="set-row" disabled={!isNative} onClick={() => { const on = s.remind === false; update(d => { d.remind = on; }); syncLock(); play('toggle'); if (on) native('LocalNotifications', 'requestPermissions').catch(() => {}); }}>
           <span className="set-ico orange"><Bell size={22} weight="fill" /></span>
-          <span className="set-text"><b>Habit reminders</b><small>{isNative ? '10:30 AM, 1 PM and 3:30 PM, only while habits are left' : 'Works in the Android app'}</small></span>
+          <span className="set-text"><b>Habit reminders</b><small>{isNative ? 'At each habit’s own time, plus a nudge for the rest' : 'Works in the Android app'}</small></span>
           <Switch on={s.remind !== false} />
         </button>
         <button type="button" className="set-row" onClick={() => { const on = !s.sound; setSoundEnabled(on); update(d => { d.sound = on; }); if (on) play('toggle'); }}>
