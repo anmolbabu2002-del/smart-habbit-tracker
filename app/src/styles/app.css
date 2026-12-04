@@ -1412,13 +1412,19 @@ button.bubble:active { transform: scale(0.985); }
 /* snow on the trees and beds takes the colour of the light */
 .garden.dawn { --snowcap: #fdeef2; } .garden.golden { --snowcap: #fff0dc; } .garden.dusk { --snowcap: #d6cde8; } .garden.night { --snowcap: #a3b3dc; }
 
-/* Today: a plain title; your why (once written) sits small beneath it */
+/* Today: a plain title, then your why, big and bold, with a marker stroke under it */
 .today-title { margin: 0; }
-.why { display: block; max-width: 100%; margin: 4px 0 0; padding: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer;
-  color: var(--ink-soft); font-size: 0.9rem; font-weight: 800; font-style: italic; line-height: 1.35; -webkit-tap-highlight-color: transparent; }
+.why { display: block; width: 100%; margin: -2px 0 18px; padding: 0 4px 0 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; color: var(--ink); -webkit-tap-highlight-color: transparent; }
 .why::before { content: none; }
-.why q { quotes: 'C' 'D'; }
-.why:active { opacity: 0.6; }
+.why-mark { display: block; height: 0.62em; margin: 0 0 2px -2px; font: 900 3rem/1 Georgia, 'Times New Roman', serif; color: var(--orange); }
+.why-text { font-size: clamp(1.2rem, 5.3vw, 1.45rem); font-weight: 900; line-height: 1.32; letter-spacing: -0.01em;
+  --mk: color-mix(in srgb, var(--orange) 32%, transparent);
+  background: linear-gradient(transparent 58%, var(--mk) 58%, var(--mk) 93%, transparent 93%);
+  -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: 0 2px; }
+.why:not(.own) .why-text { color: var(--ink-soft); background: none; }
+:root[data-theme='dark'] .why-text { --mk: color-mix(in srgb, var(--orange) 45%, transparent); }
+.why-cta { display: flex; align-items: center; gap: 5px; margin-top: 6px; font-size: 0.8rem; font-weight: 900; color: var(--orange-edge); }
+.why:active .why-text { opacity: 0.6; }
 
 /* the habit's button: a calm ring in its own colour that fills in when done */
 .habit-go { appearance: none; flex-shrink: 0; width: 44px; height: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer;

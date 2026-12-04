@@ -1,6 +1,7 @@
-// "Your why": one line in the user's own words. Quiet on Today, and shown again at the moments
-// they're about to give in (locked apps, quitting focus, turning the lock off).
+// "Your why": one line in the user's own words, big on Today and on the widget. Nowhere else:
+// on a lock screen or a 'give up?' moment it would read as pressure.
 import { useState } from 'react';
+import { PencilSimple } from '@phosphor-icons/react';
 import { Sheet } from './Sheet';
 import { useApp, update } from '../lib/store';
 import { WHY_DEFAULT } from '../lib/why';
@@ -12,11 +13,12 @@ export function WhyLine() {
   const s = useApp();
   const [open, setOpen] = useState(false);
   const own = !!(s.why || '').trim();
-  if (!own) return null; // written in Settings; Today shows it only once it's yours
   return (
     <>
-      <button type="button" className="why" onClick={() => { play('tap'); setOpen(true); }} aria-label="Edit your why">
-        <q>{s.why}</q>
+      <button type="button" className={'why' + (own ? ' own' : '')} onClick={() => { play('tap'); setOpen(true); }} aria-label={own ? 'Edit your why' : 'Write your why'}>
+        <span className="why-mark" aria-hidden="true">“</span>
+        <span className="why-text">{own ? s.why : WHY_DEFAULT}</span>
+        {!own && <span className="why-cta"><PencilSimple size={13} weight="bold" /> Write your own why</span>}
       </button>
       <WhyEditor open={open} onClose={() => setOpen(false)} />
     </>
@@ -37,7 +39,7 @@ export function WhyEditor({ open, onClose }: { open: boolean; onClose: () => voi
   return (
     <Sheet open={open} onClose={onClose} title="Your why">
       <div className="editor">
-        <p className="why-help">One line that reminds you why you’re doing this. It shows here, and again when your apps are locked or you try to quit.</p>
+        <p className="why-help">One line that reminds you why you’re doing this. It sits at the top of Today and on your home screen widget.</p>
         <textarea className="field big why-field" rows={2} maxLength={120} autoFocus placeholder={WHY_DEFAULT} value={text}
           onChange={e => setText(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); save(text); } }} />

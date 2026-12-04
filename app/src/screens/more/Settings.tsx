@@ -57,7 +57,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
         </div>
         <button type="button" className="set-row" onClick={() => { play('tap'); setWhyOpen(true); }}>
         <span className="set-ico orange"><Quotes size={22} weight="fill" /></span>
-        <span className="set-text"><b>Your why</b><small>{(s.why || '').trim() || 'Shown on the lock screen'}</small></span>
+        <span className="set-text"><b>Your why</b><small>{(s.why || '').trim() || 'Shown on Today and the widget'}</small></span>
         </button>
       </div>
       <WhyEditor open={whyOpen} onClose={() => setWhyOpen(false)} />

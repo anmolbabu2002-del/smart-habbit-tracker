@@ -76,13 +76,13 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
         <div>
           <small className="eyebrow">{longDay()}</small>
           <h1 className="today-title">Today</h1>
-          <WhyLine />
         </div>
         <button type="button" className={'streak-pill' + (streak ? '' : ' cold')} onClick={() => { play('tap'); setStreakOpen(true); }} aria-label={`${streak} day streak`}>
           <StreakFlame stage={stageIndex(streak)} size={28} />
           <b>{streak}</b>
         </button>
       </header>
+      <WhyLine />
 
       {s.lock.enabled && <PermCard />}
 

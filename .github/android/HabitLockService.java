@@ -387,21 +387,6 @@ public class HabitLockService extends Service {
             box.addView(text(name + " can wait", 26, "#FFFFFF", true, 0, dp(8)));
             box.addView(text(reason(pending.size()), 15.5f, "#C9CCE0", false, 0, 0));
 
-            String why = prefs.getString("why", "").trim();
-            if (!why.isEmpty()) {
-                LinearLayout card = new LinearLayout(this);
-                card.setOrientation(LinearLayout.VERTICAL);
-                card.setPadding(dp(16), dp(12), dp(16), dp(12));
-                card.setBackground(round("#14FFFFFF", 16));
-                TextView q = text("“" + why + "”", 16, "#FFFFFF", true, 0, 0);
-                q.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD_ITALIC));
-                card.addView(q);
-                card.addView(text("Your why", 12, "#9AA0BD", false, dp(2), 0));
-                LinearLayout.LayoutParams cp = wide(LinearLayout.LayoutParams.WRAP_CONTENT);
-                cp.topMargin = dp(16);
-                box.addView(card, cp);
-            }
-
             if (!pending.isEmpty()) {
                 TextView lab = text("LEFT TODAY", 12, "#9AA0BD", true, dp(18), dp(8));
                 lab.setGravity(Gravity.START);
