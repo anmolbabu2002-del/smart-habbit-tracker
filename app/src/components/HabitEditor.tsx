@@ -1,7 +1,7 @@
 // A small, friendly sheet: tap the icon to change it, type the name, done. Colour comes from
 // the icon, so there's nothing else to decide.
 import { useEffect, useState } from 'react';
-import { Alarm as AlarmIcon, BellRinging, Camera, CheckCircle, Trash } from '@phosphor-icons/react';
+import { Camera, CaretDown, CheckCircle, Trash } from '@phosphor-icons/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Sheet } from './Sheet';
 import { HabitIcon, HABIT_ICONS, iconFor, colorFor } from './HabitIcon';
@@ -10,44 +10,10 @@ import { requestDeleteHabit, saveHabit } from '../lib/actions';
 import { proofOf } from '../lib/proof';
 import { play } from '../lib/sound';
 import type { Habit, Schedule } from '../lib/types';
-import { DAILY, MIN_PER_WEEK, normalise, sameSchedule, upcomingSchedule } from '../lib/schedule';
+import { DAILY, MIN_PER_WEEK, describe, normalise, sameSchedule, upcomingSchedule } from '../lib/schedule';
 import { today } from '../lib/dates';
-import { native, isNative } from '../lib/native';
 import { clockText } from '../lib/nudge';
-
-const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-
-/** Its own time of day: a notification then if it isn't done, or a real alarm. Optional. */
-function TimePicker({ at, alarm, onChange }: { at: number | null; alarm: boolean; onChange: (at: number | null, alarm: boolean) => void }) {
-  const set = (m: number | null, a = alarm) => {
-    if (m != null && at == null && isNative) native('LocalNotifications', 'requestPermissions').catch(() => {});
-    onChange(m, a);
-  };
-  return (
-    <div className="hs-when">
-      <div className="hs-when-row">
-        <span className="hs-when-ico">{alarm && at != null ? <AlarmIcon size={20} weight="fill" /> : <BellRinging size={20} weight="fill" />}</span>
-        <span className="hs-when-txt">
-          <b>Remind me</b>
-          <small>{at == null ? 'At a set time, if it isn’t done yet' : alarm ? `An alarm rings at ${clockText(at)} if it isn’t done` : `A reminder at ${clockText(at)} if it isn’t done`}</small>
-        </span>
-        {at == null
-          ? <button type="button" className="chip" onClick={() => { play('toggle'); set(8 * 60); }}>Set a time</button>
-          : <input type="time" className="hs-time" value={hhmm(at)} aria-label="Time" required
-              onChange={e => { const [h, m] = e.target.value.split(':').map(Number); if (!isNaN(h) && !isNaN(m)) set(h * 60 + m); }} />}
-      </div>
-      {at != null && (
-        <div className="hs-when-row">
-          <div className="seg two" role="radiogroup" aria-label="How">
-            <button type="button" role="radio" aria-checked={!alarm} className={!alarm ? 'on' : ''} onClick={() => { play('toggle'); set(at, false); }}>Notification</button>
-            <button type="button" role="radio" aria-checked={alarm} className={alarm ? 'on' : ''} onClick={() => { play('toggle'); set(at, true); }}>Alarm</button>
-          </div>
-          <button type="button" className="link hs-when-off" onClick={() => { play('tap'); onChange(null, false); }}>Remove</button>
-        </div>
-      )}
-    </div>
-  );
-}
+import { ReminderFields, askToNotify } from './Reminder';
 
 const WEEK = [1, 2, 3, 4, 5, 6, 0]; // Monday first
 const LETTER = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -108,6 +74,20 @@ function RepeatPicker({ value, onChange, changed }: { value: Schedule; onChange:
   );
 }
 
+/** A folded option: its name and current value; tap to open it */
+function Fold({ label, value, open, onToggle, children }: { label: string; value: string; open: boolean; onToggle: () => void; children: React.ReactNode }) {
+  return (
+    <div className={'hs-fold' + (open ? ' open' : '')}>
+      <button type="button" className="hs-opt" aria-expanded={open} onClick={() => { play('tap'); onToggle(); }}>
+        <span>{label}</span><b>{value}</b><CaretDown size={16} weight="bold" className="hs-caret" />
+      </button>
+      <AnimatePresence initial={false}>
+        {open && <motion.div className="hs-fold-body" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}>{children}</motion.div>}
+      </AnimatePresence>
+    </div>
+  );
+}
+
 export function HabitEditor({ open, habit, onClose }: { open: boolean; habit?: Habit | null; onClose: () => void }) {
   const [name, setName] = useState('');
   const [icon, setIcon] = useState('star');
@@ -116,6 +96,7 @@ export function HabitEditor({ open, habit, onClose }: { open: boolean; habit?: H
   const [sch, setSch] = useState<Schedule>(DAILY);
   const [at, setAt] = useState<number | null>(null);
   const [alarm, setAlarm] = useState(false);
+  const [fold, setFold] = useState<'' | 'repeat' | 'remind'>('');
 
   useEffect(() => {
     if (!open) return;
@@ -126,6 +107,7 @@ export function HabitEditor({ open, habit, onClose }: { open: boolean; habit?: H
     setSch(habit ? upcomingSchedule(habit) : DAILY);
     setAt(habit?.at ?? null);
     setAlarm(!!habit?.alarm);
+    setFold('');
   }, [open, habit]);
 
   const onName = (v: string) => { setName(v); if (!picked) setIcon(v.trim() ? iconFor(v) : 'star'); };
@@ -147,8 +129,16 @@ export function HabitEditor({ open, habit, onClose }: { open: boolean; habit?: H
           {proof.mode === 'photo' ? <><Camera size={16} weight="fill" /> Proved with a live photo</> : <><CheckCircle size={16} weight="fill" /> A simple tick</>}
         </p>
       )}
-      <RepeatPicker value={sch} onChange={setSch} changed={!!habit && habit.createdAt !== today() && !sameSchedule(normalise(sch), upcomingSchedule(habit))} />
-      <TimePicker at={at} alarm={alarm} onChange={(a, al) => { setAt(a); setAlarm(al); }} />
+      <Fold label="Repeat" value={describe(normalise(sch))} open={fold === 'repeat'} onToggle={() => setFold(f => f === 'repeat' ? '' : 'repeat')}>
+        <RepeatPicker value={sch} onChange={setSch} changed={!!habit && habit.createdAt !== today() && !sameSchedule(normalise(sch), upcomingSchedule(habit))} />
+      </Fold>
+      <Fold label="Remind me" value={at == null ? 'Off' : `${clockText(at)} · ${alarm ? 'Alarm' : 'Notification'}`} open={fold === 'remind'}
+        onToggle={() => { if (fold !== 'remind' && at == null) { setAt(8 * 60); askToNotify(); } setFold(f => f === 'remind' ? '' : 'remind'); }}>
+        {at != null && <>
+          <ReminderFields at={at} alarm={alarm} onChange={(a, al) => { setAt(a); setAlarm(al); }} />
+          <button type="button" className="link rm-off" onClick={() => { play('tap'); setAt(null); setAlarm(false); setFold(''); }}>No reminder</button>
+        </>}
+      </Fold>
       <AnimatePresence initial={false}>
         {icons && (
           <motion.div className="icon-grid" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}>

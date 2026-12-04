@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { CaretLeft, CaretRight, Check, X, Ticket, TrendUp, TrendDown, Warning, Trophy, PencilSimple, IdentificationBadge } from '@phosphor-icons/react';
 import { Sheet } from './Sheet';
+import { ReminderChip, ReminderSheet } from './Reminder';
 import { HabitIcon } from './HabitIcon';
 import { addDays, parseYmd, today, weekOf, ymd } from '../lib/dates';
 import { identityOf, autoIdentity, votesOf } from '../lib/identity';
@@ -67,6 +68,8 @@ export function HabitCalendar({ habit, onClose }: { habit: Habit | null; onClose
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const a = useMemo(() => (habit ? analyse(habit) : null), [habit]);
   const wk = useMemo(() => (habit && scheduleOn(habit).kind === 'weekly' ? analyseWeeks(habit) : null), [habit]);
+  const [remind, setRemind] = useState(false);
+  const live = useApp().habits.find(x => x.id === habit?.id) || habit; // its time can change while this is open
   if (!habit || !a) return <Sheet open={false} onClose={onClose}>{null}</Sheet>;
 
   const t = today(), done = new Set(habit.history), pass = new Set(habit.passDays || []), free = freeDays(getState());
@@ -107,7 +110,9 @@ export function HabitCalendar({ habit, onClose }: { habit: Habit | null; onClose
       <div className="cal-head">
         <span className="habit-tile" style={{ background: `var(--${habit.color}-soft)` }}><HabitIcon icon={habit.icon} color={habit.color} size={30} /></span>
         <span className="cal-title"><b>{habit.name}</b><small>{describe(upcomingSchedule(habit))}</small></span>
+        <ReminderChip habit={live || habit} onOpen={() => setRemind(true)} />
       </div>
+      <ReminderSheet habit={live || habit} open={remind} onClose={() => setRemind(false)} />
 
       {wk ? (
         <div className="cal-stats">

@@ -1355,14 +1355,25 @@ button.bubble:active { transform: scale(0.985); }
 .g-tick { margin-top: 14px; --c: var(--mint); --e: var(--mint-edge); }
 .g-done { margin: 12px 0 0; display: inline-flex; align-items: center; gap: 6px; color: var(--mint-edge); font-weight: 900; }
 
-/* habit editor: its own time (a reminder or an alarm) */
-.hs-when { margin-top: 14px; display: grid; gap: 10px; padding: 12px; border-radius: 16px; border: 2px solid var(--line); box-shadow: 0 3px 0 var(--line-strong); background: var(--card); }
-.hs-when-row { display: flex; align-items: center; gap: 10px; }
-.hs-when-ico { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; background: var(--orange-soft); color: var(--orange-edge); }
-.hs-when-txt { flex: 1; min-width: 0; display: grid; }
-.hs-when-txt b { font-weight: 900; }
-.hs-when-txt small { color: var(--ink-soft); font-weight: 700; font-size: 0.8rem; }
-.hs-time { font: inherit; font-weight: 900; font-size: 1rem; color: var(--ink); padding: 8px 10px; border-radius: 12px; border: 2px solid var(--line); box-shadow: 0 3px 0 var(--line-strong); background: var(--card); }
-.hs-when .seg { flex: 1; }
+/* habit editor: repeat and reminder fold into two quiet rows */
+.hs-fold { margin-top: 10px; border-radius: 16px; border: 2px solid var(--line); box-shadow: 0 3px 0 var(--line-strong); background: var(--card); overflow: hidden; }
+.hs-opt { appearance: none; width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 0; background: none; font: inherit; color: var(--ink); cursor: pointer; text-align: left; }
+.hs-opt span { flex: 1; font-weight: 900; }
+.hs-opt b { font-weight: 800; color: var(--ink-soft); font-size: 0.9rem; }
+.hs-caret { color: var(--ink-soft); transition: transform 0.2s; }
+.hs-fold.open .hs-caret { transform: rotate(180deg); }
+.hs-fold-body { padding: 0 12px; }
+.hs-fold-body > :first-child { margin-top: 2px; }
+.hs-fold-body > :last-child { margin-bottom: 12px; }
+.hs-fold .repeat { margin: 0; }
+/* a habit's own time */
+.rm-fields { display: grid; gap: 10px; }
+.hs-time { font: inherit; font-weight: 900; font-size: 1.15rem; color: var(--ink); padding: 10px 12px; border-radius: 14px; border: 2px solid var(--line); box-shadow: 0 3px 0 var(--line-strong); background: var(--card); width: 100%; }
 .seg.two { display: grid; grid-template-columns: 1fr 1fr; }
-.hs-when-off { color: var(--ink-soft); font-size: 0.9rem; }
+.seg.two button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.rm-off { display: block; margin: 10px auto 0; color: var(--ink-soft); font-size: 0.9rem; }
+.rm-for { margin: -4px 0 12px; font-weight: 900; color: var(--ink-soft); }
+.rm-chip { appearance: none; margin-left: auto; flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border-radius: 999px; font: inherit; font-size: 0.78rem; font-weight: 900; cursor: pointer;
+  color: var(--orange-edge); background: var(--orange-soft); border: 2px solid color-mix(in srgb, var(--orange) 35%, transparent); box-shadow: 0 2px 0 color-mix(in srgb, var(--orange-edge) 40%, transparent); }
+.rm-chip.none { color: var(--ink-soft); background: var(--card); border-color: var(--line); box-shadow: 0 2px 0 var(--line-strong); }
+.rm-chip:active { transform: translateY(2px); box-shadow: none; }

@@ -139,6 +139,13 @@ export function saveHabit(input: { id?: string; name: string; icon: string; colo
   return true;
 }
 
+/** A habit's own time (null = none): a reminder then, or an alarm */
+export function setHabitTime(id: string, at: number | null, alarm: boolean) {
+  update(s => { const h = s.habits.find(x => x.id === id); if (!h) return; if (at == null) { delete h.at; delete h.alarm; } else { h.at = at; h.alarm = alarm; } });
+  play('pop');
+  afterHabitsChanged();
+}
+
 /** The habit's identity in the user's own words ('' = back to the one from its icon) */
 export function setIdentity(id: string, text: string) {
   update(s => { const h = s.habits.find(x => x.id === id); if (h) h.identity = text.trim().replace(/\s+/g, ' ').slice(0, 60) || undefined; });
