@@ -13,7 +13,7 @@ import { doneToday } from '../lib/actions';
 import { requiredHabits, pendingHabits, shownHabits, lockHours, lockedAppNames, lockStatus, openUsageAccess, openOverlay, type LockStatus } from '../lib/lock';
 import { isNative } from '../lib/native';
 import { stageIndex, streakOf } from '../lib/streak';
-import { longDay, nowDate, today } from '../lib/dates';
+import { nowDate, today } from '../lib/dates';
 import { isRequired } from '../lib/schedule';
 import { journal, openReflection, reflectedToday } from '../lib/reflect';
 import { play } from '../lib/sound';
@@ -74,7 +74,6 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
     <main className="screen">
       <header className="today-head">
         <div>
-          <small className="eyebrow">{longDay()}</small>
           <h1 className="today-title">Today</h1>
         </div>
         <button type="button" className={'streak-pill' + (streak ? '' : ' cold')} onClick={() => { play('tap'); setStreakOpen(true); }} aria-label={`${streak} day streak`}>

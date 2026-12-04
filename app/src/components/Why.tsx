@@ -17,8 +17,10 @@ export function WhyLine() {
     <>
       <button type="button" className={'why' + (own ? ' own' : '')} onClick={() => { play('tap'); setOpen(true); }} aria-label={own ? 'Edit your why' : 'Write your why'}>
         <span className="why-mark" aria-hidden="true">“</span>
-        <span className="why-text">{own ? s.why : WHY_DEFAULT}</span>
-        {!own && <span className="why-cta"><PencilSimple size={13} weight="bold" /> Write your own why</span>}
+        {own ? <span className="why-text">{s.why}</span> : (
+          // the default line, with a small pencil kept on the same line as its last word
+          <span className="why-text">{WHY_DEFAULT.replace(/\S+$/, '')}<span className="nowrap">{WHY_DEFAULT.match(/\S+$/)?.[0]}<PencilSimple className="why-pen" size={14} weight="bold" aria-hidden="true" /></span></span>
+        )}
       </button>
       <WhyEditor open={open} onClose={() => setOpen(false)} />
     </>

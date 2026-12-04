@@ -1423,7 +1423,8 @@ button.bubble:active { transform: scale(0.985); }
   -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: 0 2px; }
 .why:not(.own) .why-text { color: var(--ink-soft); background: none; }
 :root[data-theme='dark'] .why-text { --mk: color-mix(in srgb, var(--orange) 45%, transparent); }
-.why-cta { display: flex; align-items: center; gap: 5px; margin-top: 6px; font-size: 0.8rem; font-weight: 900; color: var(--orange-edge); }
+.why .nowrap { white-space: nowrap; }
+.why .why-pen { display: inline-block; margin-left: 6px; vertical-align: -0.05em; color: var(--orange-edge); }
 .why:active .why-text { opacity: 0.6; }
 
 /* the habit's button: a calm ring in its own colour that fills in when done */
