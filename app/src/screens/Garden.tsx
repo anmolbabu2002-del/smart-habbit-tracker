@@ -508,7 +508,7 @@ export function Garden() {
             <div className="g-welcome">
               <div className="g-welcome-row" aria-hidden="true">{(['oak', 'sakura', 'sunflower', 'rose'] as const).map(sp => <MiniPlant key={sp} sp={sp} />)}</div>
               <b>Your garden is waiting</b>
-              <p>Every habit grows its own plant here. Each day you do it, it grows a little more.</p>
+              <p>Every habit you add grows its own plant here.</p>
               <button type="button" className="btn block" onClick={() => { play('tap'); setAdding(true); }}>Plant your first habit</button>
             </div>
           )}
@@ -524,7 +524,7 @@ export function Garden() {
 }
 
 /** The empty garden: three freshly dug beds along the path, waiting for their plants */
-const BED_Z = [0.2, 0.38, 0.58], BED_TOP = 192, BED_BASE = (236 - BED_TOP) / (260 - BED_TOP);
+const BED_Z = [0.1, 0.32, 0.56], BED_TOP = 192, BED_BASE = (236 - BED_TOP) / (260 - BED_TOP);
 function EmptyBeds({ w, onPlant }: { w: World; onPlant: () => void }) {
   const art = useMemo(() => BED_Z.map((_, i) => bedArt('bed' + i)), []);
   return <>{BED_Z.map((z, i) => {
