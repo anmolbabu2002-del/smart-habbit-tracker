@@ -165,7 +165,7 @@ function tree(sp: 'oak' | 'sakura' | 'lemon', v: number, seed: number, id: strin
   }
   const c = crown(seed, cx, cy, shape.rx, shape.rx * shape.ry, n, pal);
   s += c.s;
-  if (SEASON === 'winter' && !gold) c.blobs.forEach(b => { if (b.y < cy + b.r * 0.2) s += `<ellipse cx="${f(b.x)}" cy="${f(b.y - b.r * 0.55)}" rx="${f(b.r * 0.78)}" ry="${f(b.r * 0.34)}" fill="#fbfdff"/>`; });
+  if (SEASON === 'winter' && !gold) c.blobs.forEach(b => { if (b.y < cy + b.r * 0.2) s += `<ellipse cx="${f(b.x)}" cy="${f(b.y - b.r * 0.55)}" rx="${f(b.r * 0.78)}" ry="${f(b.r * 0.34)}" fill="var(--snowcap, #fbfdff)"/>`; });
   const rr = rng(seed + 19);
   if (sp === 'oak' && v >= 100) { // acorns
     const k = Math.min(12, 2 + Math.floor((v - 100) / 22));
@@ -387,7 +387,7 @@ export function plantArt(sp: Species, votes: number, seedKey: string, color: Col
 
 /** An empty, freshly dug bed waiting for its plant (the empty garden) */
 export const bedArt = (key: string, season: Season = 'summer') => soil(rng(hash(key) + 1), true) + (season === 'winter' ? SNOW_MOUND : '');
-const SNOW_MOUND = `<path d="M${X - 40} ${Y + 1}Q${X} ${Y - 12} ${X + 40} ${Y + 1}Q${X} ${Y - 4} ${X - 40} ${Y + 1}Z" fill="#fbfdff" opacity=".92"/>`;
+const SNOW_MOUND = `<path d="M${X - 40} ${Y + 1}Q${X} ${Y - 12} ${X + 40} ${Y + 1}Q${X} ${Y - 4} ${X - 40} ${Y + 1}Z" fill="var(--snowcap, #fbfdff)" opacity=".92"/>`;
 
 /** About how tall a plant stands above the soil (for fitting its box; drawing may spill a little) */
 export function plantHeight(sp: Species, v: number) {

@@ -1392,5 +1392,20 @@ button.bubble:active { transform: scale(0.985); }
 /* the seasons, by the real calendar (summer is the default look) */
 .garden.s-spring { --g-far: #a2d888; --g-near: #56ab52; --g-hill1: #a9dc92; --g-hill2: #88c87b; }
 .garden.s-autumn { --g-far: #c9bd77; --g-near: #94974b; --g-hill1: #d4b46c; --g-hill2: #bf9150; --g-trees: #a4602e; --g-trees2: #7f4a26; }
-.garden.s-winter { --g-far: #eef3f9; --g-near: #c9d6e3; --g-hill1: #e6edf5; --g-hill2: #d2dce8; --g-trees: #6f8a80; --g-trees2: #56706a; --snow: #ffffff; }
-.garden.day.s-winter { --s1: #8db6dd; --s2: #eef5fc; --mt1: #aebfd6; --mt2: #93a9c2; }
+.garden.s-winter { --g-far: #eef3f9; --g-near: #c9d6e3; --g-hill1: #e6edf5; --g-hill2: #d2dce8; --g-trees: #6f8a80; --g-trees2: #56706a; }
+.garden.day.s-winter { --snow: #ffffff; --s1: #8db6dd; --s2: #eef5fc; --mt1: #aebfd6; --mt2: #93a9c2; }
+/* each season under each time of day: the season's colours, lit the way that hour lights summer */
+.garden.s-spring.dawn { --g-hill1: #adcf91; --g-hill2: #90ba86; --g-trees: #4c7a5a; --g-trees2: #3c6649; }
+.garden.s-spring.golden { --g-hill1: #bed17d; --g-hill2: #a0bd71; --g-trees: #4f7445; --g-trees2: #3e5f37; }
+.garden.s-spring.dusk { --g-hill1: #76926e; --g-hill2: #627d69; --g-trees: #34503f; --g-trees2: #283f33; }
+.garden.s-spring.night { --g-hill1: #1e2f50; --g-hill2: #19284c; --g-trees: #0f2530; --g-trees2: #0a1b24; }
+.garden.s-autumn.dawn { --g-hill1: #d9aa6b; --g-hill2: #ca8757; --g-trees: #c65531; --g-trees2: #a24328; }
+.garden.s-autumn.golden { --g-hill1: #efab5c; --g-hill2: #e1894a; --g-trees: #ce5125; --g-trees2: #a83f1e; }
+.garden.s-autumn.dusk { --g-hill1: #947752; --g-hill2: #8a5b45; --g-trees: #873822; --g-trees2: #6c2a1c; }
+.garden.s-autumn.night { --g-hill1: #25263b; --g-hill2: #231d31; --g-trees: #271a1a; --g-trees2: #1b1214; }
+.garden.s-winter.dawn { --g-hill1: #f0e6f0; --g-hill2: #ddd2e3; --g-trees: #7e7888; --g-trees2: #68646f; }
+.garden.s-winter.golden { --g-hill1: #ffe6d4; --g-hill2: #f1d3c8; --g-trees: #8b7468; --g-trees2: #715f53; }
+.garden.s-winter.dusk { --g-hill1: #a7a3bd; --g-hill2: #908bb0; --g-trees: #5c505f; --g-trees2: #493f4d; }
+.garden.s-winter.night { --g-hill1: #38456f; --g-hill2: #2e3a62; --g-trees: #1a2540; --g-trees2: #121b31; }
+/* snow on the trees and beds takes the colour of the light */
+.garden.dawn { --snowcap: #fdeef2; } .garden.golden { --snowcap: #fff0dc; } .garden.dusk { --snowcap: #d6cde8; } .garden.night { --snowcap: #a3b3dc; }
