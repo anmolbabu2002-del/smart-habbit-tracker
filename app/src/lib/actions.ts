@@ -101,7 +101,7 @@ export function afterHabitsChanged(undo = false) {
 }
 
 /** Saves a new or edited habit. False = refused (a toast says why), so the editor stays open. */
-export function saveHabit(input: { id?: string; name: string; icon: string; color: Color; schedule?: Schedule }): boolean {
+export function saveHabit(input: { id?: string; name: string; icon: string; color: Color; schedule?: Schedule; at?: number | null; alarm?: boolean }): boolean {
   const name = input.name.trim();
   if (!name) return false;
   if (input.id) {
@@ -122,6 +122,7 @@ export function saveHabit(input: { id?: string; name: string; icon: string; colo
       const h = s.habits.find(x => x.id === input.id);
       if (!h) return;
       Object.assign(h, { name, icon: input.icon, color: input.color });
+      if (input.at !== undefined) { if (input.at == null) { delete h.at; delete h.alarm; } else { h.at = input.at; h.alarm = !!input.alarm; } }
       if (next && !sameSchedule(next, upcomingSchedule(h))) {
         const from = h.createdAt === today() ? today() : addDays(today(), 1); // added today: nothing to dodge yet
         h.schedules = [...(h.schedules || []).filter(e => e.from < from), { from, s: next }];
@@ -130,7 +131,7 @@ export function saveHabit(input: { id?: string; name: string; icon: string; colo
     play('pop');
   } else {
     const sch = input.schedule ? normalise(input.schedule) : DAILY;
-    update(s => { s.habits.push({ id: uid(), name, icon: input.icon, color: input.color, plant: speciesFor({ name, icon: input.icon }), createdAt: today(), history: [], ...(sch.kind === 'daily' ? {} : { schedules: [{ from: today(), s: sch }] }) }); s.hadHabits = true; });
+    update(s => { s.habits.push({ id: uid(), name, icon: input.icon, color: input.color, plant: speciesFor({ name, icon: input.icon }), createdAt: today(), history: [], ...(input.at != null ? { at: input.at, alarm: !!input.alarm } : {}), ...(sch.kind === 'daily' ? {} : { schedules: [{ from: today(), s: sch }] }) }); s.hadHabits = true; });
     play('add');
     haptic.medium();
   }

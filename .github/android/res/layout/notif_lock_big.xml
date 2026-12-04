@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 30 minutes before the lock (expanded): a big red timer, a few words, and a worried Noto -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="4dp" android:paddingBottom="4dp">
+    <FrameLayout android:layout_width="108dp" android:layout_height="111dp">
+        <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+            android:src="@drawable/notif_ring" android:scaleType="fitCenter" />
+        <Chronometer android:id="@+id/lock_timer" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_gravity="center" android:layout_marginTop="5dp"
+            android:textSize="26sp" android:textStyle="bold" android:textColor="#E53935" />
+    </FrameLayout>
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        android:layout_marginStart="14dp" android:orientation="vertical">
+        <TextView android:id="@+id/lock_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textAppearance="@android:style/TextAppearance.Material.Notification.Title"
+            android:textSize="17sp" android:textStyle="bold" android:textColor="#E53935" android:maxLines="2" />
+        <TextView android:id="@+id/lock_text" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="3dp" android:textAppearance="@android:style/TextAppearance.Material.Notification"
+            android:maxLines="4" android:ellipsize="end" />
+    </LinearLayout>
+    <ImageView android:layout_width="44dp" android:layout_height="45dp" android:layout_marginStart="8dp"
+        android:layout_gravity="top" android:src="@drawable/noto_worried" android:scaleType="fitCenter" />
+</LinearLayout>

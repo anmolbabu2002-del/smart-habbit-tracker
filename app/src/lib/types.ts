@@ -16,6 +16,8 @@ export interface Habit {
   identity?: string;      // who it makes you, in the user's words (else from the icon, lib/identity.ts)
   plant?: string;         // its plant in the garden, chosen once and kept for life (lib/garden.ts)
   schedules?: { from: string; s: Schedule }[]; // schedule changes, each from a day on (none = every day)
+  at?: number;            // its own time of day (minutes after midnight): a reminder then, if it isn't done
+  alarm?: boolean;        // ring a real alarm at that time instead of just a notification
 }
 
 export interface Task {

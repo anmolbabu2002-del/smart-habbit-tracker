@@ -1,7 +1,7 @@
 // A small, friendly sheet: tap the icon to change it, type the name, done. Colour comes from
 // the icon, so there's nothing else to decide.
 import { useEffect, useState } from 'react';
-import { Camera, CheckCircle, Trash } from '@phosphor-icons/react';
+import { Alarm as AlarmIcon, BellRinging, Camera, CheckCircle, Trash } from '@phosphor-icons/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Sheet } from './Sheet';
 import { HabitIcon, HABIT_ICONS, iconFor, colorFor } from './HabitIcon';
@@ -12,6 +12,42 @@ import { play } from '../lib/sound';
 import type { Habit, Schedule } from '../lib/types';
 import { DAILY, MIN_PER_WEEK, normalise, sameSchedule, upcomingSchedule } from '../lib/schedule';
 import { today } from '../lib/dates';
+import { native, isNative } from '../lib/native';
+import { clockText } from '../lib/nudge';
+
+const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+/** Its own time of day: a notification then if it isn't done, or a real alarm. Optional. */
+function TimePicker({ at, alarm, onChange }: { at: number | null; alarm: boolean; onChange: (at: number | null, alarm: boolean) => void }) {
+  const set = (m: number | null, a = alarm) => {
+    if (m != null && at == null && isNative) native('LocalNotifications', 'requestPermissions').catch(() => {});
+    onChange(m, a);
+  };
+  return (
+    <div className="hs-when">
+      <div className="hs-when-row">
+        <span className="hs-when-ico">{alarm && at != null ? <AlarmIcon size={20} weight="fill" /> : <BellRinging size={20} weight="fill" />}</span>
+        <span className="hs-when-txt">
+          <b>Remind me</b>
+          <small>{at == null ? 'At a set time, if it isn’t done yet' : alarm ? `An alarm rings at ${clockText(at)} if it isn’t done` : `A reminder at ${clockText(at)} if it isn’t done`}</small>
+        </span>
+        {at == null
+          ? <button type="button" className="chip" onClick={() => { play('toggle'); set(8 * 60); }}>Set a time</button>
+          : <input type="time" className="hs-time" value={hhmm(at)} aria-label="Time" required
+              onChange={e => { const [h, m] = e.target.value.split(':').map(Number); if (!isNaN(h) && !isNaN(m)) set(h * 60 + m); }} />}
+      </div>
+      {at != null && (
+        <div className="hs-when-row">
+          <div className="seg two" role="radiogroup" aria-label="How">
+            <button type="button" role="radio" aria-checked={!alarm} className={!alarm ? 'on' : ''} onClick={() => { play('toggle'); set(at, false); }}>Notification</button>
+            <button type="button" role="radio" aria-checked={alarm} className={alarm ? 'on' : ''} onClick={() => { play('toggle'); set(at, true); }}>Alarm</button>
+          </div>
+          <button type="button" className="link hs-when-off" onClick={() => { play('tap'); onChange(null, false); }}>Remove</button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 const WEEK = [1, 2, 3, 4, 5, 6, 0]; // Monday first
 const LETTER = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -78,6 +114,8 @@ export function HabitEditor({ open, habit, onClose }: { open: boolean; habit?: H
   const [picked, setPicked] = useState(false);
   const [icons, setIcons] = useState(false);
   const [sch, setSch] = useState<Schedule>(DAILY);
+  const [at, setAt] = useState<number | null>(null);
+  const [alarm, setAlarm] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -86,10 +124,12 @@ export function HabitEditor({ open, habit, onClose }: { open: boolean; habit?: H
     setPicked(!!habit);
     setIcons(false);
     setSch(habit ? upcomingSchedule(habit) : DAILY);
+    setAt(habit?.at ?? null);
+    setAlarm(!!habit?.alarm);
   }, [open, habit]);
 
   const onName = (v: string) => { setName(v); if (!picked) setIcon(v.trim() ? iconFor(v) : 'star'); };
-  const save = () => { if (!name.trim()) return; if (saveHabit({ id: habit?.id, name, icon, color: colorFor(icon), schedule: sch })) onClose(); }; // refused: stay open, the toast says why
+  const save = () => { if (!name.trim()) return; if (saveHabit({ id: habit?.id, name, icon, color: colorFor(icon), schedule: sch, at, alarm })) onClose(); }; // refused: stay open, the toast says why
   const proof = name.trim() ? proofOf(name) : null;
   const color = colorFor(icon);
 
@@ -108,6 +148,7 @@ export function HabitEditor({ open, habit, onClose }: { open: boolean; habit?: H
         </p>
       )}
       <RepeatPicker value={sch} onChange={setSch} changed={!!habit && habit.createdAt !== today() && !sameSchedule(normalise(sch), upcomingSchedule(habit))} />
+      <TimePicker at={at} alarm={alarm} onChange={(a, al) => { setAt(a); setAlarm(al); }} />
       <AnimatePresence initial={false}>
         {icons && (
           <motion.div className="icon-grid" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}>

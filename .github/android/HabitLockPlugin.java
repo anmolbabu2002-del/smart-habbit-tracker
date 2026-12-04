@@ -101,6 +101,8 @@ public class HabitLockPlugin extends Plugin {
         e.putBoolean("focusDnd", call.getBoolean("focusDnd", false));
         e.putBoolean("focusCalls", call.getBoolean("focusCalls", false));
         e.putBoolean("reminders", call.getBoolean("reminders", true));
+        e.putInt("streak", call.getInt("streak", 0));
+        e.putString("lockApps", call.getArray("lockApps", new JSArray()).toString());
         e.putString("why", call.getString("why", ""));
         // the widget's habit list; ticks made on the widget and not yet taken stay ticked
         try {
@@ -135,6 +137,33 @@ public class HabitLockPlugin extends Plugin {
         JSObject r = new JSObject();
         r.put("locked", HabitLock.isLockActive(getContext()));
         call.resolve(r);
+    }
+
+    /** Pictures of the timed habits' icons (drawn by the app) for their reminders and alarms. */
+    @PluginMethod
+    public void saveHabitArt(PluginCall call) {
+        java.io.File dir = new java.io.File(getContext().getFilesDir(), "habit_art");
+        if (!dir.exists()) dir.mkdirs();
+        try {
+            JSONArray icons = call.getArray("icons", new JSArray());
+            for (int i = 0; i < icons.length(); i++) {
+                org.json.JSONObject o = icons.getJSONObject(i);
+                String id = o.optString("id").replaceAll("[^A-Za-z0-9_-]", "");
+                if (id.isEmpty()) continue;
+                byte[] png = android.util.Base64.decode(o.optString("png"), android.util.Base64.DEFAULT);
+                try (java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(dir, id + ".png"))) { out.write(png); }
+            }
+            // forget pictures of habits that no longer have a time
+            java.util.Set<String> keep = new java.util.HashSet<>();
+            JSONArray k = call.getArray("keep", new JSArray());
+            for (int i = 0; i < k.length(); i++) keep.add(k.optString(i).replaceAll("[^A-Za-z0-9_-]", "") + ".png");
+            java.io.File[] files = dir.listFiles();
+            if (files != null) for (java.io.File f : files) if (!keep.contains(f.getName())) f.delete();
+        } catch (Exception ex) {
+            call.reject("Couldn't save the habit pictures");
+            return;
+        }
+        call.resolve();
     }
 
     /** Can this launcher add the widget for us, and is one on the home screen already? */

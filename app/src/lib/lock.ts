@@ -2,6 +2,9 @@
 // habit of the day is done, the 5 social apps below (always) and any apps the user added are covered by a lock screen. During a focus session with "Lock social apps" on, they are
 // locked until the timer ends. The blocking itself is native (.github/android/HabitLock*.java).
 import { whyText } from './why';
+import { nudgeFor } from './nudge';
+import { streakOf } from './streak';
+import { syncHabitArt } from './habitArt';
 import { needsPhoto } from './proof';
 import { doneThisWeek, isRequired, isShown, scheduleOn, upcomingSchedule, weekTarget } from './schedule';
 /** "1/3" for times-a-week habits (shown on the widget), else empty */
@@ -112,12 +115,15 @@ export function syncLock() {
       focusStrict: !!a && s.focus.wholePhone !== false,
       focusDnd: !!s.focus.silence,
       reminders: s.remind !== false,
+      streak: streakOf(s),
+      lockApps: lockedAppNames(s),
       focusCalls: !!s.focus.silence && !!s.focus.blockCalls,
       why: whyText(),
       // every habit: 'show' = on today's list; 'next' = its days from tomorrow (null = any day), so the
       // widget can show the right list after midnight even before the app is opened
-      widget: s.habits.map(h => { const n = upcomingSchedule(h); return { id: h.id, name: label(h), color: h.color, photo: needsPhoto(h.name), done: h.history.includes(today()), req: isRequired(h), show: isShown(h), week: weekLabel(h), next: n.kind === 'days' ? n.days : null }; })
+      widget: s.habits.map(h => { const n = upcomingSchedule(h); return { id: h.id, name: label(h), color: h.color, photo: needsPhoto(h.name), done: h.history.includes(today()), req: isRequired(h), show: isShown(h), week: weekLabel(h), next: n.kind === 'days' ? n.days : null, at: h.at ?? -1, alarm: h.at != null && !!h.alarm, nudge: h.at != null ? nudgeFor(h) : '' }; })
     }).catch(e => console.warn('Habit Lock: update failed', e));
+    syncHabitArt(s.habits).catch(() => {});
   }, 250);
 }
 

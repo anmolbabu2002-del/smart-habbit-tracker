@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A habit's alarm, full screen: the time, the habit, a line to get going, Stop and Snooze -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:gravity="center_horizontal" android:background="#FFF7F0"
+    android:paddingStart="28dp" android:paddingEnd="28dp" android:paddingTop="56dp" android:paddingBottom="40dp">
+    <TextView android:id="@+id/alarm_time" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:textSize="64sp" android:textStyle="bold" android:textColor="#2F3542" />
+    <ImageView android:id="@+id/alarm_art" android:layout_width="180dp" android:layout_height="185dp"
+        android:layout_marginTop="12dp" android:src="@drawable/alarm_art" android:scaleType="fitCenter" />
+    <ImageView android:id="@+id/alarm_icon" android:layout_width="84dp" android:layout_height="84dp"
+        android:layout_marginTop="10dp" android:scaleType="fitCenter" android:src="@drawable/noto_happy" />
+    <TextView android:id="@+id/alarm_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="18dp" android:gravity="center" android:textSize="28sp" android:textStyle="bold"
+        android:textColor="#2F3542" android:maxLines="2" android:ellipsize="end" />
+    <TextView android:id="@+id/alarm_text" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:gravity="center" android:textSize="17sp" android:textColor="#6B7385" />
+    <View android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1" />
+    <Button android:id="@+id/alarm_stop" android:layout_width="match_parent" android:layout_height="64dp"
+        android:background="@drawable/alarm_btn_main" android:text="Stop" android:textAllCaps="false"
+        android:textSize="19sp" android:textStyle="bold" android:textColor="#FFFFFF" android:paddingBottom="5dp"
+        android:stateListAnimator="@null" />
+    <Button android:id="@+id/alarm_snooze" android:layout_width="match_parent" android:layout_height="60dp"
+        android:layout_marginTop="12dp" android:background="@drawable/alarm_btn_ghost" android:text="Snooze 10 min"
+        android:textAllCaps="false" android:textSize="17sp" android:textStyle="bold" android:textColor="#2F3542"
+        android:paddingBottom="5dp" android:stateListAnimator="@null" />
+</LinearLayout>

@@ -61,6 +61,9 @@ public class NotoWidget extends AppWidgetProvider {
         String week = ""; // "1/3" for times-a-week habits
         boolean photo, done, req;
         boolean show = true;     // on today's list
+        int at = -1;             // its own time of day (minutes), -1 = none
+        boolean alarm;           // ring an alarm at that time
+        String nudge = "";       // the words for its reminder
         int[] next;              // its weekdays from tomorrow (0 = Sunday); null = any day // req: counts today (a weekly habit can be on the list without being due yet)
     }
 
@@ -82,6 +85,9 @@ public class NotoWidget extends AppWidgetProvider {
                 h.req = o.optBoolean("req", true);
                 h.week = o.optString("week", "");
                 h.show = o.optBoolean("show", true);
+                h.at = o.optInt("at", -1);
+                h.alarm = o.optBoolean("alarm", false);
+                h.nudge = o.optString("nudge", "");
                 JSONArray nd = o.optJSONArray("next");
                 if (nd != null) { h.next = new int[nd.length()]; for (int k = 0; k < nd.length(); k++) h.next[k] = nd.optInt(k); }
                 if (fresh) { if (!h.show) continue; }

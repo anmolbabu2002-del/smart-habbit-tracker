@@ -224,6 +224,10 @@ final class HabitLock {
         // the next habit reminder today (only while habits are left)
         long remind = HabitReminders.nextAt(c, now);
         if (remind > 0) at = Math.min(at, remind);
+        // a habit's alarm: set as a real alarm clock (rings on time even in deep sleep)
+        long ring = HabitReminders.nextAlarmAt(c, now);
+        boolean alarmClock = ring > 0 && ring <= at;
+        if (alarmClock) at = ring;
         if (focus) {
             // wake right after the session ends (or in 15 minutes, whichever is first)
             at = Math.min(at, Math.min(focusUntil(c) + 1500L, now + 15 * 60 * 1000L));
@@ -231,7 +235,11 @@ final class HabitLock {
             at = Math.min(at, now + 15 * 60 * 1000L);
         }
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
+            if (alarmClock && (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms())) {
+                Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
+                PendingIntent show = open == null ? null : PendingIntent.getActivity(c, ALARM_REQUEST + 2, open, flags);
+                am.setAlarmClock(new AlarmManager.AlarmClockInfo(at, show), pi);
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
                 am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);

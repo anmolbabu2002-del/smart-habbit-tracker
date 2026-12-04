@@ -1354,3 +1354,15 @@ button.bubble:active { transform: scale(0.985); }
 .g-bar i { background: var(--hc); }
 .g-tick { margin-top: 14px; --c: var(--mint); --e: var(--mint-edge); }
 .g-done { margin: 12px 0 0; display: inline-flex; align-items: center; gap: 6px; color: var(--mint-edge); font-weight: 900; }
+
+/* habit editor: its own time (a reminder or an alarm) */
+.hs-when { margin-top: 14px; display: grid; gap: 10px; padding: 12px; border-radius: 16px; border: 2px solid var(--line); box-shadow: 0 3px 0 var(--line-strong); background: var(--card); }
+.hs-when-row { display: flex; align-items: center; gap: 10px; }
+.hs-when-ico { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; background: var(--orange-soft); color: var(--orange-edge); }
+.hs-when-txt { flex: 1; min-width: 0; display: grid; }
+.hs-when-txt b { font-weight: 900; }
+.hs-when-txt small { color: var(--ink-soft); font-weight: 700; font-size: 0.8rem; }
+.hs-time { font: inherit; font-weight: 900; font-size: 1rem; color: var(--ink); padding: 8px 10px; border-radius: 12px; border: 2px solid var(--line); box-shadow: 0 3px 0 var(--line-strong); background: var(--card); }
+.hs-when .seg { flex: 1; }
+.seg.two { display: grid; grid-template-columns: 1fr 1fr; }
+.hs-when-off { color: var(--ink-soft); font-size: 0.9rem; }
