@@ -252,6 +252,60 @@ public class HabitLockService extends Service {
         }
     }
 
+    // ── lock screen pieces ──
+
+    /** Why the lock is on your side: a different line each time (no lecture, no guilt trip) */
+    private static final String[] REASONS = {
+        "Ten minutes on a habit beats an hour of scrolling you won't remember.",
+        "You set this lock to protect your day. Future you says thanks.",
+        "Every habit you finish is a vote for who you're becoming.",
+        "The feed will still be there later. Today's chance won't.",
+        "Small things done every day turn into who you are.",
+        "Do the hard part first. The rest of the evening is yours."
+    };
+    private int reasonAt = (int) (System.currentTimeMillis() / 60000L);
+
+    private String reason(int left) {
+        if (left == 1 && reasonAt % 3 == 0) return "Just one habit left. It's closer than it looks.";
+        return REASONS[Math.abs(reasonAt++) % REASONS.length];
+    }
+
+    private String countdown() {
+        long ms = Math.max(0, HabitLock.focusUntil(this) - System.currentTimeMillis());
+        long sec = ms / 1000, h = sec / 3600, mm = (sec % 3600) / 60, ss = sec % 60;
+        return h > 0 ? String.format(java.util.Locale.US, "%d:%02d:%02d", h, mm, ss) : String.format(java.util.Locale.US, "%d:%02d", mm, ss);
+    }
+
+    private TextView text(String t, float sp, String color, boolean bold, int top, int bottom) {
+        TextView v = new TextView(this);
+        v.setText(t);
+        v.setTextColor(Color.parseColor(color));
+        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        if (bold) v.setTypeface(Typeface.DEFAULT_BOLD);
+        if (sp <= 12 && bold) v.setLetterSpacing(0.2f);
+        v.setGravity(Gravity.CENTER);
+        v.setLineSpacing(0, 1.2f);
+        v.setPadding(0, top, 0, bottom);
+        return v;
+    }
+
+    private GradientDrawable round(String color, int radiusDp) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(Color.parseColor(color));
+        g.setCornerRadius(dp(radiusDp));
+        return g;
+    }
+
+    private LinearLayout.LayoutParams wide(int height) {
+        return new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, height);
+    }
+
+    private View space(float weight) {
+        View v = new View(this);
+        v.setLayoutParams(new LinearLayout.LayoutParams(1, 0, weight));
+        return v;
+    }
+
     private int dp(float v) {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics());
     }
@@ -270,71 +324,120 @@ public class HabitLockService extends Service {
         List<String> pending = HabitLock.pending(this);
         boolean focus = HabitLock.focusActive(this);
         int orange = Color.parseColor("#FF8C42");
+        boolean strict = focus && HabitLock.focusStrict(this);
+        android.content.SharedPreferences prefs = HabitLock.prefs(this);
 
+        // Habit Lock: warm, honest and on your side. Focus: calm (you chose it). No emoji.
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setGravity(Gravity.CENTER);
-        box.setPadding(dp(28), dp(28), dp(28), dp(28));
-        box.setBackgroundColor(Color.parseColor("#F20B0F17"));
-        box.setClickable(true); // swallow touches meant for the app underneath
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
+        box.setPadding(dp(28), dp(52), dp(28), dp(30));
+        android.widget.ScrollView root = new android.widget.ScrollView(this);
+        root.setFillViewport(true);
+        root.setVerticalScrollBarEnabled(false);
+        root.setClickable(true); // swallow touches meant for the app underneath
+        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, focus
+                ? new int[] {Color.parseColor("#0F2A3A"), Color.parseColor("#1A1F4A")}
+                : new int[] {Color.parseColor("#1B1F3B"), Color.parseColor("#2B1D40")}));
+        root.addView(box, new android.widget.ScrollView.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT));
 
-        // A drawn lock in a round orange badge (no emoji)
-        ImageView icon = new ImageView(this);
-        icon.setImageResource(android.R.drawable.ic_lock_lock);
-        icon.setColorFilter(Color.WHITE);
-        icon.setPadding(dp(18), dp(18), dp(18), dp(18));
-        GradientDrawable badge = new GradientDrawable();
-        badge.setShape(GradientDrawable.OVAL);
-        badge.setColor(orange);
-        icon.setBackground(badge);
-        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(84), dp(84));
-        iconParams.gravity = Gravity.CENTER_HORIZONTAL;
-        box.addView(icon, iconParams);
+        box.addView(text(focus ? "FOCUS" : "HABIT LOCK", 12, focus ? "#7FD8C4" : "#FF8C42", true, 0, 0));
+        String accent = focus ? "#2EC4A0" : "#FF8C42";
 
-        boolean strict = focus && HabitLock.focusStrict(this);
-        TextView title = new TextView(this);
-        title.setText(strict ? "Focus mode is on" : name + " is locked");
-        title.setTextColor(Color.WHITE);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setGravity(Gravity.CENTER);
-        title.setPadding(0, dp(12), 0, dp(8));
-        box.addView(title);
-
-        StringBuilder sb = new StringBuilder();
         if (focus) {
-            long left = Math.max(1, (HabitLock.focusUntil(this) - System.currentTimeMillis() + 59999) / 60000);
+            // a big live countdown in a soft ring
+            box.addView(space(1f));
+            LinearLayout ring = new LinearLayout(this);
+            ring.setOrientation(LinearLayout.VERTICAL);
+            ring.setGravity(Gravity.CENTER);
+            GradientDrawable rd = new GradientDrawable();
+            rd.setShape(GradientDrawable.OVAL);
+            rd.setStroke(dp(6), Color.parseColor("#24FFFFFF"));
+            ring.setBackground(rd);
+            String first = countdown();
+            TextView clock = text(first, first.length() > 5 ? 40 : 50, "#FFFFFF", true, 0, 0); // h:mm:ss needs a little more room
+            ring.addView(clock);
+            ring.addView(text("left", 13, "#9FB6C8", false, 0, 0));
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(dp(210), dp(210));
+            rp.topMargin = dp(26);
+            rp.bottomMargin = dp(24);
+            box.addView(ring, rp);
+            Runnable tickClock = new Runnable() {
+                @Override public void run() {
+                    if (!clock.isAttachedToWindow()) return;
+                    clock.setText(countdown());
+                    handler.postDelayed(this, 1000);
+                }
+            };
+            handler.postDelayed(tickClock, 1000);
             String label = HabitLock.focusLabel(this);
-            sb.append(strict ? "Your phone is locked for deep work" : "You're in a focus session");
-            if (!label.isEmpty()) sb.append(":\n").append(label);
-            sb.append("\n\n").append(left).append(left == 1 ? " minute" : " minutes").append(" to go. You've got this.");
-            if (strict) sb.append("\nCalls still work.");
+            box.addView(text(label.isEmpty() ? "Deep work in progress" : "Focusing on " + label, 22, "#FFFFFF", true, 0, dp(8)));
+            String end = new java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(new java.util.Date(HabitLock.focusUntil(this)));
+            box.addView(text(strict ? "You chose this time. Everything else will be here at " + end + ". Calls still work."
+                    : "You chose this time. " + name + " will be here at " + end + ".", 15.5f, "#B9C6D6", false, 0, 0));
+            box.addView(space(1f));
         } else {
-            sb.append("Finish today's habits first:\n");
-            int shown = 0;
-            for (String h : pending) {
-                if (shown++ == 5) { sb.append("\n+ ").append(pending.size() - 5).append(" more"); break; }
-                sb.append("\n").append(h);
+            int m = HabitLock.minutesNow(), until = prefs.getInt("lockUntil", 21 * 60);
+            ImageView noto = new ImageView(this);
+            noto.setImageResource(until - m <= 60 ? R.drawable.noto_worried : R.drawable.noto_determined);
+            LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(dp(128), dp(128));
+            np.topMargin = dp(14);
+            np.bottomMargin = dp(6);
+            box.addView(noto, np);
+            box.addView(text(name + " can wait", 26, "#FFFFFF", true, 0, dp(8)));
+            box.addView(text(reason(pending.size()), 15.5f, "#C9CCE0", false, 0, 0));
+
+            String why = prefs.getString("why", "").trim();
+            if (!why.isEmpty()) {
+                LinearLayout card = new LinearLayout(this);
+                card.setOrientation(LinearLayout.VERTICAL);
+                card.setPadding(dp(16), dp(12), dp(16), dp(12));
+                card.setBackground(round("#14FFFFFF", 16));
+                TextView q = text("“" + why + "”", 16, "#FFFFFF", true, 0, 0);
+                q.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD_ITALIC));
+                card.addView(q);
+                card.addView(text("Your why", 12, "#9AA0BD", false, dp(2), 0));
+                LinearLayout.LayoutParams cp = wide(LinearLayout.LayoutParams.WRAP_CONTENT);
+                cp.topMargin = dp(16);
+                box.addView(card, cp);
             }
+
+            if (!pending.isEmpty()) {
+                TextView lab = text("LEFT TODAY", 12, "#9AA0BD", true, dp(18), dp(8));
+                lab.setGravity(Gravity.START);
+                box.addView(lab, wide(LinearLayout.LayoutParams.WRAP_CONTENT));
+                int shown = 0;
+                for (String h : pending) {
+                    if (shown == 4) { box.addView(text("and " + (pending.size() - 4) + " more", 14, "#9AA0BD", false, dp(2), 0)); break; }
+                    TextView row = text(h, 15, "#FFFFFF", true, 0, 0);
+                    row.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+                    row.setPadding(dp(14), dp(11), dp(14), dp(11));
+                    row.setBackground(round("#0FFFFFFF", 14));
+                    GradientDrawable dot = new GradientDrawable();
+                    dot.setShape(GradientDrawable.OVAL);
+                    dot.setStroke(dp(2), orange);
+                    dot.setSize(dp(12), dp(12));
+                    row.setCompoundDrawablesRelativeWithIntrinsicBounds(dot, null, null, null);
+                    row.setCompoundDrawablePadding(dp(10));
+                    LinearLayout.LayoutParams lp2 = wide(LinearLayout.LayoutParams.WRAP_CONTENT);
+                    lp2.bottomMargin = dp(6);
+                    box.addView(row, lp2);
+                    shown++;
+                }
+            }
+            int streak = prefs.getInt("streak", 0);
+            if (streak > 0) box.addView(text("Your " + streak + "-day streak is on the line.", 14, "#FFB37A", true, dp(10), 0));
+            box.addView(text("Finish " + (pending.size() == 1 ? "it" : "them") + " and " + name + " opens right back up.", 13.5f, "#9AA0BD", false, dp(6), 0));
+            box.addView(space(1f));
         }
-        TextView body = new TextView(this);
-        body.setText(sb.toString());
-        body.setTextColor(Color.parseColor("#D0D5DD"));
-        body.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        body.setGravity(Gravity.CENTER);
-        body.setLineSpacing(0, 1.25f);
-        body.setPadding(0, 0, 0, dp(24));
-        box.addView(body);
 
         Button prove = new Button(this);
-        prove.setText(focus ? "Back to focus" : "Do it in Ultradian");
+        prove.setText(focus ? "Back to focus" : "Do " + (pending.size() == 1 ? "it" : "them") + " now");
         prove.setAllCaps(false);
-        prove.setTextColor(Color.WHITE);
+        prove.setTextColor(focus ? Color.parseColor("#06251C") : Color.WHITE);
         prove.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        GradientDrawable button = new GradientDrawable();
-        button.setColor(orange);
-        button.setCornerRadius(dp(16));
-        prove.setBackground(button);
+        prove.setTypeface(Typeface.DEFAULT_BOLD);
+        prove.setBackground(round(accent, 28));
         prove.setOnClickListener(v -> {
             sentAwayAt = System.currentTimeMillis();
             Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
@@ -346,13 +449,15 @@ public class HabitLockService extends Service {
             }
             hideOverlay();
         });
-        LinearLayout.LayoutParams wide = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(54));
-        box.addView(prove, wide);
+        LinearLayout.LayoutParams pp = wide(dp(56));
+        pp.topMargin = dp(20);
+        box.addView(prove, pp);
 
         Button home = new Button(this);
-        home.setText("Go to home screen");
+        home.setText(focus ? "Go to home screen" : "Not now");
         home.setAllCaps(false);
-        home.setTextColor(Color.parseColor("#D0D5DD"));
+        home.setTextColor(Color.parseColor("#C9CCE0"));
+        home.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         home.setBackgroundColor(Color.TRANSPARENT);
         home.setOnClickListener(v -> {
             sentAwayAt = System.currentTimeMillis();
@@ -362,9 +467,10 @@ public class HabitLockService extends Service {
             startActivity(h);
             hideOverlay();
         });
-        LinearLayout.LayoutParams homeParams = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(50));
-        homeParams.topMargin = dp(8);
+        LinearLayout.LayoutParams homeParams = wide(dp(48));
+        homeParams.topMargin = dp(4);
         if (!strict) box.addView(home, homeParams); // in strict focus the home screen is locked too
+        View screen = root;
 
         int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -378,8 +484,8 @@ public class HabitLockService extends Service {
         lp.gravity = Gravity.CENTER;
         lp.windowAnimations = 0; // no fade in or out (on Xiaomi the default window animation is a fade)
         try {
-            windowManager.addView(box, lp);
-            overlay = box;
+            windowManager.addView(screen, lp);
+            overlay = screen;
             overlayPackage = pkg;
             lastAdded = System.currentTimeMillis();
         } catch (Exception ignored) {
