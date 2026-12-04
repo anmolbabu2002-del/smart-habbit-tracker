@@ -8,7 +8,7 @@ import type { Color, Habit } from './types';
 
 const SOFT: Record<Color, string> = { orange: '#fff0e5', mint: '#dcf8ef', blue: '#ddf4ff', purple: '#f3e8ff', yellow: '#fff6cc', red: '#ffe1e1' };
 const EDGE: Record<Color, string> = { orange: '#ffd2b0', mint: '#a8ecd9', blue: '#b5e5fc', purple: '#dcc2f6', yellow: '#ffe98a', red: '#ffc0c0' };
-const KEY = 'habitArtSig';
+const KEY = 'habitArtSig2'; // v1 was never really saved (wrong plugin name), so every phone redraws once
 
 function iconSrc(h: Habit): string {
   const host = document.createElement('div');
@@ -29,7 +29,7 @@ function iconSrc(h: Habit): string {
 }
 
 /** A rounded tile in the habit's soft colour with its icon, as PNG base64 */
-async function tile(h: Habit): Promise<string> {
+export async function tile(h: Habit): Promise<string> {
   const src = iconSrc(h), S = 192;
   const img = new Image();
   await new Promise<void>((ok, bad) => { img.onload = () => ok(); img.onerror = () => bad(new Error('icon')); img.src = src; });
@@ -56,6 +56,8 @@ export async function syncHabitArt(habits: Habit[]) {
     try { icons.push({ id: h.id, png: await tile(h) }); } catch { delete next[h.id]; }
   }
   if (!icons.length && Object.keys(old).length === Object.keys(next).length) return;
-  await native('HabitLock', 'saveHabitArt', { icons, keep: Object.keys(next) }).catch(() => {});
-  localStorage.setItem(KEY, JSON.stringify(next));
+  try {
+    await native('UltradianHabitLock', 'saveHabitArt', { icons, keep: Object.keys(next) });
+    localStorage.setItem(KEY, JSON.stringify(next)); // remembered only once the phone has them, so a failure retries
+  } catch (e) { console.warn('Habit pictures not saved', e); }
 }

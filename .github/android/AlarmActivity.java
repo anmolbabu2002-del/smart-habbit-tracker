@@ -56,14 +56,13 @@ public class AlarmActivity extends Activity {
         ((TextView) findViewById(R.id.alarm_time)).setText(in.getStringExtra("time"));
         ((TextView) findViewById(R.id.alarm_title)).setText(in.getStringExtra("title"));
         ((TextView) findViewById(R.id.alarm_text)).setText(in.getStringExtra("text"));
+        // the habit's own icon under Noto's clock; hidden if its picture isn't there (never a second Noto)
+        ImageView icon = findViewById(R.id.alarm_icon);
+        Bitmap art = null;
         String id = in.getStringExtra("id");
-        if (id != null) {
-            for (NotoWidget.Habit h : NotoWidget.habits(this)) {
-                if (!id.equals(h.id)) continue;
-                Bitmap art = HabitReminders.habitArt(this, h, "noto_happy");
-                if (art != null) ((ImageView) findViewById(R.id.alarm_icon)).setImageBitmap(art);
-            }
-        }
+        if (id != null) for (NotoWidget.Habit h : NotoWidget.habits(this)) if (id.equals(h.id)) art = HabitReminders.habitArt(this, h, null);
+        if (art != null) icon.setImageBitmap(art);
+        else icon.setVisibility(android.view.View.GONE);
     }
 
     @Override

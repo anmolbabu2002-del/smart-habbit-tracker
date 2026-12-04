@@ -420,7 +420,7 @@ final class HabitReminders {
     static Bitmap habitArt(Context c, NotoWidget.Habit h, String face) {
         File f = new File(new File(c.getFilesDir(), "habit_art"), h.id.replaceAll("[^A-Za-z0-9_-]", "") + ".png");
         Bitmap icon = f.exists() ? BitmapFactory.decodeFile(f.getPath()) : null;
-        Bitmap noto = art(c, face);
+        Bitmap noto = face == null ? null : art(c, face); // no face: just the habit's icon (the alarm screen has Noto already)
         if (icon == null) return noto;
         Bitmap out = Bitmap.createBitmap(icon.getWidth(), icon.getHeight(), Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(out);
