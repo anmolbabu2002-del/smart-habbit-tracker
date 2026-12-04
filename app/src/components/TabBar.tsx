@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { HouseSimple, Timer, Plant, SquaresFour } from '@phosphor-icons/react';
 import { useApp } from '../lib/store';
 import { votesNow } from '../lib/garden';
+import { haptic } from '../lib/native';
 
 export type Tab = 'today' | 'focus' | 'garden' | 'more';
 
@@ -25,7 +26,7 @@ export function TabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) =
   return (
     <nav className="tabbar" aria-label="Main">
       {TABS.map(({ id, label, Icon }) => (
-        <button key={id} type="button" className={'tab' + (active === id ? ' on' : '')} onClick={() => onChange(id)} aria-current={active === id ? 'page' : undefined}>
+        <button key={id} type="button" className={'tab' + (active === id ? ' on' : '')} onClick={() => { haptic.tap(); onChange(id); }} aria-current={active === id ? 'page' : undefined}>
           <span className={'tab-icon' + (id === 'garden' && grow ? ' grow' : '')} key={id === 'garden' ? grow : undefined}>
             <Icon size={24} weight={active === id ? 'fill' : 'bold'} />
             {id === 'garden' && grow > 0 && <i className="tab-leaf" />}
