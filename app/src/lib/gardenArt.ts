@@ -367,6 +367,9 @@ export function plantArt(sp: Species, votes: number, seedKey: string, color: Col
   return { defs: defs + glow, ground, plant };
 }
 
+/** An empty, freshly dug bed waiting for its plant (the empty garden) */
+export const bedArt = (key: string) => soil(rng(hash(key) + 1), true);
+
 /** About how tall a plant stands above the soil (for fitting its box; drawing may spill a little) */
 export function plantHeight(sp: Species, v: number) {
   const g = grow(v);

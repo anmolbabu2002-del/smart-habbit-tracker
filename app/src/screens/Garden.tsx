@@ -5,8 +5,10 @@
 // It's all flat drawings placed in perspective, so it costs no more than any other screen.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useApp, update } from '../lib/store';
-import { plantArt, plantHeight } from '../lib/gardenArt';
+import { bedArt, plantArt, plantHeight } from '../lib/gardenArt';
+import { HabitEditor } from '../components/HabitEditor';
 import { plantOf, settlePlants, stageOf, stageWords, votesNow, markSeen, SPECIES_NAME } from '../lib/garden';
+import type { Species } from '../lib/garden';
 import { identityOf } from '../lib/identity';
 import { addDays, parseYmd, today } from '../lib/dates';
 import { play } from '../lib/sound';
@@ -338,6 +340,7 @@ export function Garden() {
   const cam = useRef(0), frame = useRef(0);
   const buddy = useRef<HTMLButtonElement>(null);
   const [buddyJoy, setBuddyJoy] = useState(0);
+  const [adding, setAdding] = useState(false); // the empty garden's "Plant your first habit"
   useEffect(() => { if (!buddyJoy) return; const t = setTimeout(() => setBuddyJoy(0), 1100); return () => clearTimeout(t); }, [buddyJoy]);
   const [size, setSize] = useState<{ W: number; H: number } | null>(null);
 
@@ -483,6 +486,7 @@ export function Garden() {
                 );
               })}
             </div>
+            {habits.length === 0 && <EmptyBeds w={world} onPlant={() => { play('tap'); setAdding(true); }} />}
             <button ref={buddy} type="button" className="g-buddy" aria-label="Your buddy" style={{ width: world.sw * 0.17 }}
               onClick={() => { haptic.tap(); play('pop'); setBuddyJoy(j => j + 1); }}>
               <span className="g-buddy-shadow" />
@@ -499,16 +503,48 @@ export function Garden() {
             {story.title && !storyOff && <div className={'g-story' + (storyGone ? ' gone' : '')}><b>{story.title}</b>{story.line && <span>{story.line}</span>}</div>}
             {habits.length > 0 && (!story.title || storyOff) && (places.end > 0 && !tips.walked ? <p className="g-hint">Scroll to walk along the path</p>
               : !tips.tapped ? <p className="g-hint">Tap a plant to see its habit</p> : null)}
-            {habits.length === 0 && <div className="g-empty-note">Add a habit on Today and its plant appears here, along the path. Every tick helps it grow.</div>}
           </header>
+          {habits.length === 0 && (
+            <div className="g-welcome">
+              <div className="g-welcome-row" aria-hidden="true">{(['oak', 'sakura', 'sunflower', 'rose'] as const).map(sp => <MiniPlant key={sp} sp={sp} />)}</div>
+              <b>Your garden is waiting</b>
+              <p>Every habit grows its own plant here. Each day you do it, it grows a little more.</p>
+              <button type="button" className="btn block" onClick={() => { play('tap'); setAdding(true); }}>Plant your first habit</button>
+            </div>
+          )}
         </div>
         {places.end > 0 && <div style={{ height: Math.round(places.end * PX) }} aria-hidden="true" />}
       </div>
+      <HabitEditor open={adding} habit={null} onClose={() => setAdding(false)} />
       <Sheet open={!!open} onClose={() => setOpen(null)} className="g-sheet">
         {open && <PlantDetails habit={habits.find(h => h.id === open.id) || open} period={period} />}
       </Sheet>
     </main>
   );
+}
+
+/** The empty garden: three freshly dug beds along the path, waiting for their plants */
+const BED_Z = [0.2, 0.38, 0.58], BED_TOP = 192, BED_BASE = (236 - BED_TOP) / (260 - BED_TOP);
+function EmptyBeds({ w, onPlant }: { w: World; onPlant: () => void }) {
+  const art = useMemo(() => BED_Z.map((_, i) => bedArt('bed' + i)), []);
+  return <>{BED_Z.map((z, i) => {
+    const p = spotAt(w, 0, i, z);
+    return (
+      <button key={i} type="button" className="g-bed" aria-label="Plant a habit here" onClick={onPlant}
+        style={{ width: w.sw * 0.56, fontSize: w.sw * 0.56 / 12, zIndex: Math.round((1.5 - p.t) * 1000),
+          transform: `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) scale(${p.s.toFixed(4)}) translate(-50%, -${(BED_BASE * 100).toFixed(1)}%)` }}>
+        <svg viewBox={`0 ${BED_TOP} 200 ${260 - BED_TOP}`} dangerouslySetInnerHTML={{ __html: art[i] }} />
+        {i === 0 && <span className={'g-mark ' + (i % 2 ? 'l' : 'r')} style={{ top: `${(BED_BASE * 100).toFixed(1)}%` }}><span className="g-board"><span className="g-btxt"><b>Your first plant</b><small>Tap to plant</small></span></span></span>}
+      </button>
+    );
+  })}</>;
+}
+
+/** A fully grown plant, small: a taste of what the garden becomes */
+function MiniPlant({ sp }: { sp: Species }) {
+  const html = useMemo(() => { const a = plantArt(sp, 80, 'mini-' + sp, 'red'); return a.defs + a.ground + a.plant; }, [sp]);
+  const top = Math.round(Math.max(0, 236 - plantHeight(sp, 80) - 16));
+  return <svg className="g-mini" viewBox={`0 ${top} 200 ${260 - top}`} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 function Stars() {
