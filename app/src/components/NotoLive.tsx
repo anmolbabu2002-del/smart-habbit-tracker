@@ -93,3 +93,12 @@ export function NotoLive({ brain, size = 200, className, onReact }: { brain: Not
     </div>
   );
 }
+
+/** Noto's speech bubble: the current line, typing out as it's said */
+export function NotoCaption({ brain }: { brain: NotoBrain }) {
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => brain.subscribe(redraw), [brain]);
+  const text = brain.caption.slice(0, brain.captionShown);
+  return <div className={'noto-say' + (brain.caption ? ' on' : '')} aria-live="polite">{text}<span className="noto-say-rest">{brain.caption.slice(text.length)}</span></div>;
+}
+

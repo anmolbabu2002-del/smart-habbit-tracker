@@ -1,0 +1,195 @@
+// Talk to Noto: face to face with the living character. Pick a ritual (plan my day, evening
+// debrief, I'm stuck) or just talk; Noto acts out every reply and hands you cards to tap.
+// Private by design: only what you type here (plus your first name, style, ritual and the part
+// of the day) is sent, through lib/noto/ask.ts. The conversation itself stays on this phone.
+import { useEffect, useRef, useState } from 'react';
+import { PaperPlaneRight, ShieldCheck, Sparkle, ArrowCounterClockwise, Sun, MoonStars, Lightning, ChatCircle, Check } from '@phosphor-icons/react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Page } from './Page';
+import { Sheet } from '../../components/Sheet';
+import { NotoLive, NotoCaption, useNotoBrain } from '../../components/NotoLive';
+import { NotoCard, PlanCard, keptPlan, firstName, type CardDone } from '../../components/NotoCards';
+import { askNoto, dayPartOf, lastSent, NOTO_PATH, type Ritual, type Style } from '../../lib/noto/ask';
+import type { Card, Line } from '../../lib/noto/talk-types';
+import { REACT, pick } from '../../lib/noto/reactions';
+import { api } from '../../lib/native';
+import { play } from '../../lib/sound';
+
+type Turn = { id: number; role: 'user' | 'model'; text: string; cards?: Card[]; failed?: boolean };
+type Saved = { day: string; ritual: Ritual; turns: Turn[] };
+
+const STYLES: { id: Style; label: string; sub: string }[] = [
+  { id: 'supportive', label: 'Supportive', sub: 'Warm and encouraging' },
+  { id: 'professional', label: 'Straight', sub: 'Clear and to the point' },
+  { id: 'savage', label: 'Tough love', sub: 'Teases you when you slack' }
+];
+
+const RITUALS: { id: Ritual; title: string; sub: string; icon: typeof Sun; tone: string }[] = [
+  { id: 'huddle', title: 'Plan my day', sub: 'Tell Noto everything, get a plan', icon: Sun, tone: 'orange' },
+  { id: 'debrief', title: 'Evening debrief', sub: 'Wins, slips, tomorrow’s first step', icon: MoonStars, tone: 'purple' },
+  { id: 'stuck', title: 'I’m stuck', sub: 'Get unstuck in two minutes', icon: Lightning, tone: 'yellow' },
+  { id: 'chat', title: 'Just talk', sub: 'Anything on your mind', icon: ChatCircle, tone: 'blue' }
+];
+
+// Noto opens each ritual itself, on the phone (nothing is sent until you reply)
+const OPENERS: Record<Ritual, Line[]> = {
+  huddle: [{ say: 'Huddle time! Tell me everything on your plate today.', feel: 'excited', move: 'jump' }, { say: 'Messy is fine. I love a good brain dump.', feel: 'wink', move: 'none' }],
+  debrief: [{ say: 'Debrief time. Let’s look at your day together.', feel: 'happy', move: 'nod' }, { say: 'First: what went well today? Even a small thing counts.', feel: 'love', move: 'none' }],
+  stuck: [{ say: 'Stuck? Happens to the best notebooks.', feel: 'determined', move: 'flex' }, { say: 'What’s the thing you can’t make yourself start?', feel: 'thinking', move: 'none' }],
+  chat: [{ say: 'I’m all ears. Well, all pages.', feel: 'joy', move: 'wave' }, { say: 'What’s on your mind?', feel: 'happy', move: 'none' }]
+};
+
+const today = () => new Date().toDateString();
+function load(): Saved | null {
+  try { const s = JSON.parse(localStorage.getItem('notoTalk') || 'null'); return s && s.day === today() && Array.isArray(s.turns) ? s : null; } catch { return null; }
+}
+let nextId = Date.now();
+
+export function NotoTalk({ onBack, onPlay }: { onBack: () => void; onPlay: () => void }) {
+  const brain = useNotoBrain();
+  const saved = useRef(load()).current;
+  const [ritual, setRitual] = useState<Ritual | null>(saved?.ritual ?? null);
+  const [turns, setTurns] = useState<Turn[]>(saved?.turns ?? []);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [style, setStyle] = useState<Style>((localStorage.getItem('aiPersonality') as Style) || 'supportive');
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [plan] = useState(keptPlan);
+  const end = useRef<HTMLDivElement>(null);
+  const alive = useRef(true);
+  const speaking = useRef(false);
+
+  useEffect(() => { alive.current = true; return () => { alive.current = false; brain.hush(); }; }, [brain]);
+  useEffect(() => { try { localStorage.setItem('notoTalk', JSON.stringify({ day: today(), ritual, turns: turns.slice(-60) })); } catch { /* full */ } }, [ritual, turns]);
+  useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [turns.length, busy]);
+
+  // hello: a greeting that fits the time of day (on the phone, nothing sent)
+  useEffect(() => {
+    const n = firstName(), h = new Date().getHours();
+    const t = setTimeout(() => {
+      if (saved?.turns.length) { void brain.say({ text: `Welcome back${n ? ', ' + n : ''}! Where were we?`, feel: 'joy', gesture: 'wave' }); return; }
+      const hi = h < 12 ? `Morning${n ? ', ' + n : ''}! Want to plan your day?` : h < 18 ? `Hey${n ? ' ' + n : ''}! Stuck on something, or just saying hi?` : `Evening${n ? ', ' + n : ''}! How did today go?`;
+      void brain.say({ text: hi, feel: 'joy', gesture: 'wave' });
+    }, 380);
+    return () => clearTimeout(t);
+  }, [brain, saved]);
+
+  /** Noto says lines one after another, each acted out, adding them to the conversation */
+  async function perform(lines: Line[], cards: Card[] = []) {
+    speaking.current = true;
+    for (let i = 0; i < lines.length; i++) {
+      if (!alive.current) return;
+      const l = lines[i], last = i === lines.length - 1;
+      setTurns(ts => [...ts, { id: nextId++, role: 'model', text: l.say, cards: last && cards.length ? cards : undefined }]);
+      await brain.say({ text: l.say, feel: l.feel, gesture: l.move });
+    }
+    speaking.current = false;
+  }
+
+  function begin(r: Ritual) {
+    play('tap');
+    brain.hush();
+    setRitual(r);
+    setTurns([]);
+    void perform(OPENERS[r]);
+  }
+
+  async function send(msg = text) {
+    const m = msg.trim();
+    if (!m || busy) return;
+    play('pop');
+    setText('');
+    const r = ritual ?? 'chat';
+    if (!ritual) setRitual('chat');
+    const history = turns.filter(t => !t.failed).map(t => ({ role: t.role, text: t.text }));
+    setTurns(ts => [...ts.filter(t => !t.failed), { id: nextId++, role: 'user', text: m }]);
+    setBusy(true);
+    brain.hush();
+    brain.feel('thinking');
+    try {
+      const reply = await askNoto(api(NOTO_PATH), { message: m, name: firstName(), style, ritual: r, dayPart: dayPartOf(new Date().getHours()), history });
+      if (!alive.current) return;
+      brain.feel('happy');
+      setBusy(false);
+      await perform(reply.lines, reply.cards);
+    } catch {
+      if (!alive.current) return;
+      setBusy(false);
+      brain.feel('happy');
+      setTurns(ts => [...ts, { id: nextId++, role: 'model', text: 'I can’t reach my brain right now. Check your internet and try again?', failed: true }]);
+      void brain.say({ text: 'I can’t reach my brain right now. Check your internet?', feel: 'sorry', gesture: 'shrug' });
+    }
+  }
+
+  const done: CardDone = (what, detail) => {
+    if (what === 'habit') void brain.say({ text: `${detail}, added! I’ll cheer when you tick it.`, feel: 'proud', gesture: 'clap' });
+    if (what === 'plan') void brain.say({ text: 'Plan kept. Look at us, organised!', feel: 'starstruck', gesture: 'jump' });
+  };
+
+  const react = (what: string) => { const l = REACT[what]; if (l && !busy && !speaking.current) void brain.say(pick(l)); };
+  const fresh = () => { play('whoosh'); brain.hush(); setTurns([]); setRitual(null); setInfoOpen(false); void brain.say({ text: 'Fresh page! What shall we do?', feel: 'happy', gesture: 'spin' }); };
+  const sent = infoOpen ? lastSent() : null;
+  const tod = new Date().getHours();
+  const suggested: Ritual = tod < 12 ? 'huddle' : tod >= 18 ? 'debrief' : 'stuck';
+
+  return (
+    <Page title="Noto" onBack={onBack} className="noto-page talk"
+      action={<>
+        <button type="button" className="rd-ic" onClick={() => { play('tap'); onPlay(); }} aria-label="Play with Noto"><Sparkle size={24} weight="bold" /></button>
+        <button type="button" className="rd-ic" onClick={() => { play('tap'); setInfoOpen(true); }} aria-label="Style and privacy"><ShieldCheck size={24} weight="bold" /></button>
+      </>}>
+      <div className="noto-stage talk">
+        <NotoCaption brain={brain} />
+        <NotoLive brain={brain} size={turns.length ? 128 : 168} onReact={react} />
+      </div>
+
+      {!ritual && !turns.length ? (
+        <div className="rituals">
+          {plan && <PlanCard items={plan.items} start={plan.start} pinned />}
+          {RITUALS.map(r => (
+            <button key={r.id} type="button" className={'card ritual' + (r.id === suggested ? ' hot' : '')} onClick={() => begin(r.id)}>
+              <span className={'set-ico ' + r.tone}><r.icon size={22} weight="fill" /></span>
+              <span className="ritual-text"><b>{r.title}</b><small>{r.sub}</small></span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="talk-log">
+          {turns.map(t => (
+            <motion.div key={t.id} className={'tl ' + t.role + (t.failed ? ' failed' : '')} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+              <p>{t.text}</p>
+              {t.cards?.map((c, i) => <NotoCard key={i} card={c} onDone={done} />)}
+            </motion.div>
+          ))}
+          <AnimatePresence>{busy && <motion.div className="tl model typing" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><i /><i /><i /></motion.div>}</AnimatePresence>
+          <div ref={end} />
+        </div>
+      )}
+
+      <form className="composer talk" onSubmit={e => { e.preventDefault(); void send(); }}>
+        <textarea rows={1} value={text} maxLength={2000} placeholder={ritual === 'huddle' ? 'Everything on your plate today…' : 'Talk to Noto…'}
+          onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }} />
+        <button type="submit" className="btn round" disabled={!text.trim() || busy} aria-label="Send"><PaperPlaneRight size={22} weight="fill" /></button>
+      </form>
+
+      <Sheet open={infoOpen} onClose={() => setInfoOpen(false)} title="Noto">
+        <p className="sheet-label">Coaching style</p>
+        <div className="card list">
+          {STYLES.map(p => (
+            <button key={p.id} type="button" className={'task style-pick' + (style === p.id ? ' on' : '')} onClick={() => { play('toggle'); setStyle(p.id); localStorage.setItem('aiPersonality', p.id); }}>
+              <span className="task-text"><b>{p.label}</b><small>{p.sub}</small></span>{style === p.id && <Check size={20} weight="bold" />}
+            </button>
+          ))}
+        </div>
+        <p className="sheet-label">What Noto sends</p>
+        <div className="card privacy-card">
+          <p>Only what you type here, your first name, the style, which ritual you picked and the part of the day. It goes to Google’s AI (Gemini) to write Noto’s replies.</p>
+          <p>Never sent: your habits, streaks, focus sessions, screen time or reflections. Cards like “Add habit” are done on your phone.</p>
+          <p className="privacy-warn">Don’t type anything you wouldn’t want stored by Google.</p>
+          {sent ? <><small>Last sent, {new Date(sent.at).toLocaleString()}:</small><pre className="privacy-json">{JSON.stringify(sent.body, null, 2)}</pre></> : <small>Nothing sent yet.</small>}
+        </div>
+        <button type="button" className="btn block ghost noto-fresh" onClick={fresh}><ArrowCounterClockwise size={18} weight="bold" /> Start a new conversation</button>
+      </Sheet>
+    </Page>
+  );
+}

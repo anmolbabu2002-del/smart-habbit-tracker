@@ -13,8 +13,8 @@ import { FocusSetup, FocusRun } from './screens/Focus';
 import { More, type MorePage } from './screens/More';
 import { Garden } from './screens/Garden';
 const Reflection = lazy(() => import('./screens/more/Reflection').then(m => ({ default: m.Reflection })));
+const NotoTalk = lazy(() => import('./screens/more/NotoTalk').then(m => ({ default: m.NotoTalk })));
 const NotoPlay = lazy(() => import('./screens/more/NotoPlay').then(m => ({ default: m.NotoPlay })));
-const Chat = lazy(() => import('./screens/more/Chat').then(m => ({ default: m.Chat })));
 const Meditate = lazy(() => import('./screens/more/Meditate').then(m => ({ default: m.Meditate })));
 const Settings = lazy(() => import('./screens/more/Settings').then(m => ({ default: m.Settings })));
 import { useApp, getState } from './lib/store';
@@ -77,8 +77,8 @@ export function App() {
       <TabBar active={tab} onChange={go} />
       <Suspense fallback={null}><AnimatePresence>
         {page === 'journal' && <Reflection key="journal" onBack={closePage} />}
-        {page === 'noto' && <NotoPlay key="noto" onBack={closePage} onChat={() => setPage('chat')} />}
-        {page === 'chat' && <Chat key="chat" onBack={() => setPage('noto')} />}
+        {page === 'noto' && <NotoTalk key="noto" onBack={closePage} onPlay={() => setPage('notoplay')} />}
+        {page === 'notoplay' && <NotoPlay key="notoplay" onBack={() => setPage('noto')} />}
         {page === 'meditate' && <Meditate key="meditate" onBack={closePage} />}
         {page === 'settings' && <Settings key="settings" onBack={closePage} />}
       </AnimatePresence></Suspense>

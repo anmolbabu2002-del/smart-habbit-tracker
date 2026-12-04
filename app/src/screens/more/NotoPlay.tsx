@@ -1,13 +1,14 @@
 // Meet Noto: the living character on its own stage. Poke it, hold it, drag it, shake the phone,
 // try every feeling and move, and hear it talk. The conversation is built on top of this.
-import { useEffect, useReducer, useRef, useState } from 'react';
-import { ChatCircleDots, PaperPlaneRight } from '@phosphor-icons/react';
+import { useEffect, useRef, useState } from 'react';
+import { PaperPlaneRight } from '@phosphor-icons/react';
 import { Page } from './Page';
-import { NotoLive, useNotoBrain } from '../../components/NotoLive';
+import { NotoLive, NotoCaption as Caption, useNotoBrain } from '../../components/NotoLive';
 import { EXPRESSIONS, type ExpressionId, type Gesture } from '../../lib/noto/face';
-import type { NotoBrain, Say } from '../../lib/noto/brain';
+import type { Say } from '../../lib/noto/brain';
 import { getState } from '../../lib/store';
 import { play } from '../../lib/sound';
+import { REACT, pick } from '../../lib/noto/reactions';
 
 const MOVES: { g: Gesture; label: string }[] = [
   { g: 'wave', label: 'Wave' }, { g: 'jump', label: 'Jump' }, { g: 'dance', label: 'Dance' }, { g: 'spin', label: 'Spin' },
@@ -26,33 +27,7 @@ const LINES = (): Say[] => [
   { text: 'Okay, okay. I may have eaten a page or two.', feel: 'embarrassed' }
 ];
 
-// what Noto says when you play with it (picked at random, never the same twice in a row)
-const REACT: Record<string, Say[]> = {
-  giggle: [{ text: 'Hehe!', quiet: false }, { text: 'That tickles!' }, { text: 'Hey!' }],
-  flustered: [{ text: 'Okay, okay!' }, { text: 'Stop it, I\'m blushing!' }],
-  cross: [{ text: 'Enough poking!' }, { text: 'I\'m a notebook, not a button!' }],
-  woke: [{ text: 'Huh? I wasn\'t sleeping!' }],
-  hug: [{ text: 'Aww. Hug!' }, { text: 'I like you too.' }],
-  dropped: [{ text: 'Whee!' }, { text: 'Again!' }],
-  flung: [{ text: 'Whoa. The room is spinning.' }],
-  shaken: [{ text: 'Earthquake!' }, { text: 'My pages! My pages!' }]
-};
-let lastLine = '';
-function pick(list: Say[]) {
-  const opts = list.filter(l => l.text !== lastLine);
-  const l = (opts.length ? opts : list)[Math.floor(Math.random() * (opts.length || list.length))];
-  lastLine = l.text;
-  return l;
-}
-
-function Caption({ brain }: { brain: NotoBrain }) {
-  const [, redraw] = useReducer((n: number) => n + 1, 0);
-  useEffect(() => brain.subscribe(redraw), [brain]);
-  const text = brain.caption.slice(0, brain.captionShown);
-  return <div className={'noto-say' + (brain.caption ? ' on' : '')} aria-live="polite">{text}<span className="noto-say-rest">{brain.caption.slice(text.length)}</span></div>;
-}
-
-export function NotoPlay({ onBack, onChat }: { onBack: () => void; onChat: () => void }) {
+export function NotoPlay({ onBack }: { onBack: () => void }) {
   const brain = useNotoBrain();
   const [mine, setMine] = useState('');
   const [mood, setMood] = useState<ExpressionId>('happy');
@@ -72,7 +47,7 @@ export function NotoPlay({ onBack, onChat }: { onBack: () => void; onChat: () =>
 
   return (
     <Page title="Noto" onBack={onBack} className="noto-page"
-      action={<button type="button" className="rd-ic" onClick={() => { play('tap'); onChat(); }} aria-label="Chat with Noto"><ChatCircleDots size={24} weight="bold" /></button>}>
+>
       <div className="noto-stage">
         <Caption brain={brain} />
         <NotoLive brain={brain} size={210} onReact={react} />

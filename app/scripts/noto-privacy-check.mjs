@@ -1,0 +1,40 @@
+// Build-time privacy check for Noto (runs in `npm run build`, so a failing check stops the build,
+// the Android APK and the website deploy). It makes sure the only thing sent to Noto's AI is what
+// app/src/lib/noto/ask.ts allows: what was typed, the first name, the style, the ritual and the
+// part of the day.
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { transformSync } from 'esbuild';
+
+const root = new URL('../src/', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1');
+const askPath = join(root, 'lib/noto/ask.ts');
+const src = readFileSync(askPath, 'utf8');
+const fail = msg => { console.error('\nNoto privacy check FAILED: ' + msg + '\n'); process.exit(1); };
+
+// 1. ask.ts may only import types (no store, no app data)
+for (const m of src.matchAll(/^\s*import\s+(?!type\b)[^;]*?from\s+['"]([^'"]+)['"]/gm)) fail(`ask.ts imports ${m[1]} (only "import type" is allowed there)`);
+if (/getState|useApp|localStorage\.getItem\((?!'notoLastSent')/.test(src)) fail('ask.ts reads app data');
+
+// 2. nothing but ask.ts knows where Noto's AI lives
+const walk = d => readdirSync(d).flatMap(f => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
+for (const f of walk(root).filter(f => /\.(ts|tsx)$/.test(f) && f !== askPath)) {
+  if (/functions\/noto\b/.test(readFileSync(f, 'utf8'))) fail(`${relative(root, f)} mentions Noto's AI address; only ask.ts may (use askNoto)`);
+}
+
+// 3. run buildPayload with a pile of private data mixed in: only the allowed fields may come out
+const js = transformSync(src, { loader: 'ts', format: 'esm' }).code;
+const mod = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));
+const ALLOWED = ['message', 'name', 'style', 'ritual', 'dayPart', 'history'];
+if (JSON.stringify([...mod.SENT_FIELDS]) !== JSON.stringify(ALLOWED)) fail('SENT_FIELDS changed: ' + mod.SENT_FIELDS.join(', '));
+const out = mod.buildPayload({
+  message: 'plan my day', name: 'Alex Private Surname', style: 'savage', ritual: 'huddle', dayPart: 'morning',
+  history: [{ role: 'user', text: 'hi', habits: ['secret'], streak: 40 }, { role: 'model', text: 'hey', id: 'x' }],
+  habits: [{ name: 'secret habit' }], streak: 99, screenTime: { app: 3 }, reflections: ['private'], email: 'a@b.c', why: 'private why'
+});
+const keys = Object.keys(out).sort();
+if (JSON.stringify(keys) !== JSON.stringify([...ALLOWED].sort())) fail('payload has fields ' + keys.join(', '));
+if (out.name !== 'Alex') fail('more than the first name is sent: ' + out.name);
+for (const t of out.history) if (JSON.stringify(Object.keys(t).sort()) !== '["role","text"]') fail('history turns carry extra fields: ' + Object.keys(t).join(', '));
+const text = JSON.stringify(out);
+for (const secret of ['secret', 'Surname', 'private', 'a@b.c', '99', '40']) if (text.includes(secret)) fail(`"${secret}" leaked into the payload`);
+console.log('Noto privacy check passed: only ' + ALLOWED.join(', ') + ' are sent.');

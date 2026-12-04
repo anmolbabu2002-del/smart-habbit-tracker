@@ -508,13 +508,6 @@ select.field { appearance: auto; }
 .chip.danger.armed { background: var(--red); border-color: var(--red); color: #fff; }
 
 /* ── Chat ── */
-.chat-page .page-body { min-height: calc(100% - 70px); display: flex; flex-direction: column; padding-bottom: 0; }
-.msgs { flex: 1; display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; }
-.msg { max-width: 86%; padding: 12px 14px; border-radius: 20px; font-weight: 600; line-height: 1.5; word-wrap: break-word; user-select: text; -webkit-user-select: text; }
-.msg.user { align-self: flex-end; background: var(--blue); color: #fff; border-bottom-right-radius: 6px; white-space: pre-wrap; }
-.msg.model { align-self: flex-start; background: var(--card); border: 1.5px solid var(--line); border-bottom-left-radius: 6px; }
-.msg pre { white-space: pre-wrap; background: var(--bg); padding: 10px; border-radius: 10px; font-size: 0.85rem; overflow-x: auto; }
-.msg code { background: var(--bg); padding: 1px 5px; border-radius: 6px; font-size: 0.9em; }
 .typing { display: flex; gap: 5px; padding: 16px; }
 .typing i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-faint); animation: blink 1s infinite; }
 .typing i:nth-child(2) { animation-delay: 0.15s; }
@@ -523,12 +516,7 @@ select.field { appearance: auto; }
 .composer { position: sticky; bottom: 0; display: flex; gap: 10px; align-items: flex-end; padding: 10px 0 calc(var(--safe-bottom) + 14px); background: var(--bg); }
 .composer textarea { flex: 1; resize: none; max-height: 130px; min-height: 54px; padding: 15px 16px; border-radius: 22px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-weight: 700; outline: none; }
 .composer textarea:focus { border-color: var(--blue); }
-.chat-hello { display: grid; justify-items: center; text-align: center; gap: 8px; margin: 18px 0; }
-.chat-hello > b { font-size: 1.3rem; font-weight: 900; }
-.chat-hello > span { color: var(--ink-soft); }
 .chips.center { justify-content: center; margin-top: 6px; }
-.starters { display: grid; gap: 8px; width: 100%; margin-top: 10px; }
-.starter { appearance: none; cursor: pointer; font: inherit; font-weight: 800; color: var(--ink); text-align: left; padding: 14px 16px; }
 
 /* ── Meditate ── */
 .breath-stage { position: relative; height: 260px; display: grid; place-items: center; margin: 4px 0 6px; }
@@ -1461,7 +1449,6 @@ button.bubble:active { transform: scale(0.985); }
 .rp-note svg { vertical-align: -2px; margin-right: 2px; }
 
 /* coach: the style is one quiet line, picked in a small sheet */
-.chat-style { font-size: 0.85rem; font-weight: 800; color: var(--ink-soft); }
 .style-pick { width: 100%; appearance: none; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .style-pick svg { color: var(--orange); flex: none; }
 
@@ -1588,3 +1575,66 @@ button.bubble:active { transform: scale(0.985); }
 .noto-mine { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
 .noto-mine .field { flex: 1; margin: 0; }
 .noto-fine { text-align: center; margin-top: 14px; }
+
+/* ── Talk to Noto (NotoTalk) ── */
+.noto-page.talk .page-body { min-height: calc(100% - 70px); display: flex; flex-direction: column; padding-bottom: 0; }
+.noto-stage.talk { padding-top: 66px; padding-bottom: 4px; position: sticky; top: calc(var(--safe-top) + 48px); z-index: 1; background: radial-gradient(120% 80% at 50% 70%, var(--blue-soft), var(--bg) 72%); }
+.rituals { display: grid; gap: 10px; margin-top: 8px; flex: 1; align-content: start; }
+.ritual { display: flex; align-items: center; gap: 12px; padding: 14px; text-align: left; width: 100%; }
+.ritual.hot { border-color: var(--blue); box-shadow: 0 3px 0 var(--blue-edge); }
+.ritual-text { display: grid; gap: 1px; }
+.ritual-text b { font-size: 16px; font-weight: 900; color: var(--ink); }
+.ritual-text small { color: var(--ink-soft); font-weight: 700; font-size: 13px; }
+.talk-log { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 8px 0 12px; }
+.tl { max-width: 88%; }
+.tl > p { margin: 0; padding: 10px 14px; border-radius: 18px; font-weight: 700; line-height: 1.45; user-select: text; -webkit-user-select: text; white-space: pre-wrap; }
+.tl.user { align-self: flex-end; }
+.tl.user > p { background: var(--blue); color: #fff; border-bottom-right-radius: 6px; }
+.tl.model { align-self: flex-start; }
+.tl.model > p { background: var(--card); color: var(--ink); border: 1.5px solid var(--line); border-bottom-left-radius: 6px; }
+.tl.failed > p { color: var(--ink-soft); border-style: dashed; }
+.tl.typing { display: flex; gap: 5px; padding: 14px 16px; background: var(--card); border: 1.5px solid var(--line); border-radius: 18px; border-bottom-left-radius: 6px; }
+.tl.typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-faint); animation: tl-dot 1s infinite ease-in-out; }
+.tl.typing i:nth-child(2) { animation-delay: .15s; } .tl.typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes tl-dot { 0%, 60%, 100% { transform: translateY(0); opacity: .5; } 30% { transform: translateY(-4px); opacity: 1; } }
+.composer.talk textarea { min-height: 50px; padding: 13px 16px; }
+/* cards Noto hands over */
+.nc { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 12px; border-radius: 18px; background: var(--card); border: 2px solid var(--line); box-shadow: 0 3px 0 var(--line-strong); }
+.nc-ico { width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; background: var(--blue-soft); flex: none; }
+.nc-ico.orange { background: var(--orange-soft); color: var(--orange); }
+.nc-text { flex: 1; min-width: 0; display: grid; }
+.nc-text small { color: var(--ink-soft); font-size: 12px; font-weight: 800; }
+.nc-text small:first-child { text-transform: uppercase; letter-spacing: .04em; font-size: 11px; }
+.nc-text b { font-size: 16px; font-weight: 900; color: var(--ink); overflow: hidden; text-overflow: ellipsis; }
+.nc-go { display: inline-flex; align-items: center; gap: 5px; border: 0; border-radius: 12px; padding: 9px 13px; font: inherit; font-weight: 900; font-size: 14px;
+  background: var(--orange); color: #fff; box-shadow: 0 3px 0 var(--orange-edge); cursor: pointer; flex: none; }
+.nc-go:active { transform: translateY(3px); box-shadow: none; }
+.nc-go:disabled { background: var(--line); color: var(--ink-faint); box-shadow: 0 3px 0 var(--line-strong); }
+.nc-go.sm { padding: 6px 10px; font-size: 13px; }
+.nc-done { display: inline-flex; align-items: center; gap: 5px; color: var(--mint-edge); font-weight: 900; font-size: 14px; flex: none; }
+.nc-done.wide { margin-top: 6px; }
+.nc.plan { display: block; }
+.nc-plan-head { display: flex; align-items: center; gap: 6px; color: var(--ink); }
+.nc-plan-head b { font-weight: 900; font-size: 16px; }
+.nc-plan-head small { margin-left: auto; color: var(--ink-soft); font-weight: 800; font-size: 12px; }
+.nc-plan { list-style: none; margin: 10px 0 4px; padding: 0; display: grid; gap: 0; }
+.nc-plan li { display: grid; grid-template-columns: 62px 22px 1fr auto; align-items: center; gap: 8px; position: relative; padding: 6px 0; }
+.nc-plan li + li::before { content: ''; position: absolute; left: 80px; top: -8px; height: 16px; width: 2px; background: var(--line); }
+.nc-at { font-size: 12px; font-weight: 800; color: var(--ink-soft); text-align: right; }
+.nc-dot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--blue-soft); color: var(--blue-edge); }
+.k-focus .nc-dot { background: var(--orange-soft); color: var(--orange); }
+.k-break .nc-dot { background: var(--mint-soft); color: var(--mint-edge); }
+.nc-what { display: grid; min-width: 0; }
+.nc-what b { font-weight: 900; font-size: 15px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nc-what small { color: var(--ink-soft); font-weight: 700; font-size: 12px; }
+.k-break .nc-what b { color: var(--ink-soft); }
+.nc-keep { width: 100%; margin-top: 6px; display: flex; justify-content: center; align-items: center; gap: 6px; padding: 10px; border-radius: 12px; border: 2px solid var(--line); background: none; font: inherit; font-weight: 900; color: var(--blue-edge); cursor: pointer; }
+/* style and privacy sheet */
+.privacy-card { padding: 14px; display: grid; gap: 8px; }
+.privacy-card p { margin: 0; font-weight: 700; line-height: 1.45; color: var(--ink); font-size: 14px; }
+.privacy-card small { color: var(--ink-soft); font-weight: 700; }
+.privacy-warn { color: var(--orange-edge) !important; }
+.privacy-json { margin: 0; padding: 10px; border-radius: 10px; background: var(--bg); font-size: 12px; white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: auto; }
+.noto-fresh { margin-top: 14px; display: flex; gap: 6px; justify-content: center; align-items: center; }
+.sheet-label { margin: 16px 2px 8px; font-size: 12px; font-weight: 900; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-soft); }
+.sheet-label:first-child { margin-top: 2px; }
