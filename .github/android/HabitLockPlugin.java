@@ -101,6 +101,7 @@ public class HabitLockPlugin extends Plugin {
         // focus settings: silence notifications (Do Not Disturb), and calls too
         e.putBoolean("focusDnd", call.getBoolean("focusDnd", false));
         e.putBoolean("focusCalls", call.getBoolean("focusCalls", false));
+        e.putBoolean("focusAlarms", call.getBoolean("focusAlarms", false));
         e.putBoolean("reminders", call.getBoolean("reminders", true));
         e.putInt("streak", call.getInt("streak", 0));
         e.putInt("streakIfDone", call.getInt("streakIfDone", call.getInt("streak", 0)));

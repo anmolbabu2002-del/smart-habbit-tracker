@@ -2,7 +2,7 @@
 // notifications, silence calls. Silencing needs Android's "Do Not Disturb access": asked for
 // only when switched on, in one step, and switched on by itself once allowed.
 import { useEffect, useState } from 'react';
-import { BellSlash, DeviceMobile, PhoneSlash, ArrowSquareOut } from '@phosphor-icons/react';
+import { Alarm, BellSlash, DeviceMobile, PhoneSlash, ArrowSquareOut } from '@phosphor-icons/react';
 import { Sheet } from './Sheet';
 import { update, useApp } from '../lib/store';
 import { lockStatus, openDndAccess, syncLock } from '../lib/lock';
@@ -16,7 +16,7 @@ export function FocusSettings({ open, onClose }: { open: boolean; onClose: () =>
   const s = useApp();
   const [dnd, setDnd] = useState(true);
   const [asking, setAsking] = useState(false);
-  const whole = s.focus.wholePhone !== false, silence = !!s.focus.silence, calls = !!s.focus.blockCalls;
+  const whole = s.focus.wholePhone !== false, silence = !!s.focus.silence, calls = !!s.focus.blockCalls, alarms = !!s.focus.blockAlarms;
   const set = (patch: Partial<typeof s.focus>) => { update(d => { Object.assign(d.focus, patch); }); syncLock(); };
 
   // check the permission when the sheet opens, and again on coming back from Android's settings
@@ -49,7 +49,7 @@ export function FocusSettings({ open, onClose }: { open: boolean; onClose: () =>
         </button>
         <button type="button" className="set-row" disabled={!isNative} onClick={toggleSilence}>
           <span className="set-ico purple"><BellSlash size={22} weight="fill" /></span>
-          <span className="set-text"><b>Silence notifications</b><small>{silence && !dnd ? 'Needs Do Not Disturb access. Tap to allow.' : 'Nothing shows or sounds while you focus: no banners, badges or shade. Alarms still ring.'}</small></span>
+          <span className="set-text"><b>Silence notifications</b><small>{silence && !dnd ? 'Needs Do Not Disturb access. Tap to allow.' : `Nothing shows or sounds while you focus: no banners, badges or shade.${alarms ? '' : ' Alarms still ring.'}`}</small></span>
           <Switch on={silence && dnd} />
         </button>
         {silence && dnd && (
@@ -57,6 +57,13 @@ export function FocusSettings({ open, onClose }: { open: boolean; onClose: () =>
             <span className="set-ico red"><PhoneSlash size={22} weight="fill" /></span>
             <span className="set-text"><b>Silence calls too</b><small>No calls ring until the timer ends</small></span>
             <Switch on={calls} />
+          </button>
+        )}
+        {silence && dnd && (
+          <button type="button" className="set-row" onClick={() => { play('toggle'); set({ blockAlarms: !alarms }); }}>
+            <span className="set-ico yellow"><Alarm size={22} weight="fill" /></span>
+            <span className="set-text"><b>Silence alarms too</b><small>Even alarms you've set stay quiet until the timer ends</small></span>
+            <Switch on={alarms} />
           </button>
         )}
       </div>

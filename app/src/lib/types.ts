@@ -70,7 +70,7 @@ export interface State {
   passes: Record<string, PassUse | PassUse[]>; // week (Monday ymd) → passes spent on a photo (older versions)
   perfectWeeks?: string[]; // Mondays of the weeks done every day without a free pass
   focus: { sessions: FocusSession[]; lastPlanned: number; lockApps: boolean; active?: ActiveFocus; giveUps?: { day: string; minutes: number }[];
-    wholePhone?: boolean; silence?: boolean; blockCalls?: boolean }; // focus settings (whole phone is on unless switched off)
+    wholePhone?: boolean; silence?: boolean; blockCalls?: boolean; blockAlarms?: boolean }; // focus settings (whole phone is on unless switched off)
   lock: {
     enabled: boolean;
     extra?: { pkg: string; name: string }[];            // apps locked on top of the 5 that always are

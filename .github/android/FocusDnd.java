@@ -11,7 +11,7 @@ import android.os.Build;
  * however it ends: finished, given up, app killed (the end alarm calls refresh) or a reboot.
  * Total while it's on: no notification sounds, banners, badges or lights, and nothing new in the
  * notification shade. Calls: allowed, or silenced too (every call, no repeat-caller exception).
- * Alarms still ring. Turned off from the quick settings mid-session? It's put back.
+ * Alarms: ring, or silenced too. Turned off from the quick settings mid-session? It's put back.
  */
 final class FocusDnd {
     private FocusDnd() {}
@@ -55,11 +55,12 @@ final class FocusDnd {
         }
     }
 
-    /** The focus policy: only alarms (and what you play yourself) get through; nothing is shown */
+    /** The focus policy: only what's allowed (calls, alarms, what you play yourself) gets through; nothing is shown */
     private static void apply(NotificationManager nm, SharedPreferences p) {
         int cats = 0;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            cats |= NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS | NotificationManager.Policy.PRIORITY_CATEGORY_MEDIA;
+            cats |= NotificationManager.Policy.PRIORITY_CATEGORY_MEDIA; // only what you play yourself (and the timer's own end sound)
+            if (!p.getBoolean("focusAlarms", false)) cats |= NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS;
         }
         if (!p.getBoolean("focusCalls", false)) cats |= NotificationManager.Policy.PRIORITY_CATEGORY_CALLS | NotificationManager.Policy.PRIORITY_CATEGORY_REPEAT_CALLERS;
         // hide what's silenced too: without this, Android still shows silenced notifications as
