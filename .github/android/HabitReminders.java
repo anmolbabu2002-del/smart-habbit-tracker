@@ -63,7 +63,9 @@ final class HabitReminders {
 
     private static boolean general(Context c) {
         SharedPreferences p = HabitLock.prefs(c);
-        return p.getBoolean("reminders", true) && p.getInt("habitCount", 0) > 0;
+        if (!p.getBoolean("reminders", true)) return false;
+        if (HabitLock.today().equals(p.getString("day", ""))) return p.getInt("habitCount", 0) > 0;
+        return !HabitLock.pending(c).isEmpty(); // a new day before the app is opened: today's own list
     }
 
     private static boolean done(Context c) {

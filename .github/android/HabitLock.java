@@ -88,12 +88,13 @@ final class HabitLock {
     static boolean habitLockActive(Context c) {
         SharedPreferences p = prefs(c);
         if (!p.getBoolean("enabled", false)) return false;
-        if (p.getInt("habitCount", 0) <= 0) return false;
+        boolean fresh = today().equals(p.getString("day", ""));
+        if (fresh && p.getInt("habitCount", 0) <= 0) return false; // nothing due today
         int m = minutesNow();
         if (m < p.getInt("lockFrom", 16 * 60) || m >= p.getInt("lockUntil", 21 * 60)) return false;
         if (today().equals(p.getString("doneDay", ""))) return false;
-        // a new day and the app not opened yet: lock only if something is really due today
-        return today().equals(p.getString("day", "")) || !pending(c).isEmpty();
+        // a new day and the app not opened yet: judged on today's own list, not yesterday's count
+        return fresh || !pending(c).isEmpty();
     }
 
     static Set<String> blocked(Context c) {
