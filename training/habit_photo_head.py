@@ -142,7 +142,7 @@ else:
     @torch.no_grad()
     def text_feats(texts):
         t = full.tokenizer(texts, padding=True, return_tensors='pt').to(DEV)
-        v = model.get_text_features(**t).float().cpu().numpy(); return v / np.linalg.norm(v, axis=1, keepdims=True)
+        v = model.text_projection(model.text_model(**t).pooler_output).float().cpu().numpy(); return v / np.linalg.norm(v, axis=1, keepdims=True)
 
 class Photos(torch.utils.data.Dataset):
     def __init__(self, items, views): self.items, self.views = items, views
@@ -159,7 +159,8 @@ def embed(items, views, bs=128):
     dl = torch.utils.data.DataLoader(ds, batch_size=bs, num_workers=0 if LOCAL else 2)
     out = np.zeros((len(ds), 512), np.float32); pix = []
     for x, idx in dl:
-        v = model.get_image_features(pixel_values=x.to(DEV)).float().cpu().numpy()
+        # CLIP's picture summary, the same as the app's image_embeds (called directly: works on every transformers version)
+        v = model.visual_projection(model.vision_model(pixel_values=x.to(DEV)).pooler_output).float().cpu().numpy()
         out[idx.numpy()] = v / np.linalg.norm(v, axis=1, keepdims=True)
     return out.reshape(len(items), len(views), 512)
 
