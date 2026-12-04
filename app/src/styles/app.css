@@ -1426,3 +1426,18 @@ button.bubble:active { transform: scale(0.985); }
 .habit.done { background: var(--card); border-color: var(--line); --ce: var(--line-strong); }
 .habit.done .habit-text b { color: var(--ink-soft); }
 .habit-text small svg { flex-shrink: 0; }
+
+/* habit calendar: the month first, three numbers, one tip */
+.cal-head { margin-bottom: 4px; }
+.cal-title { flex: 1; min-width: 0; }
+.cal-title b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-edit { flex: none; }
+.vote-line { appearance: none; display: inline-flex; align-items: center; gap: 5px; margin: 0 0 4px; padding: 2px 0; border: 0; background: none; font: inherit; cursor: pointer;
+  font-size: 0.88rem; font-weight: 700; color: var(--ink-soft); text-align: left; -webkit-tap-highlight-color: transparent; }
+.vote-line b { color: var(--ink); font-weight: 900; }
+.vote-line svg { color: var(--ink-faint); }
+.cal-month { margin-top: 10px; }
+.cal-stats { grid-template-columns: repeat(3, 1fr); margin-top: 14px; }
+.cal-sheet .ins { margin-top: 10px; }
+.cal-day.done { background: var(--hc); }
+.cal-day.missed { background: none; border: 1.5px solid color-mix(in srgb, var(--red) 30%, transparent); color: color-mix(in srgb, var(--red-edge) 70%, transparent); }

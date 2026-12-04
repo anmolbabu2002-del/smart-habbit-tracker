@@ -1,8 +1,7 @@
-// A habit's calendar: satisfying ticks for done days, shameful crosses for missed ones,
+// A habit's calendar: done days filled in its colour, missed days quietly marked,
 // and insights read from its real history.
 import { useMemo, useState } from 'react';
-import { motion } from 'motion/react';
-import { CaretLeft, CaretRight, Check, X, Ticket, TrendUp, TrendDown, Warning, Trophy, PencilSimple, IdentificationBadge } from '@phosphor-icons/react';
+import { CaretLeft, CaretRight, Check, X, Ticket, TrendUp, TrendDown, Warning, Trophy, PencilSimple } from '@phosphor-icons/react';
 import { Sheet } from './Sheet';
 import { ReminderChip, ReminderSheet } from './Reminder';
 import { HabitIcon } from './HabitIcon';
@@ -64,7 +63,7 @@ function analyseWeeks(h: Habit) {
     missedWeeks: weeks.filter(w => !w.met).length, target, now, last: weeks.at(-1) };
 }
 
-export function HabitCalendar({ habit, onClose }: { habit: Habit | null; onClose: () => void }) {
+export function HabitCalendar({ habit, onClose, onEdit }: { habit: Habit | null; onClose: () => void; onEdit?: (h: Habit) => void }) {
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const a = useMemo(() => (habit ? analyse(habit) : null), [habit]);
   const wk = useMemo(() => (habit && scheduleOn(habit).kind === 'weekly' ? analyseWeeks(habit) : null), [habit]);
@@ -96,47 +95,26 @@ export function HabitCalendar({ habit, onClose }: { habit: Habit | null; onClose
     else if (wk.best > wk.current) insights.push({ icon: <Trophy size={18} weight="fill" />, text: `Your best is ${wk.best} weeks in a row.`, tone: 'good' });
     if (wk.last && !wk.last.met) insights.push({ icon: <X size={18} weight="bold" />, text: `Last week: ${wk.last.count} of ${wk.last.target}. Don’t miss two weeks in a row.`, tone: 'bad' });
   }
-  if (!wk && a.worst && a.worst.rate < 0.75) insights.push({ icon: <Warning size={18} weight="fill" />, text: `${WD[a.worst.i]}s are your weak spot: done only ${Math.round(a.worst.rate * 100)}% of the time.`, tone: 'bad' });
   if (!wk && a.hasPrev && a.week !== a.prevWeek) insights.push(a.week > a.prevWeek
     ? { icon: <TrendUp size={18} weight="bold" />, text: `Better than last week: ${Math.round(a.week * 100)}% vs ${Math.round(a.prevWeek * 100)}%.`, tone: 'good' }
     : { icon: <TrendDown size={18} weight="bold" />, text: `Slipping: ${Math.round(a.week * 100)}% this week vs ${Math.round(a.prevWeek * 100)}% last week.`, tone: 'bad' });
   if (!wk && a.current > 0 && a.best > a.current && a.best - a.current <= 5) insights.push({ icon: <Trophy size={18} weight="fill" />, text: `${a.best - a.current} more ${a.best - a.current === 1 ? 'day' : 'days'} to beat your best run of ${a.best}.`, tone: 'good' });
   if (!wk && a.current > 0 && a.current >= a.best && a.best >= 3) insights.push({ icon: <Trophy size={18} weight="fill" />, text: `This is your best run ever. Don’t break it now.`, tone: 'good' });
+  if (!wk && a.worst && a.worst.rate < 0.75) insights.push({ icon: <Warning size={18} weight="fill" />, text: `${WD[a.worst.i]}s are your weak spot: done only ${Math.round(a.worst.rate * 100)}% of the time.`, tone: 'bad' });
   if (!wk && a.doubleMiss > 0) insights.push({ icon: <X size={18} weight="bold" />, text: `You missed two days in a row ${a.doubleMiss} ${a.doubleMiss === 1 ? 'time' : 'times'}. Never miss twice.`, tone: 'bad' });
   if (!wk && a.bestWd && a.bestWd.rate >= 0.9 && a.worst && a.bestWd.i !== a.worst.i) insights.push({ icon: <Check size={18} weight="bold" />, text: `${WD[a.bestWd.i]}s are your strongest day.`, tone: 'good' });
 
+  const tip = insights[0];
   return (
     <Sheet open={!!habit} onClose={onClose} className="cal-sheet">
       <div className="cal-head">
         <span className="habit-tile" style={{ background: `var(--${habit.color}-soft)` }}><HabitIcon icon={habit.icon} color={habit.color} size={30} /></span>
         <span className="cal-title"><b>{habit.name}</b><small>{describe(upcomingSchedule(habit))}</small></span>
         <ReminderChip habit={live || habit} onOpen={() => setRemind(true)} />
+        {onEdit && <button type="button" className="rd-ic cal-edit" aria-label="Edit habit" onClick={() => { play('tap'); onEdit(live || habit); }}><PencilSimple size={18} weight="bold" /></button>}
       </div>
       <ReminderSheet habit={live || habit} open={remind} onClose={() => setRemind(false)} />
-
-      {wk ? (
-        <div className="cal-stats">
-          <div><b style={{ color: `var(--${habit.color})` }}>{wk.now}/{wk.target}</b><small>this week</small></div>
-          <div><b>{wk.current}</b><small>{wk.current === 1 ? 'week' : 'weeks'} in a row</small></div>
-          <div><b>{Math.round(wk.rate * 100)}%</b><small>weeks hit</small></div>
-          <div className={wk.missedWeeks ? 'shame' : ''}><b>{wk.missedWeeks}</b><small>{wk.missedWeeks === 1 ? 'week' : 'weeks'} missed</small></div>
-        </div>
-      ) : (
-        <div className="cal-stats">
-          <div><b style={{ color: `var(--${habit.color})` }}>{a.current}</b><small>current run</small></div>
-          <div><b>{a.best}</b><small>best run</small></div>
-          <div><b>{Math.round(a.rate * 100)}%</b><small>all-time</small></div>
-          <div className={a.missed ? 'shame' : ''}><b>{a.missed}</b><small>days missed</small></div>
-        </div>
-      )}
-
       <Votes habit={habit} />
-
-      {insights.length > 0 && (
-        <div className="cal-insights">
-          {insights.slice(0, 3).map((x, i) => <p key={i} className={'ins ' + x.tone}>{x.icon}{x.text}</p>)}
-        </div>
-      )}
 
       <div className="cal-month">
         <button type="button" className="rd-ic" onClick={() => go(-1)} aria-label="Previous month"><CaretLeft size={20} weight="bold" /></button>
@@ -147,11 +125,9 @@ export function HabitCalendar({ habit, onClose }: { habit: Habit | null; onClose
         {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <span key={'h' + i} className="cal-wd">{d}</span>)}
         {wk && <span className="cal-wd">Week</span>}
         {(wk ? withWeekScores(cells, habit) : cells).map((c, i) => c && 'score' in c ? <WeekScore key={'s' + c.start} {...c} /> : !c ? <span key={'e' + i} /> : (
-          <motion.span key={c.day} className={'cal-day ' + c.kind} style={c.kind === 'done' ? { ['--hc' as string]: `var(--${habit.color})`, ['--he' as string]: `var(--${habit.color}-edge)` } : undefined}
-            initial={c.kind === 'done' || c.kind === 'pass' ? { scale: 0.3, opacity: 0 } : c.kind === 'missed' ? { opacity: 0 } : false}
-            animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 520, damping: 16, delay: i * 0.012 }}>
-            {c.kind === 'done' ? <Check size={16} weight="bold" /> : c.kind === 'pass' ? <Ticket size={15} weight="fill" /> : c.kind === 'missed' ? <X size={14} weight="bold" /> : <i>{parseYmd(c.day).getDate()}</i>}
-          </motion.span>
+          <span key={c.day} className={'cal-day ' + c.kind} style={c.kind === 'done' ? { ['--hc' as string]: `var(--${habit.color})` } : undefined}>
+            {c.kind === 'done' ? <Check size={16} weight="bold" /> : c.kind === 'pass' ? <Ticket size={15} weight="fill" /> : <i>{parseYmd(c.day).getDate()}</i>}
+          </span>
         ))}
       </div>
       <p className="cal-foot">
@@ -160,6 +136,21 @@ export function HabitCalendar({ habit, onClose }: { habit: Habit | null; onClose
           : mMissed > 0 && <span className="bad">{mMissed} missed</span>}
         {a.pass > 0 && <span>{a.pass} free {a.pass === 1 ? 'pass' : 'passes'} used</span>}
       </p>
+
+      {wk ? (
+        <div className="cal-stats">
+          <div><b style={{ color: `var(--${habit.color}-edge)` }}>{wk.now}/{wk.target}</b><small>this week</small></div>
+          <div><b>{wk.current}</b><small>{wk.current === 1 ? 'week' : 'weeks'} in a row</small></div>
+          <div><b>{Math.round(wk.rate * 100)}%</b><small>weeks hit</small></div>
+        </div>
+      ) : (
+        <div className="cal-stats">
+          <div><b style={{ color: `var(--${habit.color}-edge)` }}>{a.current}</b><small>current run</small></div>
+          <div><b>{a.best}</b><small>best run</small></div>
+          <div><b>{Math.round(a.rate * 100)}%</b><small>all-time</small></div>
+        </div>
+      )}
+      {tip && <p className={'ins ' + tip.tone}>{tip.icon}{tip.text}</p>}
     </Sheet>
   );
 }
@@ -210,11 +201,8 @@ function Votes({ habit: opened }: { habit: Habit }) {
     </div>
   );
   return (
-    <button type="button" className="votes" style={{ ['--hc' as string]: `var(--${habit.color})`, ['--hs' as string]: `var(--${habit.color}-soft)` }}
-      onClick={() => { play('tap'); setText(habit.identity || ''); setEdit(true); }} aria-label="Change who this habit makes you">
-      <span className="votes-ico"><IdentificationBadge size={26} weight="fill" /></span>
-      <span className="votes-text"><b>{votes} {votes === 1 ? 'vote' : 'votes'}</b><small>for being {who}</small></span>
-      <PencilSimple size={16} weight="bold" className="votes-pen" />
+    <button type="button" className="vote-line" onClick={() => { play('tap'); setText(habit.identity || ''); setEdit(true); }} aria-label="Change who this habit makes you">
+      <b>{votes} {votes === 1 ? 'vote' : 'votes'}</b> for being {who}<PencilSimple size={13} weight="bold" />
     </button>
   );
 }
