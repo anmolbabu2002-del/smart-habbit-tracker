@@ -79,8 +79,6 @@ export function HabitCalendar({ habit, onClose }: { habit: Habit | null; onClose
     const kind: Cell['kind'] = d > t ? 'future' : d < habit.createdAt ? 'before' : pass.has(d) ? 'pass' : done.has(d) ? 'done' : d === t ? 'today' : !wk && isRequired(habit, d) ? (free(d) ? 'pass' : 'missed') : 'off';
     cells.push({ day: d, kind });
   }
-  const mDone = cells.filter(c => c && (c.kind === 'done' || (c.kind === 'pass' && done.has(c.day)))).length;
-  const mMissed = cells.filter(c => c?.kind === 'missed').length;
   const canNext = new Date(month.getFullYear(), month.getMonth() + 1, 1) <= new Date();
   const go = (n: number) => { play('tap'); setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1)); };
 
@@ -129,12 +127,6 @@ export function HabitCalendar({ habit, onClose }: { habit: Habit | null; onClose
           </span>
         ))}
       </div>
-      <p className="cal-foot">
-        <span className="good">{mDone} done</span>
-        {wk ? (() => { const n = withWeekScores(cells, habit).filter(c => c && 'score' in c && c.state === 'missed').length; return n > 0 && <span className="bad">{n} {n === 1 ? 'week' : 'weeks'} missed</span>; })()
-          : mMissed > 0 && <span className="bad">{mMissed} missed</span>}
-        {a.pass > 0 && <span>{a.pass} free {a.pass === 1 ? 'pass' : 'passes'} used</span>}
-      </p>
 
       {wk ? (
         <div className="cal-stats">
