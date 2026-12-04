@@ -1,7 +1,7 @@
 // A small, friendly sheet: tap the icon to change it, type the name, done. Colour comes from
 // the icon, so there's nothing else to decide.
 import { useEffect, useState } from 'react';
-import { Camera, CaretDown, CheckCircle, Trash } from '@phosphor-icons/react';
+import { Alarm, ArrowsClockwise, Bell, Camera, CheckCircle, Trash } from '@phosphor-icons/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Sheet } from './Sheet';
 import { HabitIcon, HABIT_ICONS, iconFor, colorFor } from './HabitIcon';
@@ -72,20 +72,6 @@ function RepeatPicker({ value, onChange, changed }: { value: Schedule; onChange:
   );
 }
 
-/** A folded option: its name and current value; tap to open it */
-function Fold({ label, value, open, onToggle, children }: { label: string; value: string; open: boolean; onToggle: () => void; children: React.ReactNode }) {
-  return (
-    <div className={'hs-fold' + (open ? ' open' : '')}>
-      <button type="button" className="hs-opt" aria-expanded={open} onClick={() => { play('tap'); onToggle(); }}>
-        <span>{label}</span><b>{value}</b><CaretDown size={16} weight="bold" className="hs-caret" />
-      </button>
-      <AnimatePresence initial={false}>
-        {open && <motion.div className="hs-fold-body" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}>{children}</motion.div>}
-      </AnimatePresence>
-    </div>
-  );
-}
-
 export function HabitEditor({ open, habit, onClose }: { open: boolean; habit?: Habit | null; onClose: () => void }) {
   const [name, setName] = useState('');
   const [icon, setIcon] = useState('star');
@@ -95,6 +81,7 @@ export function HabitEditor({ open, habit, onClose }: { open: boolean; habit?: H
   const [at, setAt] = useState<number | null>(null);
   const [alarm, setAlarm] = useState(false);
   const [fold, setFold] = useState<'' | 'repeat' | 'remind' | 'proof'>('');
+  const toggle = (f: 'repeat' | 'remind' | 'proof') => { play('tap'); setIcons(false); setFold(x => x === f ? '' : f); };
 
   useEffect(() => {
     if (!open) return;
@@ -135,21 +122,35 @@ export function HabitEditor({ open, habit, onClose }: { open: boolean; habit?: H
           </motion.div>
         )}
       </AnimatePresence>
-      <Fold label="Repeat" value={describe(normalise(sch))} open={fold === 'repeat'} onToggle={() => setFold(f => f === 'repeat' ? '' : 'repeat')}>
-        <RepeatPicker value={sch} onChange={setSch} changed={!!habit && habit.createdAt !== today() && !sameSchedule(normalise(sch), upcomingSchedule(habit))} />
-      </Fold>
-      {proof && <Fold label="Proof" value={proof.mode === 'photo' ? 'Live photo' : 'Tick'} open={fold === 'proof'} onToggle={() => setFold(f => f === 'proof' ? '' : 'proof')}>
-        <p className="rp-note">{proof.mode === 'photo'
-          ? <><Camera size={15} weight="fill" /> Something you can show, so it's done with a quick live photo that the phone checks. It can't be ticked without doing it.</>
-          : <><CheckCircle size={15} weight="fill" /> Nothing to photograph, so a tick is enough.</>} Set by the habit's name.</p>
-      </Fold>}
-      <Fold label="Remind me" value={at == null ? 'Off' : `${clockText(at)} · ${alarm ? 'Alarm' : 'Notification'}`} open={fold === 'remind'}
-        onToggle={() => { if (fold !== 'remind' && at == null) setAt(8 * 60); setFold(f => f === 'remind' ? '' : 'remind'); }}>
-        {at != null && <>
-          <ReminderFields at={at} alarm={alarm} onChange={(a, al) => { setAt(a); setAlarm(al); }} />
-          <button type="button" className="link rm-off" onClick={() => { play('tap'); setAt(null); setAlarm(false); setFold(''); }}>No reminder</button>
-        </>}
-      </Fold>
+      {/* the options are small chips under the name; tap one to set it */}
+      <div className="hs-chips">
+        <button type="button" className={'hs-chip' + (fold === 'repeat' ? ' on' : '')} onClick={() => toggle('repeat')}>
+          <ArrowsClockwise size={15} weight="bold" />{describe(normalise(sch))}
+        </button>
+        <button type="button" className={'hs-chip' + (fold === 'remind' ? ' on' : '') + (at == null ? ' off' : '')}
+          onClick={() => { if (fold !== 'remind' && at == null) setAt(8 * 60); toggle('remind'); }}>
+          {alarm && at != null ? <Alarm size={15} weight="bold" /> : <Bell size={15} weight="bold" />}{at == null ? 'Remind me' : clockText(at)}
+        </button>
+        {proof && <button type="button" className={'hs-chip' + (fold === 'proof' ? ' on' : '')} onClick={() => toggle('proof')}>
+          {proof.mode === 'photo' ? <Camera size={15} weight="bold" /> : <CheckCircle size={15} weight="bold" />}{proof.mode === 'photo' ? 'Live photo' : 'Tick'}
+        </button>}
+      </div>
+      <AnimatePresence initial={false}>
+        {fold && (
+          <motion.div key={fold} className="hs-panel" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}>
+            <div className="hs-panel-in">
+              {fold === 'repeat' && <RepeatPicker value={sch} onChange={setSch} changed={!!habit && habit.createdAt !== today() && !sameSchedule(normalise(sch), upcomingSchedule(habit))} />}
+              {fold === 'remind' && at != null && <>
+                <ReminderFields at={at} alarm={alarm} onChange={(a, al) => { setAt(a); setAlarm(al); }} />
+                <button type="button" className="link rm-off" onClick={() => { play('tap'); setAt(null); setAlarm(false); setFold(''); }}>No reminder</button>
+              </>}
+              {fold === 'proof' && proof && <p className="rp-note">{proof.mode === 'photo'
+                ? 'Something you can show, so it’s done with a quick live photo that the phone checks. It can’t be ticked without doing it.'
+                : 'Nothing to photograph, so a tick is enough.'} Set by the habit’s name.</p>}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       <div className="hs-actions">
         {habit && <button type="button" className="rd-ic danger" onClick={() => { if (requestDeleteHabit(habit.id)) onClose(); }} aria-label="Delete habit"><Trash size={22} weight="bold" /></button>}
         <button type="button" className="btn block" disabled={!name.trim()} onClick={save}>{habit ? 'Save' : 'Add habit'}</button>

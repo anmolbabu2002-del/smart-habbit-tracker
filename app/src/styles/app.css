@@ -1461,3 +1461,21 @@ button.bubble:active { transform: scale(0.985); }
 /* Reflection: the question and one box; the extras are quiet links */
 .rf-free-link, .rf-add-good { display: block; margin: 12px auto 0; font-size: 0.9rem; color: var(--ink-soft); }
 .rf-add-good { margin: 0 0 12px; padding: 2px 0; }
+
+/* new habit: the icon and name are the focus; the options are small chips beneath */
+.habit-sheet .hs-icon { width: 62px; height: 62px; border-radius: 18px; }
+.habit-sheet .hs-row .field { height: 62px; font-size: 1.15rem; font-weight: 800; }
+.hs-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.hs-chip { appearance: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; cursor: pointer;
+  border: 1.5px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 0.85rem; font-weight: 800; -webkit-tap-highlight-color: transparent; }
+.hs-chip svg { color: var(--ink-soft); }
+.hs-chip.off { color: var(--ink-soft); }
+.hs-chip.on { border-color: var(--orange); background: var(--orange-soft); color: var(--orange-edge); }
+.hs-chip.on svg { color: var(--orange-edge); }
+.hs-chip:active { transform: scale(0.96); }
+.hs-panel { overflow: hidden; }
+.hs-panel-in { margin-top: 10px; padding: 12px; border-radius: 16px; background: var(--bg); }
+.hs-panel-in .repeat { margin: 0; }
+.hs-panel-in .rp-note { margin: 0; }
+.hs-panel-in .rp-note:only-child { margin: 0; }
+.habit-sheet .hs-actions { margin-top: 18px; }
