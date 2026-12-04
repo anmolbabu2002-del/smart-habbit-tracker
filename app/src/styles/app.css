@@ -1479,3 +1479,4 @@ button.bubble:active { transform: scale(0.985); }
 .hs-panel-in .rp-note { margin: 0; }
 .hs-panel-in .rp-note:only-child { margin: 0; }
 .habit-sheet .hs-actions { margin-top: 18px; }
+.row-dot { color: var(--ink-faint); margin: 0 1px; }

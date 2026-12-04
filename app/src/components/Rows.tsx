@@ -5,6 +5,7 @@ import { centerOf } from '../lib/celebrate';
 import { completeHabit, requestDeleteHabit, doneToday, undoHabit } from '../lib/actions';
 import { describe, doneThisWeek, scheduleOn, upcomingSchedule, weekTarget } from '../lib/schedule';
 import { clockText } from '../lib/nudge';
+import { WeekStrip } from './WeekStrip';
 import { proofOf } from '../lib/proof';
 import { play } from '../lib/sound';
 import { HabitIcon } from './HabitIcon';
@@ -18,14 +19,15 @@ export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen
   const votes = votesOf(h);
   const sch = scheduleOn(h);
   const target = sch.kind === 'weekly' ? weekTarget(h) : 0;
-  // One quiet line at most, the most useful thing right now: its time, this week's progress, or its votes.
-  // Done habits drop it, so the list calms down as the day goes.
-  const line = off ? describe(upcomingSchedule(h))
-    : done ? ''
-    : h.at != null ? clockText(h.at)
-    : sch.kind === 'weekly' ? `${doneThisWeek(h)} of ${target} this week`
-    : votes > 0 ? `${votes} ${votes === 1 ? 'vote' : 'votes'}` : '';
+  // One quiet line at most. The schedule's own view comes first (the week's days for certain-days
+  // habits, this week's count for times-a-week ones, kept after the tick so you see it fill in),
+  // with the reminder time beside it while it's still to do; otherwise the votes.
+  const strip = !off && sch.kind === 'days';
+  const week = !off && sch.kind === 'weekly' ? `${doneThisWeek(h)} of ${target} this week` : '';
   const timed = !off && !done && h.at != null;
+  const votesText = !off && !done && !strip && !week && !timed && votes > 0 ? `${votes} ${votes === 1 ? 'vote' : 'votes'}` : '';
+  const offText = off ? describe(upcomingSchedule(h)) : '';
+  const hasLine = strip || week || timed || votesText || offText;
 
   return (
     <Swipe holdOnly actions={[
@@ -37,7 +39,11 @@ export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen
         <span className="habit-tile" style={{ background: `var(--${h.color}-soft)` }}><HabitIcon icon={h.icon} color={h.color} size={30} /></span>
         <span className="habit-text">
           <b>{h.name}</b>
-          {line && <small>{timed && (h.alarm ? <Alarm size={13} weight="bold" /> : <Bell size={13} weight="bold" />)}{line}</small>}
+          {hasLine && <small>
+            {strip && <WeekStrip h={h} />}{week}{offText}{votesText}
+            {(strip || week) && timed && <span className="row-dot">·</span>}
+            {timed && <>{h.alarm ? <Alarm size={13} weight="bold" /> : <Bell size={13} weight="bold" />}{clockText(h.at as number)}</>}
+          </small>}
         </span>
       </div>
       {off ? null : done ? (
