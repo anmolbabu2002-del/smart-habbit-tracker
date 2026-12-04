@@ -1442,3 +1442,22 @@ button.bubble:active { transform: scale(0.985); }
 .cal-day.done { background: var(--hc); }
 .cal-day.missed { background: none; border: 1.5px solid color-mix(in srgb, var(--red) 30%, transparent); color: color-mix(in srgb, var(--red-edge) 70%, transparent); }
 .rp-note svg { vertical-align: -2px; margin-right: 2px; }
+
+/* coach: the style is one quiet line, picked in a small sheet */
+.chat-style { font-size: 0.85rem; font-weight: 800; color: var(--ink-soft); }
+.style-pick { width: 100%; appearance: none; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.style-pick svg { color: var(--orange); flex: none; }
+
+/* Focus speaks the app's orange; an empty week is one line, not seven grey bars */
+.week-head span { color: var(--orange-edge); }
+.bar i { background: var(--orange-soft); }
+.bar.today i { background: var(--orange); box-shadow: none; }
+.bar em { color: var(--orange-edge); }
+.week-none { margin: 10px 0 0; color: var(--ink-soft); font-weight: 700; font-size: 0.9rem; }
+/* Meditate: Begin is the one button on the screen, so it should be easy to see */
+.medi-begin { background: #fff; color: #1c2150; border-color: #fff; }
+.medi-begin:active { background: rgba(255, 255, 255, 0.85); }
+
+/* Reflection: the question and one box; the extras are quiet links */
+.rf-free-link, .rf-add-good { display: block; margin: 12px auto 0; font-size: 0.9rem; color: var(--ink-soft); }
+.rf-add-good { margin: 0 0 12px; padding: 2px 0; }

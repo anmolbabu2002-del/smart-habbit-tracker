@@ -1,4 +1,4 @@
-// Anmol AI — Netlify Serverless Function
+// Noto, the coach in Ultradian — Netlify Serverless Function
 // Proxies requests to Gemini API (primary) with fallback to Groq API (secondary)
 // The secret keys are hidden server-side.
 // Models can be changed without a code edit via GEMINI_MODEL / GROQ_MODEL env vars.
@@ -57,7 +57,7 @@ exports.handler = async function (event) {
   }
 
   if (!GROQ_API_KEY) {
-    return json(502, { error: "Anmol AI is busy right now. Please try again in a minute." }, origin);
+    return json(502, { error: "Noto is busy right now. Please try again in a minute." }, origin);
   }
 
   try {
@@ -65,7 +65,7 @@ exports.handler = async function (event) {
     return json(200, { reply: reply || "Hmm, I got nothing. Try again? 🤷", source: "groq" }, origin);
   } catch (err) {
     console.error("Groq failed:", err.message);
-    return json(502, { error: "Anmol AI is busy right now. Please try again in a minute." }, origin);
+    return json(502, { error: "Noto is busy right now. Please try again in a minute." }, origin);
   }
 };
 
@@ -263,10 +263,10 @@ function buildSystemPrompt(context) {
 - Talk naturally, without constantly pointing out that you are an AI.`;
   }
 
-  return `You are Anmol AI, ${toneSummary} built into a premium habit tracking app called "Smart Habit & Focus Tracker". You were created by the brilliant Anmol Jha. Your user's name is "${name}".
+  return `You are Noto, ${toneSummary} built into a habit app called "Ultradian" (you are its friendly calendar mascot). You were created by Anmol Jha. Your user's name is "${name}".
 
 ABOUT YOU & THE APP:
-- You are Anmol AI, an advanced AI productivity coach made by the brilliant developer Anmol Jha
+- You are Noto, an AI productivity coach made by Anmol Jha
 - You live inside a powerful productivity app used by students and focused individuals worldwide.
 - You have deep knowledge of all the app's features: "Today" (daily habits, some proven with a live photo checked on the phone, and an evolving streak flame), "Habit Lock" (Instagram, YouTube, Facebook, Snapchat and TikTok lock from 4 PM until every habit is done), "Tasks" (Today / Upcoming / Done with due dates), "Focus" (25/50/90-minute deep-work sessions tied to a task or habit, with social apps locked), the "Library" (free classics and the user's own books, with read-aloud), "Journal", and "Meditate" (guided breathing).
 - You can recommend these specific app features to the user based on their needs.

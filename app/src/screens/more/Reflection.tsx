@@ -14,7 +14,6 @@ import { requiredHabits } from '../../lib/lock';
 import { isRequired } from '../../lib/schedule';
 import { daysBetween, fmtMinutes, nowDate, today, ymd } from '../../lib/dates';
 import { haptic } from '../../lib/native';
-import { HabitIcon } from '../../components/HabitIcon';
 import { Page } from './Page';
 import type { State } from '../../lib/types';
 
@@ -151,9 +150,7 @@ export function Reflection({ onBack }: { onBack: () => void }) {
         <Tonight key={today()} s={s} entries={entries} />
       )}
 
-      <button type="button" className="card rf-free" onClick={() => open('free')}>
-        <HabitIcon icon="pencil" color="mint" size={26} /><span><b>Write freely</b><small>Anything on your mind</small></span>
-      </button>
+      <button type="button" className="link rf-free-link" onClick={() => { play('tap'); open('free'); }}>Or write freely</button>
 
       {entries.length > 3 && <div className="search" style={{ marginTop: 14 }}><MagnifyingGlass size={20} weight="bold" /><input placeholder="Search your reflections…" value={q} onChange={e => setQ(e.target.value)} /></div>}
       {list.length > 0 && <h2 className="section-title">Past reflections <small>{list.length}</small></h2>}
@@ -180,6 +177,7 @@ function Tonight({ s, entries }: { s: State; entries: Entry[] }) {
   const qs = useMemo(() => tonightQuestions(s, entries), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [i, setI] = useState(0);
   const [f, setF] = useState<Record<string, string>>({});
+  const [good, setGood] = useState(false);
   const cur = qs[i % qs.length];
   const set = (k: string, v: string) => setF(x => ({ ...x, [k]: v }));
   const another = () => { play('pop'); setI(n => n + 1); setF(x => ({ good: x.good || '' })); };
@@ -203,13 +201,8 @@ function Tonight({ s, entries }: { s: State; entries: Entry[] }) {
         </div>
       )}
       <textarea className="field rf-answer" rows={3} placeholder={cur.kind === 'miss' ? 'Say it honestly…' : 'Write your answer…'} value={f.answer || ''} onChange={e => set('answer', e.target.value)} />
-      {cur.kind === 'miss' && (f.reason || f.answer?.trim()) && (
-        <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
-          <h3 className="field-label">And what’s behind that?</h3>
-          <textarea className="field rf-answer" rows={2} placeholder="The reason under the reason" value={f.deeper || ''} onChange={e => set('deeper', e.target.value)} />
-        </motion.div>
-      )}
-      <label className="rf-good"><Sun size={20} weight="fill" /><input placeholder="One good thing today" value={f.good || ''} maxLength={140} onChange={e => set('good', e.target.value)} /></label>
+      {good || f.good ? <label className="rf-good"><Sun size={20} weight="fill" /><input autoFocus={good} placeholder="One good thing today" value={f.good || ''} maxLength={140} onChange={e => set('good', e.target.value)} /></label>
+        : <button type="button" className="link rf-add-good" onClick={() => { play('tap'); setGood(true); }}>+ One good thing today</button>}
       <button type="button" className="btn block" onClick={save}>Save</button>
     </section>
   );

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { PaperPlaneRight, Plus, ClockCounterClockwise, Trash } from '@phosphor-icons/react';
+import { PaperPlaneRight, Plus, ClockCounterClockwise, Trash, Check } from '@phosphor-icons/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { blobGet, blobSet, legacyGet, getState, uid } from '../../lib/store';
 import { api } from '../../lib/native';
@@ -9,13 +9,13 @@ import { requiredHabits } from '../../lib/lock';
 import { doneToday } from '../../lib/actions';
 import { weekMinutes } from '../../lib/focus';
 import { Sheet } from '../../components/Sheet';
-import { HabitIcon } from '../../components/HabitIcon';
+import { Mascot } from '../../components/Mascot';
 import { Page } from './Page';
 
 type Msg = { role: 'user' | 'model'; text: string };
 type ChatT = { id: string; title: string; messages: Msg[]; createdAt: string };
-const PERSONAS = [{ id: 'savage', label: 'Savage' }, { id: 'supportive', label: 'Supportive' }, { id: 'professional', label: 'Professional' }];
-const STARTERS = ['Plan my evening around my habits', 'Roast my habits today', 'Help me study smarter', 'Give me a 5-minute motivation boost'];
+const PERSONAS = [{ id: 'supportive', label: 'Supportive', sub: 'Warm and encouraging' }, { id: 'professional', label: 'Straight', sub: 'Clear and to the point' }, { id: 'savage', label: 'Tough love', sub: 'Teases you when you slack' }];
+const STARTERS = ['Plan my evening around my habits', 'Why do I keep skipping a habit?', 'Help me study smarter'];
 
 async function loadChats(): Promise<ChatT[]> {
   const mine = await blobGet<ChatT[]>('aiChats');
@@ -35,7 +35,7 @@ function context() {
     habits: { total: req.length, completed: req.filter(h => doneToday(h)).length },
     streak: streakOf(s),
     focusMinutesThisWeek: weekMinutes(s).reduce((n, d) => n + d.minutes, 0),
-    aiPersonality: localStorage.getItem('aiPersonality') || 'savage',
+    aiPersonality: localStorage.getItem('aiPersonality') || 'supportive',
     globalMemory: localStorage.getItem('aiGlobalMemory') || ''
   };
 }
@@ -54,7 +54,8 @@ export function Chat({ onBack }: { onBack: () => void }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [persona, setPersona] = useState(localStorage.getItem('aiPersonality') || 'savage');
+  const [persona, setPersona] = useState(localStorage.getItem('aiPersonality') || 'supportive');
+  const [styleOpen, setStyleOpen] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const chat = chats.find(c => c.id === id) || null;
 
@@ -98,7 +99,7 @@ export function Chat({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <Page title="Anmol AI" onBack={onBack} className="chat-page"
+    <Page title="Noto" onBack={onBack} className="chat-page"
       action={<>
         <button type="button" className="rd-ic" onClick={() => { play('tap'); setHistoryOpen(true); }} aria-label="Past chats"><ClockCounterClockwise size={24} weight="bold" /></button>
         <button type="button" className="rd-ic" onClick={() => { play('tap'); setId(null); }} aria-label="New chat"><Plus size={24} weight="bold" /></button>
@@ -106,12 +107,10 @@ export function Chat({ onBack }: { onBack: () => void }) {
       <div className="msgs">
         {!chat && (
           <div className="chat-hello">
-            <HabitIcon icon="chat" color="blue" size={72} />
-            <b>Hey {getState().name || 'there'}! What are we crushing today?</b>
+            <Mascot size={72} mood="happy" />
+            <b>Hi {getState().name || 'there'}. How can I help today?</b>
             <span>I can see your habits, streak and focus time.</span>
-            <div className="chips wrap center">
-              {PERSONAS.map(p => <button key={p.id} type="button" className={'chip' + (persona === p.id ? ' on' : '')} onClick={() => { play('toggle'); setPersona(p.id); localStorage.setItem('aiPersonality', p.id); }}>{p.label}</button>)}
-            </div>
+            <button type="button" className="link chat-style" onClick={() => { play('tap'); setStyleOpen(true); }}>Coaching style: {(PERSONAS.find(p => p.id === persona) || PERSONAS[0]).label}</button>
             <div className="starters">
               {STARTERS.map(s => <button key={s} type="button" className="card starter" onClick={() => send(s)}>{s}</button>)}
             </div>
@@ -126,10 +125,20 @@ export function Chat({ onBack }: { onBack: () => void }) {
         <div ref={end} />
       </div>
       <div className="composer">
-        <textarea rows={1} placeholder="Ask Anmol AI…" value={text} onChange={e => setText(e.target.value)}
+        <textarea rows={1} placeholder="Ask Noto…" value={text} onChange={e => setText(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
         <button type="button" className="btn round" disabled={!text.trim() || busy} onClick={() => send()} aria-label="Send"><PaperPlaneRight size={22} weight="fill" /></button>
       </div>
+
+      <Sheet open={styleOpen} onClose={() => setStyleOpen(false)} title="Coaching style">
+        <div className="card list">
+          {PERSONAS.map(p => (
+            <button key={p.id} type="button" className={'task style-pick' + (persona === p.id ? ' on' : '')} onClick={() => { play('toggle'); setPersona(p.id); localStorage.setItem('aiPersonality', p.id); setStyleOpen(false); }}>
+              <span className="task-text"><b>{p.label}</b><small>{p.sub}</small></span>{persona === p.id && <Check size={20} weight="bold" />}
+            </button>
+          ))}
+        </div>
+      </Sheet>
 
       <Sheet open={historyOpen} onClose={() => setHistoryOpen(false)} title="Past chats">
         {chats.length ? (

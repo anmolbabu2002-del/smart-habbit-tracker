@@ -17,7 +17,7 @@ import { play } from '../lib/sound';
 import type { ActiveFocus, Color, FocusRef } from '../lib/types';
 
 type Pick = { key: string; label: string; icon: string; color: Color; kind: string; ref?: FocusRef };
-const DURATIONS = [{ min: 25, name: 'Sprint' }, { min: 50, name: 'Deep' }, { min: 90, name: 'Monk' }];
+const DURATIONS = [{ min: 25, name: 'Sprint' }, { min: 50, name: 'Deep' }, { min: 90, name: 'Long' }];
 const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const QUIT_PRESSES = 10;
 
@@ -67,9 +67,9 @@ export function FocusSetup() {
       </section>
 
       <section className="card week">
-        <div className="week-head"><b>This week</b><span>{fmtMinutes(weekTotal)} deep work</span></div>
+        <div className="week-head"><b>This week</b>{weekTotal > 0 && <span>{fmtMinutes(weekTotal)} deep work</span>}</div>
         {weekGiveUps(s) > 0 && <p className="giveups">Gave up {weekGiveUps(s)} {weekGiveUps(s) === 1 ? 'time' : 'times'} this week</p>}
-        <div className="bars">
+        {weekTotal === 0 ? <p className="week-none">No focus sessions yet this week.</p> : <div className="bars">
           {week.map((d, i) => (
             <div key={d.day} className={'bar' + (i === todayIdx ? ' today' : '')}>
               {d.minutes > 0 && <em>{d.minutes >= 60 ? fmtMinutes(d.minutes) : d.minutes}</em>}
@@ -77,7 +77,7 @@ export function FocusSetup() {
               <small>{DAYS[i]}</small>
             </div>
           ))}
-        </div>
+        </div>}
       </section>
 
       <FocusSettings open={settings} onClose={() => setSettings(false)} />
