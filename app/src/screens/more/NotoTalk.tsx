@@ -9,12 +9,11 @@ import { Page } from './Page';
 import { Sheet } from '../../components/Sheet';
 import { NotoLive, NotoCaption, useNotoBrain } from '../../components/NotoLive';
 import { NotoCard, PlanCard, keptPlan, firstName, type CardDone } from '../../components/NotoCards';
-import { askNoto, dayPartOf, voiceFor, NOTO_PATH, type Ritual } from '../../lib/noto/ask';
+import { askNoto, dayPartOf, voiceFor, NOTO_URL, type Ritual } from '../../lib/noto/ask';
 import type { Card, Line } from '../../lib/noto/talk-types';
 import { REACT, pick } from '../../lib/noto/reactions';
 import { notoDay } from '../../lib/noto/day';
 import { forget, forgetAll, memoryOn, notes as keptNotes, remember, setMemory, type Note } from '../../lib/noto/memory';
-import { api } from '../../lib/native';
 import { cachedVoice, canListen, keepVoice, listenOnce, playClip, setVoiceMode, voiceMode, type Clip, type VoiceMode } from '../../lib/noto/speech';
 import { play } from '../../lib/sound';
 
@@ -63,7 +62,7 @@ function voiceLater(lines: Line[]) {
   void (async () => {
     while (waiting.length) {
       const next = waiting.shift()!;
-      const b64 = await voiceFor(api(NOTO_PATH), toSpeech(next));
+      const b64 = await voiceFor(NOTO_URL, toSpeech(next));
       if (b64) await keepVoice(toSpeech(next), b64);
       await sleep(b64 ? 22000 : 60000);
     }
@@ -154,12 +153,12 @@ export function NotoTalk({ onBack }: { onBack: () => void }) {
     brain.hush();
     brain.feel('thinking');
     try {
-      const reply = await askNoto(api(NOTO_PATH), { message: m, name: firstName(), ritual: r, dayPart: dayPartOf(new Date().getHours()), history, memory: mem, notes: mem ? keptNotes().map(n => n.text) : [] });
+      const reply = await askNoto(NOTO_URL, { message: m, name: firstName(), ritual: r, dayPart: dayPartOf(new Date().getHours()), history, memory: mem, notes: mem ? keptNotes().map(n => n.text) : [] });
       if (!alive.current) return;
       const noted = remember(reply.remember);
       if (noted.length) setMemNotes(keptNotes());
       // Noto's voice for the reply, while it still looks like it's thinking (murmur if none)
-      const b64 = voiceMode() === 'voice' ? await voiceFor(api(NOTO_PATH), toSpeech(reply.lines), 9000) : '';
+      const b64 = voiceMode() === 'voice' ? await voiceFor(NOTO_URL, toSpeech(reply.lines), 9000) : '';
       if (!alive.current) return;
       brain.feel('happy');
       setBusy(false);

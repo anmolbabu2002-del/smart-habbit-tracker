@@ -18,7 +18,7 @@ if (/getState|useApp|localStorage\.getItem\((?!'notoLastSent')/.test(src)) fail(
 // 2. nothing but ask.ts knows where Noto's AI lives
 const walk = d => readdirSync(d).flatMap(f => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
 for (const f of walk(root).filter(f => /\.(ts|tsx)$/.test(f) && f !== askPath)) {
-  if (/functions\/noto\b/.test(readFileSync(f, 'utf8'))) fail(`${relative(root, f)} mentions Noto's AI address; only ask.ts may (use askNoto)`);
+  if (/functions\/noto\b|ultradian-noto|workers\.dev/.test(readFileSync(f, 'utf8'))) fail(`${relative(root, f)} mentions Noto's AI address; only ask.ts may (use askNoto)`);
 }
 
 // 2b. what Noto notices about your day (lib/noto/day.ts) is only spoken, never put in the

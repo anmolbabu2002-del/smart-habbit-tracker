@@ -28,13 +28,15 @@ exports.handler = async function (event) {
   let body;
   try { body = JSON.parse(event.body); } catch { return json(400, { error: "Invalid JSON body" }, origin); }
 
-  // Noto's voice: { speak: [{ text, feel }] } (only Noto's own lines) -> { audio } (a WAV, base64)
+  // Noto's voice: { speak: [{ text, feel }] } (only Noto's own lines) -> { audio, rate } (raw 16-bit
+  // mono PCM at `rate`, base64, passed straight through so the server does almost no work; rate 0
+  // means it's already a WAV). The phone wraps it into a WAV.
   if (Array.isArray(body.speak)) {
     if (!GEMINI_API_KEY) return json(501, { error: "no-voice" }, origin);
     const lines = body.speak.slice(0, 4).map(l => ({ text: clampString(l && l.text, 240), feel: FEELINGS.includes(l && l.feel) || (l && l.feel) === "listening" ? l.feel : "happy" })).filter(l => l.text);
     if (!lines.length) return json(400, { error: "Nothing to say" }, origin);
     const r = await voice(lines, GEMINI_API_KEY);
-    return r.audio ? json(200, { audio: r.audio }, origin) : json(r.limited ? 429 : 502, { error: r.limited ? "voice-limit" : "no-voice" }, origin);
+    return r.audio ? json(200, { audio: r.audio, rate: r.rate }, origin) : json(r.limited ? 429 : 502, { error: r.limited ? "voice-limit" : "no-voice" }, origin);
   }
 
   // only these fields are read; anything else is ignored
@@ -234,9 +236,8 @@ async function voice(lines, key) {
       const d = await r.json();
       const part = (d?.candidates?.[0]?.content?.parts || []).find(p => p.inlineData && p.inlineData.data);
       if (!part) continue;
-      const rate = Number((/rate=(\d+)/.exec(part.inlineData.mimeType || "") || [])[1]) || 24000;
-      const pcm = Buffer.from(part.inlineData.data, "base64");
-      return { audio: (/wav/.test(part.inlineData.mimeType || "") ? pcm : wav(pcm, rate)).toString("base64") };
+      const mime = part.inlineData.mimeType || "";
+      return { audio: part.inlineData.data, rate: /wav/.test(mime) ? 0 : Number((/rate=(\d+)/.exec(mime) || [])[1]) || 24000 };
     } catch (e) {
       console.warn(`TTS ${model} failed:`, e.message);
     } finally { clearTimeout(timer); }
@@ -244,14 +245,4 @@ async function voice(lines, key) {
   return { audio: "", limited };
 }
 
-/** 16-bit mono PCM -> a WAV file the phone can play */
-function wav(pcm, rate) {
-  const h = Buffer.alloc(44);
-  h.write("RIFF", 0); h.writeUInt32LE(36 + pcm.length, 4); h.write("WAVE", 8);
-  h.write("fmt ", 12); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
-  h.writeUInt32LE(rate, 24); h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34);
-  h.write("data", 36); h.writeUInt32LE(pcm.length, 40);
-  return Buffer.concat([h, pcm]);
-}
-
-exports._test = { shape, prompt, cleanHistory, voiceScript, wav };
+exports._test = { shape, prompt, cleanHistory, voiceScript };

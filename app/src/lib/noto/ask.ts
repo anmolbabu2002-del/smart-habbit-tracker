@@ -7,7 +7,8 @@
 // changes or if anything else could be sent (app/scripts/noto-privacy-check.mjs).
 import type { Card, Line } from './talk-types';
 
-export const NOTO_PATH = '/.netlify/functions/noto';
+// Noto's server runs on Cloudflare Workers (free), for the website and the Android app alike
+export const NOTO_URL = 'https://ultradian-noto.notoooo.workers.dev/noto';
 export const SENT_FIELDS = ['message', 'name', 'ritual', 'dayPart', 'history', 'memory', 'notes'] as const;
 export const VOICE_FIELDS = ['speak'] as const;
 export type Ritual = 'chat' | 'huddle' | 'debrief' | 'stuck';
@@ -68,12 +69,27 @@ export function buildSpeech(lines: unknown): { speak: { text: string; feel: stri
   };
 }
 
-/** Asks for Noto's voice saying these lines; '' when there's none (offline, or the free limit) */
+/** Asks for Noto's voice saying these lines: a WAV (base64), or '' when there's none (offline, or
+ *  the free limit) */
 export async function voiceFor(url: string, lines: { text: string; feel: string }[], ms = 12000): Promise<string> {
   const body = buildSpeech(lines);
   if (!body.speak.length) return '';
   try {
     const { ok, data } = await post(url, body, ms);
-    return ok && typeof data.audio === 'string' ? data.audio : '';
+    if (!ok || typeof data.audio !== 'string' || !data.audio) return '';
+    return typeof data.rate === 'number' && data.rate > 0 ? wavOf(data.audio, data.rate) : data.audio;
   } catch { return ''; }
+}
+
+/** Raw 16-bit mono PCM (base64) -> a WAV file (base64) the phone can play */
+function wavOf(pcm64: string, rate: number) {
+  const s = atob(pcm64), n = s.length, out = new Uint8Array(44 + n), v = new DataView(out.buffer);
+  const tag = (o: number, t: string) => { for (let i = 0; i < 4; i++) out[o + i] = t.charCodeAt(i); };
+  tag(0, 'RIFF'); v.setUint32(4, 36 + n, true); tag(8, 'WAVE'); tag(12, 'fmt '); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true); tag(36, 'data'); v.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) out[44 + i] = s.charCodeAt(i);
+  let bin = '';
+  for (let i = 0; i < out.length; i += 0x8000) bin += String.fromCharCode(...out.subarray(i, i + 0x8000));
+  return btoa(bin);
 }
