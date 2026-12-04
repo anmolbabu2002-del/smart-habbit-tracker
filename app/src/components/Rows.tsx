@@ -22,8 +22,11 @@ export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen
   // One quiet line at most. The schedule's own view comes first (the week's days for certain-days
   // habits, this week's count for times-a-week ones, kept after the tick so you see it fill in),
   // with the reminder time beside it while it's still to do; otherwise the votes.
-  const strip = !off && sch.kind === 'days';
-  const week = !off && sch.kind === 'weekly' ? `${doneThisWeek(h)} of ${target} this week` : '';
+  // a schedule change starts tomorrow, but show it now so the edit doesn't look unsaved
+  const next = upcomingSchedule(h);
+  const strip = !off && (sch.kind === 'days' || next.kind === 'days');
+  const week = off ? '' : sch.kind === 'weekly' ? `${doneThisWeek(h)} of ${target} this week`
+    : next.kind === 'weekly' ? `${describe(next)} from tomorrow` : '';
   const timed = !off && !done && h.at != null;
   const votesText = !off && !done && !strip && !week && !timed && votes > 0 ? `${votes} ${votes === 1 ? 'vote' : 'votes'}` : '';
   const offText = off ? describe(upcomingSchedule(h)) : '';
