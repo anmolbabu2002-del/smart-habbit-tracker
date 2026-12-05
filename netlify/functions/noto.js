@@ -71,8 +71,9 @@ exports.handler = async function (event) {
   const system = prompt({ name, ritual, dayPart, memory, notes });
   let raw = "";
   try {
-    if (GEMINI_API_KEY) for (const model of GEMINI_MODELS) {
-      try { raw = await gemini(model, system, history, message, GEMINI_API_KEY); } catch (e) { console.warn(`Gemini ${model} failed:`, e.message); }
+    if (GEMINI_API_KEY) for (const [i, model] of GEMINI_MODELS.entries()) {
+      // a stuck reply shouldn't freeze the chat: give the fast model 8 s, the backup a little more
+      try { raw = await gemini(model, system, history, message, GEMINI_API_KEY, i ? 14000 : 8000); } catch (e) { console.warn(`Gemini ${model} failed:`, e.message); }
       if (raw) break;
     }
   } catch (e) { console.warn("Gemini failed:", e.message); }
@@ -162,12 +163,15 @@ SCHEMA.properties.remember = { type: "ARRAY", items: { type: "STRING" } };
 // Noto replies in a few short lines: barely any thinking needed, and it keeps replies quick
 const THINKING = process.env.GEMINI_THINKING || "low";
 
-async function gemini(model, system, history, message, key) {
+async function gemini(model, system, history, message, key, ms = 14000) {
   const contents = history.map(m => ({ role: m.role, parts: [{ text: m.text }] }));
   contents.push({ role: "user", parts: [{ text: message }] });
   const t0 = Date.now();
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
   const ask = thinking => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST",
+    signal: ctrl.signal,
     headers: { "Content-Type": "application/json", "x-goog-api-key": key },
     body: JSON.stringify({
       system_instruction: { parts: [{ text: system }] },
@@ -179,6 +183,7 @@ async function gemini(model, system, history, message, key) {
   if (r.status === 400 && THINKING) { console.warn(`thinking level "${THINKING}" refused: ${(await r.text()).slice(0, 160)}`); r = await ask(""); } // a model without it
   if (!r.ok) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
   const d = await r.json();
+  clearTimeout(timer);
   console.log(`chat ${model}: ${Date.now() - t0} ms, thoughts ${d?.usageMetadata?.thoughtsTokenCount || 0} tokens`);
   return (d?.candidates?.[0]?.content?.parts || []).filter(p => !p.thought && typeof p.text === "string").map(p => p.text).join("").trim();
 }
@@ -242,7 +247,7 @@ function voiceScript(lines) {
 // ── Backup voice: Deepgram Aura-2 on Cloudflare Workers AI (free daily allowance, no card) ──
 // Used once Gemini's free voice limit is reached. It has no emotion controls, but it reads the
 // feeling from the words themselves.
-const AURA_VOICE = process.env.NOTO_AURA_VOICE || "delia";
+const AURA_VOICE = process.env.NOTO_AURA_VOICE || "luna";
 
 /** Noto's lines in Aura's voice: a response whose body is a WAV file, or null */
 async function cloudflareVoice(lines, ai) {
