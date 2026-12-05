@@ -350,6 +350,10 @@ export function Garden() {
   const lampsC = useRef<HTMLCanvasElement>(null);
   const spotEls = useRef(new Map<string, HTMLButtonElement>());
   const cam = useRef(0), frame = useRef(0);
+  // the ground's colours (read from the theme once per time of day) and what the meadow was last
+  // drawn for: redrawing it, or reading styles, on every render made the garden stutter
+  const ground = useRef<{ key: string; far: string; near: string } | null>(null);
+  const drawn = useRef('');
   const buddy = useRef<HTMLButtonElement>(null);
   const [buddyJoy, setBuddyJoy] = useState(0);
   const [adding, setAdding] = useState(false); // the empty garden's "Plant your first habit"
@@ -378,9 +382,17 @@ export function Garden() {
   // draw everything for where you stand: the ground on a canvas, each plant moved into place
   const paint = () => {
     if (!world || !box.current) return;
-    const z = cam.current, css = getComputedStyle(box.current);
-    if (meadow.current) drawMeadow(meadow.current, world, z, css.getPropertyValue('--g-far').trim() || '#8fca7a', css.getPropertyValue('--g-near').trim() || '#4c9e4f', lit, season);
-    if (lampsC.current) drawLamps(lampsC.current, world, z);
+    const z = cam.current, look = period + season;
+    if (ground.current?.key !== look) {
+      const css = getComputedStyle(box.current);
+      ground.current = { key: look, far: css.getPropertyValue('--g-far').trim() || '#8fca7a', near: css.getPropertyValue('--g-near').trim() || '#4c9e4f' };
+    }
+    const at = [world.W, world.H, z, look].join();
+    if (at !== drawn.current) {
+      drawn.current = at;
+      if (meadow.current) drawMeadow(meadow.current, world, z, ground.current.far, ground.current.near, lit, season);
+      if (lampsC.current) drawLamps(lampsC.current, world, z);
+    }
     // the buddy stands on the path just ahead of you, wherever you walk
     if (buddy.current) {
       const bt = 0.03, bs = sAt(bt);
@@ -561,7 +573,12 @@ function MiniPlant({ sp, season }: { sp: Species; season: Season }) {
 
 function Stars() {
   const stars = useMemo(() => Array.from({ length: 90 }, (_, i) => ({ x: (i * 73.7) % 100, y: (i * 37.3 + (i % 3) * 11) % 88, r: i % 13 === 0 ? 1.5 : 0.35 + ((i * 7) % 5) / 8, d: (i % 9) * 0.7, o: 0.35 + ((i * 11) % 7) / 10 })), []);
-  return <>{stars.map((s, i) => <i key={i} className={'g-star' + (s.r > 1.2 ? ' big' : '')} style={{ left: s.x + '%', top: s.y + '%', width: s.r * 2.4, height: s.r * 2.4, opacity: s.o, animationDelay: s.d + 's' }} />)}</>;
+  // three groups twinkling in turn: three animations instead of ninety
+  return <>{[0, 1, 2].map(g => (
+    <span key={g} className={'g-stars t' + g}>
+      {stars.filter((_, i) => i % 3 === g).map((s, i) => <i key={i} className={'g-star' + (s.r > 1.2 ? ' big' : '')} style={{ left: s.x + '%', top: s.y + '%', width: s.r * 2.4, height: s.r * 2.4, opacity: s.o }} />)}
+    </span>
+  ))}</>;
 }
 
 function PlantDetails({ habit, period, season }: { habit: Habit; period: Period; season: Season }) {

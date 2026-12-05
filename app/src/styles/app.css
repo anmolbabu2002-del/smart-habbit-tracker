@@ -1211,7 +1211,10 @@ button.bubble:active { transform: scale(0.985); }
 .g-milky { position: absolute; left: -20%; top: 18%; width: 140%; height: 90px; transform: rotate(-24deg); border-radius: 50%; filter: blur(14px);
   background: linear-gradient(90deg, transparent, rgba(190, 200, 255, 0.13) 30%, rgba(230, 210, 255, 0.16) 55%, rgba(190, 200, 255, 0.1) 75%, transparent); }
 .g-star.big { box-shadow: 0 0 6px 1px rgba(220, 230, 255, 0.8); }
-.g-star { position: absolute; border-radius: 50%; background: #fff; animation: g-twinkle 3s ease-in-out infinite alternate; }
+.g-star { position: absolute; border-radius: 50%; background: #fff; }
+.g-stars { position: absolute; inset: 0; will-change: opacity; animation: g-twinkle 3s ease-in-out infinite alternate; }
+.g-stars.t1 { animation-delay: -1s; animation-duration: 3.7s; }
+.g-stars.t2 { animation-delay: -2s; animation-duration: 2.6s; }
 .g-cloud { position: absolute; left: -140px; width: 120px; height: 34px; border-radius: 40px; background: rgba(255, 255, 255, 0.82); animation: g-drift 420s linear infinite; }
 .g-cloud::before, .g-cloud::after { content: ''; position: absolute; border-radius: 50%; background: inherit; }
 .g-cloud::before { width: 54px; height: 54px; left: 18px; top: -26px; }
@@ -1321,12 +1324,12 @@ button.bubble:active { transform: scale(0.985); }
 @keyframes g-rays { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4) rotate(0); } 18% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.25) rotate(60deg); } }
 @keyframes g-fall { 0% { transform: translate(0, 0) rotate(0); opacity: 0; } 10% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) rotate(240deg); opacity: 0; } }
 @keyframes g-glow { from { opacity: 0.65; } to { opacity: 1; } }
-@keyframes g-twinkle { from { opacity: 0.25; } to { opacity: 1; } }
+@keyframes g-twinkle { from { opacity: 0.4; } to { opacity: 1; } }
 @keyframes g-drift { from { transform: translateX(0); } to { transform: translateX(calc(100vw + 300px)); } }
 @keyframes g-fly { 0%, 100% { transform: translate(0, 0); opacity: 0; } 35% { opacity: 0.8; } 50% { transform: translate(10px, -12px); opacity: 0.8; } 70% { opacity: 0; } }
 @keyframes g-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .g-sway, .g-petal, .g-glow, .g-lamp, .g-star, .g-cloud, .g-flies i, .g-burst i, .g-spot.rustle .g-sway, .g-empty ellipse, .g-spot.levelup .g-pw, .g-story { animation: none !important; }
+  .g-sway, .g-petal, .g-glow, .g-lamp, .g-star, .g-stars, .g-cloud, .g-flies i, .g-burst i, .g-spot.rustle .g-sway, .g-empty ellipse, .g-spot.levelup .g-pw, .g-story { animation: none !important; }
 }
 
 
@@ -1689,3 +1692,8 @@ button.bubble:active { transform: scale(0.985); }
 .mem-note { padding: 10px 6px 10px 14px; }
 .mem-empty { margin: 4px 14px 12px; }
 .mem-forget { display: block; margin: 4px 14px 12px; color: var(--red-edge); }
+
+/* switching tabs: the new one fades in at once */
+.tab-in { animation: tab-in 0.16s ease-out; }
+@keyframes tab-in { from { opacity: 0; } to { opacity: 1; } } /* opacity only: a transform would shift the garden's full-screen layout */
+@media (prefers-reduced-motion: reduce) { .tab-in { animation: none; } }

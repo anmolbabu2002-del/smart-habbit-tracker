@@ -2,7 +2,7 @@ import { WidgetPrompt } from './components/WidgetPrompt';
 import { takeWidgetTicks, listenWidget } from './lib/widget';
 import { DeleteHabitConfirm } from './components/DeleteHabitConfirm';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence } from 'motion/react';
 import { TabBar, type Tab } from './components/TabBar';
 import { FxLayer } from './components/FxLayer';
 import { CelebrationHost } from './components/Celebration';
@@ -67,14 +67,13 @@ export function App() {
 
   return (
     <div className="app">
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={tab} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.16 }}>
-          {tab === 'today' && <Today onProve={setProving} />}
-          {tab === 'focus' && <FocusSetup />}
-          {tab === 'garden' && <Garden />}
-          {tab === 'more' && <More open={setPage} />}
-        </motion.div>
-      </AnimatePresence>
+      {/* the new tab shows at once and fades in (waiting for the old one to fade out felt slow) */}
+      <div key={tab} className="tab-in">
+        {tab === 'today' && <Today onProve={setProving} />}
+        {tab === 'focus' && <FocusSetup />}
+        {tab === 'garden' && <Garden />}
+        {tab === 'more' && <More open={setPage} />}
+      </div>
       <TabBar active={tab} onChange={go} />
       <Suspense fallback={null}><AnimatePresence>
         {page === 'journal' && <Reflection key="journal" onBack={closePage} />}
