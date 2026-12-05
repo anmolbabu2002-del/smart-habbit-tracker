@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { LockSimple, Bell, SquaresFour, Moon, SpeakerHigh, DownloadSimple, UploadSimple, User, CheckCircle, WarningCircle, CaretRight, Clock } from '@phosphor-icons/react';
+import { LockSimple, Bell, SquaresFour, Moon, SpeakerHigh, DownloadSimple, UploadSimple, User, CheckCircle, WarningCircle, CaretRight, Clock, Vibrate, Quotes } from '@phosphor-icons/react';
 import { useApp, update } from '../../lib/store';
 import { habitLocked, lockStatus, openOverlay, openUsageAccess, syncLock, lockHours, lockedAppNames, type LockStatus } from '../../lib/lock';
 import { LockedAppsSheet, LockHoursSheet, hoursText } from '../../components/LockSettings';
-import { isNative, native } from '../../lib/native';
+import { isNative, native, feel, setHapticsEnabled } from '../../lib/native';
 import { saveBackup, restoreBackup } from '../../lib/backup';
 import { lockedToast } from '../../lib/actions';
 import { play, setSoundEnabled } from '../../lib/sound';
@@ -86,6 +86,11 @@ export function Settings({ onBack }: { onBack: () => void }) {
           <span className="set-text"><b>Dark mode</b></span>
           <Switch on={s.theme === 'dark'} />
         </button>
+        <button type="button" className="set-row" onClick={() => { const off = !s.whyOff; update(d => { d.whyOff = off; }); syncLock(); play('toggle'); }}>
+          <span className="set-ico yellow"><Quotes size={22} weight="fill" /></span>
+          <span className="set-text"><b>Note to self</b><small>Your line at the top of Today and on the widget</small></span>
+          <Switch on={!s.whyOff} />
+        </button>
         {isNative && <WidgetRow />}
         <button type="button" className="set-row" disabled={!isNative} onClick={() => { const on = s.remind === false; update(d => { d.remind = on; }); syncLock(); play('toggle'); if (on) native('LocalNotifications', 'requestPermissions').catch(() => {}); }}>
           <span className="set-ico orange"><Bell size={22} weight="fill" /></span>
@@ -96,6 +101,11 @@ export function Settings({ onBack }: { onBack: () => void }) {
           <span className="set-ico mint"><SpeakerHigh size={22} weight="fill" /></span>
           <span className="set-text"><b>Sound effects</b></span>
           <Switch on={s.sound} />
+        </button>
+        <button type="button" className="set-row" onClick={() => { const on = s.haptics === false; setHapticsEnabled(on); update(d => { d.haptics = on; }); if (on) feel('toggle'); }}>
+          <span className="set-ico purple"><Vibrate size={22} weight="fill" /></span>
+          <span className="set-text"><b>Vibration</b><small>A light touch on taps, a bigger one for wins</small></span>
+          <Switch on={s.haptics !== false} />
         </button>
       </div>
 

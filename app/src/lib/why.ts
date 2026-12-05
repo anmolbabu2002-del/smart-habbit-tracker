@@ -1,4 +1,4 @@
-// "Your why": the user's own line, or this default.
+// The "note to self" (stored as `why`): the user's own line, or this default.
 import { getState, legacyGet, update } from './store';
 
 export const WHY_DEFAULT = 'I’m not going to stay average.';

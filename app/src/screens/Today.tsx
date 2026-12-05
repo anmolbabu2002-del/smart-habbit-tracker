@@ -12,7 +12,7 @@ import { useApp } from '../lib/store';
 import { doneToday } from '../lib/actions';
 import { requiredHabits, pendingHabits, shownHabits, lockHours, lockedAppNames, lockStatus, openUsageAccess, openOverlay, type LockStatus } from '../lib/lock';
 import { isNative } from '../lib/native';
-import { stageIndex, streakOf } from '../lib/streak';
+import { stageIndex, streakOf, stageProgress } from '../lib/streak';
 import { nowDate, today } from '../lib/dates';
 import { isRequired } from '../lib/schedule';
 import { journal, openReflection, reflectedToday } from '../lib/reflect';
@@ -73,12 +73,14 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
   return (
     <main className="screen">
       <header className="today-head">
-        <div className="today-why">
-          <h1 className="sr-only">Today</h1>
-          <WhyLine />
-        </div>
+        {s.whyOff ? <div><h1 className="today-title">Today</h1></div> : (
+          <div className="today-why">
+            <h1 className="sr-only">Today</h1>
+            <WhyLine />
+          </div>
+        )}
         <button type="button" className={'streak-pill' + (streak ? '' : ' cold')} onClick={() => { play('tap'); setStreakOpen(true); }} aria-label={`${streak} day streak`}>
-          <StreakFlame stage={stageIndex(streak)} size={28} />
+          <StreakFlame stage={stageIndex(streak)} size={28} progress={stageProgress(streak)} />
           <b>{streak}</b>
         </button>
       </header>

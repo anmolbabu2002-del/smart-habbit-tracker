@@ -3,7 +3,7 @@
 // thinking about. Plus one good thing from today. Free writing stays one tap away, and old
 // journal entries stay readable (same storage).
 import { useMemo, useState } from 'react';
-import { MagnifyingGlass, Trash, Check, ArrowsClockwise, Sun } from '@phosphor-icons/react';
+import { MagnifyingGlass, Trash, Check, ArrowsClockwise, Sun, PencilSimple } from '@phosphor-icons/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { getState, useApp } from '../../lib/store';
 import { journal, type Entry, type Template } from '../../lib/reflect';
@@ -110,6 +110,38 @@ const preview = (e: Entry) => {
   return [f.reason, f.answer?.trim(), f.good?.trim() && `Good thing: ${f.good.trim()}`].filter(Boolean).join(' · ').slice(0, 160);
 };
 
+/** The list's short line: for a night reflection the answer (the good thing gets its own line) */
+const listLine = (e: Entry) => {
+  const f = e.fields || {};
+  if (e.template !== 'night') return htmlToText(e.content).replace(/\s+/g, ' ').slice(0, 160);
+  return [f.reason, f.answer?.trim(), f.deeper?.trim()].filter(Boolean).join(' · ').slice(0, 160);
+};
+const paras = (t: string) => t.trim().split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>);
+
+/** A saved reflection, laid out to be read; tapping it makes it editable */
+function Reading({ entry, onEdit }: { entry: Entry; onEdit: () => void }) {
+  const f = entry.fields || {};
+  const night = entry.template === 'night';
+  const d = new Date(entry.date);
+  const when = d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) + ' · ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const body = night ? '' : htmlToText(entry.content);
+  const title = night ? f.question || entry.title : entry.title && entry.title !== 'Untitled' ? entry.title : '';
+  return (
+    <motion.div className={'rd-view' + (night ? ' night' : '')} role="button" tabIndex={0} aria-label="Edit this reflection"
+      onClick={onEdit} onKeyDown={e => { if (e.key === 'Enter') onEdit(); }}
+      initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 320, damping: 30 }}>
+      <span className="rd-when">{when}{entry.template && entry.template !== 'free' && entry.template !== 'night' ? ' · ' + LABEL[entry.template] : ''}</span>
+      {title && <h2 className="rd-title">{title}</h2>}
+      {night && f.reason && <span className="rd-reason">{f.reason}</span>}
+      {night ? f.answer?.trim() && <div className="rd-text">{paras(f.answer)}</div> : body && <div className="rd-text">{paras(body)}</div>}
+      {night && f.deeper?.trim() && <div className="rd-more"><small>Behind it</small>{paras(f.deeper)}</div>}
+      {night && f.good?.trim() && <div className="rd-good"><Sun size={20} weight="fill" /><span><small>One good thing</small>{f.good.trim()}</span></div>}
+      {entry.doodle && <img className="doodle" src={entry.doodle} alt="Your drawing" />}
+      <span className="rd-hint"><PencilSimple size={13} weight="bold" /> Tap to edit</span>
+    </motion.div>
+  );
+}
+
 /** A night reflection as readable HTML (what the list and search use) */
 function nightHtml(f: Record<string, string>) {
   return [
@@ -156,14 +188,23 @@ export function Reflection({ onBack }: { onBack: () => void }) {
       {list.length > 0 && <h2 className="section-title">Past reflections <small>{list.length}</small></h2>}
       {list.length ? (
         <div className="stack">
-          {list.map(e => (
-            <button key={e.date} type="button" className="card entry" onClick={() => open(e.template || 'free', e)}>
-              <small>{pretty(e.date)}{e.template && e.template !== 'free' && e.template !== 'night' ? ` · ${LABEL[e.template]}` : ''}</small>
-              <b>{e.title || 'Untitled'}</b>
-              <span>{preview(e)}</span>
-              {e.doodle && <img src={e.doodle} alt="" />}
-            </button>
-          ))}
+          {list.map((e, i) => {
+            const d = new Date(e.date), good = e.template === 'night' ? e.fields?.good?.trim() : '';
+            const line = listLine(e);
+            return (
+              <motion.button key={e.date} type="button" className={'card entry' + (e.template === 'night' ? ' night' : '')} onClick={() => open(e.template || 'free', e)}
+                initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 8) * 0.035, duration: 0.25 }}>
+                <span className="entry-date"><b>{d.getDate()}</b><small>{d.toLocaleDateString(undefined, { month: 'short' })}</small></span>
+                <span className="entry-main">
+                  <small>{d.toLocaleDateString(undefined, { weekday: 'long' })}{e.template && e.template !== 'free' && e.template !== 'night' ? ` · ${LABEL[e.template]}` : ''}</small>
+                  <b>{e.template === 'night' ? e.fields?.question || e.title : e.title || 'Untitled'}</b>
+                  {line && <span className="entry-line">{line}</span>}
+                  {good && <span className="entry-good"><Sun size={14} weight="fill" />{good}</span>}
+                </span>
+                {e.doodle && <img src={e.doodle} alt="" />}
+              </motion.button>
+            );
+          })}
         </div>
       ) : q ? <div className="empty-state"><b>Nothing matches</b><span>Try another word.</span></div> : null}
 
@@ -221,6 +262,7 @@ function Editor({ entry, template, onClose }: { entry: Entry | null; template: T
   const f0 = entry?.fields || {};
   const [fields, setFields] = useState<Record<string, string>>(() => entry && !entry.fields ? { body: htmlToText(entry.content), title: entry.title === 'Untitled' ? '' : entry.title } : { ...f0 });
   const [confirm, setConfirm] = useState(false);
+  const [reading, setReading] = useState(!!entry); // a saved one opens to read; tap it to edit
   const set = (k: string, v: string) => setFields(f => ({ ...f, [k]: v }));
   const summary = useMemo(() => daySummary(entry ? dayOf(entry.date) : today()), [entry]);
 
@@ -250,17 +292,18 @@ function Editor({ entry, template, onClose }: { entry: Entry | null; template: T
     onClose();
   }
   function del() {
-    if (!confirm) { setConfirm(true); play('tap'); return; }
+    if (!confirm) { setConfirm(true); play('tap'); setTimeout(() => setConfirm(false), 3000); return; }
     journal.set(journal.get().filter(e => e.date !== entry!.date));
     play('whoosh'); toast('Deleted'); onClose();
   }
 
   return (
-    <Page title={entry ? pretty(entry.date) : 'Write freely'} onBack={save} className="editor-page" action={<button type="button" className="btn" onClick={save}>Save</button>}>
+    <Page title={entry ? pretty(entry.date) : 'Write freely'} onBack={reading ? onClose : save} className="editor-page" action={reading ? undefined : <button type="button" className="btn" onClick={save}>Save</button>}>
+      {reading && entry ? <Reading entry={entry} onEdit={() => { play('tap'); setReading(false); }} /> : <>
       {template === 'night' && <>
         <h2 className="rf-q in-editor">{fields.question}</h2>
         {fields.reason && <div className="rf-reasons"><span className="rf-reason on">{fields.reason}</span></div>}
-        <textarea className="field rf-answer" rows={4} placeholder="Write your answer…" value={fields.answer || ''} onChange={e => set('answer', e.target.value)} />
+        <textarea className="field rf-answer" rows={4} autoFocus={!!entry} placeholder="Write your answer…" value={fields.answer || ''} onChange={e => set('answer', e.target.value)} />
         {fields.kind === 'miss' && <>
           <h3 className="field-label">And what’s behind that?</h3>
           <textarea className="field rf-answer" rows={2} value={fields.deeper || ''} onChange={e => set('deeper', e.target.value)} />
@@ -286,11 +329,12 @@ function Editor({ entry, template, onClose }: { entry: Entry | null; template: T
 
       {(template === 'dump' || template === 'free') && <>
         <input className="field big plain" placeholder="Title" value={fields.title || ''} maxLength={100} onChange={e => set('title', e.target.value)} />
-        <textarea className="field plain journal-body" autoFocus={!entry} placeholder="Write anything. It stays on your phone." value={fields.body || ''} onChange={e => set('body', e.target.value)} />
+        <textarea className="field plain journal-body" autoFocus placeholder="Write anything. It stays on your phone." value={fields.body || ''} onChange={e => set('body', e.target.value)} />
       </>}
 
       {entry?.doodle && <img className="doodle" src={entry.doodle} alt="Your drawing" />}
-      {entry && <button type="button" className={'chip danger' + (confirm ? ' armed' : '')} style={{ marginTop: 16 }} onClick={del}><Trash size={18} weight="bold" /> {confirm ? 'Tap again to delete' : 'Delete'}</button>}
+      </>}
+      {entry && <button type="button" className={'rd-del' + (confirm ? ' armed' : '')} onClick={del}><Trash size={13} weight="bold" /> {confirm ? 'Tap again to delete' : 'Delete'}</button>}
     </Page>
   );
 }

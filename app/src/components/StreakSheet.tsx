@@ -1,9 +1,10 @@
 import { Ticket, Trophy } from '@phosphor-icons/react';
 import { Sheet } from './Sheet';
 import { StreakFlame } from './StreakFlame';
+import { EvoRing } from './EvoRing';
 import { PerfectWeekBadge } from './PerfectWeekBadge';
 import { WeekTrack } from './WeekTrack';
-import { PASSES_PER_WEEK, STAGES, freeDaysOf, nextStage, passesLeft, perfectSoFar, stageIndex, streakOf, weekDays } from '../lib/streak';
+import { PASSES_PER_WEEK, STAGES, freeDaysOf, nextStage, passesLeft, perfectSoFar, stageIndex, stageProgress, streakOf, weekDays } from '../lib/streak';
 import { useApp } from '../lib/store';
 import { parseYmd, weekOf } from '../lib/dates';
 
@@ -18,19 +19,18 @@ export function StreakSheet({ open, onClose }: { open: boolean; onClose: () => v
   const left = passesLeft(s), used = freeDaysOf(s, weekOf());
   const passNote = used.length ? `Saved your streak on ${used.map(d => WD[parseYmd(d).getDay()]).join(' and ')}.${left ? '' : ' New ones come Monday.'}` : 'Miss a day and one saves your streak';
   const pw = perfectSoFar(s), weeks = (s.perfectWeeks || []).length;
-  const pct = nxt ? ((streak - st.min) / (nxt.min - st.min)) * 100 : 100;
   return (
     <Sheet open={open} onClose={onClose} className="streak-sheet">
       <div className="streak-hero">
-        <StreakFlame stage={idx} size={150} />
+        <EvoRing days={streak} size={196}><StreakFlame stage={idx} size={124} progress={stageProgress(streak)} /></EvoRing>
         <b className="streak-num">{streak}</b>
         <span className="streak-label">day streak · {st.name}</span>
         <p>{st.blurb}</p>
       </div>
       {nxt && (
-        <div className="evo-progress">
-          <div className="progress orange"><i style={{ width: `${Math.max(6, pct)}%` }} /></div>
-          <span>{nxt.min - streak} {nxt.min - streak === 1 ? 'day' : 'days'} to <b>{nxt.name}</b></span>
+        <div className="evo-next">
+          <StreakFlame stage={idx + 1} size={40} still locked />
+          <span><b>{nxt.min - streak} {nxt.min - streak === 1 ? 'day' : 'days'}</b> until it evolves<small>Each day lights one more bead. When the ring closes, it changes form.</small></span>
         </div>
       )}
       <div className={'pw-card card' + (pw.ok ? ' on' : '')}>

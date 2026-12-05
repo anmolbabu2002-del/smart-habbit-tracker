@@ -263,11 +263,17 @@ public class HabitLockService extends Service {
         "Small things done every day turn into who you are.",
         "Do the hard part first. The rest of the evening is yours."
     };
-    private int reasonAt = (int) (System.currentTimeMillis() / 60000L);
+    // One line per locked app, kept while the lock screen holds it: redrawing the screen (after a
+    // gesture) must never change what it says.
+    private String reasonFor = null, reasonText = "";
 
-    private String reason(int left) {
-        if (left == 1 && reasonAt % 3 == 0) return "Just one habit left. It's closer than it looks.";
-        return REASONS[Math.abs(reasonAt++) % REASONS.length];
+    private String reason(String pkg, int left) {
+        if (!pkg.equals(reasonFor)) {
+            reasonFor = pkg;
+            int at = (int) (System.currentTimeMillis() / 60000L);
+            reasonText = left == 1 && at % 3 == 0 ? "Just one habit left. It's closer than it looks." : REASONS[Math.abs(at) % REASONS.length];
+        }
+        return reasonText;
     }
 
     private String countdown() {
@@ -319,7 +325,11 @@ public class HabitLockService extends Service {
         if (overlay != null && pkg.equals(overlayPackage) && overlay.isAttachedToWindow() && overlay.getWindowVisibility() == View.VISIBLE && overlay.isShown() && !reassert) return;
         if (reassert && overlay != null && pkg.equals(overlayPackage)) Diag.log(this, "lock screen put back on top after a gesture");
         if (overlay != null && pkg.equals(overlayPackage)) Diag.log(this, "lock screen was " + (overlay.isAttachedToWindow() ? "hidden" : "removed") + " by the phone: put back");
-        hideOverlay();
+        // the old screen comes down only after the new one is up (below), so the locked app never
+        // shows through, not even for a frame, and taps never reach it
+        final View old = overlay;
+        overlay = null;
+        overlayPackage = null;
         String name = appName(pkg);
         List<String> pending = HabitLock.pending(this);
         boolean focus = HabitLock.focusActive(this);
@@ -447,7 +457,7 @@ public class HabitLockService extends Service {
             TextView title = text(name + " can wait", 30, "#FFFFFF", true, 0, dp(8));
             title.setShadowLayer(0.01f, 0, dp(3), shade);
             box.addView(title);
-            box.addView(text(reason(pending.size()), 16, "#F2FFFFFF", true, 0, 0));
+            box.addView(text(reason(pkg, pending.size()), 16, "#F2FFFFFF", true, 0, 0));
 
             if (!pending.isEmpty()) {
                 TextView lab = text("LEFT TODAY", 12, "#CCFFFFFF", true, dp(20), dp(8));
@@ -511,7 +521,7 @@ public class HabitLockService extends Service {
                 open.putExtra("app", name);
                 startActivity(open);
             }
-            hideOverlay();
+            letGo(700);
         });
         LinearLayout.LayoutParams pp = wide(dp(60));
         pp.topMargin = dp(22);
@@ -531,7 +541,7 @@ public class HabitLockService extends Service {
             h.addCategory(Intent.CATEGORY_HOME);
             h.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(h);
-            hideOverlay();
+            letGo(700);
         });
         LinearLayout.LayoutParams homeParams = wide(dp(48));
         homeParams.topMargin = dp(4);
@@ -555,9 +565,26 @@ public class HabitLockService extends Service {
             overlayPackage = pkg;
             lastAdded = System.currentTimeMillis();
         } catch (Exception ignored) {
-            overlay = null;
-            overlayPackage = null;
+            overlay = old; // couldn't add a new one: keep the old one rather than nothing
+            overlayPackage = old != null ? pkg : null;
+            return;
         }
+        removeLater(old, 0);
+    }
+
+    /** Takes a lock screen down (now, or once what it's sending you to is in front) */
+    private void removeLater(final View v, long ms) {
+        if (v == null || windowManager == null) return;
+        handler.postDelayed(() -> { try { windowManager.removeView(v); } catch (Exception ignored) { /* already gone */ } }, ms);
+    }
+
+    /** A lock-screen button was tapped: it stays up a moment longer, until where it sends you is in front */
+    private void letGo(long ms) {
+        View v = overlay;
+        overlay = null;
+        overlayPackage = null;
+        stuck = null;
+        removeLater(v, ms);
     }
 
     private void hideOverlay() {

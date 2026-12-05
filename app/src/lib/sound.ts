@@ -3,6 +3,8 @@
 // string, a soft pad and a bubble pop, all in a small room (a light reverb) so they sound round
 // and finished. Happy moments climb a major scale; "no" moments are soft and low, never harsh.
 
+import { feel, type Feel } from './native';
+
 export type Sfx =
   | 'tap' | 'toggle' | 'add' | 'pop' | 'check' | 'habit' | 'combo' | 'allDone' | 'streak' | 'evolve'
   | 'focusStart' | 'focusEnd' | 'feat' | 'locked' | 'error' | 'giveUp' | 'shutter' | 'whoosh' | 'pass' | 'tick' | 'bowl' | 'breath' | 'chimeIn' | 'chimeOut' | 'chimeHold' | 'rustle' | 'knock';
@@ -200,7 +202,17 @@ let comboLevel = 0, comboAt = 0;
 // still vibrates.
 const SILENT: Sfx[] = ['tap', 'toggle'];
 
+// the vibration that goes with each sound (sound and touch together, like the big apps); sounds
+// that repeat (timers, meditation bells) don't vibrate
+const FEEL: Partial<Record<Sfx, Feel>> = {
+  toggle: 'toggle', add: 'pop', pop: 'click', check: 'success', habit: 'rise', combo: 'success', allDone: 'party',
+  streak: 'party', evolve: 'party', feat: 'party', focusStart: 'rise', focusEnd: 'success', pass: 'success',
+  locked: 'heavy', error: 'error', giveUp: 'warning', shutter: 'click', whoosh: 'tick', knock: 'click'
+};
+
 export function play(name: Sfx) {
+  const f = FEEL[name];
+  if (f) feel(f);
   if (SILENT.includes(name)) return;
   const c = audio();
   if (!c) return;

@@ -17,7 +17,7 @@ export function WhyLine() {
   const len = own ? s.why!.trim().length : 0, size = len > 85 ? ' long' : len > 50 ? ' mid' : '';
   return (
     <>
-      <button type="button" className={'why' + (own ? ' own' : '') + size} onClick={() => { play('tap'); setOpen(true); }} aria-label={own ? 'Edit your why' : 'Write your why'}>
+      <button type="button" className={'why' + (own ? ' own' : '') + size} onClick={() => { play('tap'); setOpen(true); }} aria-label={own ? 'Edit your note to self' : 'Write your note to self'}>
         <span className="why-mark" aria-hidden="true">“</span>
         {own ? <span className="why-text">{s.why}</span> : (
           // the default line, with a small pencil kept on the same line as its last word
@@ -41,9 +41,9 @@ export function WhyEditor({ open, onClose }: { open: boolean; onClose: () => voi
     onClose();
   };
   return (
-    <Sheet open={open} onClose={onClose} title="Your why">
+    <Sheet open={open} onClose={onClose} title="Note to self">
       <div className="editor">
-        <p className="why-help">One line that reminds you why you’re doing this. It sits at the top of Today and on your home screen widget.</p>
+        <p className="why-help">Anything you want to see every day: a reason, a quote, a reminder. It sits at the top of Today and on your home screen widget.</p>
         <textarea className="field big why-field" rows={2} maxLength={120} autoFocus placeholder={WHY_DEFAULT} value={text}
           onChange={e => setText(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); save(text); } }} />

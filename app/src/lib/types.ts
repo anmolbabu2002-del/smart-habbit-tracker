@@ -62,6 +62,7 @@ export interface State {
   name: string;
   theme: 'light' | 'dark';
   sound: boolean;
+  haptics?: boolean; // vibration on taps and moments (on unless turned off)
   habits: Habit[];
   tasks: Task[];
   perfectDays: string[];  // days every habit was done
@@ -81,7 +82,8 @@ export interface State {
   tasksDone: number;      // lifetime count, for milestones
   migrated: boolean;
   lockDefaulted?: boolean; // Habit Lock was switched on by default once
-  why?: string;
+  why?: string; // the "note to self" at the top of Today (stored as why)
+  whyOff?: boolean; // the note to self turned off in Settings
   gardenSeen?: { day: string; votes: Record<string, number> }; // the garden at the last visit, to show what grew since
   gardenTips?: { walked?: boolean; tapped?: boolean }; // garden hints already learned: each shows until you've done it once
   iconArt?: Record<string, string>; // custom habit icons: Phosphor SVG markup or a photo (data URL)

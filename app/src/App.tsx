@@ -18,6 +18,7 @@ const Meditate = lazy(() => import('./screens/more/Meditate').then(m => ({ defau
 const Settings = lazy(() => import('./screens/more/Settings').then(m => ({ default: m.Settings })));
 import { useApp, getState } from './lib/store';
 import { setSoundEnabled, play } from './lib/sound';
+import { setHapticsEnabled } from './lib/native';
 import { onBack } from './lib/back';
 import { onOpenHabits, syncLock } from './lib/lock';
 import { afterHabitsChanged } from './lib/actions';
@@ -37,6 +38,7 @@ export function App() {
 
   useEffect(() => { document.documentElement.dataset.theme = s.theme; }, [s.theme]);
   useEffect(() => { setSoundEnabled(s.sound); }, [s.sound]);
+  useEffect(() => { setHapticsEnabled(s.haptics !== false); }, [s.haptics]);
 
   useEffect(() => {
     // Back: other tabs go to Today first

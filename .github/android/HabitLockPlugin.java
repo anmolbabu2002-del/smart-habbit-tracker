@@ -107,6 +107,7 @@ public class HabitLockPlugin extends Plugin {
         e.putInt("streakIfDone", call.getInt("streakIfDone", call.getInt("streak", 0)));
         e.putString("lockApps", call.getArray("lockApps", new JSArray()).toString());
         e.putString("why", call.getString("why", ""));
+        e.putBoolean("whyOff", call.getBoolean("whyOff", false));
         // the widget's habit list; ticks made on the widget and not yet taken stay ticked
         try {
             JSONArray w = call.getArray("widget", new JSArray());

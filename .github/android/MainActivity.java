@@ -19,6 +19,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SystemBarsPlugin.class);
         registerPlugin(HabitLockPlugin.class);
         registerPlugin(NotoVoicePlugin.class);
+        registerPlugin(FeelPlugin.class);
         super.onCreate(savedInstanceState);
     }
 

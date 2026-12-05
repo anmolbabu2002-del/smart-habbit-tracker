@@ -4,10 +4,11 @@ import { AnimatePresence, motion } from 'motion/react';
 import { nextParty, rain, burst, useParty, requestProof, type Party } from '../lib/celebrate';
 import { play } from '../lib/sound';
 import { haptic } from '../lib/native';
-import { STAGES, stageIndex, lastWeek, nextStage, weekDays } from '../lib/streak';
+import { STAGES, stageIndex, lastWeek, nextStage, weekDays, stageProgress } from '../lib/streak';
 import { getState } from '../lib/store';
 import { fmtMinutes } from '../lib/dates';
 import { StreakFlame } from './StreakFlame';
+import { EvoRing } from './EvoRing';
 import { HabitIcon } from './HabitIcon';
 import { Mascot } from './Mascot';
 import { PerfectWeekBadge } from './PerfectWeekBadge';
@@ -75,7 +76,7 @@ function AllDone({ p }: { p: Extract<Party, { kind: 'allDone' }> }) {
       <motion.div {...rise(0)}><Mascot size={74} mood="cheer" className="party-mascot" /></motion.div>
       <motion.h1 {...rise(0.1)}>All habits done!</motion.h1>
       <motion.div className="party-flame" {...pop} transition={{ ...pop.transition, delay: 0.5 }}>
-        <StreakFlame stage={stageIndex(p.prev)} size={150} />
+        <EvoRing days={p.streak} prev={p.prev} size={190} delay={1.1}><StreakFlame stage={stageIndex(p.prev)} size={122} progress={p.evolvedTo !== undefined ? 1 : stageProgress(p.streak)} /></EvoRing>
       </motion.div>
       <motion.div className="party-count" {...rise(0.6)}>
         <b>{n}</b><span>day streak</span>

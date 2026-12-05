@@ -33,28 +33,38 @@ export const REMOTE = 'https://ultradiann.netlify.app';
 export const api = (path: string) => (isNative ? REMOTE : '') + path;
 
 // ── Haptics ──
-type Impact = 'LIGHT' | 'MEDIUM' | 'HEAVY';
-export const haptic = {
-  tap: () => impact('LIGHT'),
-  medium: () => impact('MEDIUM'),
-  heavy: () => impact('HEAVY'),
-  success: () => notify('SUCCESS'),
-  warning: () => notify('WARNING'),
-  error: () => notify('ERROR'),
-  // a rolling buzz for big celebrations
-  party: () => { notify('SUCCESS'); [180, 330, 470].forEach((ms, i) => setTimeout(() => impact(i === 2 ? 'HEAVY' : 'MEDIUM'), ms)); }
-};
+// Android's own crisp effects (the Feel plugin): a tick, a firm click, a double tap for "done", a
+// swell into a click for a finished habit, a knock for the lock, a stutter for an error. Every
+// sound in the app comes with its matching one (lib/sound.ts). One effect at a time: the first
+// one in a moment wins, so a tap never doubles up with what it triggered.
+export type Feel = 'tick' | 'tap' | 'click' | 'heavy' | 'toggle' | 'pop' | 'success' | 'rise' | 'warning' | 'error' | 'party';
+let feelOn = true;
+export function setHapticsEnabled(on: boolean) { feelOn = on; }
 let lastBuzz = 0;
-function impact(style: Impact) {
-  lastBuzz = performance.now();
-  if (isNative) native('Haptics', 'impact', { style }).catch(() => {});
-  else navigator.vibrate?.(style === 'LIGHT' ? 8 : style === 'MEDIUM' ? 16 : 28);
+export function feel(name: Feel) {
+  if (!feelOn) return;
+  const now = performance.now();
+  if (now - lastBuzz < 90) return;
+  lastBuzz = now;
+  if (isNative) native('Feel', 'play', { name }).catch(() => older(name));
+  else navigator.vibrate?.(WEB[name]);
 }
-function notify(type: 'SUCCESS' | 'WARNING' | 'ERROR') {
-  lastBuzz = performance.now();
-  if (isNative) native('Haptics', 'notification', { type }).catch(() => {});
-  else navigator.vibrate?.(type === 'SUCCESS' ? [12, 60, 24] : [30, 40, 30]);
+const WEB: Record<Feel, number | number[]> = { tick: 6, tap: 10, click: 16, heavy: 30, toggle: [8, 50, 12], pop: 14, success: [12, 60, 24], rise: [10, 40, 30], warning: [20, 80, 12], error: [30, 50, 30, 50, 30], party: [14, 90, 14, 90, 20, 90, 40] };
+// an app built before the Feel plugin: Capacitor's plain haptics
+function older(name: Feel) {
+  if (name === 'success' || name === 'rise' || name === 'party') native('Haptics', 'notification', { type: 'SUCCESS' }).catch(() => {});
+  else if (name === 'error' || name === 'warning') native('Haptics', 'notification', { type: name.toUpperCase() }).catch(() => {});
+  else native('Haptics', 'impact', { style: name === 'heavy' ? 'HEAVY' : name === 'click' ? 'MEDIUM' : 'LIGHT' }).catch(() => {});
 }
+export const haptic = {
+  tap: () => feel('tap'),
+  medium: () => feel('click'),
+  heavy: () => feel('heavy'),
+  success: () => feel('success'),
+  warning: () => feel('warning'),
+  error: () => feel('error'),
+  party: () => feel('party')
+};
 
 /**
  * Every button, icon, tab, switch and option gives a light tick under the finger, like the big
@@ -66,7 +76,7 @@ export function tapHaptics() {
     const el = (e.target as Element | null)?.closest?.(TAPPABLE) as HTMLButtonElement | null;
     if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return;
     const at = performance.now();
-    setTimeout(() => { if (lastBuzz < at) impact('LIGHT'); }, 0); // after the tap's own handler has run
+    setTimeout(() => { if (lastBuzz < at) feel('tap'); }, 0); // after the tap's own handler has run
   }, true);
 }
 

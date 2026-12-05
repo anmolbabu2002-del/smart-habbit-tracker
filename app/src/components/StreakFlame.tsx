@@ -42,13 +42,21 @@ const BODY: { d: string; s: number; lift: number }[] = [
   { d: F5, s: 0.58, lift: 24 }
 ];
 
+/** Each form's own colour, for things drawn around it (the evolution ring) */
+export const STAGE_GLOW = PAL.map(p => p.glow);
+/** A four-pointed twinkle */
+const twinkle = (x: number, y: number, r: number) => `M${x} ${y - r} Q${x} ${y} ${x + r} ${y} Q${x} ${y} ${x} ${y + r} Q${x} ${y} ${x - r} ${y} Q${x} ${y} ${x} ${y - r} Z`;
+
 const place = (s: number, lift: number) => `translate(0 ${-lift}) translate(60 110) scale(${s}) translate(-60 -110)`;
 const deg = (r: number) => (r * 180) / Math.PI;
 
-export function StreakFlame({ stage, size = 40, still = false, locked = false }: { stage: number; size?: number; still?: boolean; locked?: boolean }) {
+/** progress: how far through this form the streak is (0 to 1); the flame grows and glows with it */
+export function StreakFlame({ stage, size = 40, still = false, locked = false, progress = 0 }: { stage: number; size?: number; still?: boolean; locked?: boolean; progress?: number }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const k = Math.max(0, Math.min(STAGES.length - 1, stage));
-  const P = PAL[k], B = BODY[k], lk = locked;
+  const pr = Math.max(0, Math.min(1, progress));
+  const P = PAL[k], lk = locked;
+  const B = { ...BODY[k], s: BODY[k].s * (1 + 0.16 * pr) };
   const g = (n: string) => `${id}-${n}`;
   const url = (n: string) => `url(#${g(n)})`;
   const live = !still && !lk;
@@ -149,20 +157,37 @@ export function StreakFlame({ stage, size = 40, still = false, locked = false }:
         ))}
       </>;
       break;
-    case 1: // spark: a first piece of kindling
-      under = <>{log(60, 100, 58, 6.5, -6, 1)}{stone(36, 106, 14, 8, 's1')}</>;
+    case 1: // spark: newborn, floating over one glowing coal, with twinkles around it
+      under = <>
+        <ellipse cx="60" cy="104" rx="17" ry="7" fill={ink('#3f434e')} />
+        <ellipse cx="57" cy="101.5" rx="10" ry="3.4" fill={ink('#6b7180')} />
+        {!lk && <path d="M50 104 L56 101 L61 105 L67 102" fill="none" stroke="#ff9a3c" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="f-crack" />}
+      </>;
+      front = !lk && <g fill={P.mid}>
+        <path d={twinkle(28, 46, 7)} className="f-twinkle" />
+        <path d={twinkle(94, 38, 5.5)} className="f-twinkle t1" />
+        <path d={twinkle(88, 78, 4.5)} className="f-twinkle t2" />
+      </g>;
       break;
-    case 2: // flame: a little campfire of crossed logs
+    case 2: // flame: a campfire of crossed logs, with a ring of warmth turning around it
+      behind = !lk && <circle cx="60" cy="66" r="47" fill="none" stroke={P.mid} strokeWidth="2.4" strokeDasharray="2 9" strokeLinecap="round" opacity=".8" className="f-spin" />;
       under = <>{log(62, 98, 62, 7, -18, -1, 'a')}{log(58, 100, 62, 7, 16, 1, 'b')}</>;
       break;
-    case 3: // blaze: logs in a ring of stones
+    case 3: // blaze: logs in a ring of stones, and a crown of embers floating over it
       under = <>{log(62, 96, 64, 7.5, -18, -1, 'a')}{log(58, 98, 64, 7.5, 16, 1, 'b')}</>;
-      front = <>{[[24, 106, 18, 11], [44, 110, 20, 11], [66, 111, 20, 11], [88, 109, 20, 11], [104, 104, 15, 10]].map(([x, y, w, h], i) => stone(x, y, w, h, 's' + i))}</>;
+      front = <>
+        {[[24, 106, 18, 11], [44, 110, 20, 11], [66, 111, 20, 11], [88, 109, 20, 11], [104, 104, 15, 10]].map(([x, y, w, h], i) => stone(x, y, w, h, 's' + i))}
+        {!lk && <g className="f-crown">{[[30, 26], [44, 14], [60, 9], [76, 14], [90, 26]].map(([x, y], i) => <path key={i} d={`M${x} ${y - 5} L${x + 3.4} ${y} L${x} ${y + 5} L${x - 3.4} ${y} Z`} fill={i === 2 ? P.core : P.mid} />)}</g>}
+      </>;
       break;
-    case 4: // wildfire: a bigger fire, side flames, stones
+    case 4: // wildfire: a bigger fire, side flames, stones, heat rising off it
       behind = !lk && <>
         <path d={F1} transform={place(0.42, 20) + ' translate(-58 6)'} fill={P.lo} opacity=".85" />
         <path d={F1} transform={place(0.36, 20) + ' translate(64 14)'} fill={P.lo} opacity=".85" />
+        <g fill="none" stroke={P.hi} strokeWidth="2.6" strokeLinecap="round">
+          <path d="M40 14 Q50 6 60 14 T80 14" className="f-heat" />
+          <path d="M44 14 Q52 7 60 14 T76 14" className="f-heat h1" />
+        </g>
       </>;
       under = <>{log(60, 98, 70, 8, -14, -1, 'a')}{log(60, 100, 70, 8, 14, 1, 'b')}</>;
       front = <>{[[20, 106, 18, 11], [40, 111, 20, 12], [64, 112, 22, 12], [88, 110, 20, 12], [106, 104, 16, 10]].map(([x, y, w, h], i) => stone(x, y, w, h, 's' + i))}</>;
@@ -257,7 +282,7 @@ export function StreakFlame({ stage, size = 40, still = false, locked = false }:
 
       {/* shadow on the ground, and the glow */}
       <ellipse cx="60" cy="112" rx="40" ry="5.5" fill={lk ? 'var(--line)' : '#000'} opacity={lk ? 0.6 : 0.14} />
-      {!lk && <circle cx="60" cy="66" r="54" fill={url('glow')} className="f-glow" />}
+      {!lk && <circle cx="60" cy="66" r={48 + 14 * pr} fill={url('glow')} className="f-glow" opacity={0.75 + 0.25 * pr} />}
 
       {behind}
       {under}
@@ -266,8 +291,8 @@ export function StreakFlame({ stage, size = 40, still = false, locked = false }:
       {front}
 
       {/* floating sparks */}
-      {live && k >= 1 && [0, 1, 2].map(i => (
-        <circle key={i} className={`f-spark s${i}`} cx={46 + i * 14} cy={60 - B.s * 30} r={2.6 - i * 0.4} fill={P.mid} />
+      {live && k >= 1 && [0, 1, 2, 3, 4].slice(0, 3 + Math.round(pr * 2)).map(i => (
+        <circle key={i} className={`f-spark s${i}`} cx={[46, 60, 74, 53, 67][i]} cy={60 - B.s * 30} r={2.6 - (i % 3) * 0.4} fill={P.mid} />
       ))}
     </svg>
   );

@@ -27,6 +27,11 @@ export function stageIndex(days: number) {
 }
 export const stageFor = (days: number) => STAGES[stageIndex(days)];
 export const nextStage = (days: number) => STAGES[stageIndex(days) + 1];
+/** How far through its form the streak is, 0 to 1 (the final form is always 1) */
+export function stageProgress(days: number) {
+  const i = stageIndex(days), nx = STAGES[i + 1];
+  return nx ? (days - STAGES[i].min) / (nx.min - STAGES[i].min) : 1;
+}
 
 /**
  * Perfect days in a row ending today (if today is done) or yesterday. Rest days (nothing was
