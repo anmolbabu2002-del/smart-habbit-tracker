@@ -53,4 +53,12 @@ const sp = mod.buildSpeech([{ text: 'Hi Alex!', feel: 'joy', habits: ['secret'],
 if (JSON.stringify(Object.keys(sp)) !== '["speak"]') fail('voice request has fields ' + Object.keys(sp).join(', '));
 for (const l of sp.speak) if (JSON.stringify(Object.keys(l).sort()) !== '["feel","text"]') fail('voice lines carry extra fields: ' + Object.keys(l).join(', '));
 if (sp.speak.length > 4 || JSON.stringify(sp).includes('secret') || JSON.stringify(sp).includes('40') || sp.speak[1].feel !== 'happy') fail('voice request not cleaned: ' + JSON.stringify(sp));
+// what actually goes over the wire for the voice (normal and streamed): the cleaned lines, nothing else
+const wire = [];
+globalThis.fetch = async (_url, opts) => { wire.push(JSON.parse(opts.body)); return new Response('', { status: 500 }); };
+const dirty = [{ text: 'Hi', feel: 'joy', habits: ['secret'] }];
+await mod.voiceFor('x', dirty);
+for await (const _ of mod.voiceStream('x', dirty)) { /* nothing */ }
+if (wire.length !== 2) fail('voice requests not seen');
+if (JSON.stringify(Object.keys(wire[0])) !== '["speak"]' || JSON.stringify(Object.keys(wire[1]).sort()) !== '["speak","stream"]' || wire[1].stream !== true || JSON.stringify(wire).includes('secret')) fail('voice request sends ' + JSON.stringify(wire));
 console.log('Noto privacy check passed: only ' + ALLOWED.join(', ') + ' are sent.');

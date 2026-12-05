@@ -10,7 +10,7 @@ import type { Card, Line } from './talk-types';
 // Noto's server runs on Cloudflare Workers (free), for the website and the Android app alike
 export const NOTO_URL = 'https://ultradian-noto.notoooo.workers.dev/noto';
 export const SENT_FIELDS = ['message', 'name', 'ritual', 'dayPart', 'history', 'memory', 'notes'] as const;
-export const VOICE_FIELDS = ['speak'] as const;
+export const VOICE_FIELDS = ['speak'] as const; // plus `stream: true` when it's streamed
 export type Ritual = 'chat' | 'huddle' | 'debrief' | 'stuck';
 export type Turn = { role: 'user' | 'model'; text: string };
 export type Outgoing = { message: string; name: string; ritual: Ritual; dayPart: string; history: Turn[]; memory: boolean; notes: string[] };
@@ -79,6 +79,42 @@ export async function voiceFor(url: string, lines: { text: string; feel: string 
     if (!ok || typeof data.audio !== 'string' || !data.audio) return '';
     return typeof data.rate === 'number' && data.rate > 0 ? wavOf(data.audio, data.rate) : data.audio;
   } catch { return ''; }
+}
+
+/** Noto's voice, streamed: pieces of raw 16-bit mono PCM as Gemini makes them (Noto starts
+ *  talking with the first one). Nothing comes out if there's no voice (offline, or the free limit). */
+export async function* voiceStream(url: string, lines: { text: string; feel: string }[], firstMs = 8000): AsyncGenerator<{ pcm: Uint8Array; rate: number }> {
+  const body = buildSpeech(lines);
+  if (!body.speak.length) return;
+  const ctrl = new AbortController();
+  let timer = setTimeout(() => ctrl.abort(), firstMs);
+  try {
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, stream: true }), signal: ctrl.signal });
+    if (!res.ok || !res.body) return;
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let buf = '', first = true;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i: number;
+      while ((i = buf.search(/\r?\n\r?\n/)) >= 0) {
+        const ev = buf.slice(0, i);
+        buf = buf.slice(i).replace(/^\r?\n\r?\n/, '');
+        const data = ev.split(/\r?\n/).filter(l => l.startsWith('data:')).map(l => l.slice(5)).join('');
+        if (!data) continue;
+        let parts: { inlineData?: { mimeType?: string; data?: string } }[] = [];
+        try { parts = JSON.parse(data)?.candidates?.[0]?.content?.parts || []; } catch { continue; }
+        for (const p of parts) {
+          if (!p.inlineData?.data) continue;
+          if (first) { first = false; clearTimeout(timer); timer = setTimeout(() => ctrl.abort(), 60000); } // then let it finish
+          const s = atob(p.inlineData.data), pcm = new Uint8Array(s.length);
+          for (let k = 0; k < s.length; k++) pcm[k] = s.charCodeAt(k);
+          yield { pcm, rate: Number((/rate=(\d+)/.exec(p.inlineData.mimeType || '') || [])[1]) || 24000 };
+        }
+      }
+    }
+  } catch { /* offline or cut off: what arrived still plays */ } finally { clearTimeout(timer); }
 }
 
 /** Raw 16-bit mono PCM (base64) -> a WAV file (base64) the phone can play */

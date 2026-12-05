@@ -15,7 +15,9 @@ export function voiceMode(): VoiceMode {
 export function setVoiceMode(m: VoiceMode) { localStorage.setItem('notoVoice', m); }
 
 // ── playing a clip ──
-export type Clip = { duration: number; elapsed: () => number; level: () => number; done: Promise<void>; stop: () => void };
+/** Noto speaking. `duration` is how long it is once known (`ended` resolves with it: at once for a
+ *  whole clip, when the last piece arrives for a streamed one); `elapsed` is how far it has played */
+export type Clip = { duration: number; ended: Promise<number>; elapsed: () => number; level: () => number; done: Promise<void>; stop: () => void };
 const PITCH = 1.06; // a touch higher and quicker: cuter
 let current: Clip | null = null;
 
@@ -41,6 +43,7 @@ export async function playClip(b64: string): Promise<Clip | null> {
   src.start(start);
   const clip: Clip = {
     duration: buf.duration / PITCH,
+    ended: Promise.resolve(buf.duration / PITCH),
     elapsed: () => Math.max(0, c.currentTime - start),
     level: () => { an.getFloatTimeDomainData(data); let s = 0; for (const v of data) s += v * v; return Math.min(1, Math.sqrt(s / data.length) * 7); },
     done,
@@ -48,6 +51,57 @@ export async function playClip(b64: string): Promise<Clip | null> {
   };
   return (current = clip);
 }
+/** Plays Noto's voice while it streams in. Resolves once it starts (null if no sound came) */
+export async function streamClip(pieces: AsyncIterable<{ pcm: Uint8Array; rate: number }>): Promise<Clip | null> {
+  stopClip();
+  const o = voiceOut();
+  if (!o) return null;
+  const { c, send } = o;
+  const it = pieces[Symbol.asyncIterator]();
+  const firstPiece = await it.next();
+  if (firstPiece.done) return null;
+  const an = c.createAnalyser(); an.fftSize = 512;
+  const gain = c.createGain(); gain.gain.value = 1.15;
+  an.connect(gain); send(gain, 0.05);
+  const data = new Float32Array(an.fftSize);
+  const sources: AudioBufferSourceNode[] = [];
+  const start = c.currentTime + 0.12; // a little head start against network hiccups
+  let next = start, gaps = 0, total = 0, stopped = false, carry: number | null = null;
+  let finish = () => {}, endedWith = (_: number) => {};
+  const done = new Promise<void>(r => { finish = r; });
+  const ended = new Promise<number>(r => { endedWith = r; });
+  const play = (pcm: Uint8Array, rate: number) => {
+    let bytes = pcm;
+    if (carry !== null) { bytes = new Uint8Array(pcm.length + 1); bytes[0] = carry; bytes.set(pcm, 1); carry = null; }
+    if (bytes.length % 2) { carry = bytes[bytes.length - 1]; bytes = bytes.subarray(0, bytes.length - 1); }
+    const n = bytes.length / 2;
+    if (!n) return;
+    const buf = c.createBuffer(1, n, rate), ch = buf.getChannelData(0), v = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+    for (let i = 0; i < n; i++) ch[i] = v.getInt16(i * 2, true) / 32768;
+    const src = c.createBufferSource();
+    src.buffer = buf; src.playbackRate.value = PITCH; src.connect(an);
+    if (next < c.currentTime + 0.01) { gaps += c.currentTime + 0.03 - next; next = c.currentTime + 0.03; } // ran dry: wait, keep the timeline honest
+    src.start(next);
+    next += buf.duration / PITCH; total += buf.duration / PITCH;
+    sources.push(src);
+  };
+  play(firstPiece.value.pcm, firstPiece.value.rate);
+  const clip: Clip = {
+    duration: total, ended,
+    elapsed: () => Math.max(0, Math.min(c.currentTime, next) - start - gaps),
+    level: () => { an.getFloatTimeDomainData(data); let s = 0; for (const x of data) s += x * x; return Math.min(1, Math.sqrt(s / data.length) * 7); },
+    done,
+    stop: () => { stopped = true; for (const s of sources) { try { s.stop(); } catch { /* not started */ } } finish(); }
+  };
+  void (async () => {
+    try { for (let r = await it.next(); !r.done && !stopped; r = await it.next()) { play(r.value.pcm, r.value.rate); clip.duration = total; } } catch { /* cut off: play what came */ }
+    clip.duration = total; endedWith(total);
+    const last = sources[sources.length - 1];
+    if (stopped || !last) finish(); else last.onended = () => finish();
+  })();
+  return (current = clip);
+}
+
 export function stopClip() { current?.stop(); current = null; }
 
 // ── lines Noto says often, kept on the phone ──

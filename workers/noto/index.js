@@ -9,8 +9,8 @@ export default {
     for (const [k, v] of Object.entries(env)) if (typeof v === "string") process.env[k] = v;
     const headers = {};
     request.headers.forEach((v, k) => { headers[k] = v; });
-    const event = { httpMethod: request.method, headers, body: request.method === "POST" ? await request.text() : null };
+    const event = { httpMethod: request.method, headers, body: request.method === "POST" ? await request.text() : null, canStream: true };
     const r = await noto.handler(event);
-    return new Response(r.body || null, { status: r.statusCode, headers: r.headers || {} });
+    return new Response(r.stream || r.body || null, { status: r.statusCode, headers: r.headers || {} });
   }
 };

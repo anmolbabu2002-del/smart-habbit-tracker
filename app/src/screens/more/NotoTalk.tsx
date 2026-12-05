@@ -9,12 +9,12 @@ import { Page } from './Page';
 import { Sheet } from '../../components/Sheet';
 import { NotoLive, NotoCaption, useNotoBrain } from '../../components/NotoLive';
 import { NotoCard, PlanCard, keptPlan, firstName, type CardDone } from '../../components/NotoCards';
-import { askNoto, dayPartOf, voiceFor, NOTO_URL, type Ritual } from '../../lib/noto/ask';
+import { askNoto, dayPartOf, voiceFor, voiceStream, NOTO_URL, type Ritual } from '../../lib/noto/ask';
 import type { Card, Line } from '../../lib/noto/talk-types';
 import { REACT, pick } from '../../lib/noto/reactions';
 import { notoDay } from '../../lib/noto/day';
 import { forget, forgetAll, memoryOn, notes as keptNotes, remember, setMemory, type Note } from '../../lib/noto/memory';
-import { cachedVoice, canListen, keepVoice, listenOnce, playClip, setVoiceMode, voiceMode, type Clip, type VoiceMode } from '../../lib/noto/speech';
+import { cachedVoice, canListen, keepVoice, listenOnce, playClip, setVoiceMode, streamClip, voiceMode, type Clip, type VoiceMode } from '../../lib/noto/speech';
 import { play } from '../../lib/sound';
 
 type Turn = { id: number; role: 'user' | 'model'; text: string; cards?: Card[]; failed?: boolean; noted?: string[] };
@@ -107,19 +107,23 @@ export function NotoTalk({ onBack }: { onBack: () => void }) {
   /** Noto says lines one after another, each acted out: in its voice when there's a clip for
    *  them (split across the lines by length), otherwise murmured. Optionally adds them to the
    *  conversation (with any cards and notes on the last one). */
-  async function perform(lines: Line[], o: { b64?: string; log?: boolean; cards?: Card[]; noted?: string[] } = {}) {
+  async function perform(lines: Line[], o: { b64?: string; clip?: Clip | null; log?: boolean; cards?: Card[]; noted?: string[] } = {}) {
     speaking.current = true;
-    const clip: Clip | null = o.b64 ? await playClip(o.b64) : null;
-    const weight = lines.map(l => l.say.length + 14), total = weight.reduce((a, b) => a + b, 0);
-    let acc = 0;
+    const clip: Clip | null = o.clip ?? (o.b64 ? await playClip(o.b64) : null);
+    // each line's stretch of the clip, by length; a streamed clip's length is guessed (about 66 ms a
+    // letter) until the last piece arrives, then corrected
+    const weight = lines.map(l => l.say.length + 14), sum = weight.reduce((a, b) => a + b, 0);
+    const segs = lines.map(() => ({ clip: clip!, from: 0, to: 0 }));
+    const place = (dur: number, final: boolean) => {
+      let acc = 0;
+      segs.forEach((s, i) => { s.from = (dur * acc) / sum; acc += weight[i]; s.to = i === segs.length - 1 ? (final ? dur + 0.3 : Infinity) : (dur * acc) / sum; });
+    };
+    if (clip) { place(Math.max(clip.duration, lines.reduce((a, l) => a + l.say.length, 0) * 0.066), false); void clip.ended.then(d => place(d, true)); }
     for (let i = 0; i < lines.length; i++) {
       if (!alive.current) return;
       const l = lines[i], last = i === lines.length - 1;
-      const from = clip ? (clip.duration * acc) / total : 0;
-      acc += weight[i];
-      const to = clip ? (last ? clip.duration + 0.3 : (clip.duration * acc) / total) : 0;
       if (o.log !== false) setTurns(ts => [...ts, { id: nextId++, role: 'model', text: l.say, cards: last && o.cards?.length ? o.cards : undefined, noted: last && o.noted?.length ? o.noted : undefined }]);
-      await brain.say({ text: l.say, feel: l.feel, gesture: l.move }, clip ? { clip, from, to } : undefined);
+      await brain.say({ text: l.say, feel: l.feel, gesture: l.move }, clip ? segs[i] : undefined);
     }
     speaking.current = false;
   }
@@ -157,12 +161,13 @@ export function NotoTalk({ onBack }: { onBack: () => void }) {
       if (!alive.current) return;
       const noted = remember(reply.remember);
       if (noted.length) setMemNotes(keptNotes());
-      // Noto's voice for the reply, while it still looks like it's thinking (murmur if none)
-      const b64 = voiceMode() === 'voice' ? await voiceFor(NOTO_URL, toSpeech(reply.lines), 9000) : '';
-      if (!alive.current) return;
+      // Noto's voice for the reply, streamed: it starts talking as soon as the first sound arrives
+      // (it murmurs if there's none)
+      const clip = voiceMode() === 'voice' ? await streamClip(voiceStream(NOTO_URL, toSpeech(reply.lines))) : null;
+      if (!alive.current) { clip?.stop(); return; }
       brain.feel('happy');
       setBusy(false);
-      await perform(reply.lines, { b64, cards: reply.cards, noted });
+      await perform(reply.lines, { clip, cards: reply.cards, noted });
     } catch {
       if (!alive.current) return;
       setBusy(false);

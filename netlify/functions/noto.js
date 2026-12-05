@@ -8,7 +8,8 @@
 
 const { guard, json, clampString } = require("../lib/guard");
 
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+// fastest first (about 3 s a reply on the free tier); the bigger model is the backup
+const GEMINI_MODELS = (process.env.GEMINI_MODEL || "gemini-3.1-flash-lite,gemini-3.8-flash").split(",").map(s => s.trim()).filter(Boolean);
 const GROQ_MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
 
 const FEELINGS = ["happy", "joy", "laugh", "proud", "love", "starstruck", "excited", "surprised", "shocked", "sad", "crying", "angry", "annoyed", "smug", "thinking", "idea", "sleepy", "nervous", "determined", "confused", "wink", "embarrassed", "dizzy", "singing", "sorry"];
@@ -35,6 +36,12 @@ exports.handler = async function (event) {
     if (!GEMINI_API_KEY) return json(501, { error: "no-voice" }, origin);
     const lines = body.speak.slice(0, 4).map(l => ({ text: clampString(l && l.text, 240), feel: FEELINGS.includes(l && l.feel) || (l && l.feel) === "listening" ? l.feel : "happy" })).filter(l => l.text);
     if (!lines.length) return json(400, { error: "Nothing to say" }, origin);
+    // streamed (Cloudflare): Noto starts talking as soon as the first audio exists
+    if (body.stream === true && event.canStream) {
+      const up = await voiceStream(lines, GEMINI_API_KEY);
+      if (up.stream) return { statusCode: 200, headers: { ...json(200, {}, origin).headers, "Content-Type": "text/event-stream", "Cache-Control": "no-store" }, stream: up.stream };
+      return json(up.limited ? 429 : 502, { error: up.limited ? "voice-limit" : "no-voice" }, origin);
+    }
     const r = await voice(lines, GEMINI_API_KEY);
     return r.audio ? json(200, { audio: r.audio, rate: r.rate }, origin) : json(r.limited ? 429 : 502, { error: r.limited ? "voice-limit" : "no-voice" }, origin);
   }
@@ -52,7 +59,10 @@ exports.handler = async function (event) {
   const system = prompt({ name, ritual, dayPart, memory, notes });
   let raw = "";
   try {
-    if (GEMINI_API_KEY) raw = await gemini(system, history, message, GEMINI_API_KEY);
+    if (GEMINI_API_KEY) for (const model of GEMINI_MODELS) {
+      try { raw = await gemini(model, system, history, message, GEMINI_API_KEY); } catch (e) { console.warn(`Gemini ${model} failed:`, e.message); }
+      if (raw) break;
+    }
   } catch (e) { console.warn("Gemini failed:", e.message); }
   if (!raw && GROQ_API_KEY) {
     try { raw = await groq(system, history, message, GROQ_API_KEY); } catch (e) { console.error("Groq failed:", e.message); }
@@ -137,20 +147,27 @@ const SCHEMA = {
 };
 SCHEMA.properties.remember = { type: "ARRAY", items: { type: "STRING" } };
 
-async function gemini(system, history, message, key) {
+// Noto replies in a few short lines: barely any thinking needed, and it keeps replies quick
+const THINKING = process.env.GEMINI_THINKING || "low";
+
+async function gemini(model, system, history, message, key) {
   const contents = history.map(m => ({ role: m.role, parts: [{ text: m.text }] }));
   contents.push({ role: "user", parts: [{ text: message }] });
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+  const t0 = Date.now();
+  const ask = thinking => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": key },
     body: JSON.stringify({
       system_instruction: { parts: [{ text: system }] },
       contents,
-      generationConfig: { temperature: 0.85, maxOutputTokens: 2048, responseMimeType: "application/json", responseSchema: SCHEMA }
+      generationConfig: { temperature: 0.85, maxOutputTokens: 2048, responseMimeType: "application/json", responseSchema: SCHEMA, ...(thinking ? { thinkingConfig: { thinkingLevel: thinking } } : {}) }
     })
   });
+  let r = await ask(THINKING);
+  if (r.status === 400 && THINKING) { console.warn(`thinking level "${THINKING}" refused: ${(await r.text()).slice(0, 160)}`); r = await ask(""); } // a model without it
   if (!r.ok) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
   const d = await r.json();
+  console.log(`chat ${model}: ${Date.now() - t0} ms, thoughts ${d?.usageMetadata?.thoughtsTokenCount || 0} tokens`);
   return (d?.candidates?.[0]?.content?.parts || []).filter(p => !p.thought && typeof p.text === "string").map(p => p.text).join("").trim();
 }
 
@@ -197,22 +214,22 @@ function shape(raw, memory = false) {
 // limits are small: when it says no, the app falls back to Noto's murmur.
 const TTS_MODELS = (process.env.GEMINI_TTS_MODEL || "gemini-3.8-flash-tts,gemini-3.1-flash-tts-preview,gemini-2.5-flash-preview-tts").split(",").map(s => s.trim()).filter(Boolean);
 const NOTO_VOICE = process.env.NOTO_VOICE || "Leda";
-const HOW = {
-  happy: "warmly, with a smile", joy: "giggly and delighted", laugh: "laughing as you say it", proud: "proudly, beaming",
-  love: "sweetly, full of affection", starstruck: "amazed, with a little gasp of delight", excited: "super excited, bouncy and quick",
-  surprised: "surprised", shocked: "shocked, with a gasp", sad: "softly, a little sad", crying: "tearfully, voice wobbling",
-  angry: "grumpy and pouty, but still cute", annoyed: "unimpressed and deadpan", smug: "smug and teasing", thinking: "thoughtfully, slowly, with a little hmm",
-  idea: "lighting up with a sudden idea", sleepy: "sleepily, with a yawn", nervous: "nervously, a bit shaky", determined: "determined and pumped up",
-  confused: "confused, puzzled", wink: "playfully, cheeky", embarrassed: "bashfully, a little flustered", dizzy: "woozy and dizzy",
-  singing: "in a sing-song voice", sorry: "apologetically, softly", listening: "curious and attentive"
-};
 
+// one or two words per feeling: Gemini's voice performs [tags] instead of reading them
+const TAG = {
+  happy: "cheerful", joy: "delighted", laugh: "laughing", proud: "proud", love: "affectionate", starstruck: "amazed",
+  excited: "excited", surprised: "surprised", shocked: "gasps", sad: "sad", crying: "tearful", angry: "grumpy",
+  annoyed: "deadpan", smug: "smug", thinking: "thoughtful", idea: "excited", sleepy: "yawning", nervous: "nervous",
+  determined: "determined", confused: "confused", wink: "playful", embarrassed: "bashful", dizzy: "woozy",
+  singing: "sing-song", sorry: "apologetic", listening: "curious"
+};
 function voiceScript(lines) {
-  return "You are the voice of Noto, a tiny, adorable cartoon notebook: the sidekick in an animated film. " +
-    "Bright, youthful and playful, with big, clear emotions, like a lovable animated character. " +
-    "Each line starts with how to say it in square brackets. Act that feeling fully, but never read the brackets aloud. " +
-    "Leave a short natural pause between lines and say nothing else.\n\n" +
-    lines.map(l => `[${HOW[l.feel] || HOW.happy}] ${l.text}`).join("\n");
+  return lines.map(l => `[${TAG[l.feel] || TAG.happy}] ${l.text}`).join(" ");
+}
+
+/** Which free-tier limit was hit (per minute or per day), for the logs */
+function quota(text) {
+  try { return (JSON.parse(text).error.details || []).flatMap(d => d.violations || []).map(v => `${v.quotaId} (${v.quotaValue || "?"})`).join(", ") || text.slice(0, 160); } catch { return text.slice(0, 160); }
 }
 
 async function voice(lines, key) {
@@ -220,6 +237,7 @@ async function voice(lines, key) {
   for (const model of TTS_MODELS) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 9000);
+    const t0 = Date.now();
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST",
@@ -230,19 +248,44 @@ async function voice(lines, key) {
           generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: NOTO_VOICE } } } }
         })
       });
-      if (r.status === 404 || r.status === 400) { console.warn(`TTS model ${model}: HTTP ${r.status}`); continue; } // not available: try the next
+      if (r.status === 404 || r.status === 400) { console.warn(`TTS model ${model}: HTTP ${r.status} after ${Date.now() - t0} ms`); continue; } // not available: try the next
       if (r.status === 429) { limited = true; continue; }
       if (!r.ok) { console.warn(`TTS ${model}: HTTP ${r.status}`); continue; }
       const d = await r.json();
+      console.log(`voice ${model}: ${Date.now() - t0} ms`);
       const part = (d?.candidates?.[0]?.content?.parts || []).find(p => p.inlineData && p.inlineData.data);
       if (!part) continue;
       const mime = part.inlineData.mimeType || "";
       return { audio: part.inlineData.data, rate: /wav/.test(mime) ? 0 : Number((/rate=(\d+)/.exec(mime) || [])[1]) || 24000 };
     } catch (e) {
-      console.warn(`TTS ${model} failed:`, e.message);
+      console.warn(`TTS ${model} failed after ${Date.now() - t0} ms:`, e.message);
     } finally { clearTimeout(timer); }
   }
   return { audio: "", limited };
+}
+
+/** Noto's voice as a stream: Gemini's own server-sent events, passed straight through (each event
+ *  carries a piece of raw PCM). Returns { stream } or { limited } */
+async function voiceStream(lines, key) {
+  let limited = false;
+  for (const model of TTS_MODELS) {
+    const t0 = Date.now();
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: voiceScript(lines) }] }],
+          generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: NOTO_VOICE } } } }
+        })
+      });
+      console.log(`voice stream ${model}: HTTP ${r.status} after ${Date.now() - t0} ms`);
+      if (r.status === 429) { limited = true; console.warn(`voice limit ${model}: ${quota(await r.text())}`); continue; }
+      if (!r.ok || !r.body) continue;
+      return { stream: r.body };
+    } catch (e) { console.warn(`voice stream ${model} failed:`, e.message); }
+  }
+  return { limited };
 }
 
 exports._test = { shape, prompt, cleanHistory, voiceScript };
