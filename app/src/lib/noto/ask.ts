@@ -77,7 +77,7 @@ export async function voiceFor(url: string, lines: { text: string; feel: string 
   try {
     const { ok, data } = await post(url, body, ms);
     if (!ok || typeof data.audio !== 'string' || !data.audio) return '';
-    return typeof data.rate === 'number' && data.rate > 0 ? wavOf(data.audio, data.rate) : data.audio;
+    return typeof data.rate === 'number' && data.rate > 0 ? wavOf(data.audio, Math.round(data.rate * CUTE)) : data.audio;
   } catch { return ''; }
 }
 
@@ -92,6 +92,22 @@ export async function* voiceStream(url: string, lines: { text: string; feel: str
     const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, stream: true }), signal: ctrl.signal });
     if (!res.ok || !res.body) return;
     const reader = res.body.getReader(), dec = new TextDecoder();
+    // the backup voice (Inworld) comes as a WAV file: read its header, then the sound as it arrives
+    if ((res.headers.get('Content-Type') || '').startsWith('audio/wav')) {
+      let head = new Uint8Array(0), rate = 0, first = true;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (first) { first = false; clearTimeout(timer); timer = setTimeout(() => ctrl.abort(), 60000); }
+        if (rate) { yield { pcm: value, rate }; continue; }
+        const joined = new Uint8Array(head.length + value.length); joined.set(head); joined.set(value, head.length); head = joined;
+        const at = wavData(head);
+        if (!at) continue;
+        rate = at.rate;
+        if (at.start < head.length) yield { pcm: head.subarray(at.start), rate };
+      }
+      return;
+    }
     let buf = '', first = true;
     for (;;) {
       const { done, value } = await reader.read();
@@ -110,11 +126,29 @@ export async function* voiceStream(url: string, lines: { text: string; feel: str
           if (first) { first = false; clearTimeout(timer); timer = setTimeout(() => ctrl.abort(), 60000); } // then let it finish
           const s = atob(p.inlineData.data), pcm = new Uint8Array(s.length);
           for (let k = 0; k < s.length; k++) pcm[k] = s.charCodeAt(k);
-          yield { pcm, rate: Number((/rate=(\d+)/.exec(p.inlineData.mimeType || '') || [])[1]) || 24000 };
+          yield { pcm, rate: (Number((/rate=(\d+)/.exec(p.inlineData.mimeType || '') || [])[1]) || 24000) * CUTE };
         }
       }
     }
   } catch { /* offline or cut off: what arrived still plays */ } finally { clearTimeout(timer); }
+}
+
+// Gemini's voice is played a touch higher and quicker: cuter. (Its raw audio is simply played at a
+// slightly higher sample rate.)
+const CUTE = 1.06;
+
+/** Where the sound starts in a WAV file, and its sample rate (null until the header has arrived) */
+function wavData(b: Uint8Array): { start: number; rate: number } | null {
+  if (b.length < 12) return null;
+  const v = new DataView(b.buffer, b.byteOffset, b.length);
+  let rate = 0;
+  for (let o = 12; o + 8 <= b.length;) {
+    const id = String.fromCharCode(b[o], b[o + 1], b[o + 2], b[o + 3]), size = v.getUint32(o + 4, true);
+    if (id === 'fmt ' && o + 16 <= b.length) rate = v.getUint32(o + 12, true);
+    if (id === 'data') return rate ? { start: o + 8, rate } : null;
+    o += 8 + size + (size % 2);
+  }
+  return null;
 }
 
 /** Raw 16-bit mono PCM (base64) -> a WAV file (base64) the phone can play */

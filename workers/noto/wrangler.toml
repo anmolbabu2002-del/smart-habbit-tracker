@@ -6,6 +6,10 @@ compatibility_date = "2025-09-01"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 
+# Cloudflare's own AI models (Noto's backup voice: Deepgram Aura-2), free daily allowance, no card
+[ai]
+binding = "AI"
+
 [vars]
 # Who may call Noto: the website. The Android app (https://localhost) and local dev are always allowed.
 ALLOWED_ORIGINS = "https://ultradiann.netlify.app"

@@ -18,7 +18,7 @@ export function setVoiceMode(m: VoiceMode) { localStorage.setItem('notoVoice', m
 /** Noto speaking. `duration` is how long it is once known (`ended` resolves with it: at once for a
  *  whole clip, when the last piece arrives for a streamed one); `elapsed` is how far it has played */
 export type Clip = { duration: number; ended: Promise<number>; elapsed: () => number; level: () => number; done: Promise<void>; stop: () => void };
-const PITCH = 1.06; // a touch higher and quicker: cuter
+const PITCH = 1; // clips play as they are (Gemini’s cuter pitch is set in ask.ts)
 let current: Clip | null = null;
 
 function b64ToBytes(b64: string) { const s = atob(b64); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }

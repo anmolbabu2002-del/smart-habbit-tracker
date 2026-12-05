@@ -33,18 +33,30 @@ exports.handler = async function (event) {
   // mono PCM at `rate`, base64, passed straight through so the server does almost no work; rate 0
   // means it's already a WAV). The phone wraps it into a WAV.
   if (Array.isArray(body.speak)) {
-    if (!GEMINI_API_KEY) return json(501, { error: "no-voice" }, origin);
     const lines = body.speak.slice(0, 4).map(l => ({ text: clampString(l && l.text, 240), feel: FEELINGS.includes(l && l.feel) || (l && l.feel) === "listening" ? l.feel : "happy" })).filter(l => l.text);
     if (!lines.length) return json(400, { error: "Nothing to say" }, origin);
-    // streamed (Cloudflare): Noto starts talking as soon as the first audio exists
-    if (body.stream === true && event.canStream) {
-      const up = await voiceStream(lines, GEMINI_API_KEY);
-      if (up.stream) return { statusCode: 200, headers: { ...json(200, {}, origin).headers, "Content-Type": "text/event-stream", "Cache-Control": "no-store" }, stream: up.stream };
-      return json(up.limited ? 429 : 502, { error: up.limited ? "voice-limit" : "no-voice" }, origin);
+    const streamed = body.stream === true && event.canStream; // Cloudflare: Noto talks as the audio arrives
+    const head = type => ({ statusCode: 200, headers: { ...json(200, {}, origin).headers, "Content-Type": type, "Cache-Control": "no-store" } });
+    // 1. Gemini's voice (the most expressive) until its small free daily limit runs out
+    if (GEMINI_API_KEY && process.env.NOTO_GEMINI_VOICE !== "off" && Date.now() > geminiRestsUntil) {
+      if (streamed) {
+        const up = await voiceStream(lines, GEMINI_API_KEY);
+        if (up.stream) return { ...head("text/event-stream"), stream: up.stream };
+        if (up.limited) geminiRest();
+      } else {
+        const r = await voice(lines, GEMINI_API_KEY);
+        if (r.audio) return json(200, { audio: r.audio, rate: r.rate }, origin);
+        if (r.limited) geminiRest();
+      }
     }
-    const r = await voice(lines, GEMINI_API_KEY);
-    return r.audio ? json(200, { audio: r.audio, rate: r.rate }, origin) : json(r.limited ? 429 : 502, { error: r.limited ? "voice-limit" : "no-voice" }, origin);
+    // 2. then Cloudflare's own voice (its own free daily allowance)
+    if (event.ai) {
+      const w = await cloudflareVoice(lines, event.ai);
+      if (w) return streamed ? { ...head("audio/wav"), stream: w.body } : json(200, { audio: Buffer.from(await w.arrayBuffer()).toString("base64"), rate: 0 }, origin);
+    }
+    return json(429, { error: "voice-limit" }, origin); // the app murmurs instead
   }
+
 
   // only these fields are read; anything else is ignored
   const message = clampString(body.message, MAX_MESSAGE);
@@ -226,6 +238,28 @@ const TAG = {
 function voiceScript(lines) {
   return lines.map(l => `[${TAG[l.feel] || TAG.happy}] ${l.text}`).join(" ");
 }
+
+// ── Backup voice: Deepgram Aura-2 on Cloudflare Workers AI (free daily allowance, no card) ──
+// Used once Gemini's free voice limit is reached. It has no emotion controls, but it reads the
+// feeling from the words themselves.
+const AURA_VOICE = process.env.NOTO_AURA_VOICE || "delia";
+
+/** Noto's lines in Aura's voice: a response whose body is a WAV file, or null */
+async function cloudflareVoice(lines, ai) {
+  const t0 = Date.now();
+  try {
+    const r = await ai.run("@cf/deepgram/aura-2-en", { text: lines.map(l => l.text).join(" "), speaker: AURA_VOICE, encoding: "linear16", container: "wav", sample_rate: 24000 }, { returnRawResponse: true });
+    console.log(`voice aura ${AURA_VOICE}: HTTP ${r && r.status} after ${Date.now() - t0} ms`);
+    return r && r.ok && r.body ? r : null;
+  } catch (e) {
+    console.warn("aura voice failed:", e.message);
+    return null;
+  }
+}
+
+// Once Gemini says its free voice limit is used up, skip it for a while (straight to the backup voice)
+let geminiRestsUntil = 0;
+const geminiRest = () => { geminiRestsUntil = Date.now() + 10 * 60 * 1000; };
 
 /** Which free-tier limit was hit (per minute or per day), for the logs */
 function quota(text) {
