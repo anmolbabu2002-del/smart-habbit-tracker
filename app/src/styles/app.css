@@ -1457,15 +1457,12 @@ button.bubble:active { transform: scale(0.985); }
 .why { display: block; width: 100%; margin: -2px 0 18px; padding: 0 4px 0 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; color: var(--ink); -webkit-tap-highlight-color: transparent; }
 .why::before { content: none; }
 .why-mark { display: block; height: 0.62em; margin: 0 0 2px -2px; font: 900 3rem/1 Georgia, 'Times New Roman', serif; color: var(--orange); }
-.why-text { font-size: clamp(1.2rem, 5.3vw, 1.45rem); font-weight: 900; line-height: 1.32; letter-spacing: -0.01em;
-  --mk: color-mix(in srgb, var(--orange) 32%, transparent);
-  background: linear-gradient(transparent 58%, var(--mk) 58%, var(--mk) 93%, transparent 93%);
-  -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: 0 2px; }
-.why:not(.own) .why-text { color: var(--ink-soft); background: none; }
-.why.mid .why-text { font-size: clamp(1.05rem, 4.7vw, 1.22rem); }
-.why.long .why-text { font-size: clamp(0.95rem, 4.2vw, 1.06rem); line-height: 1.36; }
+/* a calm quote: the yellow marks are the only colour, the line itself stays quiet */
+.why-text { font-size: clamp(1.1rem, 4.8vw, 1.3rem); font-weight: 700; line-height: 1.38; letter-spacing: -0.005em; color: color-mix(in srgb, var(--ink) 82%, transparent); }
+.why:not(.own) .why-text { color: var(--ink-soft); }
+.why.mid .why-text { font-size: clamp(1rem, 4.4vw, 1.15rem); }
+.why.long .why-text { font-size: clamp(0.94rem, 4.1vw, 1.04rem); line-height: 1.4; }
 .why-text { overflow-wrap: anywhere; }
-:root[data-theme='dark'] .why-text { --mk: color-mix(in srgb, var(--orange) 45%, transparent); }
 .why .nowrap { white-space: nowrap; }
 /* the why is the top of Today: beside the streak, no title above it (the tab bar names the screen) */
 .today-head:has(.today-why) { position: relative; display: block; }
