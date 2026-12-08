@@ -105,6 +105,7 @@ public class HabitLockPlugin extends Plugin {
         e.putBoolean("reminders", call.getBoolean("reminders", true));
         e.putInt("streak", call.getInt("streak", 0));
         e.putInt("streakIfDone", call.getInt("streakIfDone", call.getInt("streak", 0)));
+        e.putString("streakEnds", call.getString("streakEnds", ""));
         e.putString("lockApps", call.getArray("lockApps", new JSArray()).toString());
         e.putString("why", call.getString("why", ""));
         e.putBoolean("whyOff", call.getBoolean("whyOff", false));

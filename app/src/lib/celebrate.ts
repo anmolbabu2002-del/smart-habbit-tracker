@@ -3,7 +3,9 @@
 import { useSyncExternalStore } from 'react';
 
 export type Party =
-  | { kind: 'allDone'; streak: number; prev: number; best: boolean; evolvedTo?: number }
+  | { kind: 'allDone'; streak: number; prev: number; best: boolean; evolvedTo?: number; freeze?: boolean; due?: boolean } // freeze: this day earned one; due: habits were due (not a rest day)
+  | { kind: 'freezeUsed'; days: string[]; streak: number; left: number }
+  | { kind: 'streakLost'; was: number; on: string; frozen: string[]; best: number }
   | { kind: 'focus'; minutes: number; label: string; icon: string; weekMinutes: number; finished: boolean; proveHabitId?: string }
   | { kind: 'feat'; icon: string; title: string; text: string; kicker?: string }
   | { kind: 'evolve'; from: number; to: number }

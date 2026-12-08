@@ -1,7 +1,7 @@
 // A habit's calendar: done days filled in its colour, missed days quietly marked,
 // and insights read from its real history.
 import { useMemo, useState } from 'react';
-import { CaretLeft, CaretRight, Check, X, Ticket, TrendUp, TrendDown, Warning, Trophy, PencilSimple } from '@phosphor-icons/react';
+import { CaretLeft, CaretRight, Check, X, Snowflake, TrendUp, TrendDown, Warning, Trophy, PencilSimple } from '@phosphor-icons/react';
 import { Sheet } from './Sheet';
 import { ReminderChip, ReminderSheet } from './Reminder';
 import { HabitIcon } from './HabitIcon';
@@ -9,7 +9,7 @@ import { addDays, parseYmd, today, weekOf, ymd } from '../lib/dates';
 import { identityOf, autoIdentity, votesOf } from '../lib/identity';
 import { setIdentity } from '../lib/actions';
 import { getState, useApp } from '../lib/store';
-import { freeDays, habitStreak } from '../lib/streak';
+import { frozenDays, habitStreak } from '../lib/streak';
 import { describe, doneThisWeek, isRequired, scheduleOn, upcomingSchedule, weekNeed, weekTarget } from '../lib/schedule';
 import { play } from '../lib/sound';
 import type { Habit } from '../lib/types';
@@ -18,13 +18,13 @@ const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'S
 type Cell = { day: string; kind: 'done' | 'pass' | 'missed' | 'off' | 'today' | 'future' | 'before' };
 
 function analyse(h: Habit) {
-  const t = today(), done = new Set(h.history), pass = new Set(h.passDays || []), free = freeDays(getState());
+  const t = today(), done = new Set(h.history), pass = new Set(h.passDays || []), free = frozenDays(getState());
   const start = h.createdAt < t ? h.createdAt : t;
   const days: string[] = [];
   // finished days it was due (or done anyway); days off don't count as missed
   for (let d = start; d < t; d = addDays(d, 1)) if (isRequired(h, d) || done.has(d)) days.push(d);
   const did = (d: string) => done.has(d);
-  const kept = (d: string) => done.has(d) || free(d); // the week's free day isn't a miss (but isn't a done day either)
+  const kept = (d: string) => done.has(d) || free(d); // a day saved by a streak freeze isn't a miss (but isn't a done day either)
   // runs
   let best = 0, run = 0;
   for (const d of [...days, t]) { if (did(d)) { run++; best = Math.max(best, run); } else if (d !== t && isRequired(h, d) && !free(d)) run = 0; }
@@ -71,7 +71,7 @@ export function HabitCalendar({ habit, onClose }: { habit: Habit | null; onClose
   const live = useApp().habits.find(x => x.id === habit?.id) || habit; // its time can change while this is open
   if (!habit || !a) return <Sheet open={false} onClose={onClose}>{null}</Sheet>;
 
-  const t = today(), done = new Set(habit.history), pass = new Set(habit.passDays || []), free = freeDays(getState());
+  const t = today(), done = new Set(habit.history), pass = new Set(habit.passDays || []), free = frozenDays(getState());
   const first = ymd(month), lead = (month.getDay() + 6) % 7, daysIn = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const cells: (Cell | null)[] = [...Array(lead).fill(null)];
   for (let i = 0; i < daysIn; i++) {
@@ -123,7 +123,7 @@ export function HabitCalendar({ habit, onClose }: { habit: Habit | null; onClose
         {wk && <span className="cal-wd">Week</span>}
         {(wk ? withWeekScores(cells, habit) : cells).map((c, i) => c && 'score' in c ? <WeekScore key={'s' + c.start} {...c} /> : !c ? <span key={'e' + i} /> : (
           <span key={c.day} className={'cal-day ' + c.kind} style={c.kind === 'done' ? { ['--hc' as string]: `var(--${habit.color})` } : undefined}>
-            {c.kind === 'done' ? <Check size={16} weight="bold" /> : c.kind === 'pass' ? <Ticket size={15} weight="fill" /> : <i>{parseYmd(c.day).getDate()}</i>}
+            {c.kind === 'done' ? <Check size={16} weight="bold" /> : c.kind === 'pass' ? <Snowflake size={16} weight="bold" /> : <i>{parseYmd(c.day).getDate()}</i>}
           </span>
         ))}
       </div>

@@ -42,6 +42,37 @@ final class HabitLock {
         return f.format(new Date(TrustedClock.now()));
     }
 
+    // ── the streak, while the app is closed ──
+    // "streakEnds" (lib/streak.ts): if nothing more gets done, the day whose midnight ends the streak,
+    // rest days and streak freezes included.
+
+    /** Ticks from an earlier day the app hasn't taken yet may have kept the streak going: not sure */
+    private static boolean streakUnsure(Context c) {
+        try {
+            org.json.JSONArray t = new org.json.JSONArray(prefs(c).getString("widgetTicks", "[]"));
+            for (int i = 0; i < t.length(); i++) if (t.getJSONObject(i).optString("day").compareTo(today()) < 0) return true;
+        } catch (Exception ignored) { }
+        return false;
+    }
+
+    /** The streak in days; 0 once it has ended */
+    static int streak(Context c) {
+        String ends = prefs(c).getString("streakEnds", "");
+        if (!ends.isEmpty() && today().compareTo(ends) > 0 && !streakUnsure(c)) return 0;
+        return prefs(c).getInt("streak", 0);
+    }
+
+    /** What missing today does to the streak, in a line ("" = no streak). last: the last call of the day */
+    static String streakLine(Context c, boolean last) {
+        int n = streak(c);
+        if (n <= 0) return "";
+        String ends = prefs(c).getString("streakEnds", ""), it = "your " + n + "-day streak";
+        if (streakUnsure(c)) return "Keep " + it + " going.";
+        if (!ends.isEmpty() && today().compareTo(ends) < 0)
+            return last ? "Miss today and a streak freeze gets used to save " + it + "." : "Finish today and keep your streak freeze.";
+        return last ? "Your " + n + "-day streak ends at midnight." : "Your " + n + "-day streak is on the line.";
+    }
+
     static int minutesNow() {
         Calendar cal = TrustedClock.calendar();
         return cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);

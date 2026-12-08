@@ -3,7 +3,7 @@
 // locked until the timer ends. The blocking itself is native (.github/android/HabitLock*.java).
 import { whyText } from './why';
 import { nudgeFor } from './nudge';
-import { streakOf } from './streak';
+import { streakEnds, streakOf } from './streak';
 import { syncHabitArt } from './habitArt';
 import { needsPhoto } from './proof';
 import { doneThisWeek, isRequired, isShown, scheduleOn, upcomingSchedule, weekTarget } from './schedule';
@@ -118,6 +118,7 @@ export function syncLock() {
       reminders: s.remind !== false,
       streak: streakOf(s),
       streakIfDone: streakOf({ ...s, perfectDays: s.perfectDays.includes(today()) ? s.perfectDays : [...s.perfectDays, today()] }), // for the widget, when its tick finishes the day
+      streakEnds: streakEnds(s), // so reminders know whether missing today really ends it
       lockApps: lockedAppNames(s),
       focusCalls: !!s.focus.silence && !!s.focus.blockCalls,
       focusAlarms: !!s.focus.silence && !!s.focus.blockAlarms,

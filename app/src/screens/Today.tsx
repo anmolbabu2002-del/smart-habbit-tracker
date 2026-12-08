@@ -12,7 +12,7 @@ import { useApp } from '../lib/store';
 import { doneToday } from '../lib/actions';
 import { requiredHabits, pendingHabits, shownHabits, lockHours, lockedAppNames, lockStatus, openUsageAccess, openOverlay, type LockStatus } from '../lib/lock';
 import { isNative } from '../lib/native';
-import { stageIndex, streakOf, stageProgress } from '../lib/streak';
+import { litToday, stageIndex, streakOf, stageProgress } from '../lib/streak';
 import { nowDate, today } from '../lib/dates';
 import { isRequired } from '../lib/schedule';
 import { journal, openReflection, reflectedToday } from '../lib/reflect';
@@ -41,6 +41,11 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
   const left = required.length - done;
   const allDone = required.length > 0 && (left === 0 || s.perfectDays.includes(day));
   const streak = streakOf(s);
+  // the flame is grey until today counts, then it lights up
+  const lit = litToday(s);
+  const wasLit = useRef(lit);
+  const [ignite, setIgnite] = useState(false);
+  useEffect(() => { if (lit && !wasLit.current) { setIgnite(true); const t = setTimeout(() => setIgnite(false), 900); wasLit.current = lit; return () => clearTimeout(t); } wasLit.current = lit; }, [lit]);
   const shown = shownHabits(s);
   // what counts today (the progress above and the 4 PM lock) vs times-a-week habits that can be done any day
   // habits with a time come first, in the order of the day; the rest keep their own order
@@ -79,8 +84,8 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
             <WhyLine />
           </div>
         )}
-        <button type="button" className={'streak-pill' + (streak ? '' : ' cold')} onClick={() => { play('tap'); setStreakOpen(true); }} aria-label={`${streak} day streak`}>
-          <StreakFlame stage={stageIndex(streak)} size={28} progress={stageProgress(streak)} />
+        <button type="button" className={'streak-pill' + (streak ? '' : ' cold') + (lit ? '' : ' wait') + (ignite ? ' ignite' : '')} onClick={() => { play('tap'); setStreakOpen(true); }} aria-label={`${streak} day streak${lit ? '' : ', not extended yet today'}`}>
+          <StreakFlame stage={stageIndex(streak)} size={28} progress={stageProgress(streak)} still={!lit} />
           <b>{streak}</b>
         </button>
       </header>

@@ -355,9 +355,9 @@ final class HabitReminders {
         int from = p.getInt("lockFrom", 16 * 60);
         long now = System.currentTimeMillis(), lockAt = todayAt(from, now) - 5000;
         String title = apps(p) + " lock at " + clock(from);
-        int streak = p.getInt("streak", 0);
+        String streak = HabitLock.streakLine(c, false);
         String text = names + " left. Finish " + (n == 1 ? "it" : "them") + " now and keep your apps tonight."
-            + (streak > 0 ? " Your " + streak + "-day streak is on the line." : "");
+            + (streak.isEmpty() ? "" : " " + streak);
         RemoteViews small = new RemoteViews(c.getPackageName(), R.layout.notif_lock_small);
         RemoteViews big = new RemoteViews(c.getPackageName(), R.layout.notif_lock_big);
         long base = SystemClock.elapsedRealtime() + Math.max(0, lockAt - now);
@@ -380,13 +380,12 @@ final class HabitReminders {
 
     /** When the lock lifts and the day still isn't done */
     private static void lastCallNote(Context c, NotificationManager nm) {
-        SharedPreferences p = HabitLock.prefs(c);
         List<String> left = HabitLock.pending(c);
         if (left.isEmpty()) return;
-        int streak = p.getInt("streak", 0);
+        String streak = HabitLock.streakLine(c, true);
         String title = "Last call for today";
         String text = join(left) + (left.size() == 1 ? " is" : " are") + " still not done. "
-            + (streak > 0 ? "Your " + streak + "-day streak ends at midnight." : "Midnight ends the day. There's still time.");
+            + (streak.isEmpty() ? "Midnight ends the day. There's still time." : streak);
         post(c, nm, LAST_ID, builder(c, CHANNEL).setContentTitle(title).setContentText(text)
             .setStyle(new Notification.BigTextStyle().bigText(text)).setLargeIcon(art(c, "noto_crying")));
     }

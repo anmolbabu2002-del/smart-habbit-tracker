@@ -145,7 +145,7 @@ export function habitStreakOf(h: Habit, day = today(), free?: (d: string) => boo
   let d = done.has(day) ? day : addDays(day, -1), n = 0;
   for (let i = 0; i < 3660 && d >= h.createdAt; i++, d = addDays(d, -1)) {
     if (done.has(d)) n++;
-    else if (isRequired(h, d) && !free?.(d)) break; // the week's free day doesn't break it
+    else if (isRequired(h, d) && !free?.(d)) break; // a day saved by a streak freeze doesn't break it
   }
   return { n, unit: 'day' };
 }

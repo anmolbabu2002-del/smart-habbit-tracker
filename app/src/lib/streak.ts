@@ -2,8 +2,8 @@
 // spirit that evolves into a new form at each milestone, and falls back to an ember if the
 // streak breaks.
 import { addDays, today, weekOf } from './dates';
-import type { Habit, State } from './types';
-import { habitStreakOf, isRestDay } from './schedule';
+import type { Habit, State, StreakLog } from './types';
+import { habitStreakOf, isRequired, isRestDay } from './schedule';
 
 export type StageId = 'ember' | 'spark' | 'flame' | 'blaze' | 'wildfire' | 'azure' | 'phoenix' | 'solar' | 'nova' | 'eternal';
 
@@ -33,114 +33,163 @@ export function stageProgress(days: number) {
   return nx ? (days - STAGES[i].min) / (nx.min - STAGES[i].min) : 1;
 }
 
-/**
- * Perfect days in a row ending today (if today is done) or yesterday. Rest days (nothing was
- * due, e.g. a Mon/Wed/Fri habit on a Tuesday) are passed over: they don't break it, and add to it
- * only if a habit was done anyway (so a times-a-week habit grows the streak on the days it's done).
- */
+// ── The days so far ──
+// Each day is judged once, when it's over (settleDays), and the verdict is kept in s.streakLog.
+// The past is never worked out again from today's habits: deleting or changing a habit used to
+// rewrite old days, and the streak with them.
+
+/** Streak freezes you can hold, and the days done that earn one back */
+export const MAX_FREEZES = 2, DAYS_PER_FREEZE = 7;
+
+/** done; rest = nothing was due; frozen = missed, saved by a freeze; skip = its last habit was
+ *  deleted instead of done (doesn't add to the streak or break it); open = not over yet */
+export type Mark = 'done' | 'rest' | 'frozen' | 'skip' | 'missed' | 'open';
+
+function marks(s: State, now: string) {
+  const done = new Set(s.perfectDays), log = s.streakLog;
+  return (d: string): Mark => {
+    if (done.has(d)) return 'done';
+    if (d > now) return 'open';
+    const m = log?.days[d];
+    if (d === now) return m === 'skip' ? 'skip' : isRestDay(s.habits, d) ? 'rest' : 'open';
+    if (m) return m;
+    if (!log || d <= log.upTo) return 'missed';
+    return isRestDay(s.habits, d) ? 'rest' : 'frozen'; // over but not judged yet (the first moment after opening)
+  };
+}
+export const dayMark = (s: State, d: string, now = today()) => marks(s, now)(d);
+
+/** Days done in a row, ending today (or yesterday while today is still open). Rest days and
+ *  frozen days don't break it, and don't add to it. */
 export function streakOf(s: State, now = today()) {
-  const days = new Set(s.perfectDays), free = freeDays(s, now);
-  let d = days.has(now) || isRestDay(s.habits, now) ? now : addDays(now, -1);
-  let n = 0;
+  const mark = marks(s, now);
+  let n = 0, d = mark(now) === 'open' ? addDays(now, -1) : now;
   for (let i = 0; i < 4000; i++, d = addDays(d, -1)) {
-    if (days.has(d)) n++;
-    else if (isRestDay(s.habits, d)) { if (didAny(s, d)) n++; } // nothing was due, but a habit was done anyway (e.g. a times-a-week one)
-    else if (!free(d)) break;
+    const m = mark(d);
+    if (m === 'done') n++;
+    else if (m === 'missed' || m === 'open') break;
   }
   return n;
 }
 
-/** Free passes a week (Mon–Sun) */
-export const PASSES_PER_WEEK = 2;
+/** Today is done, or nothing was due: the flame is lit. Until then it's grey. */
+export const litToday = (s: State, now = today()) => ['done', 'rest'].includes(dayMark(s, now, now));
 
-/** Passes spent on a photo that week (older versions could skip a photo with one) */
-export function photoPasses(s: State, week: string) {
-  const p = s.passes[week];
-  return !p ? [] : Array.isArray(p) ? p : [p];
+export const freezesOf = (s: State) => s.streakLog?.freezes ?? MAX_FREEZES;
+
+/** One more day done: 7 of them earn a freeze back. True when this one did. */
+export function earnFreeze(log: StreakLog) {
+  if (log.freezes >= MAX_FREEZES) { log.toward = 0; return false; }
+  if (++log.toward < DAYS_PER_FREEZE) return false;
+  log.freezes++; log.toward = 0;
+  return true;
 }
 
-/**
- * Up to 2 free days a week (Mon–Sun): the first days that week on which something due was missed
- * are forgiven, for the streak and for each habit's own streak (fewer if a pass went on a photo).
- */
-export function freeDaysOf(s: State, week: string, now = today()): string[] {
-  let left = PASSES_PER_WEEK - photoPasses(s, week).length;
-  const done = new Set(s.perfectDays), out: string[] = [];
-  for (let i = 0; i < 7 && left > 0; i++) {
-    const d = addDays(week, i);
-    if (d >= now) break; // today isn't missed yet
-    if (!s.habits.some(h => h.createdAt <= d) || done.has(d) || isRestDay(s.habits, d)) continue;
-    out.push(d); left--;
+/** Everything due that day was done (with nothing due, anything done counts) */
+export function dayDone(s: State, d: string) {
+  const req = s.habits.filter(h => isRequired(h, d));
+  return req.length ? req.every(h => h.history.includes(d)) : s.habits.some(h => h.history.includes(d));
+}
+
+/** Judge every day that's over: done, a rest day, saved by a freeze, or missed. Changes the draft. */
+export function settleDays(s: State, now = today()) {
+  const log = startLog(s, now);
+  for (let d = addDays(log.upTo, 1); d < now; d = addDays(d, 1)) {
+    log.upTo = d;
+    if (s.perfectDays.includes(d) || log.days[d]) continue;
+    if (dayDone(s, d)) { s.perfectDays.push(d); s.perfectDays.sort(); earnFreeze(log); continue; }
+    if (isRestDay(s.habits, d)) { log.days[d] = 'rest'; continue; }
+    const had = streakOf(s, d); // the streak up to the day before
+    if (!had) continue; // nothing to save: no freeze is used
+    const news = log.news || { frozen: [] };
+    if (log.freezes > 0) { log.freezes--; log.days[d] = 'frozen'; log.news = { ...news, frozen: [...news.frozen, d] }; }
+    else log.news = { ...news, lost: had, lostOn: d };
   }
-  return out;
 }
 
-/** Passes still unused this week */
-export const passesLeft = (s: State, now = today()) => {
-  const w = weekOf(now);
-  return Math.max(0, PASSES_PER_WEEK - photoPasses(s, w).length - freeDaysOf(s, w, now).length);
-};
+/** A tick from the widget arrived late and finished a day already judged: it counts after all */
+export function rescueDay(s: State, d: string) {
+  if (s.perfectDays.includes(d) || !dayDone(s, d)) return;
+  s.perfectDays.push(d); s.perfectDays.sort();
+  const log = s.streakLog;
+  if (!log || d > log.upTo) return;
+  if (log.days[d] === 'frozen') log.freezes = Math.min(MAX_FREEZES, log.freezes + 1);
+  delete log.days[d];
+}
 
-/** Is this day one of its week's free days? (cached per week) */
-export function freeDays(s: State, now = today()) {
-  const byWeek = new Map<string, string[]>();
-  return (d: string) => {
+/** The first time: past days keep what the old rules gave them (2 free days a week), so nobody's
+ *  streak changes. Everyone starts with 2 freezes. */
+export function startLog(s: State, now = today()): StreakLog {
+  if (s.streakLog) return s.streakLog;
+  const log: StreakLog = { upTo: addDays(now, -1), days: {}, freezes: MAX_FREEZES, toward: 0 };
+  const done = new Set(s.perfectDays);
+  const first = [...s.habits.map(h => h.createdAt), ...s.perfectDays].sort()[0];
+  let week = '', left = 0;
+  if (first) for (let d = first, i = 0; d < now && i < 4000; d = addDays(d, 1), i++) {
     const w = weekOf(d);
-    if (!byWeek.has(w)) byWeek.set(w, freeDaysOf(s, w, now));
-    return byWeek.get(w)!.includes(d);
-  };
+    if (w !== week) { const p = s.passes?.[w]; week = w; left = 2 - (!p ? 0 : Array.isArray(p) ? p.length : 1); }
+    if (done.has(d)) continue;
+    if (isRestDay(s.habits, d)) { if (s.habits.some(h => h.history.includes(d))) s.perfectDays.push(d); else log.days[d] = 'rest'; }
+    else if (left > 0 && s.habits.some(h => h.createdAt <= d)) { log.days[d] = 'frozen'; left--; }
+  }
+  s.perfectDays.sort();
+  return (s.streakLog = log);
 }
 
-// ── Perfect week: every day Monday to Sunday done, without a free pass ──
-
-/** A day of a week counts toward a perfect week: everything due was done (or nothing was due, and habits existed) */
-function okDay(s: State, d: string, done: Set<string>) {
-  return done.has(d) || (s.habits.some(h => h.createdAt <= d) && isRestDay(s.habits, d));
+/** If nothing more gets done: the day whose midnight ends the streak, after rest days and freezes
+ *  ('' = no streak). For the phone's reminders, which run while the app is closed. */
+export function streakEnds(s: State, now = today()) {
+  if (!streakOf(s, now)) return '';
+  let f = freezesOf(s), d = now;
+  for (let i = 0; i < 400; i++, d = addDays(d, 1)) {
+    if (d === now ? dayMark(s, now, now) !== 'open' : isRestDay(s.habits, d)) continue;
+    if (f-- <= 0) return d;
+  }
+  return d;
 }
 
-/** Monday to Sunday of a week, for the streak sheet: done, a free pass, missed, or still to come */
+/** Was this day saved by a freeze? (a habit's own streak is saved with it) */
+export const frozenDays = (s: State) => (d: string) => s.streakLog?.days[d] === 'frozen';
+
+// ── Perfect week: every day Monday to Sunday done, without a freeze ──
+
+/** Monday to Sunday of a week, for the streak sheet */
 export function weekDays(s: State, now = today()) {
-  const week = weekOf(now), done = new Set(s.perfectDays), free = freeDaysOf(s, week, now);
+  const week = weekOf(now), mark = marks(s, now);
+  const began = [...s.habits.map(h => h.createdAt), ...s.perfectDays].sort()[0] || now;
   return Array.from({ length: 7 }, (_, i) => {
-    const d = addDays(week, i);
-    const rest = !done.has(d) && d <= now && isRestDay(s.habits, d);
-    return { day: d, done: done.has(d), rest, free: free.includes(d), isToday: d === now, future: d > now, missed: d < now && !okDay(s, d, done) };
+    const d = addDays(week, i), m = mark(d);
+    return { day: d, done: m === 'done', rest: m === 'rest' || m === 'skip', frozen: m === 'frozen', isToday: d === now, future: d > now, missed: m === 'missed' && d >= began };
   });
 }
 
 /** This week so far: still on track for a perfect week, and how many days are in */
 export function perfectSoFar(s: State, now = today()) {
-  const week = weekOf(now), done = new Set(s.perfectDays);
-  let n = 0, ok = photoPasses(s, week).length === 0;
-  for (let i = 0; i < 7 && ok; i++) {
-    const d = addDays(week, i);
-    if (d > now) break;
-    if (okDay(s, d, done)) n++;
-    else if (d < now) ok = false; // today can still be done
+  const week = weekOf(now), mark = marks(s, now);
+  let n = 0;
+  for (let i = 0; i < 7; i++) {
+    const m = mark(addDays(week, i));
+    if (m === 'done' || m === 'rest') n++;
+    else if (m !== 'open') return { ok: false, days: 0 };
   }
-  return { ok, days: ok ? n : 0 };
+  return { ok: true, days: n };
 }
 
 /** Was this whole week (Monday ymd) perfect? Needs its Sunday to be over, or done */
 export function isPerfectWeek(s: State, week: string, now = today()) {
-  const sun = addDays(week, 6), done = new Set(s.perfectDays);
-  if (sun > now || (sun === now && !done.has(sun))) return false;
-  if (photoPasses(s, week).length) return false;
-  for (let i = 0; i < 7; i++) if (!okDay(s, addDays(week, i), done)) return false;
-  return Array.from({ length: 7 }, (_, i) => addDays(week, i)).some(d => done.has(d));
+  const mark = marks(s, now), days = Array.from({ length: 7 }, (_, i) => mark(addDays(week, i)));
+  if (addDays(week, 6) >= now && days[6] !== 'done') return false;
+  return days.every(m => m === 'done' || m === 'rest') && days.includes('done');
 }
 
-/** A habit's own streak, with the weekly free day */
-export const habitStreak = (s: State, h: Habit, now = today()) => habitStreakOf(h, now, freeDays(s, now));
+/** A habit's own streak (a day saved by a freeze doesn't break it) */
+export const habitStreak = (s: State, h: Habit, now = today()) => habitStreakOf(h, now, frozenDays(s));
 
-const didAny = (s: State, d: string) => s.habits.some(h => h.history.includes(d));
-
-/** Last 7 days, oldest first: done / missed / today-pending */
+/** Last 7 days, oldest first */
 export function lastWeek(s: State, now = today()) {
-  const days = new Set(s.perfectDays), free = freeDays(s, now);
+  const mark = marks(s, now);
   return Array.from({ length: 7 }, (_, i) => {
-    const d = addDays(now, i - 6);
-    const rest = !days.has(d) && isRestDay(s.habits, d);
-    return { day: d, done: days.has(d) || (rest && didAny(s, d)), rest: rest && !didAny(s, d), free: free(d), isToday: d === now };
+    const d = addDays(now, i - 6), m = mark(d);
+    return { day: d, done: m === 'done', rest: m === 'rest' || m === 'skip', frozen: m === 'frozen', isToday: d === now };
   });
 }

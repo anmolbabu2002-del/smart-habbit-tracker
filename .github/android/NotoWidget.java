@@ -259,7 +259,7 @@ public class NotoWidget extends AppWidgetProvider {
         else status = done + " of " + total + " done";
         v.setTextViewText(R.id.w_status, status);
         // the streak: its flame form and days; faded until today is done (it isn't extended yet)
-        int streak = fresh && allDone ? p.getInt("streakIfDone", p.getInt("streak", 0)) : p.getInt("streak", 0);
+        int streak = fresh && allDone ? p.getInt("streakIfDone", p.getInt("streak", 0)) : HabitLock.streak(c);
         if (streak > 0) {
             v.setViewVisibility(R.id.w_streak_pill, View.VISIBLE);
             v.setImageViewResource(R.id.w_flame, FLAMES[stageOf(streak)]);

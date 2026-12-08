@@ -11,7 +11,7 @@ export interface Habit {
   color: Color;
   createdAt: string;      // ymd
   history: string[];      // days it was done (ymd)
-  passDays?: string[];    // days a free pass covered it
+  passDays?: string[];    // days a free pass covered it (older versions)
   doneAt?: number;        // when it was last ticked off (undo only shortly after)
   identity?: string;      // who it makes you, in the user's words (else from the icon, lib/identity.ts)
   plant?: string;         // its plant in the garden, chosen once and kept for life (lib/garden.ts)
@@ -57,6 +57,16 @@ export interface ActiveFocus {
 
 export type PassUse = { habitId: string; day: string };
 
+/** The streak's record: what each finished day came to, kept for good (days done are in perfectDays) */
+export interface StreakLog {
+  upTo: string;            // days up to this one are judged
+  days: Record<string, 'rest' | 'frozen' | 'skip'>; // neither listed here nor done = missed
+  freezes: number;         // streak freezes in hand
+  toward: number;          // days done toward earning the next one
+  before?: { day: string; freezes: number; toward: number }; // how it was before today counted, for undo
+  news?: { frozen: string[]; lost?: number; lostOn?: string }; // to tell the user: days a freeze saved, the streak that ended
+}
+
 export interface State {
   v: 2;
   name: string;
@@ -66,10 +76,11 @@ export interface State {
   habits: Habit[];
   tasks: Task[];
   perfectDays: string[];  // days every habit was done
+  streakLog?: StreakLog;
   bestStreak: number;
   celebratedDay: string;  // last day the "all done" party ran
-  passes: Record<string, PassUse | PassUse[]>; // week (Monday ymd) → passes spent on a photo (older versions)
-  perfectWeeks?: string[]; // Mondays of the weeks done every day without a free pass
+  passes: Record<string, PassUse | PassUse[]>; // week (Monday ymd) → passes spent on a photo (older versions; now only read once, by startLog)
+  perfectWeeks?: string[]; // Mondays of the weeks done every day without a freeze
   focus: { sessions: FocusSession[]; lastPlanned: number; lockApps: boolean; active?: ActiveFocus; giveUps?: { day: string; minutes: number }[];
     wholePhone?: boolean; silence?: boolean; blockCalls?: boolean; blockAlarms?: boolean }; // focus settings (whole phone is on unless switched off)
   lock: {

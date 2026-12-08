@@ -14,6 +14,7 @@ import { backgroundDownload, needsPhoto, release, warmUp } from './lib/proof';
 import { shownHabits } from './lib/lock';
 import { today } from './lib/dates';
 import { afterHabitsChanged } from './lib/actions';
+import { startLog } from './lib/streak';
 import { dailyBackup } from './lib/backup';
 import { initSystemBars } from './lib/systemBars';
 import { isNative, native, tapHaptics } from './lib/native';
@@ -36,6 +37,7 @@ async function boot() {
   // Habit Lock is on by default (switched on once for people who had it off)
   // remember that habits existed, so an empty list later reads as a clean slate
   { const g = getState(); if (!g.hadHabits && (g.habits.length || g.perfectDays.length || g.bestStreak > 0)) update(d => { d.hadHabits = true; }); }
+  if (!getState().streakLog) update(d => { startLog(d); }); // the streak's record, before anything shows it
   if (!getState().lockDefaulted) update(d => { d.lock.enabled = true; d.lockDefaulted = true; });
   document.documentElement.dataset.theme = getState().theme;
   createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

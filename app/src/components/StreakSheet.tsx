@@ -1,12 +1,13 @@
-import { Ticket, Trophy } from '@phosphor-icons/react';
+import { Snowflake, Trophy } from '@phosphor-icons/react';
 import { Sheet } from './Sheet';
 import { StreakFlame } from './StreakFlame';
 import { EvoRing } from './EvoRing';
 import { PerfectWeekBadge } from './PerfectWeekBadge';
 import { WeekTrack } from './WeekTrack';
-import { PASSES_PER_WEEK, STAGES, freeDaysOf, nextStage, passesLeft, perfectSoFar, stageIndex, stageProgress, streakOf, weekDays } from '../lib/streak';
+import { DAYS_PER_FREEZE, MAX_FREEZES, STAGES, dayMark, freezesOf, nextStage, perfectSoFar, stageIndex, stageProgress, streakOf, weekDays } from '../lib/streak';
+import { pendingHabits } from '../lib/lock';
 import { useApp } from '../lib/store';
-import { parseYmd, weekOf } from '../lib/dates';
+import { parseYmd, today } from '../lib/dates';
 
 const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -16,21 +17,29 @@ export function StreakSheet({ open, onClose }: { open: boolean; onClose: () => v
   const idx = stageIndex(streak);
   const st = STAGES[idx];
   const nxt = nextStage(streak);
-  const left = passesLeft(s), used = freeDaysOf(s, weekOf());
-  const passNote = used.length ? `Saved your streak on ${used.map(d => WD[parseYmd(d).getDay()]).join(' and ')}.${left ? '' : ' New ones come Monday.'}` : 'Miss a day and one saves your streak';
+  const mark = dayMark(s, today()), lit = mark === 'done' || mark === 'rest', todo = pendingHabits(s).length;
+  const status = mark === 'done' ? 'Today is done. See you tomorrow.'
+    : mark === 'rest' ? (streak ? 'Nothing is due today. Your streak is safe.' : 'Nothing is due today.')
+    : mark === 'skip' ? 'Today won’t add to your streak, or break it.'
+    : !todo ? 'Finish a habit to start your streak.'
+    : `${todo} ${todo === 1 ? 'habit' : 'habits'} left today to ${streak ? `reach ${streak + 1} days` : 'start a streak'}.`;
+  const freezes = freezesOf(s), need = DAYS_PER_FREEZE - (s.streakLog?.toward || 0), week = weekDays(s);
+  const saved = week.filter(d => d.frozen).map(d => WD[parseYmd(d.day).getDay()]);
+  const freezeNote = (saved.length ? `A freeze saved your streak on ${saved.join(' and ')}. ` : freezes ? 'Miss a day and a freeze saves your streak. ' : 'No freezes left: a missed day ends the streak. ')
+    + (freezes < MAX_FREEZES ? `Do ${need} more ${need === 1 ? 'day' : 'days'} to earn one.` : '');
   const pw = perfectSoFar(s), weeks = (s.perfectWeeks || []).length;
   return (
     <Sheet open={open} onClose={onClose} className="streak-sheet">
       <div className="streak-hero">
-        <EvoRing days={streak} size={196}><StreakFlame stage={idx} size={124} progress={stageProgress(streak)} /></EvoRing>
-        <b className="streak-num">{streak}</b>
+        <EvoRing days={streak} size={196}><span className={lit ? '' : 'flame-wait'}><StreakFlame stage={idx} size={124} progress={stageProgress(streak)} still={!lit} /></span></EvoRing>
+        <b className={'streak-num' + (lit ? '' : ' wait')}>{streak}</b>
         <span className="streak-label">day streak · {st.name}</span>
-        <p>{st.blurb}</p>
+        <p>{status}</p>
       </div>
       {nxt && (
         <div className="evo-next">
           <StreakFlame stage={idx + 1} size={40} still locked />
-          <span><b>{nxt.min - streak} {nxt.min - streak === 1 ? 'day' : 'days'}</b> until it evolves<small>Each day lights one more bead. When the ring closes, it changes form.</small></span>
+          <span><span><b>{nxt.min - streak} {nxt.min - streak === 1 ? 'day' : 'days'}</b> until it evolves</span><small>Every day fills the ring a little more. When it closes, your flame changes form.</small></span>
         </div>
       )}
       <div className={'pw-card card' + (pw.ok ? ' on' : '')}>
@@ -38,14 +47,14 @@ export function StreakSheet({ open, onClose }: { open: boolean; onClose: () => v
           <b>{pw.ok ? 'Perfect week' : 'This week'}</b>
           <span>{pw.ok ? `${pw.days} of 7` : 'Next perfect week starts Monday'}</span>
         </div>
-        <WeekTrack days={weekDays(s)} gold={pw.ok} />
+        <WeekTrack days={week} gold={pw.ok} />
       </div>
       <div className="streak-facts three">
         <div className="card"><Trophy size={26} weight="fill" color="var(--yellow)" /><b>{Math.max(s.bestStreak, streak)}</b><small>Best streak</small></div>
-        <div className="card"><Ticket size={26} weight="fill" color="var(--purple)" /><b>{left} of {PASSES_PER_WEEK}</b><small>Free passes</small></div>
+        <div className="card"><Snowflake size={26} weight="bold" color="var(--blue)" /><b>{freezes} of {MAX_FREEZES}</b><small>Streak freezes</small></div>
         <div className="card"><PerfectWeekBadge size={28} earned={weeks > 0} /><b>{weeks}</b><small>Perfect weeks</small></div>
       </div>
-      <p className="pass-note">{passNote}</p>
+      <p className="pass-note">{freezeNote}</p>
       <h3 className="field-label">Evolutions</h3>
       <div className="evo-path">
         {STAGES.map((x, i) => (
@@ -56,7 +65,7 @@ export function StreakSheet({ open, onClose }: { open: boolean; onClose: () => v
           </div>
         ))}
       </div>
-      <p className="fine">A day counts when everything due is done. You get {PASSES_PER_WEEK} free passes every week (Mon–Sun): miss a day and one saves your streak automatically. Do every day from Monday to Sunday without one for a perfect week.</p>
+      <p className="fine">A day counts when everything due is done. Miss one and a streak freeze saves your streak by itself. You can hold {MAX_FREEZES}, and every {DAYS_PER_FREEZE} days done earns one back. A perfect week is Monday to Sunday without a freeze.</p>
     </Sheet>
   );
 }

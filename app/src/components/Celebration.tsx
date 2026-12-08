@@ -4,16 +4,17 @@ import { AnimatePresence, motion } from 'motion/react';
 import { nextParty, rain, burst, useParty, requestProof, type Party } from '../lib/celebrate';
 import { play } from '../lib/sound';
 import { haptic } from '../lib/native';
-import { STAGES, stageIndex, lastWeek, nextStage, weekDays, stageProgress } from '../lib/streak';
+import { DAYS_PER_FREEZE, STAGES, stageIndex, lastWeek, nextStage, weekDays, stageProgress } from '../lib/streak';
 import { getState } from '../lib/store';
 import { fmtMinutes } from '../lib/dates';
+import { Snowflake } from '@phosphor-icons/react';
 import { StreakFlame } from './StreakFlame';
 import { EvoRing } from './EvoRing';
 import { HabitIcon } from './HabitIcon';
 import { Mascot } from './Mascot';
 import { PerfectWeekBadge } from './PerfectWeekBadge';
 import { WeekTrack } from './WeekTrack';
-import { addDays, today, weekOf } from '../lib/dates';
+import { addDays, daysBetween, parseYmd, today, weekOf } from '../lib/dates';
 
 export function CelebrationHost() {
   const p = useParty();
@@ -28,6 +29,8 @@ export function CelebrationHost() {
           {p.kind === 'evolve' && <Evolve from={p.from} to={p.to} onDone={nextParty} />}
           {p.kind === 'gaveup' && <GaveUp p={p} />}
           {p.kind === 'perfectWeek' && <PerfectWeek p={p} />}
+          {p.kind === 'freezeUsed' && <FreezeUsed p={p} />}
+          {p.kind === 'streakLost' && <StreakLost p={p} />}
         </motion.div>
       )}
     </AnimatePresence>
@@ -55,6 +58,7 @@ function useCountUp(from: number, to: number, start: number, ms = 700) {
 
 function AllDone({ p }: { p: Extract<Party, { kind: 'allDone' }> }) {
   const [phase, setPhase] = useState<'count' | 'evolve'>('count');
+  const [lit, setLit] = useState(false); // the flame starts grey, as it's been all day, then catches fire
   const n = useCountUp(p.prev, p.streak, 700);
   const stage = stageIndex(p.streak);
   const week = lastWeek(getState());
@@ -65,7 +69,7 @@ function AllDone({ p }: { p: Extract<Party, { kind: 'allDone' }> }) {
     play('allDone');
     haptic.party();
     rain(2200);
-    const t = setTimeout(() => { play('streak'); haptic.heavy(); burst({ x: innerWidth / 2, y: innerHeight * 0.3, count: 40, colors: ['#ff8c42', '#ffc800', '#ff4b4b'] }); }, 900);
+    const t = setTimeout(() => { setLit(true); play('streak'); haptic.heavy(); burst({ x: innerWidth / 2, y: innerHeight * 0.3, count: 40, colors: ['#ff8c42', '#ffc800', '#ff4b4b'] }); }, 900);
     return () => clearTimeout(t);
   }, []);
 
@@ -74,19 +78,20 @@ function AllDone({ p }: { p: Extract<Party, { kind: 'allDone' }> }) {
   return (
     <div className="party-body">
       <motion.div {...rise(0)}><Mascot size={74} mood="cheer" className="party-mascot" /></motion.div>
-      <motion.h1 {...rise(0.1)}>All habits done!</motion.h1>
+      <motion.h1 {...rise(0.1)}>{p.due === false ? 'Streak extended!' : 'All habits done!'}</motion.h1>
       <motion.div className="party-flame" {...pop} transition={{ ...pop.transition, delay: 0.5 }}>
-        <EvoRing days={p.streak} prev={p.prev} size={190} delay={1.1}><StreakFlame stage={stageIndex(p.prev)} size={122} progress={p.evolvedTo !== undefined ? 1 : stageProgress(p.streak)} /></EvoRing>
+        <EvoRing days={p.streak} prev={p.prev} size={190} delay={1.1}><span className={'flame-catch' + (lit ? ' lit' : '')}><StreakFlame stage={stageIndex(p.prev)} size={122} progress={p.evolvedTo !== undefined ? 1 : stageProgress(p.streak)} still={!lit} /></span></EvoRing>
       </motion.div>
       <motion.div className="party-count" {...rise(0.6)}>
         <b>{n}</b><span>day streak</span>
       </motion.div>
       {p.best && <motion.div className="party-badge" {...pop} transition={{ ...pop.transition, delay: 1.5 }}>New best streak!</motion.div>}
+      {p.freeze && <motion.div className="party-badge ice-badge" {...pop} transition={{ ...pop.transition, delay: 1.6 }}><Snowflake size={18} weight="bold" /> You earned a streak freeze</motion.div>}
       <motion.div className="party-week" {...rise(1.1)}>
-        {week.map(d => <span key={d.day} className={'wd' + (d.done ? ' done' : '') + (d.rest ? ' rest' : '') + (d.isToday ? ' today' : '')}>{['S', 'M', 'T', 'W', 'T', 'F', 'S'][new Date(d.day + 'T12:00').getDay()]}<i /></span>)}
+        {week.map(d => <span key={d.day} className={'wd' + (d.done ? ' done' : '') + (d.rest ? ' rest' : '') + (d.frozen ? ' frozen' : '') + (d.isToday ? ' today' : '')}>{['S', 'M', 'T', 'W', 'T', 'F', 'S'][new Date(d.day + 'T12:00').getDay()]}<i>{d.frozen && <Snowflake size={15} weight="bold" />}</i></span>)}
       </motion.div>
       <motion.p className="party-sub" {...rise(1.25)}>
-        {lockOn ? 'Your apps are unlocked. ' : ''}{p.evolvedTo !== undefined ? 'Wait… something is happening to your flame!' : nxt ? `${nxt.min - p.streak} more ${nxt.min - p.streak === 1 ? 'day' : 'days'} until ${nxt.name}.` : 'You reached the final form.'}
+        {lockOn && p.due !== false ? 'Your apps are unlocked. ' : ''}{p.evolvedTo !== undefined ? 'Wait… something is happening to your flame!' : nxt ? `${nxt.min - p.streak} more ${nxt.min - p.streak === 1 ? 'day' : 'days'} until ${nxt.name}.` : 'You reached the final form.'}
       </motion.p>
       <motion.button type="button" className="btn big block white" {...rise(1.4)}
         onClick={() => { play('tap'); if (p.evolvedTo !== undefined) setPhase('evolve'); else nextParty(); }}>
@@ -197,11 +202,78 @@ function Feat({ p }: { p: Extract<Party, { kind: 'feat' }> }) {
   );
 }
 
-/** Monday to Sunday done without a free pass: the seven days light up one by one, then the badge */
+/** "Saturday", "Saturday and Sunday" (or the date, if it's more than a week ago) */
+const dayName = (d: string) => daysBetween(d, today()) === 1 ? 'yesterday' : parseYmd(d).toLocaleDateString(undefined, daysBetween(d, today()) < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'long' });
+const dayNames = (list: string[]) => list.map(dayName).join(' and ');
+
+/** A missed day, saved: the flame in a block of ice */
+function FreezeUsed({ p }: { p: Extract<Party, { kind: 'freezeUsed' }> }) {
+  useEffect(() => {
+    const t = setTimeout(() => { play('pass'); haptic.heavy(); }, 550);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <div className="party-body">
+      <div className="ice">
+        <motion.span initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.3 }}><StreakFlame stage={stageIndex(p.streak)} size={128} still /></motion.span>
+        <motion.div className="ice-block" initial={{ y: -60, scale: 1.15, opacity: 0 }} animate={{ y: 0, scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 17, delay: 0.4 }}><IceBlock /></motion.div>
+      </div>
+      <motion.h1 {...rise(0.7)}>Your streak is safe</motion.h1>
+      <motion.p className="party-sub" {...rise(0.8)}>You missed {dayNames(p.days)}, so {p.days.length === 1 ? 'a freeze' : `${p.days.length} freezes`} saved your {p.streak}-day streak.</motion.p>
+      <motion.div className="party-badge ice-badge" {...rise(0.95)}><Snowflake size={18} weight="bold" /> {p.left ? `${p.left} ${p.left === 1 ? 'freeze' : 'freezes'} left` : 'No freezes left'}</motion.div>
+      <motion.p className="party-sub" {...rise(1.05)}>{p.left ? 'Every' : 'Miss another day and it ends. Every'} {DAYS_PER_FREEZE} days done earns one back.</motion.p>
+      <motion.button type="button" className="btn big block white" {...rise(1.2)} onClick={() => { play('tap'); nextParty(); }}>Keep it going</motion.button>
+    </div>
+  );
+}
+
+function IceBlock() {
+  return (
+    <svg viewBox="0 0 160 160" width="176" height="176" aria-hidden="true">
+      <defs>
+        <linearGradient id="ice-f" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffffff" stopOpacity=".72" /><stop offset=".45" stopColor="#bfeaff" stopOpacity=".46" /><stop offset="1" stopColor="#4fb8f2" stopOpacity=".62" /></linearGradient>
+      </defs>
+      <ellipse cx="80" cy="150" rx="58" ry="7" fill="#003a66" opacity=".22" />
+      {/* top, front and side of the block */}
+      <path d="M20 38 L38 20 Q42 16 48 16 H128 Q138 16 142 22 L126 38 Z" fill="#f2fbff" opacity=".85" />
+      <path d="M126 38 L142 22 Q146 26 146 34 V118 Q146 124 142 128 L126 146 Z" fill="#2f9be0" opacity=".6" />
+      <rect x="18" y="36" width="110" height="112" rx="12" fill="url(#ice-f)" stroke="#fff" strokeOpacity=".8" strokeWidth="2.5" />
+      {/* light and cracks */}
+      <path d="M30 62 V50 Q30 48 32 48 H48" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" opacity=".9" />
+      <path d="M34 112 L62 76 M44 120 L58 102" stroke="#fff" strokeWidth="4" strokeLinecap="round" opacity=".55" />
+      <path d="M112 136 L104 122 L110 114 L102 104 M104 122 L94 124" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity=".7" />
+    </svg>
+  );
+}
+
+/** The streak ended: the flame dies down to an ember. Honest, then straight to starting again. */
+function StreakLost({ p }: { p: Extract<Party, { kind: 'streakLost' }> }) {
+  const [out, setOut] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => { setOut(true); play('giveUp'); haptic.warning(); }, 800);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <div className="party-body">
+      <div className="lost-flame">
+        {!out ? <motion.div key="a" animate={{ scale: [1, 1.04, 0.5], opacity: [1, 1, 0.4], filter: ['grayscale(0)', 'grayscale(0.4)', 'grayscale(1)'] }} transition={{ duration: 0.8, ease: 'easeIn' }}><StreakFlame stage={stageIndex(p.was)} size={140} /></motion.div>
+          : <motion.div key="b" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}><StreakFlame stage={0} size={140} /></motion.div>}
+      </div>
+      <motion.h1 {...rise(0.9)}>Your streak ended</motion.h1>
+      <motion.div className="party-count" {...rise(1)}><b>{p.was}</b><span>{p.was === 1 ? 'day' : 'days in a row'}</span></motion.div>
+      <motion.p className="party-sub" {...rise(1.1)}>{p.frozen.length ? `${p.frozen.length === 1 ? 'A freeze' : 'Freezes'} covered ${dayNames(p.frozen)}, but you missed ${dayName(p.on)} too.` : `You missed ${dayName(p.on)}, with no freeze left to save it.`}</motion.p>
+      {p.best > 1 && <motion.div className="party-badge" {...rise(1.2)}>{p.best > p.was ? `Best so far: ${p.best} days` : 'Your best streak so far'}</motion.div>}
+      <motion.p className="party-sub" {...rise(1.3)}>You did it once. Finish today’s habits and the flame is back.</motion.p>
+      <motion.button type="button" className="btn big block white" {...rise(1.4)} onClick={() => { play('tap'); nextParty(); }}>Start again</motion.button>
+    </div>
+  );
+}
+
+/** Monday to Sunday done without a freeze: the seven days light up one by one, then the badge */
 function PerfectWeek({ p }: { p: Extract<Party, { kind: 'perfectWeek' }> }) {
   // the week just finished: this one if today is its Sunday, otherwise last week
   const t = today(), sunday = addDays(weekOf(t), 6) === t;
-  const days = weekDays(getState(), sunday ? t : addDays(weekOf(t), -1)).map(d => ({ ...d, done: true, free: false, missed: false, future: false, isToday: false }));
+  const days = weekDays(getState(), sunday ? t : addDays(weekOf(t), -1)).map(d => ({ ...d, isToday: false }));
   useEffect(() => {
     play('allDone');
     haptic.party();
@@ -217,7 +289,7 @@ function PerfectWeek({ p }: { p: Extract<Party, { kind: 'perfectWeek' }> }) {
       </motion.div>
       <motion.h1 {...rise(1.45)}>Perfect week!</motion.h1>
       <WeekTrack days={days} gold pop />
-      <motion.p className="party-sub" {...rise(1.6)}>Every habit, every day, and not one free pass needed.</motion.p>
+      <motion.p className="party-sub" {...rise(1.6)}>Every habit, every day, and not one freeze needed.</motion.p>
       {p.weeks > 1 && <motion.div className="party-badge" {...pop} transition={{ ...pop.transition, delay: 1.8 }}>{p.weeks} perfect weeks</motion.div>}
       <motion.button type="button" className="btn big block white" {...rise(1.9)} onClick={() => { play('tap'); nextParty(); }}>Continue</motion.button>
     </div>

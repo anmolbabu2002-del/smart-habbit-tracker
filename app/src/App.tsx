@@ -21,7 +21,7 @@ import { setSoundEnabled, play } from './lib/sound';
 import { setHapticsEnabled } from './lib/native';
 import { onBack } from './lib/back';
 import { onOpenHabits, syncLock } from './lib/lock';
-import { afterHabitsChanged } from './lib/actions';
+import { afterHabitsChanged, settleStreak, streakNews } from './lib/actions';
 import { today } from './lib/dates';
 import type { Habit } from './lib/types';
 
@@ -53,10 +53,12 @@ export function App() {
     window.addEventListener('ultradian:page', openPage);
     // A new day: refresh everything and tell Habit Lock
     let last = today();
-    const tick = () => { const d = today(); if (d !== last) { last = d; setDay(d); afterHabitsChanged(); } else syncLock(); };
+    // yesterday is judged only after the widget's ticks are in
+    const settle = () => takeWidgetTicks().catch(() => {}).then(() => { settleStreak(); streakNews(); });
+    const tick = () => { const d = today(); if (d !== last) { last = d; setDay(d); settle().then(() => afterHabitsChanged()); } else { syncLock(); streakNews(); } };
     const iv = setInterval(tick, 30000);
-    const vis = () => { if (!document.hidden) { takeWidgetTicks().finally(tick); } };
-    takeWidgetTicks();
+    const vis = () => { if (!document.hidden) { settle().then(tick); } };
+    settle();
     listenWidget();
     document.addEventListener('visibilitychange', vis);
     return () => { off(); clearInterval(iv); document.removeEventListener('visibilitychange', vis); window.removeEventListener('ultradian:prove', prove); window.removeEventListener('ultradian:page', openPage); };

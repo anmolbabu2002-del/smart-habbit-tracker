@@ -482,9 +482,9 @@ public class HabitLockService extends Service {
                     shown++;
                 }
             }
-            int streak = prefs.getInt("streak", 0);
-            if (streak > 0) {
-                TextView st = text("Your " + streak + "-day streak is on the line", 14, "#FFFFFF", true, 0, 0);
+            String streak = HabitLock.streakLine(this, false);
+            if (!streak.isEmpty()) {
+                TextView st = text(streak.replace(".", ""), 14, "#FFFFFF", true, 0, 0);
                 st.setPadding(dp(14), dp(8), dp(14), dp(8));
                 st.setBackground(round("#FF8C42", 99));
                 LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);

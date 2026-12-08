@@ -7,11 +7,11 @@ import { proofOf } from './proof';
 import { play } from './sound';
 import { haptic } from './native';
 import { party, toast } from './celebrate';
-import { habitStreak as habitStreakFree, streakOf, stageIndex, passesLeft, photoPasses, isPerfectWeek } from './streak';
+import { dayDone, earnFreeze, habitStreak as habitStreakIn, isPerfectWeek, settleDays, stageIndex, startLog, streakOf } from './streak';
 import { syncLock, habitLocked, requiredHabits } from './lock';
 import { identityOf } from './identity';
 import { DAILY, isShown, normalise, sameSchedule, upcomingSchedule } from './schedule';
-import type { Color, Habit, Schedule, State } from './types';
+import type { Color, Habit, Schedule } from './types';
 
 type At = { x: number; y: number };
 const BRAND = ['#ff8c42', '#ffc800', '#12c79b', '#1cb0f6', '#a560e8', '#ff4b4b'];
@@ -19,27 +19,22 @@ const BRAND = ['#ff8c42', '#ffc800', '#12c79b', '#1cb0f6', '#a560e8', '#ff4b4b']
 // ── Habits ──
 export const doneToday = (h: Habit, day = today()) => h.history.includes(day);
 /** Days in a row this one habit was done (ending today, or yesterday if not done yet) */
-export const habitStreak = (h: Habit, day = today()) => habitStreakFree(getState(), h, day).n;
-/** Free passes still unused this week */
-export const passLeft = (s: State = getState()) => passesLeft(s);
+export const habitStreak = (h: Habit, day = today()) => habitStreakIn(getState(), h, day).n;
 
-export function completeHabit(id: string, at?: At, viaPass = false) {
+export function completeHabit(id: string, at?: At) {
   const day = today();
   const h = getState().habits.find(x => x.id === id);
   if (!h || doneToday(h) || !isShown(h, day)) return; // not on today's list (e.g. a Mon/Wed/Fri habit on Tuesday)
+  settleStreak(); // just after midnight: yesterday first
   update(s => {
     const x = s.habits.find(y => y.id === id)!;
     x.history.push(day);
     x.doneAt = Date.now();
-    if (viaPass) {
-      x.passDays = [...(x.passDays || []), day];
-      s.passes[weekOf()] = [...photoPasses(s, weekOf()), { habitId: id, day }];
-    }
   });
-  play(viaPass ? 'pass' : 'habit');
+  play('habit');
   haptic.success();
   void at; // one tick, one calm moment: the ring fills, a sound and a buzz. Confetti is saved for the day's last habit.
-  if (!viaPass) toast(`+1 vote for being ${identityOf(h)}`, 'good'); // every tick is a vote for who you're becoming
+  toast(`+1 vote for being ${identityOf(h)}`, 'good'); // every tick is a vote for who you're becoming
   afterHabitsChanged();
 }
 
@@ -58,15 +53,30 @@ export function undoHabit(id: string) {
     const x = s.habits.find(y => y.id === id);
     if (!x) return;
     x.history = x.history.filter(d => d !== day);
-    if (x.passDays?.includes(day)) {
-      x.passDays = x.passDays.filter(d => d !== day);
-      const left = photoPasses(s, weekOf()).filter(p => p.habitId !== id); // give the pass back
-      if (left.length) s.passes[weekOf()] = left; else delete s.passes[weekOf()];
-    }
   });
   play('pop');
   haptic.tap();
   afterHabitsChanged(true);
+}
+
+/** Judge the days that are over (freezes used, the streak lost). Call once the widget's ticks are in. */
+export function settleStreak() {
+  const day = today(), log = getState().streakLog;
+  if (log && log.upTo >= addDays(day, -1)) return;
+  update(s => settleDays(s, day));
+  perfectWeeks();
+  syncLock();
+}
+
+/** Tell the user what happened to the streak while they were away: a freeze saved it, or it ended.
+ *  Never in the middle of a focus session (it waits). */
+export function streakNews() {
+  const s = getState(), news = s.streakLog?.news;
+  if (!news || s.focus.active || document.hidden) return;
+  update(d => { if (d.streakLog) delete d.streakLog.news; });
+  setTimeout(() => party(news.lost
+    ? { kind: 'streakLost', was: news.lost, on: news.lostOn!, frozen: news.frozen, best: getState().bestStreak }
+    : { kind: 'freezeUsed', days: news.frozen, streak: streakOf(getState()), left: getState().streakLog?.freezes ?? 0 }), 600);
 }
 
 /** Recompute today's "all done" state and throw the party once a day.
@@ -74,12 +84,18 @@ export function undoHabit(id: string) {
  *  added after everything was done) an earned day stays earned. */
 export function afterHabitsChanged(undo = false) {
   const s = getState(), day = today();
-  const req = requiredHabits(s, day);
-  const perfect = req.length > 0 && req.every(h => doneToday(h, day));
+  const due = requiredHabits(s, day).length > 0; // nothing due: anything done anyway (a times-a-week habit) counts
+  const perfect = s.streakLog?.days[day] !== 'skip' && dayDone(s, day);
   const had = s.perfectDays.includes(day);
   if (perfect && !had) {
     const prev = streakOf(s);
-    update(d => { d.perfectDays.push(day); });
+    let freeze = false;
+    update(d => {
+      const log = startLog(d, day);
+      log.before = { day, freezes: log.freezes, toward: log.toward };
+      d.perfectDays.push(day);
+      freeze = earnFreeze(log);
+    });
     const streak = streakOf(getState());
     const best = streak > s.bestStreak;
     const first = getState().celebratedDay !== day;
@@ -87,19 +103,23 @@ export function afterHabitsChanged(undo = false) {
     if (first) {
       const evolvedTo = stageIndex(streak) > stageIndex(prev) ? stageIndex(streak) : undefined;
       setTimeout(() => {
-        party({ kind: 'allDone', streak, prev, best: best && streak > 1, evolvedTo });
+        party({ kind: 'allDone', streak, prev, best: best && streak > 1, evolvedTo, freeze, due });
         const h = nowDate().getHours();
-        if (h >= 4 && h < 12) feat('early-bird', 'sun', 'Early bird', 'Every habit done before noon.'); // queued after the party
+        if (due && h >= 4 && h < 12) feat('early-bird', 'sun', 'Early bird', 'Every habit done before noon.'); // queued after the party
       }, 650);
     }
   } else if (!perfect && had && undo) {
-    update(d => { d.perfectDays = d.perfectDays.filter(x => x !== day); });
+    update(d => {
+      d.perfectDays = d.perfectDays.filter(x => x !== day);
+      const log = d.streakLog, b = log?.before;
+      if (log && b?.day === day) { log.freezes = b.freezes; log.toward = b.toward; } // a freeze this day earned goes back too
+    });
   }
   perfectWeeks();
   syncLock();
 }
 
-/** A week done every day without a free pass: kept, and celebrated once (this week's on Sunday, or last week's on the next open) */
+/** A week done every day without a freeze: kept, and celebrated once (this week's on Sunday, or last week's on the next open) */
 function perfectWeeks() {
   const s = getState(), day = today(), got = s.perfectWeeks || [];
   const fresh = [addDays(weekOf(day), -7), weekOf(day)].filter(w => !got.includes(w) && isPerfectWeek(s, w, day));
@@ -162,7 +182,13 @@ export function setIdentity(id: string, text: string) {
 
 export function deleteHabit(id: string) {
   if (habitLocked()) { lockedToast('Deleting habits'); return false; }
-  update(s => { s.habits = s.habits.filter(h => h.id !== id); });
+  const day = today(), was = getState(), h = was.habits.find(x => x.id === id);
+  const next = { ...was, habits: was.habits.filter(x => x.id !== id) };
+  // deleting the last unfinished habit isn't finishing the day: today doesn't add to the streak or
+  // break it (unless the habit was only added today, e.g. by mistake)
+  const dodge = !!h && h.createdAt < day && !was.perfectDays.includes(day) && !dayDone(was, day) && dayDone(next, day);
+  update(s => { s.habits = s.habits.filter(x => x.id !== id); if (dodge) startLog(s, day).days[day] = 'skip'; });
+  if (dodge) toast('Deleted. Today won’t add to your streak, or break it.');
   play('whoosh');
   afterHabitsChanged();
   return true;

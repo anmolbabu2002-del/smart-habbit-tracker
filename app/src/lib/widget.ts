@@ -6,7 +6,8 @@ import { getState, update } from './store';
 import { completeHabit, afterHabitsChanged } from './actions';
 import { requestProof } from './celebrate';
 import { today } from './dates';
-import { isRequired, isShown } from './schedule';
+import { isShown } from './schedule';
+import { rescueDay } from './streak';
 
 const PLUGIN = 'UltradianHabitLock';
 type Tick = { id: string; day: string; at: number };
@@ -25,11 +26,7 @@ export async function takeWidgetTicks() {
         const h = s.habits.find(x => x.id === t.id);
         if (h && !h.history.includes(t.day) && isShown(h, t.day)) h.history.push(t.day); // only if it was on that day's list
       }
-      for (const d of new Set(past.map(t => t.day))) {
-        const due = s.habits.filter(h => isRequired(h, d));
-        if (due.length && due.every(h => h.history.includes(d)) && !s.perfectDays.includes(d)) s.perfectDays.push(d);
-      }
-      s.perfectDays.sort();
+      for (const d of [...new Set(past.map(t => t.day))].sort()) rescueDay(s, d);
     });
   }
   for (const t of ticks.filter(t => t.day === day)) {
