@@ -1617,12 +1617,9 @@ button.bubble:active { transform: scale(0.985); }
     radial-gradient(60% 50% at 50% 62%, rgba(255,255,255,.22), transparent 70%); }
 .noto-stage.talk .noto-say { border-color: transparent; box-shadow: 0 3px 0 rgba(160, 60, 0, .25), 0 8px 20px rgba(160, 60, 0, .18); }
 .noto-stage.talk .noto-say::after { border-color: transparent; }
-.rituals { display: grid; gap: 10px; margin-top: 8px; flex: 1; align-content: start; }
-.ritual { display: flex; align-items: center; gap: 12px; padding: 14px; text-align: left; width: 100%; }
-.ritual.hot { border-color: var(--orange); box-shadow: 0 3px 0 var(--orange-edge); }
-.ritual-text { display: grid; gap: 1px; }
-.ritual-text b { font-size: 16px; font-weight: 900; color: var(--ink); }
-.ritual-text small { color: var(--ink-soft); font-weight: 700; font-size: 13px; }
+.rituals { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; flex: 1; }
+.starters { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.starters button { appearance: none; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-weight: 800; padding: 11px 16px; border-radius: 99px; cursor: pointer; }
 .talk-log { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 8px 0 12px; }
 .tl { max-width: 88%; }
 .tl > p { margin: 0; padding: 10px 14px; border-radius: 18px; font-weight: 700; line-height: 1.45; user-select: text; -webkit-user-select: text; white-space: pre-wrap; }

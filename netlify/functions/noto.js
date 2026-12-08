@@ -3,10 +3,12 @@
 // name, which ritual they're in, and the part of the day (plus, unless they turned "Let Noto
 // remember" off, the short notes kept on their phone). Never their habits,
 // streaks, focus history, screen time or reflections (the app's privacy check enforces this).
+// The one exception: "Rate me" sends the habits ticked on that screen (see ../lib/noto-do.js).
 // Replies are acted out: each line carries a feeling and a move, and actions come back as cards
 // the person confirms on their phone. Gemini first, Groq as a fallback.
 
 const { guard, json, clampString } = require("../lib/guard");
+const pages = require("../lib/noto-do");
 
 // fastest first (about 3 s a reply on the free tier); the bigger model is the backup
 const GEMINI_MODELS = (process.env.GEMINI_MODEL || "gemini-3.1-flash-lite,gemini-3.8-flash").split(",").map(s => s.trim()).filter(Boolean);
@@ -57,6 +59,22 @@ exports.handler = async function (event) {
     return json(429, { error: "voice-limit" }, origin); // the app murmurs instead
   }
 
+
+  // Noto's pages (rate me, level me up, lock me in, calm me, move me): one question, one shaped answer
+  if (body.do !== undefined) {
+    const job = pages.make(body);
+    if (!job) return json(400, { error: "Nothing to work with" }, origin);
+    const read = raw => { try { return job.shape(JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, ""))); } catch { return null; } };
+    let d = null;
+    if (GEMINI_API_KEY) for (const [i, model] of GEMINI_MODELS.entries()) {
+      try { d = read(await gemini(model, job.system, [], job.message, GEMINI_API_KEY, i ? 14000 : 10000, job)); } catch (e) { console.warn(`Gemini ${model} failed:`, e.message); }
+      if (d) break;
+    }
+    if (!d && GROQ_API_KEY) {
+      try { d = read(await groq(`${job.system}\nThe JSON has these fields: ${JSON.stringify(job.schema.properties)}`, [], job.message, GROQ_API_KEY)); } catch (e) { console.error("Groq failed:", e.message); }
+    }
+    return d ? json(200, d, origin) : json(502, { error: "Noto is busy right now. Try again in a minute." }, origin);
+  }
 
   // only these fields are read; anything else is ignored
   const message = clampString(body.message, MAX_MESSAGE);
@@ -163,7 +181,7 @@ SCHEMA.properties.remember = { type: "ARRAY", items: { type: "STRING" } };
 // Noto replies in a few short lines: barely any thinking needed, and it keeps replies quick
 const THINKING = process.env.GEMINI_THINKING || "low";
 
-async function gemini(model, system, history, message, key, ms = 14000) {
+async function gemini(model, system, history, message, key, ms = 14000, { schema = SCHEMA, temperature = 0.85 } = {}) {
   const contents = history.map(m => ({ role: m.role, parts: [{ text: m.text }] }));
   contents.push({ role: "user", parts: [{ text: message }] });
   const t0 = Date.now();
@@ -176,7 +194,7 @@ async function gemini(model, system, history, message, key, ms = 14000) {
     body: JSON.stringify({
       system_instruction: { parts: [{ text: system }] },
       contents,
-      generationConfig: { temperature: 0.85, maxOutputTokens: 2048, responseMimeType: "application/json", responseSchema: SCHEMA, ...(thinking ? { thinkingConfig: { thinkingLevel: thinking } } : {}) }
+      generationConfig: { temperature, maxOutputTokens: 2048, responseMimeType: "application/json", responseSchema: schema, ...(thinking ? { thinkingConfig: { thinkingLevel: thinking } } : {}) }
     })
   });
   let r = await ask(THINKING);

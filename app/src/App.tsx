@@ -13,7 +13,7 @@ import { FocusSetup, FocusRun } from './screens/Focus';
 import { More, type MorePage } from './screens/More';
 import { Garden } from './screens/Garden';
 const Reflection = lazy(() => import('./screens/more/Reflection').then(m => ({ default: m.Reflection })));
-const NotoTalk = lazy(() => import('./screens/more/NotoTalk').then(m => ({ default: m.NotoTalk })));
+const NotoPad = lazy(() => import('./screens/noto/NotoPad').then(m => ({ default: m.NotoPad })));
 const Meditate = lazy(() => import('./screens/more/Meditate').then(m => ({ default: m.Meditate })));
 const Settings = lazy(() => import('./screens/more/Settings').then(m => ({ default: m.Settings })));
 import { useApp, getState } from './lib/store';
@@ -79,7 +79,7 @@ export function App() {
       <TabBar active={tab} onChange={go} />
       <Suspense fallback={null}><AnimatePresence>
         {page === 'journal' && <Reflection key="journal" onBack={closePage} />}
-        {page === 'noto' && <NotoTalk key="noto" onBack={closePage} />}
+        {page === 'noto' && <NotoPad key="noto" onBack={closePage} />}
         {page === 'meditate' && <Meditate key="meditate" onBack={closePage} />}
         {page === 'settings' && <Settings key="settings" onBack={closePage} />}
       </AnimatePresence></Suspense>

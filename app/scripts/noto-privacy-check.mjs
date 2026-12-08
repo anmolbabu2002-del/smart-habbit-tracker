@@ -47,6 +47,21 @@ const truthy = mod.buildPayload({ message: 'hi', memory: 'yes', notes: ['x'] });
 if (truthy.memory || truthy.notes.length) fail('memory must be exactly true to send notes');
 const text = JSON.stringify(out);
 for (const secret of ['secret', 'Surname', 'private', 'a@b.c', '99', '40']) if (text.includes(secret)) fail(`"${secret}" leaked into the payload`);
+// 3b. Noto's pages: only their own fields, and "Rate me" sends the ticked habits and nothing about the others
+const PAGES = { rate: 'do name habits', habits: 'do name areas wish memory notes', focus: 'do name goal answers dayPart memory notes', calm: 'do name thought mood', future: 'do name goal memory notes' };
+if (JSON.stringify(Object.fromEntries(Object.entries(mod.PAGE_FIELDS).map(([k, v]) => [k, v.join(' ')]))) !== JSON.stringify(PAGES)) fail('PAGE_FIELDS changed: ' + JSON.stringify(mod.PAGE_FIELDS));
+const file = (id, name) => ({ id, name, plan: 'Every day', since: '2026-01-01', votes: 3, done: ['2026-01-02', 'secret'], missed: [], facts: 'ok', identity: 'secret', at: 432, streak: 99 });
+const rate = mod.buildRate({ name: 'Alex Private Surname', picked: ['a'], files: [file('a', 'Read'), file('b', 'hidden habit')], screenTime: 'secret' });
+if (Object.keys(rate).sort().join(' ') !== 'do habits name') fail('Rate me sends ' + Object.keys(rate).join(', '));
+if (rate.habits.length !== 1 || rate.name !== 'Alex' || Object.keys(rate.habits[0]).sort().join(' ') !== 'done facts missed name plan since votes') fail('Rate me sends ' + JSON.stringify(rate));
+for (const secret of ['secret', 'hidden', 'Surname', '432', '99']) if (JSON.stringify(rate).includes(secret)) fail(`"${secret}" leaked into Rate me`);
+if (mod.buildRate({ picked: [], files: [file('a', 'Read')] }).habits.length) fail('Rate me sends habits nobody ticked');
+for (const k of ['habits', 'focus', 'calm', 'future']) {
+  const p = mod.buildPage(k, { name: 'Alex Surname', goal: 'g', wish: 'w', areas: ['x'], thought: 't', mood: 'm', answers: [{ q: 'q', a: 'a', secret: 'secret' }], memory: false, notes: ['secret note'], habits: ['secret'], streak: 99 });
+  if (Object.keys(p).sort().join(' ') !== PAGES[k].split(' ').sort().join(' ')) fail(`${k} sends ${Object.keys(p).join(', ')}`);
+  for (const secret of ['secret', 'Surname', '99']) if (JSON.stringify(p).includes(secret)) fail(`"${secret}" leaked into ${k}`);
+}
+
 // 4. Noto's voice: only Noto's lines and their feeling go out
 if (JSON.stringify([...mod.VOICE_FIELDS]) !== '["speak"]') fail('VOICE_FIELDS changed: ' + mod.VOICE_FIELDS.join(', '));
 const sp = mod.buildSpeech([{ text: 'Hi Alex!', feel: 'joy', habits: ['secret'], streak: 40 }, { text: 'ok', feel: 'DROP TABLE' }, 'secret string', null, { text: 'a' }, { text: 'b' }]);
@@ -61,4 +76,4 @@ await mod.voiceFor('x', dirty);
 for await (const _ of mod.voiceStream('x', dirty)) { /* nothing */ }
 if (wire.length !== 2) fail('voice requests not seen');
 if (JSON.stringify(Object.keys(wire[0])) !== '["speak"]' || JSON.stringify(Object.keys(wire[1]).sort()) !== '["speak","stream"]' || wire[1].stream !== true || JSON.stringify(wire).includes('secret')) fail('voice request sends ' + JSON.stringify(wire));
-console.log('Noto privacy check passed: only ' + ALLOWED.join(', ') + ' are sent.');
+console.log('Noto privacy check passed: chat sends only ' + ALLOWED.join(', ') + '; "Rate me" sends only ticked habits.');
