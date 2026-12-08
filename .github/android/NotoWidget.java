@@ -257,7 +257,8 @@ public class NotoWidget extends AppWidgetProvider {
         v.setImageViewResource(R.id.w_art, "done".equals(mood) ? R.drawable.widget_banner_done : "risk".equals(mood) ? R.drawable.widget_banner_risk : R.drawable.widget_banner_normal);
         v.setImageViewResource(R.id.w_noto, "done".equals(mood) ? R.drawable.widget_sticker_done : "risk".equals(mood) ? R.drawable.widget_sticker_risk : R.drawable.widget_sticker_normal);
         String why = p.getString("why", "").trim();
-        v.setTextViewText(R.id.w_why, "“" + (why.isEmpty() ? "I’m not going to stay average." : why) + "”");
+        try { why = new JSONObject(p.getString("whyDays", "{}")).optString(HabitLock.today(), why); } catch (Exception ignored) { /* keep the last one */ }
+        v.setTextViewText(R.id.w_why, "“" + (why.isEmpty() ? "Start before the mood arrives." : why) + "”");
         v.setViewVisibility(R.id.w_why, p.getBoolean("whyOff", false) ? View.GONE : View.VISIBLE); // note to self turned off
         String status;
         if (rest) status = "Rest day \u00B7 nothing due";

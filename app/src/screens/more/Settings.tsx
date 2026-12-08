@@ -88,7 +88,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
         </button>
         <button type="button" className="set-row" onClick={() => { const off = !s.whyOff; update(d => { d.whyOff = off; }); syncLock(); play('toggle'); }}>
           <span className="set-ico yellow"><Quotes size={22} weight="fill" /></span>
-          <span className="set-text"><b>Note to self</b><small>Your line at the top of Today and on the widget</small></span>
+          <span className="set-text"><b>Note to self</b><small>A new line every day, or your own, on Today and the widget</small></span>
           <Switch on={!s.whyOff} />
         </button>
         {isNative && <WidgetRow />}

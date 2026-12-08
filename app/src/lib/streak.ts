@@ -38,7 +38,7 @@ export function stageProgress(days: number) {
 // The past is never worked out again from today's habits: deleting or changing a habit used to
 // rewrite old days, and the streak with them.
 
-/** Streak freezes you can hold, and the days done that earn one back */
+/** Cryos (streak freezes) you can hold, and the days done that earn one back */
 export const MAX_FREEZES = 2, DAYS_PER_FREEZE = 7;
 
 /** done; rest = nothing was due; frozen = missed, saved by a freeze; skip = its last habit was
@@ -51,13 +51,41 @@ function marks(s: State, now: string) {
     if (done.has(d)) return 'done';
     if (d > now) return 'open';
     const m = log?.days[d];
-    if (d === now) return m === 'skip' ? 'skip' : isRestDay(s.habits, d) ? 'rest' : 'open';
+    if (d === now) return m === 'skip' ? 'skip' : idle(s, d) || 'open';
     if (m) return m;
     if (!log || d <= log.upTo) return 'missed';
     return isRestDay(s.habits, d) ? 'rest' : 'frozen'; // over but not judged yet (the first moment after opening)
   };
 }
 export const dayMark = (s: State, d: string, now = today()) => marks(s, now)(d);
+
+// ── A new habit can start a streak, but never grow one ──
+// Otherwise a habit made up and ticked in five seconds would add a day: on a day off, or in place
+// of the real one. So with a streak going, a day needs something done that's older than that day.
+
+/** The streak up to the day before */
+export function streakBefore(s: State, day: string) {
+  const mark = marks(s, day);
+  let n = 0, d = addDays(day, -1);
+  for (let i = 0; i < 4000; i++, d = addDays(d, -1)) {
+    const m = mark(d);
+    if (m === 'done') n++;
+    else if (m === 'missed') break;
+  }
+  return n;
+}
+
+/** A day that asks nothing of the streak: nothing was due ('rest'), or every habit was only made
+ *  that day ('skip': starting over with a streak in hand, which waits a day) */
+function idle(s: State, d: string): 'rest' | 'skip' | '' {
+  const had = streakBefore(s, d) > 0, list = had ? s.habits.filter(h => h.createdAt < d) : s.habits;
+  if (isRestDay(list, d)) return 'rest';
+  return had && !list.length && s.habits.some(h => h.createdAt === d) ? 'skip' : '';
+}
+
+/** The day adds to the streak: everything due is done, and not only with habits made that day */
+export const dayEarned = (s: State, d: string) =>
+  dayDone(s, d) && (s.habits.some(h => h.createdAt < d && h.history.includes(d)) || !streakBefore(s, d));
 
 /** Days done in a row, ending today (or yesterday while today is still open). Rest days and
  *  frozen days don't break it, and don't add to it. */
@@ -85,6 +113,17 @@ export function earnFreeze(log: StreakLog) {
   return true;
 }
 
+/** The flame is frozen: a cryo saved the last day that counted, and nothing's been finished since */
+export function inCryo(s: State, now = today()) {
+  if (dayMark(s, now, now) === 'done') return false;
+  for (let d = addDays(now, -1), i = 0; i < 60; i++, d = addDays(d, -1)) {
+    const m = s.streakLog?.days[d];
+    if (m === 'frozen') return true;
+    if (m !== 'rest' && m !== 'skip') return false;
+  }
+  return false;
+}
+
 /** Everything due that day was done (with nothing due, anything done counts) */
 export function dayDone(s: State, d: string) {
   const req = s.habits.filter(h => isRequired(h, d));
@@ -97,9 +136,10 @@ export function settleDays(s: State, now = today()) {
   for (let d = addDays(log.upTo, 1); d < now; d = addDays(d, 1)) {
     log.upTo = d;
     if (s.perfectDays.includes(d) || log.days[d]) continue;
-    if (dayDone(s, d)) { s.perfectDays.push(d); s.perfectDays.sort(); earnFreeze(log); continue; }
-    if (isRestDay(s.habits, d)) { log.days[d] = 'rest'; continue; }
-    const had = streakOf(s, d); // the streak up to the day before
+    if (dayEarned(s, d)) { s.perfectDays.push(d); s.perfectDays.sort(); earnFreeze(log); continue; }
+    const none = idle(s, d);
+    if (none) { log.days[d] = none; continue; }
+    const had = streakBefore(s, d);
     if (!had) continue; // nothing to save: no freeze is used
     const news = log.news || { frozen: [] };
     if (log.freezes > 0) { log.freezes--; log.days[d] = 'frozen'; log.news = { ...news, frozen: [...news.frozen, d] }; }
@@ -109,7 +149,7 @@ export function settleDays(s: State, now = today()) {
 
 /** A tick from the widget arrived late and finished a day already judged: it counts after all */
 export function rescueDay(s: State, d: string) {
-  if (s.perfectDays.includes(d) || !dayDone(s, d)) return;
+  if (s.perfectDays.includes(d) || s.streakLog?.days[d] === 'skip' || !dayEarned(s, d)) return;
   s.perfectDays.push(d); s.perfectDays.sort();
   const log = s.streakLog;
   if (!log || d > log.upTo) return;
@@ -151,8 +191,6 @@ export function streakEnds(s: State, now = today()) {
 /** Was this day saved by a freeze? (a habit's own streak is saved with it) */
 export const frozenDays = (s: State) => (d: string) => s.streakLog?.days[d] === 'frozen';
 
-// ── Perfect week: every day Monday to Sunday done, without a freeze ──
-
 /** Monday to Sunday of a week, for the streak sheet */
 export function weekDays(s: State, now = today()) {
   const week = weekOf(now), mark = marks(s, now);
@@ -163,23 +201,31 @@ export function weekDays(s: State, now = today()) {
   });
 }
 
-/** This week so far: still on track for a perfect week, and how many days are in */
-export function perfectSoFar(s: State, now = today()) {
-  const week = weekOf(now), mark = marks(s, now);
-  let n = 0;
-  for (let i = 0; i < 7; i++) {
-    const m = mark(addDays(week, i));
-    if (m === 'done' || m === 'rest') n++;
-    else if (m !== 'open') return { ok: false, days: 0 };
+// ── Perfect streak: days done in a row with no cryo. After 3 a perfect week starts (at 3 of 7);
+// at 7 the flame turns gold, until a day is missed. Days off neither count nor break it. ──
+export const PERFECT_START = 3, PERFECT_WEEK = 7;
+
+/** The perfect days in a row up to now, oldest first */
+export function perfectRun(s: State, now = today()) {
+  const mark = marks(s, now), out: string[] = [];
+  for (let d = now, i = 0; i < 4000; i++, d = addDays(d, -1)) {
+    const m = mark(d);
+    if (m === 'done') out.push(d);
+    else if (m === 'frozen' || m === 'missed') break;
   }
-  return { ok: true, days: n };
+  return out.reverse();
 }
 
-/** Was this whole week (Monday ymd) perfect? Needs its Sunday to be over, or done */
-export function isPerfectWeek(s: State, week: string, now = today()) {
-  const mark = marks(s, now), days = Array.from({ length: 7 }, (_, i) => mark(addDays(week, i)));
-  if (addDays(week, 6) >= now && days[6] !== 'done') return false;
-  return days.every(m => m === 'done' || m === 'rest') && days.includes('done');
+/** n: perfect days so far. The seven days of the perfect week they're in: those done, then those to come. */
+export function perfectOf(s: State, now = today()) {
+  const run = perfectRun(s, now), n = run.length, inWeek = n ? ((n - 1) % PERFECT_WEEK) + 1 : 0;
+  const days = run.slice(n - inWeek).map(day => ({ day, done: true, rest: false, frozen: false, isToday: day === now, future: false, missed: false }));
+  let d = dayMark(s, now, now) === 'open' ? now : addDays(now, 1);
+  for (let i = 0; days.length < PERFECT_WEEK && i < 60; i++, d = addDays(d, 1)) {
+    if (d > now && isRestDay(s.habits, d)) continue;
+    days.push({ day: d, done: false, rest: false, frozen: false, isToday: d === now, future: d > now, missed: false });
+  }
+  return { n, started: n >= PERFECT_START, gold: n >= PERFECT_WEEK, inWeek, days };
 }
 
 /** A habit's own streak (a day saved by a freeze doesn't break it) */

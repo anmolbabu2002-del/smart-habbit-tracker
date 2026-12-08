@@ -3,6 +3,7 @@ import { LockSimple, Plus, ArrowRight, CaretDown } from '@phosphor-icons/react';
 import { Mascot } from '../components/Mascot';
 import { HabitRow } from '../components/Rows';
 import { StreakFlame } from '../components/StreakFlame';
+import { CryoFlame } from '../components/Cryo';
 import { EmptyHabits } from '../components/EmptyHabits';
 import { WhyLine } from '../components/Why';
 import { HabitCalendar } from '../components/HabitCalendar';
@@ -12,7 +13,7 @@ import { useApp } from '../lib/store';
 import { doneToday } from '../lib/actions';
 import { requiredHabits, pendingHabits, shownHabits, lockHours, lockedAppNames, lockStatus, openUsageAccess, openOverlay, type LockStatus } from '../lib/lock';
 import { isNative } from '../lib/native';
-import { litToday, stageIndex, streakOf, stageProgress } from '../lib/streak';
+import { inCryo, litToday, perfectOf, stageIndex, streakOf, stageProgress } from '../lib/streak';
 import { nowDate, today } from '../lib/dates';
 import { isRequired } from '../lib/schedule';
 import { journal, openReflection, reflectedToday } from '../lib/reflect';
@@ -43,6 +44,9 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
   const streak = streakOf(s);
   // the flame is grey until today counts, then it lights up
   const lit = litToday(s);
+  // frozen after a missed day: every habit finished cracks the ice, the last one breaks it
+  const cryo = inCryo(s), cracks = required.length ? done / required.length : 0;
+  const gold = perfectOf(s).gold;
   const wasLit = useRef(lit);
   const [ignite, setIgnite] = useState(false);
   useEffect(() => { if (lit && !wasLit.current) { setIgnite(true); const t = setTimeout(() => setIgnite(false), 900); wasLit.current = lit; return () => clearTimeout(t); } wasLit.current = lit; }, [lit]);
@@ -84,13 +88,24 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
             <WhyLine />
           </div>
         )}
-        <button type="button" className={'streak-pill' + (streak ? '' : ' cold') + (lit ? '' : ' wait') + (ignite ? ' ignite' : '')} onClick={() => { play('tap'); setStreakOpen(true); }} aria-label={`${streak} day streak${lit ? '' : ', not extended yet today'}`}>
-          <StreakFlame stage={stageIndex(streak)} size={28} progress={stageProgress(streak)} still={!lit} />
+        <button type="button" className={'streak-pill' + (streak ? '' : ' cold') + (cryo ? ' ice' : lit ? '' : ' wait') + (gold ? ' gold' : '') + (ignite ? ' ignite' : '')} onClick={() => { play('tap'); setStreakOpen(true); }} aria-label={`${streak} day streak${cryo ? ', in cryo' : lit ? '' : ', not extended yet today'}`}>
+          {cryo ? <span key={done} className="cryo-hit"><CryoFlame stage={stageIndex(streak)} size={30} cracks={cracks} /></span>
+            : <StreakFlame stage={stageIndex(streak)} size={28} progress={stageProgress(streak)} still={!lit} gold={gold} />}
           <b>{streak}</b>
         </button>
       </header>
 
       {s.lock.enabled && <PermCard />}
+
+      {cryo && (
+        <button type="button" className="card cryo-card" onClick={() => { play('tap'); setStreakOpen(true); }}>
+          <span key={done} className="cryo-hit"><CryoFlame stage={stageIndex(streak)} size={72} cracks={cracks} /></span>
+          <span>
+            <b>{done > 0 && left > 0 ? 'It’s cracking' : 'Your flame is in cryo'}</b>
+            <small>{left > 0 ? `Finish ${left} ${done ? 'more ' : ''}${left === 1 ? 'habit' : 'habits'} to break it out. Your ${streak}-day streak is safe inside.` : `Your ${streak}-day streak is safe inside. Finish the next day that has habits due to break it out.`}</small>
+          </span>
+        </button>
+      )}
 
       <section className={'card hero' + (allDone ? ' won' : '')}>
         <div className="hero-top">

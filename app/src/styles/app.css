@@ -353,7 +353,7 @@ h1 { margin: 2px 0 0; font-size: 1.75rem; font-weight: 900; letter-spacing: -0.0
 }
 .party-focus { background: radial-gradient(120% 70% at 50% 25%, #c99bf5 0%, var(--purple) 55%, #7a3bc0 100%); }
 .party-feat { background: radial-gradient(120% 70% at 50% 25%, #ffe27a 0%, #ffb800 50%, #f08c00 100%); }
-.party-perfectWeek { background: radial-gradient(120% 70% at 50% 25%, #ffe9a0 0%, #ffc21a 45%, #e88a00 100%); }
+.party-perfectWeek { background: radial-gradient(110% 65% at 50% 32%, #7a4b00 0%, #3a2200 50%, #1a0f02 100%); }
 .party-evolve, .party-allDone:has(.evolve) { background: radial-gradient(120% 80% at 50% 40%, #3a2a7a 0%, #1b1540 60%, #0d0a24 100%); }
 .party::before {
   content: ''; position: absolute; inset: -50%; z-index: -1;
@@ -1719,9 +1719,6 @@ button.bubble:active { transform: scale(0.985); }
 .party-freezeUsed { background: radial-gradient(120% 70% at 50% 25%, #a8e4ff 0%, #2ea6ea 50%, #0f6bb8 100%); }
 .party-streakLost { background: radial-gradient(120% 70% at 50% 25%, #8d95a8 0%, #5d6578 55%, #3d4354 100%); }
 .party-streakLost::before { display: none; }
-.ice { position: relative; width: 190px; height: 190px; display: grid; place-items: center; }
-.ice > span { filter: saturate(0.75) brightness(1.05); transform: translateY(8px); }
-.ice-block { position: absolute; inset: 0; display: grid; place-items: center; }
 .ice-badge { display: inline-flex; align-items: center; gap: 7px; }
 .lost-flame { height: 150px; display: grid; place-items: center; }
 @media (prefers-reduced-motion: reduce) { .streak-pill.ignite .flame { animation: none; } .flame-catch { transition: none; } }
@@ -1741,3 +1738,47 @@ button.bubble:active { transform: scale(0.985); }
 .g-ok svg { width: 0.75em !important; height: 0.75em !important; }
 .g-gift { display: block; margin-top: 2px; color: var(--mint-edge); }
 @media (prefers-reduced-motion: reduce) { .g-fl, .g-open, .g-new, .g-halo { animation: none; } }
+
+/* ── Cryo: the flame frozen in a block of ice, until a day is finished ── */
+.cryo { position: relative; display: grid; place-items: center; flex-shrink: 0; }
+.cryo .flame { filter: saturate(0.7) brightness(1.04); transform: translate(-4%, 8%); transition: filter 0.4s, transform 0.5s cubic-bezier(.3, 2, .5, 1); }
+.cryo > svg:not(.flame) { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.cryo-shard { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.cryo.broken .flame { filter: none; transform: scale(1.22); }
+.cryo.broken .cryo-block { opacity: 0; transition: opacity 0.12s; }
+.cryo.broken .cryo-shard { animation: shard 0.9s cubic-bezier(.15, .8, .4, 1) both; }
+@keyframes shard { 0% { opacity: 0.95; transform: none; } 60% { opacity: 0.8; } 100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(0.6); } }
+.cryo-hit { display: block; animation: cryo-hit 0.35s ease-out; }
+@keyframes cryo-hit { 0%, 100% { transform: none; } 20% { transform: translateX(-2px) rotate(-3deg); } 50% { transform: translateX(2px) rotate(3deg); } 75% { transform: translateX(-1px); } }
+.streak-num.ice { color: var(--blue-edge); }
+.party-body h1, .party-sub, .fresh-who b { text-wrap: balance; }
+.streak-pill.ice { color: var(--blue-edge); border-color: color-mix(in srgb, var(--blue) 55%, var(--line)); box-shadow: 0 3px 0 color-mix(in srgb, var(--blue-edge) 55%, var(--line-strong)); }
+.cryo-card { appearance: none; width: 100%; display: flex; align-items: center; gap: 14px; padding: 12px 14px; margin-bottom: 12px; font: inherit; color: var(--ink); text-align: left; cursor: pointer; background: var(--blue-soft); border-color: color-mix(in srgb, var(--blue) 40%, transparent); }
+.cryo-card > span:last-child { display: grid; gap: 2px; min-width: 0; }
+.cryo-card b { font-weight: 900; }
+.cryo-card small { color: var(--ink-soft); font-weight: 700; font-size: 0.86rem; line-height: 1.35; }
+
+/* ── Perfect streak: gold ── */
+.streak-pill.gold:not(.wait) { color: #b87900; border-color: #ffc800; box-shadow: 0 3px 0 #d99a00; }
+.streak-pill.gold.wait { border-color: #ffc800; }
+.party-perfect { width: 100%; max-width: 340px; padding: 12px 12px 10px; border-radius: 20px; background: rgba(255, 255, 255, 0.2); display: grid; gap: 8px; }
+.party-perfect > div:first-child { display: flex; justify-content: space-between; gap: 8px; padding: 0 4px; font-weight: 900; }
+.party-perfect .wk { margin: 0; max-width: none; }
+.party .wk-day.future .wk-dot, .party .wk-day.today:not(.on) .wk-dot { background: none; border: 2px dashed rgba(255, 255, 255, 0.65); box-sizing: border-box; }
+.party .wk.gold .wk-day.on .wk-dot { background: radial-gradient(circle at 35% 30%, #fff7cf, #ffd23a 75%); color: #a86a00; box-shadow: 0 3px 0 rgba(150, 90, 0, 0.45); }
+.party .wk.gold .wk-day.today .wk-dot { outline-color: #fff; }
+.gold-flame { border-radius: 50%; transition: transform 0.6s cubic-bezier(.3, 2, .5, 1); }
+.gold-flame.on { transform: scale(1.12); }
+.party-perfectWeek .party-body { gap: 14px; }
+
+@media (max-height: 690px) { .party-allDone :is(.party-mascot, .party-badge) { display: none; } }
+
+/* ── Day one / a fresh start: one small flame in the dark ── */
+.party-fresh { background: radial-gradient(90% 55% at 50% 30%, #3a2438 0%, #1d1426 55%, #100b18 100%); }
+.party-fresh::before { display: none; }
+.fresh-flame { filter: grayscale(1) brightness(0.35); opacity: 0.5; transform: scale(0.8); transition: filter 1s, opacity 1s, transform 1.1s cubic-bezier(.3, 1.6, .5, 1); }
+.fresh-flame.lit { filter: drop-shadow(0 0 34px rgba(255, 150, 60, 0.55)); opacity: 1; transform: none; }
+.fresh-who { display: grid; gap: 6px; justify-items: center; margin: -4px 0 8px; }
+.fresh-who b { font-size: 1.2rem; font-weight: 900; color: #ffc27a; }
+.fresh-who small { font-weight: 800; opacity: 0.7; }
+@media (prefers-reduced-motion: reduce) { .cryo-hit, .cryo.broken .cryo-shard { animation: none; } .fresh-flame, .gold-flame, .cryo .flame { transition: none; } }

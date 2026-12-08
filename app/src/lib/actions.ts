@@ -2,15 +2,15 @@
 // streak and Habit Lock always stay in step.
 import { speciesFor } from './garden';
 import { getState, update, uid } from './store';
-import { today, weekOf, addDays, nowDate } from './dates';
+import { today, addDays, nowDate } from './dates';
 import { proofOf } from './proof';
 import { play } from './sound';
 import { haptic } from './native';
 import { party, toast } from './celebrate';
-import { dayDone, earnFreeze, habitStreak as habitStreakIn, isPerfectWeek, settleDays, stageIndex, startLog, streakOf } from './streak';
+import { PERFECT_START, PERFECT_WEEK, dayDone, dayEarned, dayMark, earnFreeze, habitStreak as habitStreakIn, inCryo, perfectRun, settleDays, stageIndex, startLog, streakOf } from './streak';
 import { syncLock, habitLocked, requiredHabits } from './lock';
 import { identityOf } from './identity';
-import { DAILY, isShown, normalise, sameSchedule, upcomingSchedule } from './schedule';
+import { DAILY, isRequired, isShown, normalise, sameSchedule, upcomingSchedule } from './schedule';
 import type { Color, Habit, Schedule } from './types';
 
 type At = { x: number; y: number };
@@ -33,8 +33,8 @@ export function completeHabit(id: string, at?: At) {
   });
   play('habit');
   haptic.success();
-  void at; // one tick, one calm moment: the ring fills, a sound and a buzz. Confetti is saved for the day's last habit.
-  toast(`+1 vote for being ${identityOf(h)}`, 'good'); // every tick is a vote for who you're becoming
+  void at; // one tick, one calm moment: the ring fills, a sound and a buzz
+  if (!inCryo(getState())) toast(`+1 vote for being ${identityOf(h)}`, 'good'); // every tick is a vote for who you're becoming
   afterHabitsChanged();
 }
 
@@ -64,7 +64,7 @@ export function settleStreak() {
   const day = today(), log = getState().streakLog;
   if (log && log.upTo >= addDays(day, -1)) return;
   update(s => settleDays(s, day));
-  perfectWeeks();
+  if (log) for (let d = addDays(log.upTo, 1); d < day; d = addDays(d, 1)) perfectWeek(d);
   syncLock();
 }
 
@@ -85,10 +85,17 @@ export function streakNews() {
 export function afterHabitsChanged(undo = false) {
   const s = getState(), day = today();
   const due = requiredHabits(s, day).length > 0; // nothing due: anything done anyway (a times-a-week habit) counts
-  const perfect = s.streakLog?.days[day] !== 'skip' && dayDone(s, day);
+  const perfect = s.streakLog?.days[day] !== 'skip' && dayEarned(s, day);
+  // the first day ever, or everything deleted and started again: every habit was made today
+  const fresh = s.habits.length > 0 && s.habits.every(h => h.createdAt === day);
+  const start = (counted: boolean) => {
+    const now = getState();
+    const p = { kind: 'fresh' as const, who: [...new Set(now.habits.map(identityOf))], days: now.perfectDays.filter(d => d < day).length, streak: streakOf(now), counted };
+    setTimeout(() => party(p), 650);
+  };
   const had = s.perfectDays.includes(day);
   if (perfect && !had) {
-    const prev = streakOf(s);
+    const prev = streakOf(s), thaw = inCryo(s);
     let freeze = false;
     update(d => {
       const log = startLog(d, day);
@@ -100,33 +107,38 @@ export function afterHabitsChanged(undo = false) {
     const best = streak > s.bestStreak;
     const first = getState().celebratedDay !== day;
     update(d => { d.bestStreak = Math.max(d.bestStreak, streak); d.celebratedDay = day; });
-    if (first) {
-      const evolvedTo = stageIndex(streak) > stageIndex(prev) ? stageIndex(streak) : undefined;
+    if (first && fresh) start(true);
+    else if (first) {
+      // the first spark is quiet: an evolution is for days kept up
+      const st = stageIndex(streak), evolvedTo = st > 1 && st > stageIndex(prev) ? st : undefined;
       setTimeout(() => {
-        party({ kind: 'allDone', streak, prev, best: best && streak > 1, evolvedTo, freeze, due });
+        party({ kind: 'allDone', streak, prev, best: best && streak >= PERFECT_START, evolvedTo, freeze, due, thaw });
         const h = nowDate().getHours();
-        if (due && h >= 4 && h < 12) feat('early-bird', 'sun', 'Early bird', 'Every habit done before noon.'); // queued after the party
+        if (due && streak >= PERFECT_START && h >= 4 && h < 12) feat('early-bird', 'sun', 'Early bird', 'Every habit done before noon.'); // queued after the party
       }, 650);
     }
+  } else if (!perfect && !had && !undo && dayDone(s, day) && s.habits.some(h => h.createdAt === day && doneToday(h) && Date.now() - (h.doneAt || 0) < 2000)) {
+    // done, but only with habits made today, and there's a streak: it waits for tomorrow
+    if (!fresh) toast('New habits count toward your streak from tomorrow.');
+    else if (s.celebratedDay !== day) { update(d => { d.celebratedDay = day; }); start(false); }
   } else if (!perfect && had && undo) {
     update(d => {
       d.perfectDays = d.perfectDays.filter(x => x !== day);
+      d.perfectWeeks = (d.perfectWeeks || []).filter(x => x !== day);
       const log = d.streakLog, b = log?.before;
       if (log && b?.day === day) { log.freezes = b.freezes; log.toward = b.toward; } // a freeze this day earned goes back too
     });
   }
-  perfectWeeks();
+  perfectWeek(day, s.celebratedDay === day);
   syncLock();
 }
 
-/** A week done every day without a freeze: kept, and celebrated once (this week's on Sunday, or last week's on the next open) */
-function perfectWeeks() {
-  const s = getState(), day = today(), got = s.perfectWeeks || [];
-  const fresh = [addDays(weekOf(day), -7), weekOf(day)].filter(w => !got.includes(w) && isPerfectWeek(s, w, day));
-  if (!fresh.length) return;
-  update(d => { d.perfectWeeks = [...(d.perfectWeeks || []), ...fresh]; });
-  const weeks = got.length + fresh.length;
-  setTimeout(() => party({ kind: 'perfectWeek', weeks }), 700); // queued after the day's party
+/** Seven perfect days up to this one (or 14, 21…): kept, and celebrated once (quiet: undone and done again) */
+function perfectWeek(day: string, quiet = false) {
+  const s = getState(), got = s.perfectWeeks || [];
+  if (got.includes(day) || dayMark(s, day) !== 'done' || perfectRun(s, day).length % PERFECT_WEEK) return;
+  update(d => { d.perfectWeeks = [...got, day]; });
+  if (!quiet) setTimeout(() => party({ kind: 'perfectWeek', weeks: got.length + 1 }), 700); // queued after the day's party
 }
 
 /** Saves a new or edited habit. False = refused (a toast says why), so the editor stays open. */
@@ -185,8 +197,11 @@ export function deleteHabit(id: string) {
   const day = today(), was = getState(), h = was.habits.find(x => x.id === id);
   const next = { ...was, habits: was.habits.filter(x => x.id !== id) };
   // deleting the last unfinished habit isn't finishing the day: today doesn't add to the streak or
-  // break it (unless the habit was only added today, e.g. by mistake)
-  const dodge = !!h && h.createdAt < day && !was.perfectDays.includes(day) && !dayDone(was, day) && dayDone(next, day);
+  // break it (unless the habit was only added today, e.g. by mistake). Same when none are left from
+  // before today: new ones can't stand in for it, only start a new streak if there isn't one.
+  const left = next.habits.filter(x => x.createdAt < day && isRequired(x, day));
+  const dodge = !!h && h.createdAt < day && isRequired(h, day) && !doneToday(h, day) && !was.perfectDays.includes(day)
+    && left.every(x => doneToday(x, day)) && (left.length > 0 || streakOf(was) > 0);
   update(s => { s.habits = s.habits.filter(x => x.id !== id); if (dodge) startLog(s, day).days[day] = 'skip'; });
   if (dodge) toast('Deleted. Today won’t add to your streak, or break it.');
   play('whoosh');

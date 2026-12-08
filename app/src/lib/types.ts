@@ -80,7 +80,7 @@ export interface State {
   bestStreak: number;
   celebratedDay: string;  // last day the "all done" party ran
   passes: Record<string, PassUse | PassUse[]>; // week (Monday ymd) → passes spent on a photo (older versions; now only read once, by startLog)
-  perfectWeeks?: string[]; // Mondays of the weeks done every day without a freeze
+  perfectWeeks?: string[]; // the days a perfect week was reached: 7, 14, 21… days in a row with no cryo (older ones: the Monday of a full week)
   focus: { sessions: FocusSession[]; lastPlanned: number; lockApps: boolean; active?: ActiveFocus; giveUps?: { day: string; minutes: number }[];
     wholePhone?: boolean; fullLock?: boolean; silence?: boolean; blockCalls?: boolean; blockAlarms?: boolean }; // focus settings (whole phone is on unless switched off; fullLock = Home is blocked too; alarms are only silenced along with calls)
   lock: {

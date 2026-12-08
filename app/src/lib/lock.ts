@@ -1,7 +1,7 @@
 // Habit Lock (Android app only): during the lock hours (4–9 PM unless changed; at least 5 hours) until every
 // habit of the day is done, the 5 social apps below (always) and any apps the user added are covered by a lock screen. During a focus session with "Lock social apps" on, they are
 // locked until the timer ends. The blocking itself is native (.github/android/HabitLock*.java).
-import { whyText } from './why';
+import { whyAhead, whyText } from './why';
 import { nudgeFor } from './nudge';
 import { streakEnds, streakOf } from './streak';
 import { syncHabitArt } from './habitArt';
@@ -124,6 +124,7 @@ export function syncLock() {
       focusCalls: !!s.focus.silence && !!s.focus.blockCalls,
       focusAlarms: !!s.focus.silence && !!s.focus.blockCalls && !!s.focus.blockAlarms,
       why: whyText(),
+      whyDays: JSON.stringify(whyAhead()),
       whyOff: !!s.whyOff,
       // every habit: 'show' = on today's list; 'next' = its days from tomorrow (null = any day), so the
       // widget can show the right list after midnight even before the app is opened

@@ -42,6 +42,9 @@ const BODY: { d: string; s: number; lift: number }[] = [
   { d: F5, s: 0.58, lift: 24 }
 ];
 
+// a perfect streak: the fire turns gold (later forms keep their own colours, in a ring of gold)
+const GOLD: Pal = { hi: '#ffd93b', lo: '#f0a000', deep: '#b87300', mid: '#ffe98a', core: '#fffbe0', glow: '#ffc800' };
+
 /** Each form's own colour, for things drawn around it (the evolution ring) */
 export const STAGE_GLOW = PAL.map(p => p.glow);
 /** A four-pointed twinkle */
@@ -51,11 +54,11 @@ const place = (s: number, lift: number) => `translate(0 ${-lift}) translate(60 1
 const deg = (r: number) => (r * 180) / Math.PI;
 
 /** progress: how far through this form the streak is (0 to 1); the flame grows and glows with it */
-export function StreakFlame({ stage, size = 40, still = false, locked = false, progress = 0 }: { stage: number; size?: number; still?: boolean; locked?: boolean; progress?: number }) {
+export function StreakFlame({ stage, size = 40, still = false, locked = false, progress = 0, gold = false }: { stage: number; size?: number; still?: boolean; locked?: boolean; progress?: number; gold?: boolean }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const k = Math.max(0, Math.min(STAGES.length - 1, stage));
   const pr = Math.max(0, Math.min(1, progress));
-  const P = PAL[k], lk = locked;
+  const lk = locked, golden = gold && !lk, P = golden ? (k < 5 ? GOLD : { ...PAL[k], glow: GOLD.glow }) : PAL[k];
   const B = { ...BODY[k], s: BODY[k].s * (1 + 0.16 * pr) };
   const g = (n: string) => `${id}-${n}`;
   const url = (n: string) => `url(#${g(n)})`;
@@ -283,6 +286,8 @@ export function StreakFlame({ stage, size = 40, still = false, locked = false, p
       {/* shadow on the ground, and the glow */}
       <ellipse cx="60" cy="112" rx="40" ry="5.5" fill={lk ? 'var(--line)' : '#000'} opacity={lk ? 0.6 : 0.14} />
       {!lk && <circle cx="60" cy="66" r={48 + 14 * pr} fill={url('glow')} className="f-glow" opacity={0.75 + 0.25 * pr} />}
+      {golden && k >= 5 && <circle cx="60" cy="64" r="55" fill="none" stroke="#ffc800" strokeWidth="3.5" />}
+      {golden && <g fill="#ffd84d"><path d={twinkle(16, 40, 8)} className="f-twinkle" /><path d={twinkle(104, 30, 9)} className="f-twinkle t1" /><path d={twinkle(102, 84, 6)} className="f-twinkle t2" /></g>}
 
       {behind}
       {under}

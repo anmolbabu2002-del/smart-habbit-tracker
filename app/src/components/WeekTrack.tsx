@@ -1,6 +1,6 @@
-// Monday to Sunday as a row of days: a tick for done, a dash for a rest day, a snowflake for one a
-// freeze saved. Days that keep the streak going are joined by a band. Gold while the
-// week is still perfect. `pop`: days light up one by one (the perfect week celebration).
+// Seven days in a row (Monday to Sunday, or a perfect week): a tick for done, a dash for a rest day, a
+// snowflake for one cryo saved. Days that keep the streak going are joined by a band. Gold for a
+// perfect week. `pop`: days light up one by one (the perfect week celebration).
 import { Check, Minus, Snowflake } from '@phosphor-icons/react';
 import { parseYmd } from '../lib/dates';
 

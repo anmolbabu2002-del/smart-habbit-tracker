@@ -109,6 +109,7 @@ public class HabitLockPlugin extends Plugin {
         e.putString("streakEnds", call.getString("streakEnds", ""));
         e.putString("lockApps", call.getArray("lockApps", new JSArray()).toString());
         e.putString("why", call.getString("why", ""));
+        e.putString("whyDays", call.getString("whyDays", "{}")); // a new line every day
         e.putBoolean("whyOff", call.getBoolean("whyOff", false));
         // the widget's habit list; ticks made on the widget and not yet taken stay ticked
         try {

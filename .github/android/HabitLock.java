@@ -44,7 +44,7 @@ final class HabitLock {
 
     // ── the streak, while the app is closed ──
     // "streakEnds" (lib/streak.ts): if nothing more gets done, the day whose midnight ends the streak,
-    // rest days and streak freezes included.
+    // rest days and cryos (streak freezes) included.
 
     /** Ticks from an earlier day the app hasn't taken yet may have kept the streak going: not sure */
     private static boolean streakUnsure(Context c) {
@@ -69,7 +69,7 @@ final class HabitLock {
         String ends = prefs(c).getString("streakEnds", ""), it = "your " + n + "-day streak";
         if (streakUnsure(c)) return "Keep " + it + " going.";
         if (!ends.isEmpty() && today().compareTo(ends) < 0)
-            return last ? "Miss today and a streak freeze gets used to save " + it + "." : "Finish today and keep your streak freeze.";
+            return last ? "Miss today and a cryo gets used to save " + it + "." : "Finish today and keep your cryo.";
         return last ? "Your " + n + "-day streak ends at midnight." : "Your " + n + "-day streak is on the line.";
     }
 
