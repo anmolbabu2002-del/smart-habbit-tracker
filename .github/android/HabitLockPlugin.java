@@ -121,6 +121,7 @@ public class HabitLockPlugin extends Plugin {
                     if (t.optString("id").equals(o.optString("id")) && t.optString("day").equals(day)) o.put("done", true);
                 }
             }
+            HabitReminders.skipPast(e, HabitLock.prefs(getContext()).getString("widget", "[]"), w, HabitLock.minutesNow());
             e.putString("widget", w.toString());
             // widget ticks the app hasn't taken yet still count (no flicker of the lock meanwhile)
             if (w.length() > 0 && ticks.length() > 0) {

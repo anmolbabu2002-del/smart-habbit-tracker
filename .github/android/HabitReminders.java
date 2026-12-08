@@ -74,8 +74,13 @@ final class HabitReminders {
 
     /** Epoch ms of a minute of today */
     private static long todayAt(int min, long now) {
+        return dayAt(min, now, 0);
+    }
+
+    private static long dayAt(int min, long now, int ahead) {
         Calendar cal = Calendar.getInstance();
         cal.setTimeInMillis(now);
+        cal.add(Calendar.DAY_OF_YEAR, ahead);
         cal.set(Calendar.HOUR_OF_DAY, min / 60);
         cal.set(Calendar.MINUTE, min % 60);
         cal.set(Calendar.SECOND, 5);
@@ -93,13 +98,41 @@ final class HabitReminders {
         return HabitLock.today().equals(p.getString(key, ""));
     }
 
+    // A habit's own reminder goes once a day for each time it's set to: move it to later today and it goes again.
+    private static String sentMark(int at) {
+        return HabitLock.today() + "@" + at;
+    }
+
+    /** New or moved to a time that's already past today: that one starts tomorrow (never rings on the spot) */
+    static void skipPast(SharedPreferences.Editor e, String oldList, JSONArray list, int minuteNow) {
+        java.util.Map<String, Integer> was = new java.util.HashMap<>();
+        try {
+            JSONArray old = new JSONArray(oldList);
+            for (int i = 0; i < old.length(); i++) was.put(old.getJSONObject(i).optString("id"), old.getJSONObject(i).optInt("at", -1));
+        } catch (Exception ignored) { /* nothing saved yet */ }
+        for (int i = 0; i < list.length(); i++) {
+            org.json.JSONObject o = list.optJSONObject(i);
+            if (o == null) continue;
+            String id = o.optString("id");
+            int at = o.optInt("at", -1);
+            Integer before = was.get(id);
+            if (at >= 0 && at < minuteNow && (before == null || before != at)) e.putString("hsent_" + id, sentMark(at));
+        }
+    }
+
+    /** Still to do. Once the day is won: only what's due anyway or was added today (a habit made after winning). */
+    private static boolean owed(NotoWidget.Habit h, boolean won) {
+        return !h.done && (!won || h.req || h.added);
+    }
+
     /** Habits with their own time today that aren't done (and whose reminder hasn't gone yet) */
     private static List<NotoWidget.Habit> timed(Context c, boolean onlyUnsent) {
         SharedPreferences p = HabitLock.prefs(c);
         List<NotoWidget.Habit> out = new ArrayList<>();
+        boolean won = done(c);
         for (NotoWidget.Habit h : NotoWidget.habits(c)) {
-            if (h.at < 0 || h.done) continue;
-            if (onlyUnsent && sent(p, "hsent_" + h.id)) continue;
+            if (h.at < 0 || !owed(h, won)) continue;
+            if (onlyUnsent && sentMark(h.at).equals(p.getString("hsent_" + h.id, ""))) continue;
             out.add(h);
         }
         return out;
@@ -110,13 +143,11 @@ final class HabitReminders {
         SharedPreferences p = HabitLock.prefs(c);
         long best = Long.MAX_VALUE;
         int m = minuteOf(now);
-        if (!done(c)) {
-            for (NotoWidget.Habit h : timed(c, true)) if (h.at > m) best = Math.min(best, todayAt(h.at, now));
-            if (general(c)) {
-                for (int s : slots(c)) if (s > m) best = Math.min(best, todayAt(s, now));
-                int lc = lastCall(c);
-                if (lc > m) best = Math.min(best, todayAt(lc, now));
-            }
+        for (NotoWidget.Habit h : timed(c, true)) if (h.at > m) best = Math.min(best, todayAt(h.at, now));
+        if (!done(c) && general(c)) {
+            for (int s : slots(c)) if (s > m) best = Math.min(best, todayAt(s, now));
+            int lc = lastCall(c);
+            if (lc > m) best = Math.min(best, todayAt(lc, now));
         }
         long snooze = p.getLong("snoozeAt", 0);
         if (snooze > now) best = Math.min(best, snooze);
@@ -125,13 +156,18 @@ final class HabitReminders {
         return best == Long.MAX_VALUE ? 0 : best;
     }
 
-    /** The next time a habit's alarm should ring (epoch ms), or 0: set as a real alarm clock */
+    /**
+     * The next time a habit's alarm should ring (epoch ms), or 0: set as a real alarm clock. Looks up
+     * to a week ahead, so tomorrow's alarm is already set tonight. Whether it's still wanted is
+     * decided when it goes off (check), so an alarm set too many never rings.
+     */
     static long nextAlarmAt(Context c, long now) {
-        if (done(c)) return 0;
         SharedPreferences p = HabitLock.prefs(c);
         long best = Long.MAX_VALUE;
         int m = minuteOf(now);
         for (NotoWidget.Habit h : timed(c, true)) if (h.alarm && h.at > m) best = Math.min(best, todayAt(h.at, now));
+        for (int d = 1; d <= 7 && best == Long.MAX_VALUE; d++)
+            for (NotoWidget.Habit h : NotoWidget.habits(c, d)) if (h.alarm && h.at >= 0) best = Math.min(best, dayAt(h.at, now, d));
         long snooze = p.getLong("snoozeAt", 0);
         if (snooze > now) best = Math.min(best, snooze);
         return best == Long.MAX_VALUE ? 0 : best;
@@ -144,7 +180,7 @@ final class HabitReminders {
         long now = System.currentTimeMillis();
         int m = HabitLock.minutesNow();
         boolean allDone = done(c);
-        if (allDone) { nm.cancel(ID); nm.cancel(LOCK_ID); nm.cancel(LAST_ID); nm.cancel(MISSED_ID); }
+        if (allDone) { nm.cancel(ID); nm.cancel(LOCK_ID); nm.cancel(LAST_ID); if (timed(c, false).isEmpty()) nm.cancel(MISSED_ID); }
 
         // an alarm nobody answered: it stops after a minute and leaves a note
         String ringing = p.getString("ringIds", "");
@@ -158,7 +194,7 @@ final class HabitReminders {
             stopAlarm(c); // done while it was ringing: quiet at once
         }
         // habits ticked meanwhile: no more alarm for them
-        if (allDone) { stopAlarm(c); return; }
+        if (allDone && pick(c, p.getString("ringIds", "")).isEmpty() && pick(c, p.getString("snoozeIds", "")).isEmpty()) stopAlarm(c);
 
         // a snoozed alarm comes back
         long snooze = p.getLong("snoozeAt", 0);
@@ -173,7 +209,7 @@ final class HabitReminders {
         List<NotoWidget.Habit> notes = new ArrayList<>(), alarms = new ArrayList<>();
         for (NotoWidget.Habit h : timed(c, true)) {
             if (m < h.at || m >= h.at + 30) continue;
-            p.edit().putString("hsent_" + h.id, HabitLock.today()).apply();
+            p.edit().putString("hsent_" + h.id, sentMark(h.at)).apply();
             (h.alarm ? alarms : notes).add(h);
         }
         if (!alarms.isEmpty()) ring(c, nm, alarms);
@@ -182,7 +218,7 @@ final class HabitReminders {
             p.edit().putLong("lastHabitNote", now).apply();
         }
 
-        if (!general(c)) return;
+        if (allDone || !general(c)) return;
         // the general nudges, for what's left without its own time still to come
         int[] sl = slots(c);
         for (int i = 0; i < sl.length; i++) {
@@ -211,7 +247,8 @@ final class HabitReminders {
         List<NotoWidget.Habit> out = new ArrayList<>();
         if (ids == null || ids.isEmpty()) return out;
         List<String> want = java.util.Arrays.asList(ids.split(","));
-        for (NotoWidget.Habit h : NotoWidget.habits(c)) if (!h.done && want.contains(h.id)) out.add(h);
+        boolean won = done(c);
+        for (NotoWidget.Habit h : NotoWidget.habits(c)) if (owed(h, won) && want.contains(h.id)) out.add(h);
         return out;
     }
 

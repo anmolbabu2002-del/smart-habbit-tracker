@@ -127,7 +127,7 @@ export function syncLock() {
       whyOff: !!s.whyOff,
       // every habit: 'show' = on today's list; 'next' = its days from tomorrow (null = any day), so the
       // widget can show the right list after midnight even before the app is opened
-      widget: s.habits.map(h => { const n = upcomingSchedule(h); return { id: h.id, name: label(h), color: h.color, photo: needsPhoto(h.name), done: h.history.includes(today()), req: isRequired(h), show: isShown(h), week: weekLabel(h), next: n.kind === 'days' ? n.days : null, times: n.kind === 'weekly' ? n.times : 0, at: h.at ?? -1, alarm: h.at != null && !!h.alarm, nudge: h.at != null ? nudgeFor(h) : '' }; })
+      widget: s.habits.map(h => { const n = upcomingSchedule(h); return { id: h.id, name: label(h), color: h.color, photo: needsPhoto(h.name), done: h.history.includes(today()), req: isRequired(h), show: isShown(h), week: weekLabel(h), next: n.kind === 'days' ? n.days : null, times: n.kind === 'weekly' ? n.times : 0, at: h.at ?? -1, alarm: h.at != null && !!h.alarm, added: h.createdAt === today(), nudge: h.at != null ? nudgeFor(h) : '' }; })
     }).catch(e => console.warn('Habit Lock: update failed', e));
     syncHabitArt(s.habits).catch(() => {});
   }, 250);
