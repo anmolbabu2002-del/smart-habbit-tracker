@@ -1448,11 +1448,14 @@ button.bubble:active { transform: scale(0.985); }
 
 .today-title { margin: 0; }
 .why { display: block; width: 100%; margin: -2px 0 18px; padding: 0 4px 0 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; color: var(--ink); -webkit-tap-highlight-color: transparent; }
-/* the line of the day: a small italic serif beside the streak. Quiet, two lines, never more than three. */
+/* the line of the day: orange quote marks, then a small italic serif beside the streak. Quiet, two lines, never more than three. */
 .why-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font: italic 500 1.02rem/1.36 Lora, Georgia, 'Noto Serif', serif; overflow-wrap: anywhere; text-wrap: balance; color: var(--ink-soft); }
 .why.long .why-text { font-size: 0.9rem; text-wrap: wrap; }
 .why-part { display: inline-block; max-width: 100%; text-wrap: balance; }
-.today-head:has(.today-why) { align-items: center; min-height: 48px; }
+.today-head:has(.today-why) { align-items: center; }
+.why-mark { display: block; height: 22px; margin: 0 0 3px -1px; overflow: hidden; font: italic 700 3rem/1.02 Lora, Georgia, 'Noto Serif', serif; color: var(--orange); }
+.why .nowrap { white-space: nowrap; }
+.why-pen { display: inline-block; margin-left: 6px; vertical-align: -0.08em; color: var(--orange-edge); }
 .today-why { flex: 1; }
 .today-why .why { margin: 0; }
 .why:active .why-text { opacity: 0.6; }

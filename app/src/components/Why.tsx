@@ -1,6 +1,7 @@
 // "Your why": a new line every day, or one in the user's own words. On Today and on the widget, nowhere else:
 // on a lock screen or a 'give up?' moment it would read as pressure.
 import { Fragment, useState } from 'react';
+import { PencilSimple } from '@phosphor-icons/react';
 import { Sheet } from './Sheet';
 import { useApp, update } from '../lib/store';
 import { lineFor } from '../lib/quotes';
@@ -20,7 +21,11 @@ export function WhyLine() {
   return (
     <>
       <button type="button" className={'why' + (long ? ' long' : '')} onClick={() => { play('tap'); setOpen(true); }} aria-label={own ? 'Edit your note to self' : 'Write your note to self'}>
-        <span className="why-text">{own ? s.why : parts(line).map((t, i) => <Fragment key={i}>{i > 0 && ' '}<span className="why-part">{t}</span></Fragment>)}</span>
+        <span className="why-mark" aria-hidden="true">“</span>
+        <span className="why-text">{own ? s.why : parts(line).map((t, i, all) => (
+          // not their own yet: a small pencil, kept beside the last word
+          <Fragment key={i}>{i > 0 && ' '}<span className="why-part">{i < all.length - 1 ? t : <>{t.replace(/\S+$/, '')}<span className="nowrap">{t.match(/\S+$/)?.[0]}<PencilSimple className="why-pen" size={14} weight="bold" aria-hidden="true" /></span></>}</span></Fragment>
+        ))}</span>
       </button>
       <WhyEditor open={open} onClose={() => setOpen(false)} />
     </>
