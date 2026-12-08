@@ -1294,7 +1294,6 @@ button.bubble:active { transform: scale(0.985); }
   animation: g-rays 3.2s ease-out forwards; }
 .g-petal { transform-box: fill-box; transform-origin: center; animation: g-fall var(--d) linear var(--dl) infinite; }
 .g-glow { animation: g-glow 3.4s ease-in-out infinite alternate; }
-.g-empty ellipse { animation: g-glow 1.6s ease-in-out infinite alternate; }
 .g-flies { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; overflow: hidden; }
 .g-flies i { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #fff6a0; box-shadow: 0 0 8px 2px rgba(255, 238, 120, 0.5); animation: g-fly 14s ease-in-out infinite; }
 
@@ -1438,8 +1437,8 @@ button.bubble:active { transform: scale(0.985); }
 /* the seasons, by the real calendar (summer is the default look) */
 .garden.s-spring { --g-far: #a2d888; --g-near: #56ab52; --g-hill1: #a9dc92; --g-hill2: #88c87b; }
 .garden.s-autumn { --g-far: #c9bd77; --g-near: #94974b; --g-hill1: #d4b46c; --g-hill2: #bf9150; --g-trees: #a4602e; --g-trees2: #7f4a26; }
-.garden.s-winter { --g-far: #eef3f9; --g-near: #c9d6e3; --g-hill1: #e6edf5; --g-hill2: #d2dce8; --g-trees: #6f8a80; --g-trees2: #56706a; }
-.garden.day.s-winter { --snow: #ffffff; --s1: #8db6dd; --s2: #eef5fc; --mt1: #aebfd6; --mt2: #93a9c2; }
+.garden.s-winter { --g-far: #f8f1f8; --g-near: #c6d8f3; --g-hill1: #f4ecf6; --g-hill2: #dfe3f4; --g-trees: #6f8a80; --g-trees2: #56706a; }
+.garden.day.s-winter { --snow: #ffffff; --s1: #62a3ea; --s2: #ffe6ee; --mt1: #b4bde8; --mt2: #9aabdd; --haze: rgba(255, 228, 238, 0.65); }
 /* each season under each time of day: the season's colours, lit the way that hour lights summer */
 .garden.s-spring.dawn { --g-hill1: #adcf91; --g-hill2: #90ba86; --g-trees: #4c7a5a; --g-trees2: #3c6649; }
 .garden.s-spring.golden { --g-hill1: #bed17d; --g-hill2: #a0bd71; --g-trees: #4f7445; --g-trees2: #3e5f37; }
@@ -1731,12 +1730,6 @@ button.bubble:active { transform: scale(0.985); }
 .g-shadow .g-open, .g-shadow .g-new { animation: none; }
 .g-shadow .g-halo { display: none; }
 .g-bico { position: relative; }
-.g-dream { opacity: 0.2; --dream: #42577a; }
-.garden.night .g-dream { --dream: #dfe6ff; }
-.g-sheet .g-dream { --dream: #42577a; }
-.g-dream * { animation: none !important; fill: var(--dream) !important; stroke: var(--dream) !important; }
-.g-dream .g-petal, .g-dream .g-glow { display: none; }
-.g-dream path[fill=none] { fill: none !important; }
 .g-ok { position: absolute; left: -0.45em; bottom: -0.4em; width: 1.15em; height: 1.15em; display: grid; place-items: center; border-radius: 50%; background: var(--mint); color: #fff; box-shadow: 0 0 0 0.12em #fff; }
 .g-ok svg { width: 0.75em !important; height: 0.75em !important; }
 .g-gift { display: block; margin-top: 2px; color: var(--mint-edge); }

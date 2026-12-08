@@ -304,6 +304,24 @@ const BEDS: Record<Species, Bed> = {
   rose: { soil: ['#6a4230', '#87583a', '#b07a50'], grass: null, tufts: 0, tall: 0, flower: false },
   fern: { soil: ['#4a3a2a', '#5e4934', '#6fae5a'], grass: null, tufts: 0, tall: 0, flower: false }
 };
+/** The little flowers of each season, in soft colours: around every bed and along the path, from day one */
+export const SMALL_FLOWERS: Record<Season, string[]> = {
+  spring: ['#ffc4d6', '#ffffff', '#ffe58a', '#cdb8ff'], summer: ['#ffffff', '#ffb0c6', '#c3b2ff', '#ffd76e'],
+  autumn: ['#e7a6d8', '#ffc861', '#f2936f', '#fff0d0'], winter: ['#b79cf0', '#f3a3c4', '#8fb3f5', '#ffffff']
+};
+/** low clumps of flowers at both ends of the bed and in front of it */
+function border(r: () => number) {
+  const cs = SMALL_FLOWERS[SEASON], pick = (r() * cs.length) | 0, green = SEASON === 'winter' ? ['#6f9a80', '#8bb397'] : SEASON === 'autumn' ? ['#7f9a4c', '#a3b25c'] : ['#4f9f58', '#6dbb6c'];
+  let leaves = ['', ''], petals = ['', ''], hearts = '';
+  for (const [cx, cy, n] of [[X - 55, Y + 8, 4], [X + 54, Y + 8, 4], [X - 30, Y + 15, 3], [X + 32, Y + 15, 3]] as const) for (let k = 0; k < n; k++) {
+    const x = cx + (k - (n - 1) / 2) * 6 + (r() - 0.5) * 3, h = 7 + r() * 8, y = cy - h, q = 2.7 + r() * 0.9, o = k % 2;
+    leaves[o] += `M${f(x)} ${f(cy)}L${f(x)} ${f(y)}M${f(x)} ${f(cy)}l${k % 2 ? 4 : -4} ${f(-h * 0.5)}`;
+    for (let p = 0; p < 5; p++) { const a = p * 1.2566, px = x + Math.sin(a) * q * 0.75, py = y - Math.cos(a) * q * 0.75; petals[o] += `M${f(px - q * 0.6)} ${f(py)}a${f(q * 0.6)} ${f(q * 0.6)} 0 1 0 ${f(q * 1.2)} 0a${f(q * 0.6)} ${f(q * 0.6)} 0 1 0 ${f(-q * 1.2)} 0Z`; }
+    hearts += `M${f(x - 1)} ${f(y)}a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z`;
+  }
+  return leaves.map((d, i) => `<path d="${d}" stroke="${green[i]}" stroke-width="1.5" stroke-linecap="round" fill="none"/>`).join('')
+    + petals.map((d, i) => `<path d="${d}" fill="${cs[(pick + i) % cs.length]}" stroke="#7a6fa8" stroke-opacity=".22" stroke-width=".5"/>`).join('') + `<path d="${hearts}" fill="#ffd24a"/>`;
+}
 /** n things along the front edge of the bed */
 const edge = (n: number, put: (x: number, y: number, a: number, i: number) => string) => {
   let s = '';
@@ -671,8 +689,8 @@ export function plantArt(sp: Species, votes: number, seedKey: string, color: Col
   const bark = sp === 'sakura' ? DARKBARK : BARK;
   const defs = `<defs><linearGradient id="${id}bk" x1="0" x2="1"><stop offset="0" stop-color="${bark[2]}"/><stop offset=".55" stop-color="${bark[1]}"/><stop offset="1" stop-color="${bark[0]}"/></linearGradient>`
     + `<radialGradient id="${id}gl"><stop offset="0" stop-color="#fff3b0" stop-opacity=".95"/><stop offset=".5" stop-color="#ffe066" stop-opacity=".4"/><stop offset="1" stop-color="#ffd84d" stop-opacity="0"/></radialGradient></defs>`;
-  // its own bed from the start (the bonsai's is its dish); an empty habit shows a plain dug bed
-  const ground = sp === 'bonsai' && votes > 0 ? '' : (votes > 0 ? bed(sp, rng(seed + 1)) : soil(rng(seed + 1), true)) + (season === 'winter' ? SNOW_MOUND : '');
+  // its own bed from the very start (the bonsai's is its dish), with the season's flowers around it
+  const ground = (sp === 'bonsai' && votes > 0 ? '' : (sp === 'bonsai' ? soil(rng(seed + 1), true) : bed(sp, rng(seed + 1))) + (season === 'winter' ? SNOW_MOUND : '')) + border(rng(seed + 2));
   let plant = '';
   if (votes <= 0) plant = '';
   else if (sp === 'bonsai') plant = bonsai(votes, seed, id, color, gold);
@@ -687,11 +705,11 @@ export function plantArt(sp: Species, votes: number, seedKey: string, color: Col
   }
   const glow = gold ? `<ellipse class="g-glow" cx="${X}" cy="${Y - 90}" rx="92" ry="98" fill="url(#${id}gl)"/>` : '';
   // today's flowers are their own layer, so opening them never redraws the plant's shadow
-  return { defs: defs + glow, ground, plant, flowers: votes > 0 && day !== 'rest' ? todaysFlowers(color, OPEN) : '' };
+  return { glowId: GLOW, defs: defs + glow, ground, plant, flowers: votes > 0 && day !== 'rest' ? todaysFlowers(color, OPEN) : '' };
 }
 
 /** An empty, freshly dug bed waiting for its plant (the empty garden) */
-export const bedArt = (key: string, season: Season = 'summer') => soil(rng(hash(key) + 1), true) + (season === 'winter' ? SNOW_MOUND : '');
+export const bedArt = (key: string, season: Season = 'summer') => { SEASON = season; return soil(rng(hash(key) + 1), true) + (season === 'winter' ? SNOW_MOUND : '') + border(rng(hash(key) + 2)); };
 const SNOW_MOUND = `<path d="M${X - 40} ${Y + 1}Q${X} ${Y - 12} ${X + 40} ${Y + 1}Q${X} ${Y - 4} ${X - 40} ${Y + 1}Z" fill="var(--snowcap, #fbfdff)" opacity=".92"/>`;
 
 /** About how tall a plant stands above the soil (for fitting its box; drawing may spill a little) */

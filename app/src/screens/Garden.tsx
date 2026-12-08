@@ -5,7 +5,7 @@
 // It's all flat drawings placed in perspective, so it costs no more than any other screen.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useApp, update } from '../lib/store';
-import { bedArt, plantArt, plantHeight, seasonOf, type Season, type Today } from '../lib/gardenArt';
+import { SMALL_FLOWERS, bedArt, plantArt, plantHeight, seasonOf, type Season, type Today } from '../lib/gardenArt';
 import { HabitEditor } from '../components/HabitEditor';
 import { giftWords, plantOf, settlePlants, stageOf, stageWords, votesNow, markSeen, SPECIES_NAME } from '../lib/garden';
 import { giftsAt, toNextGift } from '../lib/gifts';
@@ -60,14 +60,11 @@ function boxOf(habit: Habit, fit: number) {
 /** Young plants show bigger in the garden (a seed would be a speck), easing to true size as they grow */
 const youth = (v: number) => v <= 0 ? 1 : v < 7 ? 1.5 : v < 21 ? 1.32 - 0.18 * (v - 7) / 14 : v < 50 ? 1.14 - 0.14 * (v - 21) / 29 : 1;
 
-const DREAM = 60; // votes
 /** In bloom once today's done, in bud while it's due, resting when it isn't */
 const dayOf = (h: Habit): Today => doneToday(h) ? 'bloom' : isRequired(h) ? 'bud' : 'rest';
 
 function Plant({ habit, votes, fit = votes, size = 'plot', light, season = 'summer', day, fresh = 0 }: { day: Today; fresh?: number; habit: Habit; votes: number; fit?: number; size?: 'plot' | 'big'; light?: Light; season?: Season }) {
-  const { top, base } = boxOf(habit, votes === 0 && size === 'big' ? DREAM : fit);
-  // not planted yet: only a shape, so what it grows into stays a surprise
-  const dream = useMemo(() => { return votes > 0 ? '' : plantArt(plantOf(habit), DREAM, habit.id, habit.color, 'summer', 'rest').plant; }, [habit.id, habit.color, habit.plant, votes > 0]);
+  const { top, base } = boxOf(habit, fit);
   const art = useMemo(() => plantArt(plantOf(habit), votes, habit.id, habit.color, season, day, fresh), [habit.id, habit.color, habit.plant, votes, season, day, fresh]);
   const sway = useMemo(() => { let h = 0; for (const c of habit.id) h = (h * 31 + c.charCodeAt(0)) | 0; return { ['--sw' as string]: `${4.6 + (Math.abs(h) % 30) / 10}s`, ['--sd' as string]: `-${Math.abs(h) % 50 / 10}s` }; }, [habit.id]);
   const vb = `0 ${top} 200 ${260 - top}`;
@@ -91,8 +88,13 @@ function Plant({ habit, votes, fit = votes, size = 'plot', light, season = 'summ
       <svg className={'g-plant' + (votes > 0 ? ' g-sway' : '')} viewBox={vb} style={{ ...sway, transformOrigin: `50% ${(base * 100).toFixed(1)}%` }}>
         <g dangerouslySetInnerHTML={{ __html: art.plant }} />
         <g dangerouslySetInnerHTML={{ __html: art.flowers }} />
-        {dream && <g className="g-dream" dangerouslySetInnerHTML={{ __html: dream }} />}
-        {votes === 0 && <g className="g-empty"><ellipse cx="100" cy="226" rx="16" ry="5" fill="none" stroke="#fff" strokeOpacity=".8" strokeWidth="2" strokeDasharray="4 4" /></g>}
+        {/* not planted yet: a little light over the soil, waiting. What grows here stays a surprise */}
+        {votes === 0 && <>
+          <ellipse cx="100" cy="231" rx="42" ry="12" fill={`url(#${art.glowId})`} />
+          <circle cx="100" cy="212" r="26" fill={`url(#${art.glowId})`} />
+          <path d="M100 198Q101.6 210.4 114 212Q101.6 213.6 100 226Q98.4 213.6 86 212Q98.4 210.4 100 198Z" fill="#fffdf0" stroke="#f2b92e" strokeWidth="1.1" strokeLinejoin="round" />
+          <path d="M119 200l1.2 3.8 3.8 1.2-3.8 1.2-1.2 3.8-1.2-3.8-3.8-1.2 3.8-1.2ZM82 198l.9 2.9 2.9.9-2.9.9-.9 2.9-.9-2.9-2.9-.9 2.9-.9Z" fill="#ffd65c" />
+        </>}
       </svg>
     </span>
   );
@@ -149,6 +151,24 @@ const FLOWERS = ['#fff', '#ffe27a', '#ffb3c7', '#c7b5ff'];
 const TUFTS: Record<Season, [string, string]> = { spring: ['#4fae5c', '#74cb76'], summer: ['#3f9a52', '#5cb868'], autumn: ['#94973f', '#c2a64c'], winter: ['#8fa597', '#b4c4b9'] };
 const LEAVES = ['#e0762c', '#c94535', '#f3b13c'];
 
+/** A clump of three small flowers, drawn once per colour and then reused (walking redraws hundreds) */
+const clumps = new Map<string, HTMLCanvasElement>();
+function clumpArt(c: string, stem: string, kind: number) {
+  const key = c + stem + kind, had = clumps.get(key);
+  if (had) return had;
+  const el = document.createElement('canvas'), K = 4, r = rng(kind * 131 + 5);
+  el.width = 26 * K; el.height = 20 * K;
+  const g = el.getContext('2d')!; g.scale(K, K); g.lineCap = 'round';
+  for (let k = 0; k < 3; k++) {
+    const a = r(), x = 13 + (k - 1) * 6.5 + (a - 0.5) * 3, y = 18 - (6 + r() * 6), q = 2.2;
+    g.strokeStyle = stem; g.lineWidth = 1.4; g.beginPath(); g.moveTo(x, 18); g.lineTo(x, y); g.stroke();
+    for (let p = 0; p < 5; p++) ellipse(g, x + Math.cos(p * 1.2566 + a) * q * 0.9, y + Math.sin(p * 1.2566 + a) * q * 0.9, q * 0.7, q * 0.7, c);
+    ellipse(g, x, y, q * 0.55, q * 0.55, '#ffd24a');
+  }
+  clumps.set(key, el);
+  return el;
+}
+
 /** The ground as you stand at cam: meadow, the winding path and its stones, grass, lanterns */
 function drawMeadow(c: HTMLCanvasElement, w: World, cam: number, far: string, near: string, lit: boolean, season: Season) {
   const g = sizeCanvas(c, w), { W, H, hz } = w;
@@ -160,7 +180,7 @@ function drawMeadow(c: HTMLCanvasElement, w: World, cam: number, far: string, ne
     for (let k = 0; k < 2; k++) {
       const z = (cell + r()) * 0.06, x = r() * W, a = 0.04 + r() * 0.04, t = z - cam;
       if (t < NEAR || t > FAR) continue;
-      const sc = sAt(t); ellipse(g, x, yAt(w, t), 60 * sc + 10, 12 * sc + 2, season === 'winter' ? '#a9bdd4' : '#fff', season === 'winter' ? a * 2.4 : a);
+      const sc = sAt(t); ellipse(g, x, yAt(w, t), 60 * sc + 10, 12 * sc + 2, season === 'winter' ? '#a9b8ea' : '#fff', season === 'winter' ? a * 1.7 : a);
     }
   }
   // the path
@@ -195,6 +215,34 @@ function drawMeadow(c: HTMLCanvasElement, w: World, cam: number, far: string, ne
       g.strokeStyle = col; g.lineWidth = 1.6 * sc + 0.4; g.beginPath();
       g.moveTo(x - 3 * sc, y); g.lineTo(x - 5 * sc, y - h); g.moveTo(x, y); g.lineTo(x, y - h * 1.25); g.moveTo(x + 3 * sc, y); g.lineTo(x + 5 * sc, y - h); g.stroke();
       if (flower) ellipse(g, x, y - h * 1.3, 2.2 * sc + 0.6, 2.2 * sc + 0.6, flower);
+    }
+  }
+  // flowers: one clump of three, standing at x (used along the path and out in the field)
+  const cs = SMALL_FLOWERS[season], stem = (TUFTS[season] || TUFTS.summer)[0];
+  const clump = (x: number, t: number, c: string, kind: number) => { const k = sAt(t); g.drawImage(clumpArt(c, stem, kind), x - 13 * k, yAt(w, t) - 18 * k, 26 * k, 20 * k); };
+  // drifts of one colour out in the field
+  for (let cell = Math.floor((cam + FAR) / 0.12); cell >= Math.floor((cam + NEAR) / 0.12); cell--) {
+    const r = rng(cell * 9173 + 41);
+    for (const side of [-1, 1]) {
+      const z0 = (cell + r()) * 0.12, L0 = 0.42 + r() * 0.6, c = cs[(r() * 4) | 0];
+      const bunch = Array.from({ length: 5 }, () => ({ z: z0 + (r() - 0.5) * 0.06, L: L0 + (r() - 0.5) * 0.3, kind: (r() * 4) | 0 }));
+      for (const b of bunch.sort((p, q) => q.z - p.z)) {
+        const t = b.z - cam;
+        if (t < NEAR || t > FAR) continue;
+        const x = pathX(w, cam, t) + side * b.L * w.sw * (1 - t * 0.55);
+        if (x > -20 && x < W + 20) clump(x, t, c, b.kind);
+      }
+    }
+  }
+  // the path's flower border: small clumps on both sides, in drifts of one colour
+  for (let cell = Math.floor((cam + FAR) / 0.028); cell >= Math.floor((cam + NEAR) / 0.028); cell--) {
+    const r = rng(cell * 6101 + 29);
+    for (const side of [-1, 1]) {
+      const z = (cell + r()) * 0.028, skip = r() < 0.34, out = r(), t = z - cam;
+      const c = cs[(Math.floor(cell / 5) + (side > 0 ? 2 : 0)) & 3];
+      const kind = (r() * 4) | 0;
+      if (skip || t < NEAR || t > FAR) continue;
+      clump(pathX(w, cam, t) + side * (pathHalf(w, t) + (5 + out * 12) * sAt(t)), t, c, kind);
     }
   }
   // lantern posts
@@ -343,6 +391,9 @@ export function Garden() {
   if (!start.current) start.current = Object.fromEntries(habits.map(h => [h.id, Math.min(target[h.id], s.gardenSeen ? (s.gardenSeen.votes[h.id] ?? 0) : 0)]));
   const [shown, setShown] = useState<Record<string, number>>(() => calm() ? target : start.current!);
   const [ups, setUps] = useState<string[]>([]);
+  // shadows cost as much to draw as the plants: the garden opens first, then they come in one by one, nearest first
+  const [shaded, setShaded] = useState(0);
+  useEffect(() => { if (shaded >= habits.length) return; const t = setTimeout(() => setShaded(n => n + 1), shaded ? 45 : 220); return () => clearTimeout(t); }, [shaded, habits.length]);
   // flowers open once the plants have caught up with their new votes
   const [caughtUp, setCaughtUp] = useState(() => calm() || habits.every(h => target[h.id] === start.current![h.id]));
   const [fresh, setFresh] = useState<Record<string, number>>({}); // things grown since the last visit (one every 7 votes)
@@ -532,7 +583,7 @@ export function Garden() {
                     className={'g-spot m-' + MOVE[motionOf(h, target[h.id])] + (ups.includes(h.id) ? ' levelup' : '') + (rustle === h.id ? ' rustle' : '')}
                     style={{ width: world.sw * 0.56, fontSize: world.sw * 0.56 / 12, visibility: 'hidden' }}>
                     {ups.includes(h.id) && <span className="g-rays" />}
-                    <Plant habit={h} votes={v} fit={target[h.id]} light={LIGHT[period]} season={season} day={day(h)} fresh={fresh[h.id] || 0} />
+                    <Plant habit={h} votes={v} fit={target[h.id]} light={i < shaded ? LIGHT[period] : undefined} season={season} day={day(h)} fresh={fresh[h.id] || 0} />
                     {/* a little wooden marker in the soil: the habit and its votes */}
                     {/* standing in the grass just in front of the plant, so it never hides any of it */}
                     <span className={'g-mark ' + (i % 2 ? 'l' : 'r')} style={{ top: `${(base * 100).toFixed(1)}%` }} aria-hidden="true">
@@ -566,7 +617,7 @@ export function Garden() {
           </header>
           {habits.length === 0 && (
             <div className="g-welcome">
-              <div className="g-welcome-row" aria-hidden="true">{(['oak', 'sakura', 'sunflower', 'rose'] as const).map(sp => <MiniPlant key={sp} sp={sp} season={season} />)}</div>
+              <div className="g-welcome-row" aria-hidden="true">{(['oak', 'sakura', 'sunflower', 'rose'] as const).map(sp => <MiniPlant key={sp} sp={sp} />)}</div>
               <b>Your garden is waiting</b>
               <p>Every habit you add grows its own plant here.</p>
               <button type="button" className="btn block" onClick={() => { play('tap'); setAdding(true); }}>Plant your first habit</button>
@@ -601,8 +652,8 @@ function EmptyBeds({ w, onPlant, season }: { w: World; onPlant: () => void; seas
 }
 
 /** A fully grown plant, small: a taste of what the garden becomes */
-function MiniPlant({ sp, season }: { sp: Species; season: Season }) {
-  const html = useMemo(() => { const a = plantArt(sp, 80, 'mini-' + sp, 'red', season); return a.defs + a.ground + a.plant; }, [sp, season]);
+function MiniPlant({ sp }: { sp: Species }) {
+  const html = useMemo(() => { const a = plantArt(sp, 80, 'mini-' + sp, 'red', 'spring'); return a.defs + a.ground + a.plant; }, [sp]);
   const top = Math.round(Math.max(0, 236 - plantHeight(sp, 80) - 16));
   return <svg className="g-mini" viewBox={`0 ${top} 200 ${260 - top}`} dangerouslySetInnerHTML={{ __html: html }} />;
 }
