@@ -1,8 +1,9 @@
-// Focus settings (the gear on Focus): lock the whole phone or only social apps, silence
-// notifications, silence calls. Silencing needs Android's "Do Not Disturb access": asked for
-// only when switched on, in one step, and switched on by itself once allowed.
+// Focus settings (the gear on Focus): two choices. How much locks (social apps, the whole phone, or
+// full lock: Home is blocked too), and what's silenced (each step adds to the one before).
+// Silencing needs Android's "Do Not Disturb access": asked for only when chosen, in one step, and
+// switched on by itself once allowed.
 import { useEffect, useState } from 'react';
-import { Alarm, BellSlash, DeviceMobile, PhoneSlash, ArrowSquareOut } from '@phosphor-icons/react';
+import { BellSlash, LockSimple, ArrowSquareOut } from '@phosphor-icons/react';
 import { Sheet } from './Sheet';
 import { update, useApp } from '../lib/store';
 import { lockStatus, openDndAccess, syncLock } from '../lib/lock';
@@ -10,14 +11,25 @@ import { isNative } from '../lib/native';
 import { play } from '../lib/sound';
 import { toast } from '../lib/celebrate';
 
-const Switch = ({ on }: { on: boolean }) => <span className={'switch' + (on ? ' on' : '')}><i /></span>;
+const LOCKS = [
+  { name: 'Social apps', text: 'Only social apps lock until the timer ends.', set: { wholePhone: false, fullLock: false } },
+  { name: 'All apps', text: 'Every app locks until the timer ends.', set: { wholePhone: true, fullLock: false } },
+  { name: 'Full lock', text: 'Even Home stops working. To leave early, press Back 10 times. Android asks you to confirm when you start.', set: { wholePhone: true, fullLock: true } }
+];
+const QUIET = [
+  { name: 'Off', text: 'Your phone rings and buzzes as usual.', set: { silence: false } },
+  { name: 'Alerts', text: 'Notifications stay hidden and silent. Calls and alarms still ring.', set: { silence: true, blockCalls: false, blockAlarms: false } },
+  { name: '+ Calls', text: 'Notifications and calls stay silent. Alarms still ring.', set: { silence: true, blockCalls: true, blockAlarms: false } },
+  { name: '+ Alarms', text: 'Everything stays silent, even alarms you’ve set.', set: { silence: true, blockCalls: true, blockAlarms: true } }
+];
 
 export function FocusSettings({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const s = useApp();
+  const s = useApp(), f = s.focus;
   const [dnd, setDnd] = useState(true);
-  const [asking, setAsking] = useState(false);
-  const whole = s.focus.wholePhone !== false, silence = !!s.focus.silence, calls = !!s.focus.blockCalls, alarms = !!s.focus.blockAlarms;
-  const set = (patch: Partial<typeof s.focus>) => { update(d => { Object.assign(d.focus, patch); }); syncLock(); };
+  const [asking, setAsking] = useState(0); // the silence choice waiting for Android's permission
+  const set = (patch: Partial<typeof f>) => { update(d => { Object.assign(d.focus, patch); }); syncLock(); };
+  const lock = f.wholePhone === false ? 0 : f.fullLock ? 2 : 1;
+  const quiet = !f.silence || !dnd ? 0 : !f.blockCalls ? 1 : f.blockAlarms ? 3 : 2;
 
   // check the permission when the sheet opens, and again on coming back from Android's settings
   useEffect(() => {
@@ -25,7 +37,7 @@ export function FocusSettings({ open, onClose }: { open: boolean; onClose: () =>
     const check = () => lockStatus().then(st => {
       const ok = !!st.dnd;
       setDnd(ok);
-      if (ok && asking) { setAsking(false); set({ silence: true }); play('toggle'); toast('Done. Notifications stay quiet while you focus.', 'good'); }
+      if (ok && asking) { set(QUIET[asking].set); setAsking(0); play('toggle'); toast('Done. Your phone stays quiet while you focus.', 'good'); }
     });
     check();
     const vis = () => { if (!document.hidden) check(); };
@@ -33,42 +45,30 @@ export function FocusSettings({ open, onClose }: { open: boolean; onClose: () =>
     return () => document.removeEventListener('visibilitychange', vis);
   }, [open, asking]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const toggleSilence = () => {
-    if (silence) { play('toggle'); set({ silence: false }); return; }
-    if (!dnd) { play('tap'); setAsking(true); return; }
-    play('toggle'); set({ silence: true });
+  const pickQuiet = (i: number) => {
+    if (i && !dnd) { play('tap'); setAsking(i); return; }
+    play('toggle'); setAsking(0); set(QUIET[i].set);
   };
 
   return (
-    <Sheet open={open} onClose={() => { setAsking(false); onClose(); }} title="Focus settings">
-      <div className="card set-group">
-        <button type="button" className="set-row" disabled={!isNative} onClick={() => { play('toggle'); set({ wholePhone: !whole }); }}>
-          <span className="set-ico orange"><DeviceMobile size={22} weight="fill" /></span>
-          <span className="set-text"><b>Lock the whole phone</b><small>{whole ? 'Every app locks until the timer ends' : 'Only social apps lock'}</small></span>
-          <Switch on={whole} />
-        </button>
-        <button type="button" className="set-row" disabled={!isNative} onClick={toggleSilence}>
-          <span className="set-ico purple"><BellSlash size={22} weight="fill" /></span>
-          <span className="set-text"><b>Silence notifications</b><small>{silence && !dnd ? 'Needs Do Not Disturb access. Tap to allow.' : `Nothing shows or sounds while you focus: no banners, badges or shade.${alarms ? '' : ' Alarms still ring.'}`}</small></span>
-          <Switch on={silence && dnd} />
-        </button>
-        {silence && dnd && (
-          <button type="button" className="set-row" onClick={() => { play('toggle'); set({ blockCalls: !calls }); }}>
-            <span className="set-ico red"><PhoneSlash size={22} weight="fill" /></span>
-            <span className="set-text"><b>Silence calls too</b><small>No calls ring until the timer ends</small></span>
-            <Switch on={calls} />
-          </button>
-        )}
-        {silence && dnd && (
-          <button type="button" className="set-row" onClick={() => { play('toggle'); set({ blockAlarms: !alarms }); }}>
-            <span className="set-ico yellow"><Alarm size={22} weight="fill" /></span>
-            <span className="set-text"><b>Silence alarms too</b><small>Even alarms you've set stay quiet until the timer ends</small></span>
-            <Switch on={alarms} />
-          </button>
-        )}
+    <Sheet open={open} onClose={() => { setAsking(0); onClose(); }} title="Focus settings">
+      <div className="card fs-group">
+        <div className="fs-head"><span className="set-ico orange"><LockSimple size={22} weight="fill" /></span>Lock</div>
+        <div className="seg">
+          {LOCKS.map((o, i) => <button key={o.name} type="button" className={lock === i ? 'on' : ''} aria-pressed={lock === i} disabled={!isNative} onClick={() => { play('toggle'); set(o.set); }}>{o.name}</button>)}
+        </div>
+        <p>{LOCKS[lock].text}</p>
       </div>
 
-      {asking && (
+      <div className="card fs-group">
+        <div className="fs-head"><span className="set-ico purple"><BellSlash size={22} weight="fill" /></span>Silence</div>
+        <div className="seg four">
+          {QUIET.map((o, i) => <button key={o.name} type="button" className={(asking || quiet) === i ? 'on' : ''} aria-pressed={(asking || quiet) === i} disabled={!isNative} onClick={() => pickQuiet(i)}>{o.name}</button>)}
+        </div>
+        <p>{QUIET[asking || quiet].text}</p>
+      </div>
+
+      {asking > 0 && (
         <div className="card fs-ask">
           <b>One quick step</b>
           <ol>

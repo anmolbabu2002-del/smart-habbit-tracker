@@ -27,6 +27,13 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         AppIcon.appVisible = true;
+        FocusPin.onResume(this);
+    }
+
+    @Override
+    public void onPause() {
+        FocusPin.onPause();
+        super.onPause();
     }
 
     @Override

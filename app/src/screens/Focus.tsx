@@ -70,7 +70,7 @@ export function FocusSetup() {
           <CaretDown size={18} weight="bold" />
         </button>
         <button type="button" className="btn big block" onClick={start}>Start focus</button>
-        <p className="fh-note"><LockSimple size={14} weight="fill" /> {!isNative ? 'In the Android app, your whole phone locks until the timer ends.' : `${whole ? 'Your whole phone locks' : 'Social apps lock'} until the timer ends.${silent ? '' : ' Calls still work.'}`}</p>
+        <p className="fh-note"><LockSimple size={14} weight="fill" /> {!isNative ? 'In the Android app, your whole phone locks until the timer ends.' : `${whole ? 'Your whole phone locks' : 'Social apps lock'} until the timer ends.${whole && s.focus.fullLock ? ' To leave early, press Back 10 times.' : silent ? '' : ' Calls still work.'}`}</p>
       </section>
 
       <section className="card week">

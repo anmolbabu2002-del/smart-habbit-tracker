@@ -98,6 +98,7 @@ public class HabitLockPlugin extends Plugin {
         e.putString("focusLabel", call.getString("focusLabel", ""));
         e.putInt("focusMinutes", call.getInt("focusMinutes", 0));
         e.putBoolean("focusStrict", call.getBoolean("focusStrict", false));
+        e.putBoolean("focusPin", call.getBoolean("focusPin", false)); // full lock
         // focus settings: silence notifications (Do Not Disturb), and calls too
         e.putBoolean("focusDnd", call.getBoolean("focusDnd", false));
         e.putBoolean("focusCalls", call.getBoolean("focusCalls", false));
@@ -139,6 +140,7 @@ public class HabitLockPlugin extends Plugin {
         }
         e.apply();
         HabitLock.refresh(getContext());
+        FocusPin.soon(0);
         JSObject r = new JSObject();
         r.put("locked", HabitLock.isLockActive(getContext()));
         call.resolve(r);

@@ -114,6 +114,7 @@ export function syncLock() {
       focusLabel: a ? a.label : '',
       focusMinutes: a ? a.planned : 0, // the lock screen's ring: how much of the session is done
       focusStrict: !!a && s.focus.wholePhone !== false,
+      focusPin: !!a && s.focus.wholePhone !== false && !!s.focus.fullLock,
       focusDnd: !!s.focus.silence,
       reminders: s.remind !== false,
       streak: streakOf(s),
@@ -121,7 +122,7 @@ export function syncLock() {
       streakEnds: streakEnds(s), // so reminders know whether missing today really ends it
       lockApps: lockedAppNames(s),
       focusCalls: !!s.focus.silence && !!s.focus.blockCalls,
-      focusAlarms: !!s.focus.silence && !!s.focus.blockAlarms,
+      focusAlarms: !!s.focus.silence && !!s.focus.blockCalls && !!s.focus.blockAlarms,
       why: whyText(),
       whyOff: !!s.whyOff,
       // every habit: 'show' = on today's list; 'next' = its days from tomorrow (null = any day), so the
