@@ -5,9 +5,10 @@
 // It's all flat drawings placed in perspective, so it costs no more than any other screen.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useApp, update } from '../lib/store';
-import { bedArt, plantArt, plantHeight, seasonOf, type Season } from '../lib/gardenArt';
+import { bedArt, plantArt, plantHeight, seasonOf, type Season, type Today } from '../lib/gardenArt';
 import { HabitEditor } from '../components/HabitEditor';
-import { plantOf, settlePlants, stageOf, stageWords, votesNow, markSeen, SPECIES_NAME } from '../lib/garden';
+import { giftWords, plantOf, settlePlants, stageOf, stageWords, votesNow, markSeen, SPECIES_NAME } from '../lib/garden';
+import { giftsAt, toNextGift } from '../lib/gifts';
 import type { Species } from '../lib/garden';
 import { identityOf } from '../lib/identity';
 import { addDays, parseYmd, today } from '../lib/dates';
@@ -19,7 +20,7 @@ import { Mascot } from '../components/Mascot';
 import { completeHabit, doneToday } from '../lib/actions';
 import { centerOf } from '../lib/celebrate';
 import { proofOf } from '../lib/proof';
-import { isShown } from '../lib/schedule';
+import { isRequired, isShown } from '../lib/schedule';
 import { Check } from '@phosphor-icons/react';
 import type { Habit } from '../lib/types';
 
@@ -59,9 +60,15 @@ function boxOf(habit: Habit, fit: number) {
 /** Young plants show bigger in the garden (a seed would be a speck), easing to true size as they grow */
 const youth = (v: number) => v <= 0 ? 1 : v < 7 ? 1.5 : v < 21 ? 1.32 - 0.18 * (v - 7) / 14 : v < 50 ? 1.14 - 0.14 * (v - 21) / 29 : 1;
 
-function Plant({ habit, votes, fit = votes, size = 'plot', light, season = 'summer' }: { habit: Habit; votes: number; fit?: number; size?: 'plot' | 'big'; light?: Light; season?: Season }) {
-  const { top, base } = boxOf(habit, fit);
-  const art = useMemo(() => plantArt(plantOf(habit), votes, habit.id, habit.color, season), [habit.id, habit.color, habit.plant, votes, season]);
+const DREAM = 60; // votes
+/** In bloom once today's done, in bud while it's due, resting when it isn't */
+const dayOf = (h: Habit): Today => doneToday(h) ? 'bloom' : isRequired(h) ? 'bud' : 'rest';
+
+function Plant({ habit, votes, fit = votes, size = 'plot', light, season = 'summer', day, fresh = 0 }: { day: Today; fresh?: number; habit: Habit; votes: number; fit?: number; size?: 'plot' | 'big'; light?: Light; season?: Season }) {
+  const { top, base } = boxOf(habit, votes === 0 && size === 'big' ? DREAM : fit);
+  // not planted yet: a faint glimpse of what it will be
+  const dream = useMemo(() => { if (votes > 0) return ''; const a = plantArt(plantOf(habit), DREAM, habit.id, habit.color, 'spring'); return a.defs + a.plant + a.flowers; }, [habit.id, habit.color, habit.plant, votes > 0]);
+  const art = useMemo(() => plantArt(plantOf(habit), votes, habit.id, habit.color, season, day, fresh), [habit.id, habit.color, habit.plant, votes, season, day, fresh]);
   const sway = useMemo(() => { let h = 0; for (const c of habit.id) h = (h * 31 + c.charCodeAt(0)) | 0; return { ['--sw' as string]: `${4.6 + (Math.abs(h) % 30) / 10}s`, ['--sd' as string]: `-${Math.abs(h) % 50 / 10}s` }; }, [habit.id]);
   const vb = `0 ${top} 200 ${260 - top}`;
   // Two layers: the soil and the shadow are drawn once and kept still; only the plant itself
@@ -80,8 +87,11 @@ function Plant({ habit, votes, fit = votes, size = 'plot', light, season = 'summ
           <ellipse cx={100 + light.sx * 6} cy="237" rx="24" ry="4.5" fill={light.c} opacity={light.op * 1.1} filter={`url(#${habit.id}-sh${size})`} />
         </>}
       </svg>
-      <svg className="g-plant" viewBox={vb}>
-        <g className="g-sway" style={sway} dangerouslySetInnerHTML={{ __html: art.plant }} />
+      {/* the whole picture sways, not the drawing inside it: the graphics chip just tilts it, with nothing redrawn */}
+      <svg className={'g-plant' + (votes > 0 ? ' g-sway' : '')} viewBox={vb} style={{ ...sway, transformOrigin: `50% ${(base * 100).toFixed(1)}%` }}>
+        <g dangerouslySetInnerHTML={{ __html: art.plant }} />
+        <g dangerouslySetInnerHTML={{ __html: art.flowers }} />
+        {dream && <g className="g-dream" dangerouslySetInnerHTML={{ __html: dream }} />}
         {votes === 0 && <g className="g-empty"><ellipse cx="100" cy="226" rx="16" ry="5" fill="none" stroke="#fff" strokeOpacity=".8" strokeWidth="2" strokeDasharray="4 4" /></g>}
       </svg>
     </span>
@@ -333,6 +343,10 @@ export function Garden() {
   if (!start.current) start.current = Object.fromEntries(habits.map(h => [h.id, Math.min(target[h.id], s.gardenSeen ? (s.gardenSeen.votes[h.id] ?? 0) : 0)]));
   const [shown, setShown] = useState<Record<string, number>>(() => calm() ? target : start.current!);
   const [ups, setUps] = useState<string[]>([]);
+  // flowers open once the plants have caught up with their new votes
+  const [caughtUp, setCaughtUp] = useState(() => calm() || habits.every(h => target[h.id] === start.current![h.id]));
+  const [fresh, setFresh] = useState<Record<string, number>>({}); // things grown since the last visit (one every 7 votes)
+  const day = (h: Habit): Today => { const d = dayOf(h); return d === 'bloom' && !caughtUp && target[h.id] !== start.current![h.id] ? 'bud' : d; };
   const [open, setOpen] = useState<Habit | null>(null);
   const [rustle, setRustle] = useState<string | null>(null);
   const [burst, setBurst] = useState<{ id: string; n: number } | null>(null);
@@ -426,10 +440,10 @@ export function Garden() {
     const from = start.current!, total = habits.reduce((a, h) => a + target[h.id], 0);
     const grown = habits.reduce((a, h) => a + Math.max(0, target[h.id] - from[h.id]), 0);
     const leveled = habits.filter(h => stageOf(target[h.id]).index > stageOf(from[h.id]).index && target[h.id] > 0);
-    if (!seenDay.current) return { title: total ? `Your garden, grown from ${total} ${total === 1 ? 'vote' : 'votes'}` : '', line: '', leveled: [] as Habit[] };
+    if (!seenDay.current) return { title: total === 1 ? 'Your first seed is planted' : total ? `Your garden, grown from ${total} votes` : '', line: '', leveled: total < 21 ? leveled : [] };
     if (!grown) return { title: '', line: '', leveled };
-    const h = leveled[0];
-    const line = h ? `${h.name}: your ${SPECIES_NAME[plantOf(h)].toLowerCase()} is now ${stageWords(stageOf(target[h.id]).index)}${leveled.length > 1 ? ` (and ${leveled.length - 1} more)` : ''}` : '';
+    const h = leveled[0], g = habits.find(x => giftsAt(target[x.id]) > giftsAt(from[x.id]));
+    const line = !h && g ? `${g.name}: your ${SPECIES_NAME[plantOf(g)].toLowerCase()} grew ${giftWords(plantOf(g), giftsAt(target[g.id]))}` : h ? `${h.name}: ${stageOf(target[h.id]).index ? `your ${SPECIES_NAME[plantOf(h)].toLowerCase()} is now ${stageWords(stageOf(target[h.id]).index)}` : 'its seed is planted'}${leveled.length > 1 ? ` (and ${leveled.length - 1} more)` : ''}` : '';
     return { title: `${sinceWords(seenDay.current)}: ${grown} new ${grown === 1 ? 'vote' : 'votes'}`, line, leveled };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -439,6 +453,8 @@ export function Garden() {
     const moving = habits.filter(h => target[h.id] !== from[h.id]);
     const done = () => {
       markSeen(target, today());
+      setCaughtUp(true);
+      if (seenDay.current) setFresh(Object.fromEntries(habits.map(h => [h.id, Math.min(3, Math.max(0, giftsAt(target[h.id]) - giftsAt(from[h.id])))])));
       if (story.leveled.length) {
         setUps(story.leveled.map(h => h.id));
         play('evolve'); haptic.success();
@@ -462,7 +478,27 @@ export function Garden() {
     return () => cancelAnimationFrame(raf);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ticked (or undone) while you're here: the plant follows at once
+  const votesKey = JSON.stringify(target), lastKey = useRef(votesKey);
+  useEffect(() => {
+    if (!caughtUp || votesKey === lastKey.current) return;
+    const old: Record<string, number> = JSON.parse(lastKey.current);
+    lastKey.current = votesKey;
+    setShown(target); markSeen(target, today());
+    const up = habits.filter(h => h.id in old && stageOf(target[h.id]).index > stageOf(old[h.id]).index).map(h => h.id);
+    if (up.length) { setUps(up); play('evolve'); haptic.success(); setTimeout(() => setUps([]), 3200); }
+    setFresh(Object.fromEntries(habits.map(h => [h.id, Math.max(0, giftsAt(target[h.id]) - giftsAt(old[h.id] ?? target[h.id]))])));
+  }, [votesKey, caughtUp]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const total = habits.reduce((a, h) => a + target[h.id], 0);
+  const due = habits.filter(h => dayOf(h) !== 'rest'), bloomed = due.filter(h => doneToday(h)).length;
+  const summary = !habits.length ? 'Nothing planted yet' : !due.length ? `${habits.length} ${habits.length === 1 ? 'plant' : 'plants'} · ${total} ${total === 1 ? 'vote' : 'votes'}`
+    : bloomed === due.length ? 'All done. See you tomorrow.' : bloomed ? `${bloomed} of ${due.length} in bloom today`
+    : !total ? 'Finish a habit today to plant your first seed' : `${due.length} ${due.length === 1 ? 'plant' : 'plants'} ready to bloom today`;
+  // the first weeks: how close the next change is
+  const soonest = habits.filter(h => target[h.id] > 0).sort((a, b) => stageOf(target[a.id]).toNext - stageOf(target[b.id]).toNext)[0];
+  const soon = soonest && stageOf(target[soonest.id]);
+  const starter = soon && habits.every(h => target[h.id] < 21) ? `${soonest.name}: ${soon.next} ${soon.toNext === 1 ? 'with your next vote' : `in ${soon.toNext} more votes`}` : '';
   // a touch: the plant moves in its own way and something flies off it, then its card opens
   const tap = (h: Habit) => {
     learn('tapped');
@@ -473,7 +509,7 @@ export function Garden() {
     requestAnimationFrame(() => { setRustle(h.id); setBurst(b => ({ id: h.id, n: (b?.n ?? 0) + 1 })); });
     timers.current = [window.setTimeout(() => setRustle(null), 1500), window.setTimeout(() => setBurst(null), 3000), window.setTimeout(() => setOpen(h), 700)];
   };
-  const label = (h: Habit) => `${h.name}: ${SPECIES_NAME[plantOf(h)]}, ${stageOf(target[h.id]).name}, ${target[h.id]} votes`;
+  const label = (h: Habit) => `${h.name}: ${SPECIES_NAME[plantOf(h)]}, ${target[h.id] ? stageOf(target[h.id]).name : 'ready to plant'}, ${target[h.id]} ${target[h.id] === 1 ? 'vote' : 'votes'}${{ bloom: ', in bloom today', bud: ', not done yet today', rest: '' }[dayOf(h)]}`;
 
   return (
     <main className={'garden ' + period + ' s-' + season} ref={box}>
@@ -496,13 +532,13 @@ export function Garden() {
                     className={'g-spot m-' + MOVE[motionOf(h, target[h.id])] + (ups.includes(h.id) ? ' levelup' : '') + (rustle === h.id ? ' rustle' : '')}
                     style={{ width: world.sw * 0.56, fontSize: world.sw * 0.56 / 12, visibility: 'hidden' }}>
                     {ups.includes(h.id) && <span className="g-rays" />}
-                    <Plant habit={h} votes={v} fit={target[h.id]} light={LIGHT[period]} season={season} />
+                    <Plant habit={h} votes={v} fit={target[h.id]} light={LIGHT[period]} season={season} day={day(h)} fresh={fresh[h.id] || 0} />
                     {/* a little wooden marker in the soil: the habit and its votes */}
                     {/* standing in the grass just in front of the plant, so it never hides any of it */}
                     <span className={'g-mark ' + (i % 2 ? 'l' : 'r')} style={{ top: `${(base * 100).toFixed(1)}%` }} aria-hidden="true">
                       <span className={'g-board' + (h.name.length > 24 ? ' xlong' : h.name.length > 14 ? ' long' : '')}>
-                        <span className="g-bico" style={{ background: `var(--${h.color}-soft)` }}><HabitIcon icon={h.icon} color={h.color} size={18} /></span>
-                        <span className="g-btxt"><b>{h.name}</b><small>{v} {v === 1 ? 'vote' : 'votes'}</small></span>
+                        <span className="g-bico" style={{ background: `var(--${h.color}-soft)` }}><HabitIcon icon={h.icon} color={h.color} size={18} />{day(h) === 'bloom' && <i className="g-ok"><Check weight="bold" /></i>}</span>
+                        <span className="g-btxt"><b>{h.name}</b><small>{v === 0 ? 'Ready to plant' : `${v} ${v === 1 ? 'vote' : 'votes'}`}</small></span>
                       </span>
                     </span>
                     {burst?.id === h.id && <Burst key={burst.n} sp={motionOf(h, target[h.id])} color={h.color} gold={target[h.id] >= 365} />}
@@ -523,10 +559,10 @@ export function Garden() {
           </>}
           <header className="g-head">
             <h1>Garden</h1>
-            <p>{habits.length ? `${habits.length} ${habits.length === 1 ? 'plant' : 'plants'} · ${total} ${total === 1 ? 'vote' : 'votes'}` : 'Nothing planted yet'}</p>
+            <p>{summary}</p>
             {story.title && !storyOff && <div className={'g-story' + (storyGone ? ' gone' : '')}><b>{story.title}</b>{story.line && <span>{story.line}</span>}</div>}
             {habits.length > 0 && (!story.title || storyOff) && (places.end > 0 && !tips.walked ? <p className="g-hint">Scroll to walk along the path</p>
-              : !tips.tapped ? <p className="g-hint">Tap a plant to see its habit</p> : null)}
+              : !tips.tapped ? <p className="g-hint">Tap a plant to see what it becomes</p> : starter ? <p className="g-hint">{starter}</p> : null)}
           </header>
           {habits.length === 0 && (
             <div className="g-welcome">
@@ -581,22 +617,41 @@ function Stars() {
   ))}</>;
 }
 
+/** This very plant, as it will look further on: what today's vote is working towards */
+const PATH = [3, 7, 21, 100, 365];
+function GrowthPath({ habit, votes }: { habit: Habit; votes: number }) {
+  const art = useMemo(() => PATH.map(v => { const a = plantArt(plantOf(habit), v, habit.id, habit.color, 'spring'); return a.defs + a.ground + a.plant + a.flowers; }), [habit.id, habit.color, habit.plant]); // eslint-disable-line react-hooks/exhaustive-deps
+  const next = PATH.find(v => v > votes);
+  return (
+    <div className="g-path" role="img" aria-label={`What it becomes: at ${PATH.join(', ')} votes`}>
+      {PATH.map((v, i) => (
+        <span key={v} className={v <= votes ? 'had' : v === next ? 'next' : 'later'}>
+          <svg viewBox="0 10 200 250" dangerouslySetInnerHTML={{ __html: art[i] }} />
+          <small>{v <= votes ? <Check size={13} weight="bold" /> : `${v} votes`}</small>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function PlantDetails({ habit, period, season }: { habit: Habit; period: Period; season: Season }) {
   const v = votesNow([habit])[habit.id], st = stageOf(v);
-  const done = doneToday(habit);
+  const done = doneToday(habit), gift = toNextGift(v);
   const canTick = !done && proofOf(habit.name).mode !== 'photo' && isShown(habit); // the same rule as Today's list
   return (
     <div className="g-detail">
-      <div className={'g-detail-art ' + period}><Plant habit={habit} votes={v} size="big" light={LIGHT.day} season={season} /></div>
+      <div className={'g-detail-art ' + period}><Plant habit={habit} votes={v} size="big" light={LIGHT.day} season={season} day={dayOf(habit)} /></div>
       <h2>{habit.name}</h2>
-      <p className="g-kind">{SPECIES_NAME[plantOf(habit)]} · {st.name}</p>
+      <p className="g-kind">{SPECIES_NAME[plantOf(habit)]} · {v ? st.name : 'Ready to plant'}</p>
       <p className="g-votes"><b>{v} {v === 1 ? 'vote' : 'votes'}</b> for being {identityOf(habit)}</p>
       {st.toNext > 0 ? <>
         <div className="progress g-bar" style={{ ['--hc' as string]: `var(--${habit.color})` }}><i style={{ width: `${Math.max(4, st.progress * 100)}%` }} /></div>
         <small className="g-next">{v === 0 ? 'Your first tick plants the seed.' : `${st.toNext} more ${st.toNext === 1 ? 'vote' : 'votes'} until it ${st.next}`}</small>
       </> : <small className="g-next">Golden. It can’t grow any further, but it keeps every vote.</small>}
-      {canTick && <button type="button" className="btn block big g-tick" onClick={e => completeHabit(habit.id, centerOf(e.currentTarget))}><Check size={22} weight="bold" />Done today, water it</button>}
-      {done && <p className="g-done"><Check size={18} weight="bold" />Watered today</p>}
+      {gift > 0 && gift < st.toNext && <small className="g-next g-gift">{gift} more {gift === 1 ? 'vote' : 'votes'} until {giftWords(plantOf(habit), giftsAt(v) + 1)}</small>}
+      {v < 365 && <GrowthPath habit={habit} votes={v} />}
+      {canTick && <button type="button" className="btn block big g-tick" onClick={e => completeHabit(habit.id, centerOf(e.currentTarget))}><Check size={22} weight="bold" />{v ? 'Done today, let it bloom' : 'Done today, plant it'}</button>}
+      {done && <p className="g-done"><Check size={18} weight="bold" />In bloom today</p>}
     </div>
   );
 }

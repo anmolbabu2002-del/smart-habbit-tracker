@@ -1258,7 +1258,7 @@ button.bubble:active { transform: scale(0.985); }
 .g-story b { font-weight: 900; }
 .g-story span { font-size: 0.88rem; font-weight: 800; opacity: 0.95; }
 
-.g-sway { transform-box: view-box; transform-origin: 100px 236px; animation: g-sway var(--sw, 5s) ease-in-out var(--sd, 0s) infinite alternate; }
+.g-sway { animation: g-sway var(--sw, 5s) ease-in-out var(--sd, 0s) infinite alternate; }
 .g-mark { position: absolute; width: max-content; transform: translate(-50%, 0.35em); display: grid; justify-items: center; font-size: 0.7em; pointer-events: none; }
 .g-mark.r { left: 60%; }
 .g-mark.l { left: 40%; }
@@ -1719,3 +1719,31 @@ button.bubble:active { transform: scale(0.985); }
 .ice-badge { display: inline-flex; align-items: center; gap: 7px; }
 .lost-flame { height: 150px; display: grid; place-items: center; }
 @media (prefers-reduced-motion: reduce) { .streak-pill.ignite .flame { animation: none; } .flame-catch { transition: none; } }
+
+/* ── Garden: in bloom once today's done, and something new every 7 votes ── */
+.g-fl { animation: g-unfold 0.7s cubic-bezier(.3, 1.6, .5, 1) backwards; animation-delay: calc(var(--i, 0) * 90ms + 150ms); }
+.g-open { animation: g-unfold 0.8s cubic-bezier(.3, 1.5, .5, 1) backwards; }
+@keyframes g-unfold { from { transform: scale(0.15) rotate(-50deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.g-new { animation: g-arrive 1s cubic-bezier(.3, 1.7, .5, 1) 0.3s backwards; }
+@keyframes g-arrive { from { transform: scale(0); } to { transform: none; } }
+.g-halo { opacity: 0; animation: g-halo 4s ease-out 0.5s; }
+@keyframes g-halo { 0%, 100% { opacity: 0; } 15%, 60% { opacity: 0.95; } }
+.g-shadow .g-open, .g-shadow .g-new { animation: none; }
+.g-shadow .g-halo { display: none; }
+.g-bico { position: relative; }
+.g-dream { opacity: 0.4; }
+.g-dream * { animation: none !important; }
+.g-ok { position: absolute; left: -0.45em; bottom: -0.4em; width: 1.15em; height: 1.15em; display: grid; place-items: center; border-radius: 50%; background: var(--mint); color: #fff; box-shadow: 0 0 0 0.12em #fff; }
+.g-ok svg { width: 0.75em !important; height: 0.75em !important; }
+.g-gift { display: block; margin-top: 2px; color: var(--mint-edge); }
+@media (prefers-reduced-motion: reduce) { .g-fl, .g-open, .g-new, .g-halo { animation: none; } }
+.g-path { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; width: 100%; margin-top: 14px; }
+.g-path span { display: grid; justify-items: center; gap: 2px; padding: 2px 0 5px; border-radius: 14px; border: 2px solid transparent; }
+.g-path svg { width: 100%; height: auto; overflow: hidden; }
+.g-path small { min-height: 1.3em; display: grid; place-items: center; font-size: 0.72rem; font-weight: 800; color: var(--ink-soft); white-space: nowrap; }
+.g-path small svg { width: 13px; }
+.g-path .had small { color: var(--mint-edge); }
+.g-path .next { border-color: var(--mint); background: var(--mint-soft); }
+.g-path .next small { color: var(--mint-edge); font-weight: 900; }
+.g-path .later svg { opacity: 0.8; }
+.g-path * { animation: none !important; }

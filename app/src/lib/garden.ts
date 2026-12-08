@@ -5,6 +5,7 @@ import type { Habit } from './types';
 import { classify } from './proofDictionary';
 import { update } from './store';
 import { votesOf } from './identity';
+import { giftSlot, isGoldGift } from './gifts';
 
 export type Species = 'oak' | 'bamboo' | 'sakura' | 'lemon' | 'lavender' | 'sunflower' | 'rose' | 'bonsai' | 'fern';
 
@@ -72,6 +73,13 @@ export function stageOf(votes: number) {
     progress: nxt ? (votes - (cur?.min ?? 0)) / (nxt.min - (cur?.min ?? 0)) : 1
   };
 }
+
+const GIFT: Record<Species, string[]> = {
+  oak: ['acorn'], sakura: ['pair of cherries'], lemon: ['lemon'], bonsai: ['cluster of berries'], bamboo: ['shoot', 'branch'],
+  lavender: ['flower spike'], sunflower: ['sunflower'], rose: ['rose'], fern: ['mushroom']
+};
+/** What a plant's nth gift is ("a new acorn", "a golden acorn"): it gets one every 7 votes */
+export const giftWords = (sp: Species, n: number) => `a ${isGoldGift(n) ? 'golden' : 'new'} ${GIFT[sp][giftSlot(n) % GIFT[sp].length]}`;
 
 /** "Your oak is now young" style words for a stage */
 export const stageWords = (i: number) => ['a seed', 'a sprout', 'a sapling', 'young', 'fully grown', 'flourishing', 'golden'][i] || 'planted';

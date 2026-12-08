@@ -4,6 +4,7 @@
 // Drawing box: 200 x 260, the plant stands on the soil at (100, 236).
 import type { Species } from './garden';
 import type { Color } from './types';
+import { SLOTS, giftsAt } from './gifts';
 
 const X = 100, Y = 236;
 const f = (n: number) => Math.round(n * 10) / 10;
@@ -29,6 +30,52 @@ const AUTUMN: Pal = { d: '#b5481f', m: '#e0762c', l: '#f3a63c', h: '#ffd27a' };
 const AUTUMN_RED: Pal = { d: '#93302a', m: '#c94535', l: '#e8774a', h: '#ffb27a' };
 const WINTER: Pal = { d: '#4d6b5e', m: '#6b8a7c', l: '#8fab9e', h: '#c8d8d0' };
 let SEASON: Season = 'summer';
+
+// ── today: a plant blooms once its habit is done, waits in bud until then, and rests when nothing's due ──
+export type Today = 'bloom' | 'bud' | 'rest';
+type Spot = { x: number; y: number; r?: number; from?: number }; // from: grows on its own little stem, up from this height
+let OPEN = true;         // sunflowers, roses and lavender open and close their own flowers
+let SPOTS: Spot[] = [];  // where the other plants carry today's flowers (set as each one is drawn)
+/** up to n of these spots, not crowded together */
+function apart(list: Spot[], n: number, gap: number) {
+  const out: Spot[] = [];
+  for (const p of list) if (out.length < n && out.every(q => Math.hypot(q.x - p.x, q.y - p.y) >= gap)) out.push(p);
+  return out;
+}
+/** a ring of n oval petals as one path (far fewer shapes to draw) */
+function petalsD(dist: number, rx: number, ry: number, n: number, from = 0, step = 1) {
+  let d = '';
+  for (let i = from; i < n; i += step) {
+    const a = i * 360 / n, t = a * Math.PI / 180, at = (k: number) => `${f(Math.sin(t) * k)} ${f(-Math.cos(t) * k)}`;
+    d += `M${at(dist - ry)}A${f(rx)} ${f(ry)} ${f(a)} 1 1 ${at(dist + ry)}A${f(rx)} ${f(ry)} ${f(a)} 1 1 ${at(dist - ry)}Z`;
+  }
+  return d;
+}
+function todaysFlowers(color: Color, open: boolean) {
+  const [dk, md, lt] = BLOOM[color] || BLOOM.red, rim = color === 'mint' ? dk : '#fff';
+  return SPOTS.map(({ x, y, r = 7, from }, i) => {
+    const stem = from === undefined ? '' : stroke(`M${f(x - 2)} ${f(from)}Q${f(x - 4)} ${f((from + y) / 2)} ${f(x)} ${f(y)}`, '#4f9a5a', 1.5);
+    const body = open
+      ? `<path d="${petalsD(r * 0.58, r * 0.47, r * 0.56, 5)}" fill="${md}" stroke="${rim}" stroke-width=".7"/><path d="${petalsD(r * 0.5, r * 0.17, r * 0.36, 5)}" fill="${lt}" opacity=".85"/>`
+        + `<circle r="${f(r * 0.34)}" fill="#ffe27a"/><circle r="${f(r * 0.17)}" fill="#f0a818"/>`
+      : `<g transform="rotate(${i % 2 ? 14 : -14}) scale(${f(r / 7)})"><ellipse cy="-3" rx="2.7" ry="4.2" fill="${md}" stroke="${rim}" stroke-width=".5"/><path d="M-3.3 -1.6Q0 1.6 3.3 -1.6L2 2.2Q0 3.6 -2 2.2Z" fill="#4f9a5a"/></g>`;
+    return `${stem}<g transform="translate(${f(x)} ${f(y)})"><g${open ? ` class="g-fl" style="--i:${i}"` : ''}>${body}</g></g>`;
+  }).join('');
+}
+
+// ── every 7 votes: something new you can see (see gifts.ts) ──
+let FRESH = 0;   // how many are new since the last visit (those arrive with a little glow)
+let GLOW = '';
+type Gift = { i: number; gold: boolean; fresh: boolean; born: number };
+function gifts(v: number): Gift[] {
+  const n = giftsAt(v), gold = Math.max(0, n - SLOTS);
+  return Array.from({ length: Math.min(SLOTS, n) }, (_, i) => ({ i, gold: i < gold, fresh: (i < gold ? SLOTS + i : i) >= n - FRESH, born: 21 + i * 7 }));
+}
+function gift(g: { fresh: boolean; gold: boolean }, x: number, y: number, k: number, rot: number, body: string, shine: [number, number] | null = [4, -6]) {
+  const halo = g.fresh ? `<circle class="g-halo" cx="${f(shine ? shine[0] - 4 : 0)}" cy="${f(shine ? shine[1] + 6 : 0)}" r="20" fill="url(#${GLOW})"/>` : '';
+  const star = g.gold && shine ? `<path transform="translate(${f(shine[0])} ${f(shine[1])})" d="M0 -4l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z" fill="#fffbe0"/>` : '';
+  return `<g transform="translate(${f(x)} ${f(y)})"><g${g.fresh ? ' class="g-new"' : ''}>${halo}<g transform="rotate(${f(rot)}) scale(${f(k)})">${body}</g>${star}</g></g>`;
+}
 /** A tree's leaves this season (lemon stays evergreen) */
 function leavesFor(sp: 'oak' | 'sakura' | 'lemon', seed: number): Pal {
   if (sp === 'lemon') return DEEP;
@@ -130,6 +177,10 @@ const ACORN = `<ellipse cy="2.2" rx="4" ry="5" fill="#b98143"/><ellipse cx="-1.3
 const CHERRIES = `<path d="M-3.2 0Q-2.6 -6 1 -10M3.2 -.4Q2.4 -6 1 -10" stroke="#5f7d2e" stroke-width="1.1" fill="none" stroke-linecap="round"/><path d="M1 -10q4 -2 7 1q-4 2 -7 -1Z" fill="#5aa04a"/><circle cx="-3.2" cy="1.6" r="3.4" fill="#b81d3a"/><circle cx="3.4" cy="1" r="3.2" fill="#e03a55"/><circle cx="-4.3" cy=".5" r="1" fill="#fff" opacity=".65"/><circle cx="2.4" cy="0" r=".9" fill="#fff" opacity=".65"/>`;
 const PIT = `<ellipse rx="3.4" ry="2.6" fill="#e6d2a8"/><path d="M-3 0Q0 -1 3 0" stroke="#bfa27a" stroke-width=".7" fill="none"/>`;
 const LEMON = `<path d="M-7 0Q-6 -5 0 -5Q6 -5 7 0Q6 5 0 5Q-6 5 -7 0Z" fill="#ffd21f"/><ellipse cx="-7.4" rx="1.3" ry="1" fill="#f0b400"/><ellipse cx="7.4" rx="1.3" ry="1" fill="#f0b400"/><ellipse cx="-2" cy="-2.2" rx="2.6" ry="1.1" fill="#fff" opacity=".55"/><path d="M4 -4q3 -4 7 -3q-3 3 -7 3Z" fill="#2e8a4f"/>`;
+const BERRIES = `<path d="M0 -5L-3 0M0 -5L3 0M0 -5V2" stroke="#5f4128" stroke-width=".9"/><circle cx="-3.2" cy="1" r="3" fill="#b81d3a"/><circle cx="3.2" cy="1" r="3" fill="#e03a55"/><circle cy="4" r="3" fill="#d02a45"/>`;
+const MUSHROOM = `<rect x="-1.5" y="-6" width="3" height="7" rx="1.2" fill="#f2ead8"/><path d="M-6 -4.5Q0 -13 6 -4.5Q0 -2.6 -6 -4.5Z" fill="#c8483a"/><circle cx="-2" cy="-7" r="1" fill="#fff"/><circle cx="1.9" cy="-6.2" r=".8" fill="#fff"/>`;
+/** the same thing in gold */
+const gilt = (s: string) => s.replace(/#b98143|#b81d3a|#c8483a/g, '#dca52a').replace(/#e03a55|#d02a45|#dcae74/g, '#ffd84d').replace(/#ffd21f/g, '#ff9f1a').replace(/#f0b400/g, '#e07f00').replace(/#6b4626/g, '#9c7410');
 const CONE = `<path d="M0 -8Q5 -6 5 0Q4 6 0 7Q-4 6 -5 0Q-5 -6 0 -8Z" fill="#8a5a32"/><path d="M-4 -3L0 -1L4 -3M-4.6 1L0 3L4.6 1M-3 5L0 6.6L3 5" stroke="#5e3a1e" stroke-width=".9" fill="none"/>`;
 const SUNSEED = `<path d="M0 -7Q4 -4 3.4 2Q2.6 6 0 7Q-2.6 6 -3.4 2Q-4 -4 0 -7Z" fill="#2c2a28"/><path d="M-1.5 -5L-1.7 5.6M1.5 -5L1.7 5.6M0 -6.4V6.6" stroke="#ebe6d8" stroke-width=".75"/>`;
 const HIP = `<path d="M0 -6Q5 -5 5 1Q4.5 6 0 6.4Q-4.5 6 -5 1Q-5 -5 0 -6Z" fill="#d9481f"/><ellipse cx="-1.8" cy="-1.5" rx="1.2" ry="2.2" fill="#ffb08a" opacity=".6"/><path d="M0 -6l-3 -3M0 -6l3 -3.4M0 -6l-.4 -4M0 -6l-4.4 -1.2M0 -6l4.6 -1" stroke="#5e6b2e" stroke-width="1" stroke-linecap="round"/>`;
@@ -162,6 +213,7 @@ function seedArt(sp: Species, x: number, y: number) {
 function firstVotes(sp: Species, v: number) {
   const [dk, lt] = BEDS[sp].soil;
   let s = `<path d="M${X - 24} ${Y + 1}Q${X} ${Y - 17} ${X + 24} ${Y + 1}Z" fill="${dk}"/><path d="M${X - 16} ${Y - 2}Q${X} ${Y - 14} ${X + 16} ${Y - 2}Z" fill="${lt}"/>`;
+  SPOTS = [{ x: X + 21, y: Y - 19, r: 6.5, from: Y - 2 }];
   if (v === 1) return s + seedArt(sp, X, Y - 9);
   const T = Y - 22;
   const stem = (c: string, w = 2.6, top = T) => stroke(`M${X} ${Y - 7}Q${X - 2} ${f((Y - 7 + top) / 2)} ${X + 1} ${top}`, c, w);
@@ -201,6 +253,7 @@ function sprout(sp: 'oak' | 'sakura' | 'lemon' | 'sunflower', v: number, seed: n
     const t = 0.28 + i * (0.6 / Math.max(1, n)), side = i % 2 ? 1 : -1;
     s += L(X + (tx - X) * t - 1, Y - h * t, side * (52 + r() * 12), 11 + (v - 3) * 1.2, 4.8, i % 3 ? hue.m : hue.l);
   }
+  SPOTS = [{ x: tx, y: Y - h - 6, r: 7.5 }];
   const bud = BUD[sp];
   if (bud && v >= 5) {
     s += L(tx, Y - h + 2, -40, 10, 4.4, hue.m) + L(tx, Y - h + 2, 40, 10, 4.4, hue.l)
@@ -231,6 +284,7 @@ function sapling(sp: 'oak' | 'sakura' | 'lemon', v: number, seed: number) {
     spots.push([x + side * 9, y - 8]);
   }
   s += leafK(st.kind, tx, Y - h, -25, 13 * st.l, 6 * st.w, pal.m, pal.h) + leafK(st.kind, tx, Y - h, 20, 14 * st.l, 6 * st.w, pal.l, pal.h);
+  SPOTS = apart([{ x: tx, y: Y - h - 6 }, ...spots.map(([x, y]) => ({ x, y })).reverse()], 5, 11);
   // the first flowers show what it will be
   if (sp === 'sakura' && v >= 14 && (SEASON === 'spring' || SEASON === 'summer')) spots.slice(-Math.min(6, v - 13)).forEach(([x, y]) => { s += flower5(x, y, 3.2, '#ffd0de', '#f06d95'); });
   if (sp === 'lemon' && v >= 14) spots.slice(-Math.min(4, v - 13)).forEach(([x, y]) => { s += flower5(x, y, 2.8, '#fff', '#ffd84d'); });
@@ -320,6 +374,19 @@ function bed(sp: Species, r: () => number) {
 }
 
 // ── trees: oak, cherry blossom, lemon ──
+/** 35 places in a round crown, each as far as it can be from the ones before: however many are used, they're spread out */
+const SPREAD = (() => {
+  const all = Array.from({ length: 35 }, (_, p) => { const q = Math.sqrt((p + 0.5) / 35), a = p * 2.39996; return [Math.cos(a) * q, Math.sin(a) * q]; });
+  const far = (n: number) => { // the next n, furthest first
+    const out: number[][] = [];
+    while (out.length < n && all.length) {
+      const gap = (c: number[]) => out.length ? Math.min(...out.map(o => Math.hypot(o[0] - c[0], o[1] - c[1]))) : -Math.hypot(c[0], c[1]);
+      out.push(all.splice(all.indexOf(all.reduce((a, b) => (gap(b) > gap(a) ? b : a))), 1)[0]);
+    }
+    return out;
+  };
+  return [...far(11), ...far(24)];
+})();
 function tree(sp: 'oak' | 'sakura' | 'lemon', v: number, seed: number, id: string, gold: boolean) {
   const g = grow(v), r = rng(seed + 3);
   const shape = {
@@ -340,13 +407,11 @@ function tree(sp: 'oak' | 'sakura' | 'lemon', v: number, seed: number, id: strin
   s += c.s;
   if (SEASON === 'winter' && !gold) c.blobs.forEach(b => { if (b.y < cy + b.r * 0.2) s += `<ellipse cx="${f(b.x)}" cy="${f(b.y - b.r * 0.55)}" rx="${f(b.r * 0.78)}" ry="${f(b.r * 0.34)}" fill="var(--snowcap, #fbfdff)"/>`; });
   const rr = rng(seed + 19);
-  if (sp === 'oak' && v >= 100) { // acorns
-    const k = Math.min(12, 2 + Math.floor((v - 100) / 22));
-    c.blobs.slice(-k).forEach(b => {
-      const x = b.x + (rr() - 0.5) * b.r, y = b.y + b.r * 0.55;
-      s += `<ellipse cx="${f(x)}" cy="${f(y + 3)}" rx="3.2" ry="4" fill="#b98143"/><path d="M${f(x - 3.8)} ${f(y + 1)}Q${f(x)} ${f(y - 4.5)} ${f(x + 3.8)} ${f(y + 1)}Z" fill="#6b4626"/>`;
-    });
-  }
+  // places all over the crown, evenly spread: the first for today's flowers, the rest for what it bears
+  const ext = Math.min(0.86, Math.sqrt(n / 44) * 0.8 + 0.1), around = seed % 6;
+  const spread = SPREAD.map(([ux, uy]) => { const c = Math.cos(around), n = Math.sin(around); return { x: cx + (ux * c - uy * n) * shape.rx * ext, y: cy + (ux * n + uy * c) * shape.rx * shape.ry * ext }; });
+  SPOTS = apart(spread.slice(0, 11), 5 + Math.round(3 * g), 12).map(p => ({ ...p, r: 6.6 + 2.2 * g }));
+  const bears = spread.slice(11), fruit = { oak: ACORN, sakura: CHERRIES, lemon: LEMON }[sp];
   if (sp === 'sakura' && (SEASON === 'spring' || SEASON === 'summer' || gold)) { // blossoms, more with every vote (a few left in summer)
     const k = Math.round(Math.min(34, 4 + Math.floor((v - 21) / 3)) * (SEASON === 'summer' && !gold ? 0.3 : 1));
     c.blobs.slice(0, k).forEach(b => { s += flower5(b.x + (rr() - 0.5) * b.r, b.y + (rr() - 0.6) * b.r, 3.2 + rr() * 1.4, gold ? '#fff6cf' : '#fff', gold ? '#e0a020' : '#f06d95'); });
@@ -357,14 +422,9 @@ function tree(sp: 'oak' | 'sakura' | 'lemon', v: number, seed: number, id: strin
   }
   if (sp === 'lemon') {
     if (v >= 50) { const k = Math.min(14, 3 + Math.floor((v - 50) / 5)); c.blobs.slice(0, k).forEach(b => { s += flower5(b.x + (rr() - 0.5) * b.r, b.y + (rr() - 0.5) * b.r, 2.6, '#fff', '#ffd84d'); }); }
-    if (v >= 100) {
-      const k = Math.min(16, 3 + Math.floor((v - 100) / 16));
-      c.blobs.slice(-k).forEach((b, i) => {
-        const ripe = v >= 100 + i * 14, x = b.x + (rr() - 0.5) * b.r * 0.8, y = b.y + b.r * 0.5;
-        s += `<g transform="rotate(${f((rr() - 0.5) * 40)} ${f(x)} ${f(y)})"><ellipse cx="${f(x)}" cy="${f(y)}" rx="4.4" ry="5.6" fill="${ripe ? '#ffd21f' : '#9ccc4a'}"/><ellipse cx="${f(x)}" cy="${f(y + 5.6)}" rx="1.2" ry="1" fill="${ripe ? '#f0b400' : '#7fae36'}"/><ellipse cx="${f(x - 1.5)}" cy="${f(y - 2)}" rx="1.2" ry="2" fill="#fff" opacity=".55"/></g>`;
-      });
-    }
   }
+  // an acorn, a pair of cherries or a lemon for every 7 votes
+  gifts(v).forEach(q => { const p = bears[q.i]; s += gift(q, p.x, p.y, (sp === 'oak' ? 0.95 : 0.8) + 0.25 * g, sp === 'lemon' ? 60 + (q.i % 3) * 25 : (q.i % 3 - 1) * 14, q.gold ? gilt(fruit) : fruit); });
   return s;
 }
 
@@ -376,6 +436,8 @@ function bonsai(v: number, seed: number, id: string, color: Color, gold: boolean
   const [pd, pl] = POT[color] || POT.orange;
   let s = `<defs><linearGradient id="${id}pt" x1="0" x2="1"><stop offset="0" stop-color="${pl}"/><stop offset="1" stop-color="${pd}"/></linearGradient></defs>`;
   const by = Y - 8;
+  let fruits = '';
+  SPOTS = [{ x: X + 28, y: by - 22, r: 6.5, from: by - 2 }];
   if (v === 1) s += at(X, by - 7, 1.3, 10, CONE);
   else if (v === 2) s += stroke(`M${X} ${by}Q${X - 3 * dir} ${by - 9} ${X + 2 * dir} ${by - 17}`, BARK[1], 2.2) + crown(seed, X + 2 * dir, by - 19, 7, 3.4, 6, pal, 0.45).s;
   else {
@@ -385,16 +447,25 @@ function bonsai(v: number, seed: number, id: string, color: Color, gold: boolean
   const pads = young ? (v < 10 ? 1 : 2) : Math.min(7, 2 + Math.floor((v - 21) / 22));
   const spots = [[6, -1.05], [-26, -0.78], [34, -0.66], [-40, -0.52], [44, -0.92], [-14, -1.22], [24, -1.18]];
   let ps = '';
+  const padAt: [number, number, number][] = [];
   for (let i = 0; i < pads; i++) {
     const [dx, ky] = spots[i], px = X + dx * dir * (0.8 + g * 0.4) * scale, py = by + h * ky;
     s += stroke(`M${f(X + 6 * dir * (i % 3) * scale)} ${f(by - h * (0.55 + i * 0.06))}Q${f((X + px) / 2)} ${f(py + 10 * scale)} ${f(px)} ${f(py + 4 * scale)}`, BARK[0], young ? Math.min(3.2, 1 + v * 0.11) : 3.2);
     const pr = young ? 8 + v * 0.4 : 16 + 9 * g - i * 0.6;
     ps += crown(seed + i * 31, px, py, pr * 1.1, pr * 0.5, 16, pal, 0.4).s;
+    padAt.push([px, py, pr]);
   }
   s += ps;
+  SPOTS = apart([-0.45, 0.5].flatMap(k => padAt.map(([x, y, q]) => ({ x: x + q * k, y: y - q * 0.32, r: young ? 5 : 6.2 }))), 8, young ? 8 : 12);
+  // a cluster of berries for every 7 votes, on the pads it had by then
+  gifts(v).forEach(q => {
+    const had = Math.min(7, 2 + Math.floor((q.born - 21) / 22)), [x, y, pr] = padAt[q.i % had], a = q.i * 2.39996;
+    fruits += gift(q, x + Math.cos(a) * pr * 0.85, y + Math.sin(a) * pr * 0.34 + 2, 0.85, 0, q.gold ? gilt(BERRIES) : BERRIES);
+  });
   }
   // the dish
   s += `<ellipse cx="${X}" cy="${Y + 8}" rx="56" ry="7" fill="#000" opacity=".14"/><path d="M${X - 52} ${Y - 10}H${X + 52}L${X + 44} ${Y + 6}Q${X + 43} ${Y + 8} ${X + 40} ${Y + 8}H${X - 40}Q${X - 43} ${Y + 8} ${X - 44} ${Y + 6}Z" fill="url(#${id}pt)"/><rect x="${X - 55}" y="${Y - 14}" width="110" height="6" rx="3" fill="${pl}"/><ellipse cx="${X}" cy="${Y - 12}" rx="48" ry="2.4" fill="#6a4a30"/><rect x="${X - 46}" y="${Y - 6}" width="18" height="2.6" rx="1.3" fill="#fff" opacity=".35"/>`;
+  s += fruits;
   if (v >= 50) for (let i = 0; i < 5; i++) s += `<ellipse cx="${f(X - 36 + r() * 72)}" cy="${f(Y - 12.5)}" rx="${f(3 + r() * 4)}" ry="1.6" fill="#5aa65e"/>`;
   return s;
 }
@@ -405,9 +476,11 @@ function bamboo(v: number, seed: number, gold: boolean) {
   const pal = gold ? { body: '#e8b92c', dark: '#b88a12', ring: '#9c7410', stripe: '#6fae4a' } : { body: '#6cbf5a', dark: '#3f9446', ring: '#2f7a3a', stripe: '' };
   const count = Math.min(5, 1 + Math.floor((v - 3) / 26));
   const leafPal = gold ? GOLD : GREEN;
+  const sprays: Spot[] = [], foot: { x0: number; lean: number }[] = [];
   for (let j = 0; j < count; j++) {
     const born = 3 + j * 26, seg = 15 - j * 0.6, segs = Math.min(13 - j, 1 + Math.floor((v - born) * 0.55)), w = 7.5 - j * 0.6;
     const x0 = X + [0, -16, 15, -29, 28][j] + (r() - 0.5) * 4, lean = (r() - 0.5) * 0.12;
+    foot.push({ x0, lean });
     let s = '', y = Y - 2;
     for (let k = 0; k < segs; k++) {
       const x = x0 + lean * (Y - y), x2 = x0 + lean * (Y - y + seg);
@@ -418,6 +491,7 @@ function bamboo(v: number, seed: number, gold: boolean) {
       s += `<rect x="${f(x2 - w / 2 - 0.8)}" y="${f(y - seg)}" width="${f(w + 1.6)}" height="2.2" rx="1.1" fill="${pal.ring}"/>`;
       if (k >= 2 && k % 2 === 0) { // a spray of leaves at every other node
         const side = (k / 2) % 2 ? 1 : -1, lx = x2 + side * 2, ly = y - seg;
+        sprays.push({ x: lx + side * 10, y: ly - 7, r: 6.6 });
         s += stroke(`M${f(lx)} ${f(ly)}l${side * 9} -6`, pal.ring, 1.1);
         [0, 1, 2].forEach(q => { s += leaf(lx + side * 9, ly - 6, side * (70 + q * 22) + (r() - 0.5) * 10, 15 + r() * 6, 2.6, q === 1 ? leafPal.l : leafPal.m); });
       }
@@ -426,10 +500,29 @@ function bamboo(v: number, seed: number, gold: boolean) {
     // the growing tip
     const tx = x0 + lean * (Y - y);
     s += leaf(tx, y + 1, -8, 10, 3, leafPal.l) + leaf(tx, y + 1, 18, 8, 2.6, leafPal.m);
+    sprays.push({ x: tx, y: y - 5, r: 6.6 });
     culms.push(s);
   }
+  SPOTS = apart(sprays, 8, 16);
+  // every 7 votes, by turns: a slim new shoot behind, or a leafy branch on the main stalks
+  const XS = [-21, 8, -9, 22, -35, 34, 2, -28, 28, -43, 42, 15];
+  let behind = '', branches = '';
+  gifts(v).forEach(q => {
+    const c = q.gold || gold ? { body: '#f0c63a', ring: '#b88a12', l: GOLD.l, m: GOLD.m } : { body: '#8fd46f', ring: '#4f9a4a', l: GREEN.l, m: GREEN.m }, k = q.i >> 1;
+    if (q.i % 2 === 0) {
+      const n = Math.min(10, 3 + Math.floor((v - q.born) / 14));
+      let b = '';
+      b += `<rect x="-2" y="${-12 * n}" width="4" height="${12 * n}" rx="1" fill="${c.body}"/><path d="${Array.from({ length: n }, (_, i) => `M-2.2 ${-12 * (i + 1)}H2.2`).join('')}" stroke="${c.ring}" stroke-width="1.8" stroke-linecap="round"/>`;
+      b += [-50, -16, 20, 54].map((a, i) => leaf(0, -12 * n, a, 13, 2.6, i % 2 ? c.l : c.m)).join('');
+      behind += gift(q, X + XS[k], Y - 1, 1, XS[k] * 0.12, b, null);
+    } else {
+      const j = k % 2 && q.born >= 80 ? 1 : 0, ft = foot[j], up = 34 + (k * 47) % 100, side = (k >> 1) % 2 ? 1 : -1;
+      const b = stroke(`M0 0Q${side * 8} -3 ${side * 15} -9`, c.ring, 1.5) + [38, 62, 86, 110, 134].map((a, i) => leaf(side * (9 + i), -7, side * a, 20, 3.2, i % 2 ? c.l : c.m)).join('');
+      branches += gift(q, ft.x0 + ft.lean * up, Y - up, 1, 0, b, null);
+    }
+  });
   // back stalks first
-  return [3, 1, 0, 2, 4].filter(j => j < culms.length).map(j => culms[j]).join('');
+  return behind + [3, 1, 0, 2, 4].filter(j => j < culms.length).map(j => culms[j]).join('') + branches;
 }
 
 // ── lavender: a stem for every vote, purple spikes once it's young ──
@@ -437,10 +530,13 @@ function lavender(v: number, seed: number, gold: boolean) {
   const r = rng(seed + 9), g = grow(v);
   let s = '';
   const stems = Math.max(0, Math.min(40, v - 4)), spikes: string[] = [];
-  const purple = gold ? ['#c49a2a', '#e8c25a', '#fff0a8'] : ['#6f4fb8', '#9271d6', '#c0a8f0'];
+  // in bud its spikes are still green with a little lilac; in bloom they're full purple
+  const purple = gold ? (OPEN ? ['#c49a2a', '#e8c25a', '#fff0a8'] : ['#a8935a', '#c2b07c', '#dccfa4']) : OPEN ? ['#6f3fd0', '#9a6cf0', '#d0b6ff'] : ['#7fa872', '#9f90c6', '#c3b8e2'];
+  SPOTS = [];
   for (let i = 0; i < stems; i++) {
     const a = (r() - 0.5) * 1.5 * (0.5 + Math.min(1, stems / 20) * 0.5), len = 40 + 70 * g * (0.75 + r() * 0.35) + Math.min(20, v);
     const ex = X + Math.sin(a) * len, ey = Y - 6 - Math.cos(a) * len;
+    if (v < 21) SPOTS.push({ x: ex, y: ey - 6, r: 6 });
     s += stroke(`M${f(X + (r() - 0.5) * 8)} ${Y - 6}Q${f(X + Math.sin(a) * len * 0.4)} ${f(Y - 6 - Math.cos(a) * len * 0.55)} ${f(ex)} ${f(ey)}`, v >= 21 ? '#6f9a5c' : '#5f9a4e', 1.9);
     if (v >= 21) {
       let sp = '';
@@ -456,7 +552,15 @@ function lavender(v: number, seed: number, gold: boolean) {
   // the low silvery leaves
   const tuft = v < 7 ? 8 + (v - 3) * 5 : 26, small = v < 7 ? 0.72 + (v - 3) * 0.07 : 1;
   for (let i = 0; i < tuft; i++) s += leaf(X + (r() - 0.5) * 34 * small, Y - 3, (r() - 0.5) * 140, (16 + r() * 12 + g * 14) * small, 2.8, v >= 21 ? (i % 3 === 0 ? '#7d9e70' : i % 3 === 1 ? '#97b78a' : '#b2cca5') : (i % 3 === 0 ? '#5f9a52' : i % 3 === 1 ? '#78b066' : '#94c47f'));
-  return s + spikes.join('');
+  if (v < 21) SPOTS = SPOTS.length ? apart(SPOTS, 5, 10) : [{ x: X, y: Y - 26, r: 6.5, from: Y - 8 }];
+  // a tall, full spike for every 7 votes
+  const tall = gifts(v).map(q => {
+    const a = ((q.i * 0.618 + 0.3) % 1 - 0.5) * 1.15, len = (58 + 62 * g) * (0.86 + ((q.i * 5) % 7) * 0.035), c = q.gold && !gold ? (OPEN ? ['#e0a820', '#ffd84d'] : ['#b8a468', '#d2c08a']) : [purple[0], purple[2]];
+    let b = stroke(`M0 0V${f(-len)}`, '#6f9a5c', 1.9);
+    for (let k = 0; k < 6; k++) b += `<ellipse cx="${k % 2 ? 2.2 : -2.2}" cy="${f(-len - k * 3.6)}" rx="3.4" ry="3.8" fill="${c[k % 2]}"/>`;
+    return gift(q, X, Y - 6, 1, a * 57.3, b + `<ellipse cy="${f(-len - 23)}" rx="2.2" ry="3.4" fill="${c[1]}"/>`, null);
+  });
+  return s + spikes.join('') + tall.join('');
 }
 
 // ── sunflowers: a new flower every 40 votes ──
@@ -464,30 +568,39 @@ function sunflower(v: number, seed: number, gold: boolean) {
   const r = rng(seed + 4), g = grow(v), count = Math.min(5, 1 + Math.floor((v - 7) / 40));
   const order = [0, 1, 2, 3, 4].slice(0, count).sort((a, b) => [2, 0, 1, 3, 4][a] - [2, 0, 1, 3, 4][b]);
   let back = '', front = '';
+  const petals = (R: number, n: number, gild: boolean) => [0, 1].map(o => `<path d="${petalsD(R * 0.98, R * 4.4 / n, R * 0.5, n, o, 2)}" fill="${o ? (gild ? '#ffd84d' : '#ffc21a') : (gild ? '#fff0a0' : '#ffd23f')}"/>`).join('');
+  const closed = `${[-60, -30, 0, 30, 60].map(a => leaf(0, -4, a, 9, 2.8, '#ffc21a')).join('')}<ellipse cy="-2" rx="6" ry="7.4" fill="#5aa04a"/>${[-70, -35, 0, 35, 70].map(a => leaf(0, 3, a, 9.5, 3.2, '#6ab655')).join('')}`;
+  SPOTS = [];
   order.forEach(j => {
     const age = v - 7 - j * 40, h = Math.min(170, 46 + age * 3.2) * [1, 0.8, 0.9, 0.66, 0.74][j] + 20 * g, x0 = X + [0, -22, 22, -38, 38][j], tx = x0 + (r() - 0.5) * 6 + [0, -22, 22, -30, 30][j];
     const ty = Y - h;
     let s = stroke(`M${f(x0)} ${Y - 2}Q${f(x0 + (r() - 0.5) * 10)} ${f(Y - h * 0.5)} ${f(tx)} ${f(ty)}`, '#4b8f3e', 4 - j * 0.3);
     const leaves = Math.min(5, 1 + Math.floor(age / 6));
     for (let k = 0; k < leaves; k++) { const t = 0.22 + k * 0.15, side = k % 2 ? 1 : -1, lx = x0 + (tx - x0) * t, ly = Y - h * t; s += leaf(lx, ly, side * 62, 22 - k * 2, 11 - k, k % 2 ? GREEN.m : GREEN.l, GREEN.h); }
-    if (age + 7 < 21) s += (age + 7 >= 14 ? [0, 1, 2, 3, 4, 5].map(q => leaf(tx, ty - 6, -75 + q * 30, 9, 2.6, '#ffc21a')).join('') : '')
+    if (age + 7 < 21 && !OPEN) s += (age + 7 >= 14 ? [0, 1, 2, 3, 4, 5].map(q => leaf(tx, ty - 6, -75 + q * 30, 9, 2.6, '#ffc21a')).join('') : '')
       + `<ellipse cx="${f(tx)}" cy="${f(ty - 4)}" rx="6" ry="8" fill="#5aa04a"/>${[0, 1, 2, 3, 4].map(q => leaf(tx, ty, -60 + q * 30, 9, 3, '#6ab655')).join('')}`;
     else {
       const R = 12 + Math.min(1, age / 80) * 7 + g * 2, tilt = (tx - X) * 0.6;
       let head = '';
-      for (let p = 0; p < 22; p++) head += `<ellipse cy="${f(-R * 0.98)}" rx="${f(R * 0.2)}" ry="${f(R * 0.5)}" fill="${p % 2 ? (gold ? '#ffd84d' : '#ffc21a') : (gold ? '#ffe98a' : '#ffd23f')}" transform="rotate(${f(p * 16.4)})"/>`;
+      head += petals(R, 22, gold);
       head += `<circle r="${f(R * 0.62)}" fill="#6b3d1c"/><circle r="${f(R * 0.48)}" fill="#7d4a22"/>`;
       for (let q = 0; q < 34; q++) { const rr = Math.sqrt(q / 34) * R * 0.55, an = q * 2.39996; head += `<circle cx="${f(Math.cos(an) * rr)}" cy="${f(Math.sin(an) * rr)}" r=".9" fill="#a8743c"/>`; }
-      s += `<g transform="translate(${f(tx)} ${f(ty)}) rotate(${f(tilt)}) scale(1 .92)">${head}</g>`;
+      s += `<g transform="translate(${f(tx)} ${f(ty)}) rotate(${f(tilt)}) scale(1 .92)">${OPEN ? `<g class="g-open">${head}</g>` : `<g transform="scale(${f(R / 9)})">${closed}</g>`}</g>`;
     }
     if (j >= 3 || j === 1) back += s; else front += s;
+  });
+  // a little sunflower of its own for every 7 votes
+  gifts(v).forEach(q => {
+    const x = X + ((q.i * 0.618 + 0.2) % 1 - 0.5) * 96, h = 20 + ((q.i * 29) % 50), gild = q.gold || gold;
+    const head = OPEN ? `<g class="g-open">${petals(6.4, 12, gild)}<circle r="4" fill="${gild ? '#b9820f' : '#6b3d1c'}"/></g>` : `<g transform="scale(.62)">${closed}</g>`;
+    front += gift(q, x, Y + 2, 1, (x - X) * 0.16, stroke(`M0 0V${-h}`, '#4b8f3e', 2) + leaf(0, -h * 0.45, q.i % 2 ? 60 : -60, 10, 4.5, GREEN.l) + `<g transform="translate(0 ${-h})">${head}</g>`, [0, -h]);
   });
   return back + front;
 }
 
 // ── rose bush: a leafy bush, buds that open into roses in the habit's colour ──
 function rose(v: number, seed: number, color: Color, gold: boolean) {
-  const r = rng(seed + 8), g = grow(v), [dk, md, lt] = gold ? ['#b9820f', '#f0bf3a', '#fff0a0'] : (BLOOM[color] || BLOOM.red);
+  const r = rng(seed + 8), g = grow(v), hue = gold ? ['#b9820f', '#f0bf3a', '#fff0a0'] : (BLOOM[color] || BLOOM.red), md = hue[1];
   const w = 22 + 36 * g + Math.min(14, v * 0.6), h = 30 + 56 * g + Math.min(18, v);
   let s = '';
   const canes = Math.min(9, v);
@@ -497,16 +610,20 @@ function rose(v: number, seed: number, color: Color, gold: boolean) {
     const t = r(), a = (r() - 0.5) * 2.4, x = X + Math.sin(a) * w * (0.3 + 0.7 * t), y = Y - 6 - h * (0.25 + 0.75 * t) * Math.cos(a * 0.6);
     s += leaf(x, y, a * 57 + (r() - 0.5) * 60, 9 + r() * 3, 5, i % 5 === 4 ? '#9c4a3c' : i % 3 === 0 ? DEEP.l : i % 3 === 1 ? DEEP.m : DEEP.d, DEEP.h); // roses' new leaves come in red
   }
-  const opened = v >= 21 ? Math.min(14, 2 + Math.floor((v - 21) / 8)) : 0, buds = v >= 5 ? Math.min(5, 1 + Math.floor((v - 5) / 4)) : 0;
+  // two to start with, then another rose for every 7 votes
+  const won = gifts(v), opened = v >= 21 ? 2 + won.length : 0, buds = v >= 5 ? Math.min(5, 1 + Math.floor((v - 5) / 4)) : 0;
   const spots: [number, number][] = [];
   const rs = rng(seed + 81);
   for (let i = 0; i < opened + buds; i++) { const a = (rs() - 0.5) * 2.2, t = 0.55 + rs() * 0.45; spots.push([X + Math.sin(a) * w * t, Y - 8 - h * t * Math.cos(a * 0.5)]); }
+  SPOTS = opened ? [] : spots.length ? apart(spots.map(([x, y]) => ({ x, y: y - 2, r: 6.4 })), 5, 10) : [{ x: X, y: Y - h - 2, r: 6.4 }];
   spots.forEach(([x, y], i) => {
     if (i < opened) {
-      const R = 6.4 + rs() * 2;
-      s += `<g transform="translate(${f(x)} ${f(y)})">${[0, 72, 144, 216, 288].map(a => `<ellipse cy="${f(-R * 0.55)}" rx="${f(R * 0.6)}" ry="${f(R * 0.62)}" fill="${md}" transform="rotate(${a + 36})"/>`).join('')}`
+      const R = 6.4 + rs() * 2, q = won[i - 2], [dk, md, lt] = q?.gold ? ['#b9820f', '#f0bf3a', '#fff0a0'] : hue;
+      const open = `<g class="g-open">${[0, 72, 144, 216, 288].map(a => `<ellipse cy="${f(-R * 0.55)}" rx="${f(R * 0.6)}" ry="${f(R * 0.62)}" fill="${md}" transform="rotate(${a + 36})"/>`).join('')}`
         + `<circle r="${f(R * 0.62)}" fill="${dk}"/><path d="M${f(-R * 0.4)} 0A${f(R * 0.4)} ${f(R * 0.4)} 0 1 1 ${f(R * 0.2)} ${f(R * 0.3)}" fill="none" stroke="${lt}" stroke-width="1.3"/><path d="M${f(-R * 0.15)} ${f(-R * 0.05)}A${f(R * 0.18)} ${f(R * 0.18)} 0 1 1 ${f(R * 0.1)} ${f(R * 0.12)}" fill="none" stroke="${lt}" stroke-width="1"/>`
         + `<ellipse cx="${f(-R * 0.35)}" cy="${f(-R * 0.55)}" rx="${f(R * 0.3)}" ry="${f(R * 0.16)}" fill="#fff" opacity=".35"/></g>`;
+      const shut = `<g transform="rotate(${i % 2 ? 16 : -16}) scale(1.35)"><ellipse cy="-3" rx="3" ry="4.6" fill="${md}"/><path d="M-.6 -7Q1.6 -4 -.4 0" stroke="${dk}" stroke-width=".8" fill="none"/><path d="M-3.4 -1Q0 3 3.4 -1L2 2Q0 3.5 -2 2Z" fill="${DEEP.m}"/></g>`;
+      s += gift(q || { fresh: false, gold: false }, x, y, 1, 0, OPEN ? open : shut);
     } else s += `<g transform="translate(${f(x)} ${f(y)})"><ellipse cy="-3" rx="3" ry="4.4" fill="${md}"/><path d="M-3.4 -1Q0 3 3.4 -1L2 2Q0 3.5 -2 2Z" fill="${DEEP.m}"/></g>`;
   });
   return s;
@@ -538,14 +655,19 @@ function fern(v: number, seed: number, gold: boolean) {
       s += leaf(px, py, ang + 90 - 40, len, len * 0.36, p % 2 ? pal.m : pal.l) + leaf(px, py, ang + 90 + 40 + 180, len, len * 0.36, p % 2 ? pal.l : pal.m);
     }
   });
-  return s;
+  // woodland flowers among the fronds, and a mushroom in the moss for every 7 votes
+  const big = Math.min(1, 0.55 + v / 60) + g * 0.35;
+  SPOTS = ([[-27, 30], [25, 36], [-6, 46], [-43, 16], [42, 18], [12, 20]] as const).slice(0, v < 7 ? 2 : v < 21 ? 4 : 6).map(([x, y]) => ({ x: X + x * Math.min(1, big), y: Y - y * big, r: 6.6, from: Y - 2 }));
+  return s + gifts(v).map(q => ({ q, x: X + ((q.i * 0.618 + 0.15) % 1 - 0.5) * 100, y: Y + 1 + ((q.i * 0.377) % 1) * 11 })).sort((a, b) => a.y - b.y)
+    .map(({ q, x, y }) => gift(q, x, y, 1 + (q.i % 4) * 0.16, 0, q.gold ? gilt(MUSHROOM) : MUSHROOM)).join('');
 }
 
 let uid = 0;
 /** One plant at `votes` votes, as SVG markup (soil and plant are separate so only the plant sways) */
-export function plantArt(sp: Species, votes: number, seedKey: string, color: Color, season: Season = 'summer') {
-  SEASON = season;
+export function plantArt(sp: Species, votes: number, seedKey: string, color: Color, season: Season = 'summer', day: Today = 'bloom', fresh = 0) {
+  SEASON = season; OPEN = day === 'bloom'; SPOTS = []; FRESH = fresh;
   const seed = hash(seedKey), id = 'gp' + (uid++).toString(36), gold = votes >= 365;
+  GLOW = id + 'gl';
   const bark = sp === 'sakura' ? DARKBARK : BARK;
   const defs = `<defs><linearGradient id="${id}bk" x1="0" x2="1"><stop offset="0" stop-color="${bark[2]}"/><stop offset=".55" stop-color="${bark[1]}"/><stop offset="1" stop-color="${bark[0]}"/></linearGradient>`
     + `<radialGradient id="${id}gl"><stop offset="0" stop-color="#fff3b0" stop-opacity=".95"/><stop offset=".5" stop-color="#ffe066" stop-opacity=".4"/><stop offset="1" stop-color="#ffd84d" stop-opacity="0"/></radialGradient></defs>`;
@@ -564,7 +686,8 @@ export function plantArt(sp: Species, votes: number, seedKey: string, color: Col
     case 'fern': plant = fern(votes, seed, gold); break;
   }
   const glow = gold ? `<ellipse class="g-glow" cx="${X}" cy="${Y - 90}" rx="92" ry="98" fill="url(#${id}gl)"/>` : '';
-  return { defs: defs + glow, ground, plant };
+  // today's flowers are their own layer, so opening them never redraws the plant's shadow
+  return { defs: defs + glow, ground, plant, flowers: votes > 0 && day !== 'rest' ? todaysFlowers(color, OPEN) : '' };
 }
 
 /** An empty, freshly dug bed waiting for its plant (the empty garden) */
