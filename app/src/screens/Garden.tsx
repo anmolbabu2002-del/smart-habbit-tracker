@@ -66,8 +66,8 @@ const dayOf = (h: Habit): Today => doneToday(h) ? 'bloom' : isRequired(h) ? 'bud
 
 function Plant({ habit, votes, fit = votes, size = 'plot', light, season = 'summer', day, fresh = 0 }: { day: Today; fresh?: number; habit: Habit; votes: number; fit?: number; size?: 'plot' | 'big'; light?: Light; season?: Season }) {
   const { top, base } = boxOf(habit, votes === 0 && size === 'big' ? DREAM : fit);
-  // not planted yet: a faint glimpse of what it will be
-  const dream = useMemo(() => { if (votes > 0) return ''; const a = plantArt(plantOf(habit), DREAM, habit.id, habit.color, 'spring'); return a.defs + a.plant + a.flowers; }, [habit.id, habit.color, habit.plant, votes > 0]);
+  // not planted yet: only a shape, so what it grows into stays a surprise
+  const dream = useMemo(() => { return votes > 0 ? '' : plantArt(plantOf(habit), DREAM, habit.id, habit.color, 'summer', 'rest').plant; }, [habit.id, habit.color, habit.plant, votes > 0]);
   const art = useMemo(() => plantArt(plantOf(habit), votes, habit.id, habit.color, season, day, fresh), [habit.id, habit.color, habit.plant, votes, season, day, fresh]);
   const sway = useMemo(() => { let h = 0; for (const c of habit.id) h = (h * 31 + c.charCodeAt(0)) | 0; return { ['--sw' as string]: `${4.6 + (Math.abs(h) % 30) / 10}s`, ['--sd' as string]: `-${Math.abs(h) % 50 / 10}s` }; }, [habit.id]);
   const vb = `0 ${top} 200 ${260 - top}`;
@@ -562,7 +562,7 @@ export function Garden() {
             <p>{summary}</p>
             {story.title && !storyOff && <div className={'g-story' + (storyGone ? ' gone' : '')}><b>{story.title}</b>{story.line && <span>{story.line}</span>}</div>}
             {habits.length > 0 && (!story.title || storyOff) && (places.end > 0 && !tips.walked ? <p className="g-hint">Scroll to walk along the path</p>
-              : !tips.tapped ? <p className="g-hint">Tap a plant to see what it becomes</p> : starter ? <p className="g-hint">{starter}</p> : null)}
+              : !tips.tapped ? <p className="g-hint">Tap a plant to see how it’s growing</p> : starter ? <p className="g-hint">{starter}</p> : null)}
           </header>
           {habits.length === 0 && (
             <div className="g-welcome">
@@ -617,23 +617,6 @@ function Stars() {
   ))}</>;
 }
 
-/** This very plant, as it will look further on: what today's vote is working towards */
-const PATH = [3, 7, 21, 100, 365];
-function GrowthPath({ habit, votes }: { habit: Habit; votes: number }) {
-  const art = useMemo(() => PATH.map(v => { const a = plantArt(plantOf(habit), v, habit.id, habit.color, 'spring'); return a.defs + a.ground + a.plant + a.flowers; }), [habit.id, habit.color, habit.plant]); // eslint-disable-line react-hooks/exhaustive-deps
-  const next = PATH.find(v => v > votes);
-  return (
-    <div className="g-path" role="img" aria-label={`What it becomes: at ${PATH.join(', ')} votes`}>
-      {PATH.map((v, i) => (
-        <span key={v} className={v <= votes ? 'had' : v === next ? 'next' : 'later'}>
-          <svg viewBox="0 10 200 250" dangerouslySetInnerHTML={{ __html: art[i] }} />
-          <small>{v <= votes ? <Check size={13} weight="bold" /> : `${v} votes`}</small>
-        </span>
-      ))}
-    </div>
-  );
-}
-
 function PlantDetails({ habit, period, season }: { habit: Habit; period: Period; season: Season }) {
   const v = votesNow([habit])[habit.id], st = stageOf(v);
   const done = doneToday(habit), gift = toNextGift(v);
@@ -649,7 +632,6 @@ function PlantDetails({ habit, period, season }: { habit: Habit; period: Period;
         <small className="g-next">{v === 0 ? 'Your first tick plants the seed.' : `${st.toNext} more ${st.toNext === 1 ? 'vote' : 'votes'} until it ${st.next}`}</small>
       </> : <small className="g-next">Golden. It can’t grow any further, but it keeps every vote.</small>}
       {gift > 0 && gift < st.toNext && <small className="g-next g-gift">{gift} more {gift === 1 ? 'vote' : 'votes'} until {giftWords(plantOf(habit), giftsAt(v) + 1)}</small>}
-      {v < 365 && <GrowthPath habit={habit} votes={v} />}
       {canTick && <button type="button" className="btn block big g-tick" onClick={e => completeHabit(habit.id, centerOf(e.currentTarget))}><Check size={22} weight="bold" />{v ? 'Done today, let it bloom' : 'Done today, plant it'}</button>}
       {done && <p className="g-done"><Check size={18} weight="bold" />In bloom today</p>}
     </div>

@@ -530,8 +530,8 @@ function lavender(v: number, seed: number, gold: boolean) {
   const r = rng(seed + 9), g = grow(v);
   let s = '';
   const stems = Math.max(0, Math.min(40, v - 4)), spikes: string[] = [];
-  // in bud its spikes are still green with a little lilac; in bloom they're full purple
-  const purple = gold ? (OPEN ? ['#c49a2a', '#e8c25a', '#fff0a8'] : ['#a8935a', '#c2b07c', '#dccfa4']) : OPEN ? ['#6f3fd0', '#9a6cf0', '#d0b6ff'] : ['#7fa872', '#9f90c6', '#c3b8e2'];
+  // in bud its spikes are a pale lilac; in bloom they're full purple
+  const purple = gold ? (OPEN ? ['#c49a2a', '#e8c25a', '#fff0a8'] : ['#a8935a', '#c2b07c', '#dccfa4']) : OPEN ? ['#6f3fd0', '#9a6cf0', '#d0b6ff'] : ['#a394cf', '#b9addf', '#d6cdf0'];
   SPOTS = [];
   for (let i = 0; i < stems; i++) {
     const a = (r() - 0.5) * 1.5 * (0.5 + Math.min(1, stems / 20) * 0.5), len = 40 + 70 * g * (0.75 + r() * 0.35) + Math.min(20, v);
