@@ -307,7 +307,7 @@ const BEDS: Record<Species, Bed> = {
 /** The little flowers of each season, in soft colours: around every bed and along the path, from day one */
 export const SMALL_FLOWERS: Record<Season, string[]> = {
   spring: ['#ffc4d6', '#ffffff', '#ffe58a', '#cdb8ff'], summer: ['#ffffff', '#ffb0c6', '#c3b2ff', '#ffd76e'],
-  autumn: ['#e7a6d8', '#ffc861', '#f2936f', '#fff0d0'], winter: ['#b79cf0', '#f3a3c4', '#8fb3f5', '#ffffff']
+  autumn: ['#e58bc9', '#f4744f', '#fff6e0', '#b184e0'], winter: ['#b79cf0', '#f3a3c4', '#8fb3f5', '#ffffff']
 };
 /** low clumps of flowers at both ends of the bed and in front of it */
 function border(r: () => number) {

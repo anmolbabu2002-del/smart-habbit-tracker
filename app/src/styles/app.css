@@ -1198,14 +1198,14 @@ button.bubble:active { transform: scale(0.985); }
 .garden.dusk { --s1: #3c437f; --s2: #e9967c; --sun: #ff9a7a; --mt1: #7a6ba6; --mt2: #5c5584; --snow: #eed8ee; --haze: rgba(236, 160, 140, 0.38);
   --g-hill1: #6f8a6c; --g-hill2: #5a7660; --g-trees: #34503f; --g-trees2: #283f33; }
 .garden.night { --s1: #040a22; --s2: #1c2a5e; --mt1: #26336a; --mt2: #1b2654; --snow: #aebde6; --haze: rgba(70, 90, 170, 0.35); --rim: rgba(170, 190, 255, 0.16);
-  --g-hill1: #1c2c4e; --g-hill2: #172645; --g-trees: #0f2530; --g-trees2: #0a1b24; }
+  --g-hill1: #2a4266; --g-hill2: #325262; --g-trees: #0f2530; --g-trees2: #0a1b24; }
 .g-sky { position: absolute; top: 0; left: 0; right: 0; height: 45%; overflow: hidden; background: linear-gradient(var(--s1), var(--s2)); }
-.g-sun { position: absolute; right: 14%; top: calc(var(--safe-top) + 84px); width: 60px; height: 60px; border-radius: 50%;
+.g-sun { position: absolute; right: 12%; top: calc(var(--safe-top) + 128px); width: 60px; height: 60px; border-radius: 50%;
   background: radial-gradient(circle at 40% 40%, #fffbe6, var(--sun) 62%); box-shadow: 0 0 60px 22px color-mix(in srgb, var(--sun) 55%, transparent); }
 .g-sun.dawn { right: auto; left: 14%; top: auto; bottom: 66px; width: 70px; height: 70px; }
 .g-sun.golden { top: auto; bottom: 72px; width: 74px; height: 74px; }
 .g-sun.dusk { top: auto; bottom: 50px; width: 78px; height: 78px; }
-.g-moon { position: absolute; right: 15%; top: calc(var(--safe-top) + 84px); width: 46px; height: 46px; border-radius: 50%;
+.g-moon { position: absolute; right: 14%; top: calc(var(--safe-top) + 128px); width: 46px; height: 46px; border-radius: 50%;
   background: radial-gradient(circle at 38% 36%, #fffdf2, #ece7d0 72%, #dcd6ba);
   box-shadow: 0 0 20px 5px rgba(255, 250, 225, 0.3), 0 0 80px 34px rgba(170, 190, 255, 0.14); }
 .garden.night .g-sky::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 45%; background: linear-gradient(transparent, rgba(80, 100, 190, 0.35)); }
@@ -1220,8 +1220,8 @@ button.bubble:active { transform: scale(0.985); }
 .g-cloud::before, .g-cloud::after { content: ''; position: absolute; border-radius: 50%; background: inherit; }
 .g-cloud::before { width: 54px; height: 54px; left: 18px; top: -26px; }
 .g-cloud::after { width: 40px; height: 40px; left: 58px; top: -16px; }
-.g-cloud.c1 { top: calc(var(--safe-top) + 150px); animation-delay: -170s; }
-.g-cloud.c2 { top: calc(var(--safe-top) + 200px); transform: scale(0.7); animation-duration: 600s; animation-delay: -330s; opacity: 0.85; }
+.g-cloud.c1 { top: calc(var(--safe-top) + 168px); animation-delay: -140s; }
+.g-cloud.c2 { top: calc(var(--safe-top) + 222px); transform: scale(0.7); animation-duration: 600s; animation-delay: -258s; opacity: 0.85; }
 .garden.dusk .g-cloud, .garden.golden .g-cloud, .garden.dawn .g-cloud { background: rgba(255, 228, 214, 0.78); }
 
 .g-ground, .g-lamps { position: absolute; top: 0; left: 0; pointer-events: none; }
@@ -1239,11 +1239,12 @@ button.bubble:active { transform: scale(0.985); }
 .g-light.dawn { background: linear-gradient(100deg, rgba(255, 190, 150, 0.22), rgba(140, 110, 200, 0.12)); }
 .g-light.golden { background: linear-gradient(250deg, rgba(255, 160, 70, 0.3), rgba(255, 110, 60, 0.1)); }
 .g-light.dusk { mix-blend-mode: multiply; background: linear-gradient(#a99ad6, #7f72b8); }
-.g-light.night { mix-blend-mode: multiply; background: linear-gradient(#38407e, #2a3070 40%, #1f2558); }
+.g-light.night { mix-blend-mode: multiply; background: linear-gradient(#6a76c4, #5f6bbb 40%, #5560ae); }
+.garden.s-winter .g-light.night { background: linear-gradient(#4f5aa8, #434e98 40%, #384286); }
 .g-moonlight { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; mix-blend-mode: screen;
   background: radial-gradient(ellipse 90% 60% at 82% 0%, rgba(120, 140, 220, 0.22), transparent 70%), radial-gradient(ellipse 70% 40% at 50% 100%, rgba(0, 0, 0, 0), transparent);
   -webkit-mask-image: linear-gradient(transparent, #000 40px); mask-image: linear-gradient(transparent, #000 40px); }
-.garden.night .g-light, .garden.dusk .g-light { -webkit-mask-image: linear-gradient(transparent, #000 26px); mask-image: linear-gradient(transparent, #000 26px); }
+.garden.night .g-light, .garden.dusk .g-light { -webkit-mask-image: none; mask-image: none; }
 .garden.night .g-glow, .garden.dusk .g-glow { animation: none; opacity: 0.3; }
 
 
@@ -1436,22 +1437,22 @@ button.bubble:active { transform: scale(0.985); }
 
 /* the seasons, by the real calendar (summer is the default look) */
 .garden.s-spring { --g-far: #a2d888; --g-near: #56ab52; --g-hill1: #a9dc92; --g-hill2: #88c87b; }
-.garden.s-autumn { --g-far: #c9bd77; --g-near: #94974b; --g-hill1: #d4b46c; --g-hill2: #bf9150; --g-trees: #a4602e; --g-trees2: #7f4a26; }
+.garden.s-autumn { --g-far: #f2d283; --g-near: #d29a4c; --g-hill1: #f0bf6c; --g-hill2: #e9b060; --g-trees: #a4602e; --g-trees2: #7f4a26; }
 .garden.s-winter { --g-far: #f8f1f8; --g-near: #c6d8f3; --g-hill1: #f4ecf6; --g-hill2: #dfe3f4; --g-trees: #6f8a80; --g-trees2: #56706a; }
 .garden.day.s-winter { --snow: #ffffff; --s1: #62a3ea; --s2: #ffe6ee; --mt1: #b4bde8; --mt2: #9aabdd; --haze: rgba(255, 228, 238, 0.65); }
 /* each season under each time of day: the season's colours, lit the way that hour lights summer */
 .garden.s-spring.dawn { --g-hill1: #adcf91; --g-hill2: #90ba86; --g-trees: #4c7a5a; --g-trees2: #3c6649; }
 .garden.s-spring.golden { --g-hill1: #bed17d; --g-hill2: #a0bd71; --g-trees: #4f7445; --g-trees2: #3e5f37; }
 .garden.s-spring.dusk { --g-hill1: #76926e; --g-hill2: #627d69; --g-trees: #34503f; --g-trees2: #283f33; }
-.garden.s-spring.night { --g-hill1: #1e2f50; --g-hill2: #19284c; --g-trees: #0f2530; --g-trees2: #0a1b24; }
-.garden.s-autumn.dawn { --g-hill1: #d9aa6b; --g-hill2: #ca8757; --g-trees: #c65531; --g-trees2: #a24328; }
-.garden.s-autumn.golden { --g-hill1: #efab5c; --g-hill2: #e1894a; --g-trees: #ce5125; --g-trees2: #a83f1e; }
-.garden.s-autumn.dusk { --g-hill1: #947752; --g-hill2: #8a5b45; --g-trees: #873822; --g-trees2: #6c2a1c; }
-.garden.s-autumn.night { --g-hill1: #25263b; --g-hill2: #231d31; --g-trees: #271a1a; --g-trees2: #1b1214; }
+.garden.s-spring.night { --g-hill1: #2d4668; --g-hill2: #375a66; --g-trees: #0f2530; --g-trees2: #0a1b24; }
+.garden.s-autumn.dawn { --g-hill1: #e8b87e; --g-hill2: #e5ab74; --g-trees: #c65531; --g-trees2: #a24328; }
+.garden.s-autumn.golden { --g-hill1: #f3b163; --g-hill2: #efa458; --g-trees: #ce5125; --g-trees2: #a83f1e; }
+.garden.s-autumn.dusk { --g-far: #f2c2a4; --g-near: #cf8f84; --g-hill1: #a27d80; --g-hill2: #a0768a; --g-trees: #873822; --g-trees2: #6c2a1c; }
+.garden.s-autumn.night { --g-far: #d8a9a0; --g-near: #a8747e; --g-hill1: #3f4070; --g-hill2: #504878; --g-trees: #271a1a; --g-trees2: #1b1214; }
 .garden.s-winter.dawn { --g-hill1: #f0e6f0; --g-hill2: #ddd2e3; --g-trees: #7e7888; --g-trees2: #68646f; }
 .garden.s-winter.golden { --g-hill1: #ffe6d4; --g-hill2: #f1d3c8; --g-trees: #8b7468; --g-trees2: #715f53; }
-.garden.s-winter.dusk { --g-hill1: #a7a3bd; --g-hill2: #908bb0; --g-trees: #5c505f; --g-trees2: #493f4d; }
-.garden.s-winter.night { --g-hill1: #38456f; --g-hill2: #2e3a62; --g-trees: #1a2540; --g-trees2: #121b31; }
+.garden.s-winter.dusk { --g-hill1: #a99dcd; --g-hill2: #a293cd; --g-trees: #5c505f; --g-trees2: #493f4d; }
+.garden.s-winter.night { --g-hill1: #3d4886; --g-hill2: #465097; --g-trees: #1a2540; --g-trees2: #121b31; }
 /* snow on the trees and beds takes the colour of the light */
 .garden.dawn { --snowcap: #fdeef2; } .garden.golden { --snowcap: #fff0dc; } .garden.dusk { --snowcap: #d6cde8; } .garden.night { --snowcap: #a3b3dc; }
 

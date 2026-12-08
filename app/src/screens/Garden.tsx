@@ -219,7 +219,7 @@ function drawMeadow(c: HTMLCanvasElement, w: World, cam: number, far: string, ne
   }
   // flowers: one clump of three, standing at x (used along the path and out in the field)
   const cs = SMALL_FLOWERS[season], stem = (TUFTS[season] || TUFTS.summer)[0];
-  const clump = (x: number, t: number, c: string, kind: number) => { const k = sAt(t); g.drawImage(clumpArt(c, stem, kind), x - 13 * k, yAt(w, t) - 18 * k, 26 * k, 20 * k); };
+  const clump = (x: number, t: number, c: string, kind: number) => { const k = sAt(t), top = yAt(w, t) - 18 * k; if (top > hz) g.drawImage(clumpArt(c, stem, kind), x - 13 * k, top, 26 * k, 20 * k); };
   // drifts of one colour out in the field
   for (let cell = Math.floor((cam + FAR) / 0.12); cell >= Math.floor((cam + NEAR) / 0.12); cell--) {
     const r = rng(cell * 9173 + 41);
@@ -603,7 +603,7 @@ export function Garden() {
               <span className="g-buddy-shadow" />
               <Mascot size={120} mood={buddyJoy || ups.length ? 'cheer' : 'happy'} className={buddyJoy || ups.length ? 'jump' : 'bob'} key={buddyJoy + (ups.length ? 1000 : 0)} />
             </button>
-            <div className={'g-light ' + period} style={{ top: world.hz - 30 }} aria-hidden="true" />
+            <div className={'g-light ' + period} style={{ top: lit ? world.hz : world.hz - 30 }} aria-hidden="true" />
             {period === 'night' && <div className="g-moonlight" style={{ top: world.hz - 30 }} aria-hidden="true" />}
             {lit && <canvas ref={lampsC} className="g-ground" style={{ width: world.W, height: world.H }} aria-hidden="true" />}
             {lit && <div className="g-flies" style={{ top: world.hz }} aria-hidden="true">{Array.from({ length: 4 }, (_, i) => <i key={i} style={{ left: `${14 + i * 22}%`, top: `${25 + ((i * 29) % 50)}%`, animationDelay: `${-i * 3.1}s`, animationDuration: `${13 + i * 2}s` }} />)}</div>}
