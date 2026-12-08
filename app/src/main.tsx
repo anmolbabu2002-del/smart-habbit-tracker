@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import '@fontsource/nunito/700.css';
 import '@fontsource/nunito/800.css';
 import '@fontsource/nunito/900.css';
+import '@fontsource/playfair-display/500-italic.css'; // the quote on Today
 import './styles/theme.css';
 import './styles/app.css';
 import { App } from './App';

@@ -1,6 +1,6 @@
 // "Your why": a new line every day, or one in the user's own words. On Today and on the widget, nowhere else:
 // on a lock screen or a 'give up?' moment it would read as pressure.
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { PencilSimple } from '@phosphor-icons/react';
 import { Sheet } from './Sheet';
 import { useApp, update } from '../lib/store';
@@ -21,8 +21,8 @@ export function WhyLine() {
       <button type="button" className={'why' + (own ? ' own' : '') + size} onClick={() => { play('tap'); setOpen(true); }} aria-label={own ? 'Edit your note to self' : 'Write your note to self'}>
         <span className="why-mark" aria-hidden="true">“</span>
         {own ? <span className="why-text">{s.why}</span> : (
-          // today's line, with a small pencil kept on the same line as its last word
-          <span className="why-text">{line.replace(/\S+$/, '')}<span className="nowrap">{line.match(/\S+$/)?.[0]}<PencilSimple className="why-pen" size={14} weight="bold" aria-hidden="true" /></span></span>
+          // today's line: a sentence stays on one line if it fits, and the small pencil stays with the last word
+          <span className="why-text">{(line.match(/[^.?!]+[.?!]+\s*/g) || [line]).map((t, i, all) => i < all.length - 1 ? <Fragment key={i}><span className="why-part">{t.trim()}</span>{' '}</Fragment> : <span key={i} className="why-part">{t.replace(/\S+$/, '')}<span className="nowrap">{line.match(/\S+$/)?.[0]}<PencilSimple className="why-pen" size={14} weight="bold" aria-hidden="true" /></span></span>)}</span>
         )}
       </button>
       <WhyEditor open={open} onClose={() => setOpen(false)} />

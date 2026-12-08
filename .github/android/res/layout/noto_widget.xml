@@ -30,6 +30,7 @@
             android:autoSizeMinTextSize="10sp"
             android:autoSizeStepGranularity="0.5sp"
             android:autoSizeTextType="uniform"
+            android:fontFamily="serif"
             android:gravity="top|start"
             android:lineSpacingMultiplier="1.0"
             android:maxLines="3"
