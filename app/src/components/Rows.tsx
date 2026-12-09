@@ -11,7 +11,7 @@ import { play } from '../lib/sound';
 import { HabitIcon } from './HabitIcon';
 import { votesOf } from '../lib/identity';
 import { useApp } from '../lib/store';
-import { planOf, stackOf } from '../lib/improve';
+import { planOf } from '../lib/improve';
 import type { Habit } from '../lib/types';
 
 export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen: () => void; onProve: () => void; onView?: () => void; off?: boolean }) {
@@ -33,12 +33,10 @@ export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen
   // last night's plan for today (after a slip) comes first, in its place of the reminder time
   const plan = !off && !done ? planOf(s, h.id) : undefined;
   const planText = plan ? [plan.at != null ? clockText(plan.at) : '', plan.place || ''].filter(Boolean).join(' · ') : '';
-  const after = !off && !done && !plan ? stackOf(s, h) : null;
   const timed = !off && !done && !plan && h.at != null;
-  const afterText = after && !strip && !week ? `After ${after.name.trim()}` : '';
-  const votesText = !off && !done && !strip && !week && !timed && !plan && !afterText && votes > 0 ? `${votes} ${votes === 1 ? 'vote' : 'votes'}` : '';
+  const votesText = !off && !done && !strip && !week && !timed && !plan && votes > 0 ? `${votes} ${votes === 1 ? 'vote' : 'votes'}` : '';
   const offText = off ? describe(upcomingSchedule(h)) : '';
-  const hasLine = strip || week || timed || votesText || offText || planText || afterText;
+  const hasLine = strip || week || timed || votesText || offText || planText;
 
   return (
     <Swipe holdOnly actions={[
@@ -51,7 +49,7 @@ export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen
         <span className="habit-text">
           <b>{h.name}</b>
           {hasLine && <small>
-            {strip && <WeekStrip h={h} />}{week}{offText}{votesText}{!strip && !week && afterText}
+            {strip && <WeekStrip h={h} />}{week}{offText}{votesText}
             {(strip || week) && (timed || planText) && <span className="row-dot">·</span>}
             {planText && <span className="row-plan">{plan?.alarm ? <Alarm size={13} weight="bold" /> : <Bell size={13} weight="bold" />}{planText}</span>}
             {timed && <>{h.alarm ? <Alarm size={13} weight="bold" /> : <Bell size={13} weight="bold" />}{clockText(h.at as number)}</>}

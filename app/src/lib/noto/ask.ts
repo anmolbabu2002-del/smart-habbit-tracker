@@ -72,7 +72,7 @@ export async function askNoto(url: string, input: Parameters<typeof buildPayload
 }
 
 // ── Noto's powers: live conversations where the AI also runs the screen ──
-export type Part = 'rate' | 'habits' | 'focus' | 'calm' | 'future' | 'call' | 'story';
+export type Part = 'rate' | 'habits' | 'focus' | 'calm' | 'future' | 'call' | 'story' | 'raise' | 'next';
 export type LiveTurn = { me: boolean; text: string };
 export type HabitFile = { id: string; name: string; plan: string; since: string; votes: number; done: string[]; missed: string[]; facts: string };
 export type Show = { weekdays?: number[]; from?: string; to?: string; habits?: string[] };
@@ -94,11 +94,13 @@ export const LIVE_FIELDS: Record<Part, readonly string[]> = {
   calm: ['do', 'part', 'name', 'turns'],
   future: ['do', 'part', 'name', 'turns', 'memory', 'notes'],
   call: ['do', 'part', 'name', 'turns', 'side', 'memory', 'notes'],
-  story: ['do', 'part', 'name', 'turns', 'memory', 'notes']
+  story: ['do', 'part', 'name', 'turns', 'memory', 'notes'],
+  raise: ['do', 'part', 'name', 'turns', 'habit', 'past'],
+  next: ['do', 'part', 'name', 'turns', 'habits']
 };
 const strs = (v: unknown, n: number, len: number) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').map(x => x.trim().slice(0, len)).filter(Boolean).slice(0, n) : []);
 const days = (v: unknown) => (Array.isArray(v) ? v.filter((d): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)).slice(-100) : []);
-export type LiveInput = { name?: unknown; turns?: unknown; picked?: string[]; files?: HabitFile[]; found?: unknown; last?: unknown; dayPart?: unknown; side?: unknown; memory?: unknown; notes?: unknown };
+export type LiveInput = { name?: unknown; turns?: unknown; picked?: string[]; files?: HabitFile[]; found?: unknown; last?: unknown; dayPart?: unknown; side?: unknown; memory?: unknown; notes?: unknown; habit?: unknown; past?: unknown; names?: unknown };
 
 /** What one of Noto's powers sends: the conversation there, and that power's own fields. "Rate me"
  *  sends the ticked habits, and only those: one that isn't ticked is dropped even if passed in. */
@@ -107,6 +109,9 @@ export function buildLive(part: Part, i: LiveInput) {
   const turns = (Array.isArray(i.turns) ? i.turns : []).slice(-24).map((t: LiveTurn) => ({ me: !!(t && t.me === true), text: str(t && t.text, 700) })).filter(t => t.text.trim());
   const base = { do: 'live' as const, part, name, turns };
   if (part === 'calm') return base;
+  // Reflection's 1% step: only the one habit's name (and its earlier names), or only habit names
+  if (part === 'raise') return { ...base, habit: str(i.habit, 60), past: strs(i.past, 6, 60) };
+  if (part === 'next') return { ...base, habits: strs(i.names, 12, 60) };
   if (part === 'rate') {
     const picked = i.picked || [], files = (i.files || []).filter(f => picked.includes(f.id)).slice(0, 12);
     return {
@@ -117,6 +122,13 @@ export function buildLive(part: Part, i: LiveInput) {
   if (part === 'focus') return { ...base, dayPart, memory, notes };
   if (part === 'call') return { ...base, side: i.side === 'bad' ? 'bad' : 'good', memory, notes };
   return { ...base, memory, notes };
+}
+/** Reflection, after a tap: three better versions of one habit ('raise'), or three new habits ('next') */
+export async function suggest(part: 'raise' | 'next', i: LiveInput): Promise<{ picks: string[]; ideas: { name: string; why: string }[] }> {
+  const { ok, data } = await post(NOTO_URL, buildLive(part, { ...i, turns: [{ me: true, text: 'Suggest' }] }), 30000);
+  const picks = strs(data?.picks, 3, 32), ideas = (Array.isArray(data?.ideas) ? data.ideas : []).map((x: { name?: unknown; why?: unknown }) => ({ name: str(x && x.name, 32).trim(), why: str(x && x.why, 90).trim() })).filter((x: { name: string }) => x.name).slice(0, 3);
+  if (!ok || !data || data.error || (part === 'raise' ? picks.length < 2 : ideas.length < 2)) throw new Error(data?.error || 'Noto is busy');
+  return { picks, ideas };
 }
 export async function live(part: Part, i: LiveInput): Promise<Live> {
   const { ok, data } = await post(NOTO_URL, buildLive(part, i), 30000);

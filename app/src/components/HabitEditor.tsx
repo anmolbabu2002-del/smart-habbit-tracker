@@ -74,7 +74,7 @@ function RepeatPicker({ value, onChange, changed }: { value: Schedule; onChange:
   );
 }
 
-export function HabitEditor({ open, habit, onClose }: { open: boolean; habit?: Habit | null; onClose: () => void }) {
+export function HabitEditor({ open, habit, onClose, initialName = '' }: { open: boolean; habit?: Habit | null; onClose: () => void; initialName?: string }) {
   const [name, setName] = useState('');
   const [icon, setIcon] = useState('star');
   const [picked, setPicked] = useState(false);
@@ -87,8 +87,8 @@ export function HabitEditor({ open, habit, onClose }: { open: boolean; habit?: H
 
   useEffect(() => {
     if (!open) return;
-    setName(habit?.name || '');
-    setIcon(habit?.icon || 'star');
+    setName(habit?.name || initialName); // a new habit can come with a name (Reflection's next habit)
+    setIcon(habit?.icon || (initialName ? iconFor(initialName) : 'star'));
     setPicked(!!habit);
     setIcons(false);
     setSch(habit ? upcomingSchedule(habit) : DAILY);

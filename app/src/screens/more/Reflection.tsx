@@ -5,13 +5,15 @@
 import { useMemo, useState } from 'react';
 import { Check, Trash, CaretRight, Alarm as AlarmIcon } from '@phosphor-icons/react';
 import { AnimatePresence } from 'motion/react';
-import { useApp } from '../../lib/store';
+import { getState, useApp } from '../../lib/store';
 import { journal, type Entry } from '../../lib/reflect';
 import { pendingHabits, requiredHabits } from '../../lib/lock';
 import { inCryo } from '../../lib/streak';
 const clockText = (m: number) => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}${mm ? ':' + String(mm).padStart(2, '0') : ''} ${h < 12 ? 'AM' : 'PM'}`; };
 import { addDays, nowDate, parseYmd, today } from '../../lib/dates';
-import { MAX_SAME_ALARM, alarmsOn, daysToSteady, improveOf, journeys, notNow, offerFor, planOf, planTomorrow, plansKept, slipped, stepBackOf, steady, takeStep, type Offer } from '../../lib/improve';
+import { MAX_SAME_ALARM, NAME_MAX, alarmsOn, daysToSteady, improveOf, journeys, nextAsked, notNow, offerFor, planOf, planTomorrow, plansKept, raiseHabit, slipped, stepBack, stepBackOf, steady, type Offer } from '../../lib/improve';
+import { suggest } from '../../lib/noto/ask';
+import { HabitEditor } from '../../components/HabitEditor';
 import { play } from '../../lib/sound';
 import { toast } from '../../lib/celebrate';
 import { haptic } from '../../lib/native';
@@ -61,7 +63,7 @@ export function Reflection({ onBack }: { onBack: () => void }) {
   let card;
   if (!clean && !evening) card = <TodaySoFar s={s} req={req} open={open} />;
   else if (!clean && (!checked || again)) card = <Slips s={s} open={open} onDone={() => setAgain(false)} />;
-  else if (clean && offer && !checked) card = <Step offer={offer} />;
+  else if (clean && offer && !checked) card = offer.kind === 'raise' ? <Raise key={offer.h.id} s={s} o={offer} /> : <NextHabit s={s} o={offer} />;
   else card = <Settled s={s} clean={clean} onChange={!clean ? () => { play('tap'); setAgain(true); } : undefined} />;
 
   return (
@@ -75,7 +77,7 @@ export function Reflection({ onBack }: { onBack: () => void }) {
           {steps.map(j => (
             <div key={j.h.id} className="rf-item">
               <span className="rf-ico" style={{ background: `var(--${j.h.color}-soft)` }}><HabitIcon icon={j.h.icon} color={j.h.color} size={20} /></span>
-              <span className="rf-item-t"><b>{j.chain}</b><small>{[j.time != null && `at ${clockText(j.time)}`, j.after && `after ${j.after.name.trim()}`, `since ${shortDay(j.since)}`].filter(Boolean).join(' · ')}</small></span>
+              <span className="rf-item-t"><b>{(j.names.length > 3 ? ['…', ...j.names.slice(-3)] : j.names).join(' → ')}</b><small>since {shortDay(j.since)}</small></span>
             </div>
           ))}
           {kept.of > 0 && <div className="rf-item rf-kept"><span className="rf-ico"><Check size={16} weight="bold" /></span><span className="rf-item-t"><b>{kept.kept} of {kept.of} plans kept</b><small>Times you set after a slip, and did it</small></span></div>}
@@ -175,8 +177,8 @@ function Slips({ s, open, onDone }: { s: State; open: Habit[]; onDone: () => voi
               );
             })()}
             <input className="field rf-place" placeholder="Where? (optional)" maxLength={40} value={f[h.id].place} onChange={e => set(h.id, { place: e.target.value })} />
-            {back && back.kind === 'down' && (
-              <button type="button" className="link rf-back" onClick={() => { play('tap'); takeStep(back); toast(`Back to ${back.to}. Easier is fine; showing up is what counts.`, 'good'); }}>Too much lately? Step back to “{back.to}”</button>
+            {back && (
+              <button type="button" className="link rf-back" onClick={() => { play('tap'); stepBack(back); toast(`Back to ${back.to}. Easier is fine; showing up is what counts.`, 'good'); }}>Too much lately? Go back to “{back.to}”</button>
             )}
           </div>
         );
@@ -186,44 +188,94 @@ function Slips({ s, open, onDone }: { s: State; open: Habit[]; onDone: () => voi
   );
 }
 
-/** Clean day: one 1% step for a habit that's been steady for a week */
-function Step({ offer: o }: { offer: Offer }) {
-  const [at, setAt] = useState<number | undefined>(undefined);
+/** Clean day, a habit steady for a week: raise the bar. Noto suggests better versions (only this
+ *  habit's name is sent, and only on Suggest), or they write their own; the one used becomes its name. */
+function Raise({ s, o }: { s: State; o: Extract<Offer, { kind: 'raise' }> }) {
   const name = o.h.name.trim();
-  const take = () => {
-    if (o.kind === 'time' && at == null) return;
-    takeStep(o, at); play('check'); haptic.success();
-    toast(o.kind === 'up' || o.kind === 'down' ? `Now: ${o.to}` : o.kind === 'time' ? `${name} at ${clockText(at!)}, every day` : `${name} now comes after ${(o as { after: Habit }).after.name.trim()}`, 'good');
+  const [phase, setPhase] = useState<'ask' | 'wait' | 'pick'>('ask');
+  const [picks, setPicks] = useState<string[]>([]);
+  const [own, setOwn] = useState('');
+  const ask = async () => {
+    play('tap'); setPhase('wait');
+    try { setPicks((await suggest('raise', { name: s.name, habit: name, past: o.past })).picks); }
+    catch { toast('Noto is busy right now. Write your own, or try again in a minute.'); }
+    setPhase('pick');
   };
+  const v = own.trim().replace(/\s+/g, ' ');
+  const use = () => { if (!v || v === name) return; raiseHabit(o.h, v); play('check'); haptic.success(); toast(`Now: ${v}`, 'good'); };
   return (
     <section className="card rf-card">
-      <span className="rf-eyebrow">Clean day · your 1% step</span>
+      <span className="rf-eyebrow">Clean day · raise the bar</span>
       <h2 className="rf-title">{name} has been steady for a week.</h2>
-      {o.kind === 'up' || o.kind === 'down' ? <p className="rf-sub">Ready for a little more? <b>{o.to}</b>. Its votes and history stay.</p>
-        : o.kind === 'time' ? <p className="rf-sub">Give it a fixed time. The same time every day makes it automatic, and you’ll get a reminder then.</p>
-        : <p className="rf-sub">Stack it: after <b>{(o as { after: Habit }).after.name.trim()}</b>, do <b>{name}</b>. One habit becomes the cue for the next.</p>}
-      {o.kind === 'time' && <When at={at} onPick={setAt} />}
-      <div className="rf-two">
-        <button type="button" className="btn" disabled={o.kind === 'time' && at == null} onClick={take}>{o.kind === 'up' || o.kind === 'down' ? 'Step up' : o.kind === 'time' ? 'Set time' : 'Stack it'}</button>
-        <button type="button" className="btn white" onClick={() => { play('tap'); notNow(o.h.id); toast('Not now. Asked again next week.'); }}>Not now</button>
-      </div>
+      <p className="rf-sub">Make it a little better: the new version becomes its name. Its votes, plant and streak stay.</p>
+      {phase === 'pick' ? <>
+        {picks.length > 0 && <div className="rf-picks">{picks.map(p => <button key={p} type="button" className={'rf-pick' + (v === p ? ' on' : '')} onClick={() => { play('tap'); setOwn(p); }}>{p}</button>)}</div>}
+        <label className="rf-own">
+          <input className="field" value={own} maxLength={NAME_MAX} placeholder={picks.length ? 'Or write your own' : 'The better version'} onChange={e => setOwn(e.target.value)} />
+          <small>{own.length}/{NAME_MAX}</small>
+        </label>
+        <div className="rf-two">
+          <button type="button" className="btn" disabled={!v || v === name} onClick={use}>Raise the bar</button>
+          <button type="button" className="btn white" onClick={() => { play('tap'); notNow(o.h.id); toast('Not now. Asked again next week.'); }}>Not now</button>
+        </div>
+      </> : <>
+        <div className="rf-two">
+          <button type="button" className="btn" disabled={phase === 'wait'} onClick={ask}>{phase === 'wait' ? 'Thinking…' : 'Suggest'}</button>
+          <button type="button" className="btn white" onClick={() => { play('tap'); notNow(o.h.id); toast('Not now. Asked again next week.'); }}>Not now</button>
+        </div>
+        <span className="rf-fine">Suggest sends only this habit’s name to Noto. <button type="button" className="link" onClick={() => { play('tap'); setPhase('pick'); }}>Write my own</button></span>
+      </>}
     </section>
   );
 }
 
-/** After the check-in, or a clean day with nothing to step up yet */
+/** Clean day, every habit automatic (three weeks steady): the next habit. Noto suggests three (only
+ *  the habit names are sent, and only on Suggest); one opens Add habit with its name filled in. */
+function NextHabit({ s, o }: { s: State; o: Extract<Offer, { kind: 'next' }> }) {
+  const [phase, setPhase] = useState<'ask' | 'wait' | 'pick'>('ask');
+  const [ideas, setIdeas] = useState<{ name: string; why: string }[]>([]);
+  const [add, setAdd] = useState<string | null>(null);
+  const before = s.habits.length;
+  const ask = async () => {
+    play('tap'); setPhase('wait');
+    try { setIdeas((await suggest('next', { name: s.name, names: o.names })).ideas); setPhase('pick'); }
+    catch { toast('Noto is busy right now. Try again in a minute.'); setPhase('ask'); }
+  };
+  return (
+    <section className="card rf-card">
+      <span className="rf-eyebrow">Clean day · the next habit</span>
+      <h2 className="rf-title">Your habits run themselves now.</h2>
+      <p className="rf-sub">Three weeks steady, every one of them. Ready to add the next habit?</p>
+      {phase === 'pick' ? (
+        <div className="rf-picks">
+          {ideas.map(x => <button key={x.name} type="button" className="rf-pick idea" onClick={() => { play('tap'); setAdd(x.name); }}><b>{x.name}</b>{x.why && <small>{x.why}</small>}</button>)}
+          <button type="button" className="link rf-change" onClick={() => { play('tap'); setAdd(''); }}>Add my own</button>
+        </div>
+      ) : <>
+        <div className="rf-two">
+          <button type="button" className="btn" disabled={phase === 'wait'} onClick={ask}>{phase === 'wait' ? 'Thinking…' : 'Suggest'}</button>
+          <button type="button" className="btn white" onClick={() => { play('tap'); nextAsked(); toast('Not now. Asked again in two weeks.'); }}>Not now</button>
+        </div>
+        <span className="rf-fine">Suggest sends only your habit names to Noto.</span>
+      </>}
+      <HabitEditor open={add !== null} habit={null} initialName={add || ''} onClose={() => { setAdd(null); if (getState().habits.length > before) nextAsked(); }} />
+    </section>
+  );
+}
+
+/** After the check-in, or a clean day with nothing to raise yet */
 function Settled({ s, clean, onChange }: { s: State; clean: boolean; onChange?: () => void }) {
   const t = today(), tmr = addDays(t, 1), imp = improveOf(s);
   const plans = s.habits.map(h => ({ h, p: planOf(s, h.id, tmr) })).filter(x => x.p);
-  const step = [...imp.steps].reverse().find(x => x.day === t);
+  const step = [...imp.steps].reverse().find(x => x.day === t && (x.kind === 'raise' || x.kind === 'back'));
   const stepH = step && s.habits.find(h => h.id === step.habit);
   const next = s.habits.filter(h => !steady(h, t)).map(h => ({ h, n: daysToSteady(h, t) })).filter(x => x.n > 0).sort((a, b) => a.n - b.n)[0];
   return (
     <section className="card rf-card">
       <span className="rf-eyebrow">{clean ? 'Clean day' : 'Tomorrow'}</span>
-      <h2 className="rf-title">{clean ? (step ? 'Step taken.' : 'Keep the chain.') : 'Planned. Never miss twice.'}</h2>
-      {step && stepH && <p className="rf-sub">{step.kind === 'up' || step.kind === 'down' ? <>Now: <b>{stepH.name.trim()}</b>.</> : step.kind === 'time' ? <><b>{stepH.name.trim()}</b> at {clockText(stepH.at ?? 0)}, every day.</> : <><b>{stepH.name.trim()}</b> now comes after {s.habits.find(h => h.id === step.to)?.name.trim()}.</>}</p>}
-      {clean && !step && <p className="rf-sub">{next ? `${next.h.name.trim()} is ${next.n} ${next.n === 1 ? 'day' : 'days'} from its next step.` : 'Every habit got its vote today.'}</p>}
+      <h2 className="rf-title">{clean ? (step ? (step.kind === 'raise' ? 'Bar raised.' : 'Stepped back.') : 'Keep the chain.') : 'Planned. Never miss twice.'}</h2>
+      {step && stepH && <p className="rf-sub">{step.kind === 'raise' ? <>Now: <b>{stepH.name.trim()}</b>.</> : <>Back to <b>{stepH.name.trim()}</b>. Easier is fine; showing up is what counts.</>}</p>}
+      {clean && !step && <p className="rf-sub">{next ? `${next.h.name.trim()} is ${next.n} ${next.n === 1 ? 'day' : 'days'} from raising its bar.` : 'Every habit got its vote today.'}</p>}
       {plans.map(({ h, p }) => <div key={h.id} className="rf-plan">{p!.alarm ? <AlarmIcon size={13} weight="bold" /> : <i />}<b>{h.name.trim()}</b><small>{planText(p!)}</small></div>)}
       {onChange && <button type="button" className="link rf-change" onClick={onChange}>Change</button>}
     </section>

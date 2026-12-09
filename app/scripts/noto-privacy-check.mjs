@@ -48,7 +48,7 @@ if (truthy.memory || truthy.notes.length) fail('memory must be exactly true to s
 const text = JSON.stringify(out);
 for (const secret of ['secret', 'Surname', 'private', 'a@b.c', '99', '40']) if (text.includes(secret)) fail(`"${secret}" leaked into the payload`);
 // 3b. Noto's powers: only their own fields, and "Rate me" sends the ticked habits and nothing about the others
-const PARTS = { rate: 'do part name turns habits found last', habits: 'do part name turns memory notes', focus: 'do part name turns dayPart memory notes', calm: 'do part name turns', future: 'do part name turns memory notes', call: 'do part name turns side memory notes', story: 'do part name turns memory notes' };
+const PARTS = { rate: 'do part name turns habits found last', habits: 'do part name turns memory notes', focus: 'do part name turns dayPart memory notes', calm: 'do part name turns', future: 'do part name turns memory notes', call: 'do part name turns side memory notes', story: 'do part name turns memory notes', raise: 'do part name turns habit past', next: 'do part name turns habits' };
 if (JSON.stringify(Object.fromEntries(Object.entries(mod.LIVE_FIELDS).map(([k, v]) => [k, v.join(' ')]))) !== JSON.stringify(PARTS)) fail('LIVE_FIELDS changed: ' + JSON.stringify(mod.LIVE_FIELDS));
 const file = (id, name) => ({ id, name, plan: 'Every day', since: '2026-01-01', votes: 3, done: ['2026-01-02', 'secret'], missed: [], facts: 'ok', identity: 'secret', at: 432, streak: 99 });
 for (const k of Object.keys(PARTS)) {
@@ -57,6 +57,13 @@ for (const k of Object.keys(PARTS)) {
   if (p.name !== 'Alex' || Object.keys(p.turns[0]).sort().join(' ') !== 'me text') fail(`${k} sends ${JSON.stringify(p)}`);
   for (const secret of ['secret', 'hidden', 'Surname', '432', '99']) if (JSON.stringify(p).includes(secret)) fail(`"${secret}" leaked into ${k}`);
   if (k !== 'rate' && JSON.stringify(p).includes('Read')) fail(`${k} sends habits`);
+}
+// 3c. Reflection's 1% step sends only what it's given (the one habit, or the names), nothing else
+{
+  const r = mod.buildLive('raise', { name: 'Alex', habit: 'Go running', past: ['Run 1 km'], files: [{ id: 'b', name: 'hidden habit' }], picked: ['b'], names: ['secret'] });
+  if (JSON.stringify(r).includes('hidden') || JSON.stringify(r).includes('secret') || r.habit !== 'Go running') fail('raise sends more than its habit: ' + JSON.stringify(r));
+  const n = mod.buildLive('next', { name: 'Alex', names: ['Read', 'Run'], habit: 'secret', files: [{ id: 'b', name: 'hidden habit' }], picked: ['b'] });
+  if (JSON.stringify(n).includes('hidden') || JSON.stringify(n).includes('secret') || n.habits.join() !== 'Read,Run') fail('next sends more than habit names: ' + JSON.stringify(n));
 }
 const rate = mod.buildLive('rate', { picked: ['a'], files: [file('a', 'Read'), file('b', 'hidden habit')], turns: [] });
 if (rate.habits.length !== 1 || Object.keys(rate.habits[0]).sort().join(' ') !== 'done facts missed name plan since votes') fail('Rate me sends ' + JSON.stringify(rate));
