@@ -111,6 +111,14 @@ public class NotoWidget extends AppWidgetProvider {
                 h.show = o.optBoolean("show", true);
                 h.at = o.optInt("at", -1);
                 h.alarm = o.optBoolean("alarm", false);
+                if (!fresh) {
+                    // another day than the one saved: the habit's own time, unless a plan was made for
+                    // that day (Reflection: "when tomorrow?" after a slip, with or without an alarm)
+                    JSONObject own = o.optJSONObject("own");
+                    if (own != null) { h.at = own.optInt("at", -1); h.alarm = own.optBoolean("alarm", false); }
+                    JSONObject plans = o.optJSONObject("plans"), plan = plans == null ? null : plans.optJSONObject(day);
+                    if (plan != null) { h.at = plan.optInt("at", -1); h.alarm = h.at >= 0 && plan.optBoolean("alarm", false); }
+                }
                 h.added = fresh && o.optBoolean("added", false);
                 h.nudge = o.optString("nudge", "");
                 h.times = o.optInt("times", 0);

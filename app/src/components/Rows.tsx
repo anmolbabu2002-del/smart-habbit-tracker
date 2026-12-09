@@ -1,4 +1,4 @@
-import { Camera, Check, Trash, PencilSimple, Alarm, Bell, Target } from '@phosphor-icons/react';
+import { Camera, Check, Trash, PencilSimple, Alarm, Bell } from '@phosphor-icons/react';
 import { Swipe } from './Swipe';
 import { motion } from 'motion/react';
 import { centerOf } from '../lib/celebrate';
@@ -53,7 +53,7 @@ export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen
           {hasLine && <small>
             {strip && <WeekStrip h={h} />}{week}{offText}{votesText}{!strip && !week && afterText}
             {(strip || week) && (timed || planText) && <span className="row-dot">·</span>}
-            {planText && <span className="row-plan"><Target size={13} weight="bold" />{planText}</span>}
+            {planText && <span className="row-plan">{plan?.alarm ? <Alarm size={13} weight="bold" /> : <Bell size={13} weight="bold" />}{planText}</span>}
             {timed && <>{h.alarm ? <Alarm size={13} weight="bold" /> : <Bell size={13} weight="bold" />}{clockText(h.at as number)}</>}
           </small>}
         </span>

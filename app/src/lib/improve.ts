@@ -12,7 +12,7 @@ import { isRequired } from './schedule';
 import { afterHabitsChanged, setHabitTime } from './actions';
 import type { Habit, State } from './types';
 
-export type Plan = { habit: string; day: string; at?: number; place?: string };
+export type Plan = { habit: string; day: string; at?: number; place?: string; alarm?: boolean }; // alarm: a real alarm then, else a reminder
 export type StepKind = 'up' | 'down' | 'time' | 'stack';
 export type Step = { habit: string; day: string; kind: StepKind; from?: string; to: string };
 export type Improve = { plans: Plan[]; steps: Step[]; snooze: Record<string, string>; checked?: string };
@@ -27,6 +27,19 @@ export const slipped = (h: Habit, d: string) => !h.history.includes(d) && !passe
 
 /** The plan made for this habit on that day (made the evening before) */
 export const planOf = (s: State, id: string, day = today()) => improveOf(s).plans.find(p => p.habit === id && p.day === day);
+// ── alarms: at most two habits ring at the same minute (a third would just be noise) ──
+export const MAX_SAME_ALARM = 2;
+/** Habits whose alarm rings at this minute every day (their own time), not counting `except` */
+export const dailyAlarms = (s: State, at: number, except?: string) => s.habits.filter(h => h.id !== except && h.alarm && h.at === at).length;
+/** Habits whose alarm rings at this minute on that day: a plan for the day replaces the habit's own time */
+export function alarmsOn(s: State, day: string, at: number, except: string[] = []) {
+  return s.habits.filter(h => {
+    if (except.includes(h.id)) return false;
+    const p = planOf(s, h.id, day);
+    return p ? !!p.alarm && p.at === at : !!h.alarm && h.at === at;
+  }).length;
+}
+
 /** The habit it's stacked after, if any (and still there) */
 export function stackOf(s: State, h: Habit) {
   const st = [...improveOf(s).steps].reverse().find(x => x.habit === h.id && x.kind === 'stack');
@@ -111,11 +124,11 @@ function save(f: (i: Improve) => void) {
   update(s => { const i = improveOf(s); const next = { ...i, plans: [...i.plans], steps: [...i.steps], snooze: { ...i.snooze } }; f(next); s.improve = next; });
 }
 /** Tonight's plan for tomorrow: when (minutes after midnight) and where */
-export function planTomorrow(id: string, at: number | undefined, place: string) {
+export function planTomorrow(id: string, at: number | undefined, place: string, alarm = false) {
   const day = addDays(today(), 1), t = today();
   save(i => {
     // keep the last three months of plans
-    i.plans = [...i.plans.filter(p => !(p.habit === id && p.day === day) && daysBetween(p.day, t) < 92), { habit: id, day, at, place: place.trim().replace(/\s+/g, ' ').slice(0, 40) || undefined }];
+    i.plans = [...i.plans.filter(p => !(p.habit === id && p.day === day) && daysBetween(p.day, t) < 92), { habit: id, day, at, place: place.trim().replace(/\s+/g, ' ').slice(0, 40) || undefined, alarm: at != null && alarm }];
     i.checked = t;
   });
 }

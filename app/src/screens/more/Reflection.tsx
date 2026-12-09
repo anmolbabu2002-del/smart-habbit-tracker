@@ -3,7 +3,7 @@
 // small step for a habit that's been steady for a week. Below it, the record of steps taken so far.
 // Older notes from the nightly questions stay readable. Everything stays on the phone.
 import { useMemo, useState } from 'react';
-import { Check, Trash, CaretRight } from '@phosphor-icons/react';
+import { Check, Trash, CaretRight, Alarm as AlarmIcon } from '@phosphor-icons/react';
 import { AnimatePresence } from 'motion/react';
 import { useApp } from '../../lib/store';
 import { journal, type Entry } from '../../lib/reflect';
@@ -11,11 +11,12 @@ import { pendingHabits, requiredHabits } from '../../lib/lock';
 import { inCryo } from '../../lib/streak';
 const clockText = (m: number) => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}${mm ? ':' + String(mm).padStart(2, '0') : ''} ${h < 12 ? 'AM' : 'PM'}`; };
 import { addDays, nowDate, parseYmd, today } from '../../lib/dates';
-import { daysToSteady, improveOf, journeys, notNow, offerFor, planOf, planTomorrow, plansKept, slipped, stepBackOf, steady, takeStep, type Offer } from '../../lib/improve';
+import { MAX_SAME_ALARM, alarmsOn, daysToSteady, improveOf, journeys, notNow, offerFor, planOf, planTomorrow, plansKept, slipped, stepBackOf, steady, takeStep, type Offer } from '../../lib/improve';
 import { play } from '../../lib/sound';
 import { toast } from '../../lib/celebrate';
 import { haptic } from '../../lib/native';
 import { HabitIcon } from '../../components/HabitIcon';
+import { askToNotify } from '../../components/Reminder';
 import { Page } from './Page';
 import type { Habit, State } from '../../lib/types';
 
@@ -119,17 +120,29 @@ function TodaySoFar({ s, req, open }: { s: State; req: Habit[]; open: Habit[] })
 function Slips({ s, open, onDone }: { s: State; open: Habit[]; onDone: () => void }) {
   const t = today(), tmr = addDays(t, 1), many = open.length >= 3;
   const [pick, setPick] = useState<string | null>(many ? null : 'all');
-  const [f, setF] = useState<Record<string, { at?: number; place: string }>>(() => Object.fromEntries(open.map(h => {
+  type Draft = { at?: number; place: string; alarm: boolean };
+  // a plan already made for tomorrow comes back as it was; otherwise each one starts empty
+  const [f, setF] = useState<Record<string, Draft>>(() => Object.fromEntries(open.map(h => {
     const p = planOf(s, h.id, tmr);
-    return [h.id, { at: p?.at ?? h.at, place: p?.place || '' }];
+    return [h.id, { at: p?.at, place: p?.place || '', alarm: !!p?.alarm }];
   })));
   const rows = pick === 'all' ? open : open.filter(h => h.id === pick);
-  const ready = rows.filter(h => f[h.id].at != null || f[h.id].place.trim());
-  const set = (id: string, v: Partial<{ at: number; place: string }>) => setF(x => ({ ...x, [id]: { ...x[id], ...v } }));
+  // Save only once every habit here has its time
+  const ready = rows.length > 0 && rows.every(h => f[h.id].at != null);
+  const left = rows.filter(h => f[h.id].at == null).length;
+  /** Alarms already at this minute tomorrow: other habits, and the other rows here */
+  const ringing = (id: string, at: number) => alarmsOn(s, tmr, at, rows.map(h => h.id)) + rows.filter(h => h.id !== id && f[h.id].alarm && f[h.id].at === at).length;
+  const set = (id: string, v: Partial<Draft>) => setF(x => {
+    const d = { ...x[id], ...v };
+    if (d.alarm && d.at != null && v.at != null && ringing(id, d.at) >= MAX_SAME_ALARM) d.alarm = false; // moved onto a full minute
+    return { ...x, [id]: d };
+  });
   const save = () => {
-    if (!ready.length) return;
-    ready.forEach(h => planTomorrow(h.id, f[h.id].at, f[h.id].place));
-    play('check'); haptic.success(); toast(ready.length === 1 ? `Planned: ${ready[0].name.trim()} tomorrow` : 'Planned for tomorrow', 'good'); onDone();
+    if (!ready) return;
+    rows.forEach(h => planTomorrow(h.id, f[h.id].at, f[h.id].place, f[h.id].alarm));
+    if (rows.some(h => f[h.id].alarm)) askToNotify();
+    const ready_ = rows;
+    play('check'); haptic.success(); toast(ready_.length === 1 ? `Planned: ${ready_[0].name.trim()} tomorrow` : 'Planned for tomorrow', 'good'); onDone();
   };
   return (
     <section className="card rf-card">
@@ -151,6 +164,16 @@ function Slips({ s, open, onDone }: { s: State; open: Habit[]; onDone: () => voi
               {slipped(h, addDays(t, -1)) && <small className="rf-twice">Missed yesterday too</small>}
             </div>
             <When at={f[h.id].at} onPick={m => set(h.id, { at: m })} />
+            {f[h.id].at != null && (() => {
+              const at = f[h.id].at!, on = f[h.id].alarm, full = !on && ringing(h.id, at) >= MAX_SAME_ALARM;
+              return (
+                <button type="button" className={'rf-alarm' + (on ? ' on' : '')} disabled={full} onClick={() => { play('toggle'); set(h.id, { alarm: !on }); }}>
+                  <AlarmIcon size={18} weight={on ? 'fill' : 'bold'} />
+                  <span><b>Alarm at {clockText(at)}</b><small>{full ? `Two habits already ring at ${clockText(at)}. Pick another time for an alarm.` : on ? 'A real alarm rings, only if it isn’t done yet.' : 'Off: a notification at that time instead.'}</small></span>
+                  <span className={'switch' + (on ? ' on' : '')}><i /></span>
+                </button>
+              );
+            })()}
             <input className="field rf-place" placeholder="Where? (optional)" maxLength={40} value={f[h.id].place} onChange={e => set(h.id, { place: e.target.value })} />
             {back && back.kind === 'down' && (
               <button type="button" className="link rf-back" onClick={() => { play('tap'); takeStep(back); toast(`Back to ${back.to}. Easier is fine; showing up is what counts.`, 'good'); }}>Too much lately? Step back to “{back.to}”</button>
@@ -158,7 +181,7 @@ function Slips({ s, open, onDone }: { s: State; open: Habit[]; onDone: () => voi
           </div>
         );
       })}
-      {rows.length > 0 && <button type="button" className="btn block" disabled={!ready.length} onClick={save}>Save plan</button>}
+      {rows.length > 0 && <button type="button" className="btn block" disabled={!ready} onClick={save}>{ready || rows.length === 1 ? 'Save plan' : `Pick a time for ${left} more`}</button>}
     </section>
   );
 }
@@ -201,7 +224,7 @@ function Settled({ s, clean, onChange }: { s: State; clean: boolean; onChange?: 
       <h2 className="rf-title">{clean ? (step ? 'Step taken.' : 'Keep the chain.') : 'Planned. Never miss twice.'}</h2>
       {step && stepH && <p className="rf-sub">{step.kind === 'up' || step.kind === 'down' ? <>Now: <b>{stepH.name.trim()}</b>.</> : step.kind === 'time' ? <><b>{stepH.name.trim()}</b> at {clockText(stepH.at ?? 0)}, every day.</> : <><b>{stepH.name.trim()}</b> now comes after {s.habits.find(h => h.id === step.to)?.name.trim()}.</>}</p>}
       {clean && !step && <p className="rf-sub">{next ? `${next.h.name.trim()} is ${next.n} ${next.n === 1 ? 'day' : 'days'} from its next step.` : 'Every habit got its vote today.'}</p>}
-      {plans.map(({ h, p }) => <div key={h.id} className="rf-plan"><i /><b>{h.name.trim()}</b><small>{planText(p!)}</small></div>)}
+      {plans.map(({ h, p }) => <div key={h.id} className="rf-plan">{p!.alarm ? <AlarmIcon size={13} weight="bold" /> : <i />}<b>{h.name.trim()}</b><small>{planText(p!)}</small></div>)}
       {onChange && <button type="button" className="link rf-change" onClick={onChange}>Change</button>}
     </section>
   );

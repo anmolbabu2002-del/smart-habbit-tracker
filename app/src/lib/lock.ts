@@ -6,8 +6,16 @@ import { nudgeFor } from './nudge';
 import { streakEnds, streakOf } from './streak';
 import { syncHabitArt } from './habitArt';
 import { needsPhoto } from './proof';
+import { improveOf, planOf } from './improve';
 import { doneThisWeek, isRequired, isShown, scheduleOn, upcomingSchedule, weekTarget } from './schedule';
 /** "1/3" for times-a-week habits (shown on the widget), else empty */
+/** A habit's time for the phone: today's (a plan made last night replaces its own time), its own
+ *  time for later days ('own'), and any plans for later days ('plans', by day) */
+function timesOf(s: State, h: import('./types').Habit) {
+  const p = planOf(s, h.id), at = p?.at ?? h.at, t = today();
+  const plans = Object.fromEntries(improveOf(s).plans.filter(x => x.habit === h.id && x.day > t && x.at != null).map(x => [x.day, { at: x.at, alarm: !!x.alarm }]));
+  return { at: at ?? -1, alarm: at != null && (p?.at != null ? !!p.alarm : !!h.alarm), own: { at: h.at ?? -1, alarm: h.at != null && !!h.alarm }, plans };
+}
 const weekLabel = (h: import('./types').Habit) => { const s = scheduleOn(h); return s.kind === 'weekly' ? `${doneThisWeek(h)}/${weekTarget(h)}` : ''; };
 import { native, isNative, listenNative } from './native';
 import { getState, update } from './store';
@@ -104,7 +112,7 @@ export function syncLock() {
       whyOff: !!s.whyOff,
       // every habit: 'show' = on today's list; 'next' = its days from tomorrow (null = any day), so the
       // widget can show the right list after midnight even before the app is opened
-      widget: s.habits.map(h => { const n = upcomingSchedule(h); return { id: h.id, name: label(h), color: h.color, photo: needsPhoto(h.name), done: h.history.includes(today()), req: isRequired(h), show: isShown(h), week: weekLabel(h), next: n.kind === 'days' ? n.days : null, times: n.kind === 'weekly' ? n.times : 0, at: h.at ?? -1, alarm: h.at != null && !!h.alarm, added: h.createdAt === today(), nudge: h.at != null ? nudgeFor(h) : '' }; })
+      widget: s.habits.map(h => { const n = upcomingSchedule(h); return { id: h.id, name: label(h), color: h.color, photo: needsPhoto(h.name), done: h.history.includes(today()), req: isRequired(h), show: isShown(h), week: weekLabel(h), next: n.kind === 'days' ? n.days : null, times: n.kind === 'weekly' ? n.times : 0, ...timesOf(s, h), added: h.createdAt === today(), nudge: (planOf(s, h.id)?.at ?? h.at) != null ? nudgeFor(h) : '' }; })
     }).catch(e => console.warn('Habit Lock: update failed', e));
     syncHabitArt(s.habits).catch(() => {});
   }, 250);

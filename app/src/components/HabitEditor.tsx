@@ -8,6 +8,8 @@ import { HabitIcon, HABIT_ICONS, iconFor, colorFor } from './HabitIcon';
 import { CustomIconTiles } from './CustomIcons';
 import { requestDeleteHabit, saveHabit } from '../lib/actions';
 import { proofOf } from '../lib/proof';
+import { getState } from '../lib/store';
+import { MAX_SAME_ALARM, dailyAlarms } from '../lib/improve';
 import { play } from '../lib/sound';
 import type { Habit, Schedule } from '../lib/types';
 import { DAILY, MIN_PER_WEEK, describe, normalise, sameSchedule, upcomingSchedule } from '../lib/schedule';
@@ -141,7 +143,7 @@ export function HabitEditor({ open, habit, onClose }: { open: boolean; habit?: H
             <div className="hs-panel-in">
               {fold === 'repeat' && <RepeatPicker value={sch} onChange={setSch} changed={!!habit && habit.createdAt !== today() && !sameSchedule(normalise(sch), upcomingSchedule(habit))} />}
               {fold === 'remind' && at != null && <>
-                <ReminderFields at={at} alarm={alarm} onChange={(a, al) => { setAt(a); setAlarm(al); }} />
+                <ReminderFields at={at} alarm={alarm} onChange={(a, al) => { setAt(a); setAlarm(al); }} full={m => dailyAlarms(getState(), m, habit?.id) >= MAX_SAME_ALARM} />
                 <button type="button" className="link rm-off" onClick={() => { play('tap'); setAt(null); setAlarm(false); setFold(''); }}>No reminder</button>
               </>}
               {fold === 'proof' && proof && <p className="rp-note">{proof.mode === 'photo'

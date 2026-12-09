@@ -7,22 +7,25 @@ import { setHabitTime } from '../lib/actions';
 import { native, isNative } from '../lib/native';
 import { clockText } from '../lib/nudge';
 import { play } from '../lib/sound';
+import { useApp } from '../lib/store';
+import { MAX_SAME_ALARM, dailyAlarms } from '../lib/improve';
 import type { Habit } from '../lib/types';
 
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 export const askToNotify = () => { if (isNative) native('LocalNotifications', 'requestPermissions').catch(() => {}); };
 
-/** The time, and Notification or Alarm */
-export function ReminderFields({ at, alarm, onChange }: { at: number; alarm: boolean; onChange: (at: number, alarm: boolean) => void }) {
+/** The time, and Notification or Alarm. At most two habits ring at the same minute: `full` says a minute already has two. */
+export function ReminderFields({ at, alarm, onChange, full = () => false }: { at: number; alarm: boolean; onChange: (at: number, alarm: boolean) => void; full?: (at: number) => boolean }) {
+  const busy = full(at);
   return (
     <div className="rm-fields">
       <input type="time" className="hs-time" value={hhmm(at)} aria-label="Time" required
-        onChange={e => { const [h, m] = e.target.value.split(':').map(Number); if (!isNaN(h) && !isNaN(m)) onChange(h * 60 + m, alarm); }} />
+        onChange={e => { const [h, m] = e.target.value.split(':').map(Number); if (!isNaN(h) && !isNaN(m)) onChange(h * 60 + m, alarm && !full(h * 60 + m)); }} />
       <div className="seg two" role="radiogroup" aria-label="How">
         <button type="button" role="radio" aria-checked={!alarm} className={!alarm ? 'on' : ''} onClick={() => { play('toggle'); onChange(at, false); }}><BellRinging size={18} weight="fill" /> Notification</button>
-        <button type="button" role="radio" aria-checked={alarm} className={alarm ? 'on' : ''} onClick={() => { play('toggle'); onChange(at, true); }}><Alarm size={18} weight="fill" /> Alarm</button>
+        <button type="button" role="radio" aria-checked={alarm} className={alarm ? 'on' : ''} disabled={busy && !alarm} onClick={() => { play('toggle'); onChange(at, true); }}><Alarm size={18} weight="fill" /> Alarm</button>
       </div>
-      <p className="rp-note">{alarm ? `An alarm rings at ${clockText(at)}, only if it isn’t done yet.` : `A reminder at ${clockText(at)}, only if it isn’t done yet.`}</p>
+      <p className="rp-note">{busy && !alarm ? `Two habits already ring at ${clockText(at)}. Pick another time for an alarm.` : alarm ? `An alarm rings at ${clockText(at)}, only if it isn’t done yet.` : `A reminder at ${clockText(at)}, only if it isn’t done yet.`}</p>
     </div>
   );
 }
@@ -40,13 +43,14 @@ export function ReminderChip({ habit, onOpen }: { habit: Habit; onOpen: () => vo
 
 /** Set, change or remove a habit's time */
 export function ReminderSheet({ habit, open, onClose }: { habit: Habit; open: boolean; onClose: () => void }) {
+  const s = useApp();
   const [at, setAt] = useState(habit.at ?? 8 * 60);
   const [alarm, setAlarm] = useState(!!habit.alarm);
   useEffect(() => { if (open) { setAt(habit.at ?? 8 * 60); setAlarm(!!habit.alarm); } }, [open, habit]);
   return (
     <Sheet open={open} onClose={onClose} title="Remind me">
       <p className="rm-for">{habit.name}</p>
-      <ReminderFields at={at} alarm={alarm} onChange={(a, al) => { setAt(a); setAlarm(al); }} />
+      <ReminderFields at={at} alarm={alarm} onChange={(a, al) => { setAt(a); setAlarm(al); }} full={m => dailyAlarms(s, m, habit.id) >= MAX_SAME_ALARM} />
       <div className="hs-actions">
         <button type="button" className="btn block" onClick={() => { if (habit.at == null) askToNotify(); setHabitTime(habit.id, at, alarm); onClose(); }}>Save</button>
       </div>
