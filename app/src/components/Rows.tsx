@@ -1,4 +1,4 @@
-import { Camera, Check, Trash, PencilSimple, Alarm, Bell } from '@phosphor-icons/react';
+import { Camera, Check, Trash, PencilSimple, Alarm, Bell, Target } from '@phosphor-icons/react';
 import { Swipe } from './Swipe';
 import { motion } from 'motion/react';
 import { centerOf } from '../lib/celebrate';
@@ -10,9 +10,12 @@ import { proofOf } from '../lib/proof';
 import { play } from '../lib/sound';
 import { HabitIcon } from './HabitIcon';
 import { votesOf } from '../lib/identity';
+import { useApp } from '../lib/store';
+import { planOf, stackOf } from '../lib/improve';
 import type { Habit } from '../lib/types';
 
 export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen: () => void; onProve: () => void; onView?: () => void; off?: boolean }) {
+  const s = useApp();
   const done = doneToday(h);
   const mode = proofOf(h.name).mode;
   const photo = mode === 'photo';
@@ -27,10 +30,15 @@ export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen
   const strip = !off && (sch.kind === 'days' || next.kind === 'days');
   const week = off ? '' : sch.kind === 'weekly' ? `${doneThisWeek(h)} of ${target} this week`
     : next.kind === 'weekly' ? `${describe(next)} from tomorrow` : '';
-  const timed = !off && !done && h.at != null;
-  const votesText = !off && !done && !strip && !week && !timed && votes > 0 ? `${votes} ${votes === 1 ? 'vote' : 'votes'}` : '';
+  // last night's plan for today (after a slip) comes first, in its place of the reminder time
+  const plan = !off && !done ? planOf(s, h.id) : undefined;
+  const planText = plan ? [plan.at != null ? clockText(plan.at) : '', plan.place || ''].filter(Boolean).join(' · ') : '';
+  const after = !off && !done && !plan ? stackOf(s, h) : null;
+  const timed = !off && !done && !plan && h.at != null;
+  const afterText = after && !strip && !week ? `After ${after.name.trim()}` : '';
+  const votesText = !off && !done && !strip && !week && !timed && !plan && !afterText && votes > 0 ? `${votes} ${votes === 1 ? 'vote' : 'votes'}` : '';
   const offText = off ? describe(upcomingSchedule(h)) : '';
-  const hasLine = strip || week || timed || votesText || offText;
+  const hasLine = strip || week || timed || votesText || offText || planText || afterText;
 
   return (
     <Swipe holdOnly actions={[
@@ -43,8 +51,9 @@ export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen
         <span className="habit-text">
           <b>{h.name}</b>
           {hasLine && <small>
-            {strip && <WeekStrip h={h} />}{week}{offText}{votesText}
-            {(strip || week) && timed && <span className="row-dot">·</span>}
+            {strip && <WeekStrip h={h} />}{week}{offText}{votesText}{!strip && !week && afterText}
+            {(strip || week) && (timed || planText) && <span className="row-dot">·</span>}
+            {planText && <span className="row-plan"><Target size={13} weight="bold" />{planText}</span>}
             {timed && <>{h.alarm ? <Alarm size={13} weight="bold" /> : <Bell size={13} weight="bold" />}{clockText(h.at as number)}</>}
           </small>}
         </span>

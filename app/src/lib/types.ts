@@ -77,6 +77,7 @@ export interface State {
   tasks: Task[];
   perfectDays: string[];  // days every habit was done
   streakLog?: StreakLog;
+  improve?: import('./improve').Improve; // Reflection: plans after a slip, 1% steps (lib/improve.ts)
   bestStreak: number;
   celebratedDay: string;  // last day the "all done" party ran
   passes: Record<string, PassUse | PassUse[]>; // week (Monday ymd) → passes spent on a photo (older versions; now only read once, by startLog)

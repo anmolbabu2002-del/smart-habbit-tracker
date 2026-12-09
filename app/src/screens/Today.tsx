@@ -16,7 +16,8 @@ import { isNative } from '../lib/native';
 import { inCryo, litToday, perfectOf, stageIndex, streakOf, stageProgress } from '../lib/streak';
 import { nowDate, today } from '../lib/dates';
 import { isRequired } from '../lib/schedule';
-import { journal, openReflection, reviewedThisWeek } from '../lib/reflect';
+import { openReflection } from '../lib/reflect';
+import { improveOf, offerFor } from '../lib/improve';
 import { play } from '../lib/sound';
 import { readUsage, type Usage } from '../lib/usage';
 import { bubbleFor } from '../lib/bubble';
@@ -24,7 +25,6 @@ import type { Habit } from '../lib/types';
 
 export function Today({ onProve }: { onProve: (h: Habit) => void }) {
   const s = useApp();
-  const entries = journal.use();
   const [editHabit, setEditHabit] = useState<Habit | null | undefined>(undefined); // undefined = closed, null = new
   const [streakOpen, setStreakOpen] = useState(false);
   const [calHabit, setCalHabit] = useState<Habit | null>(null);
@@ -76,7 +76,7 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
 
   const bubble = bubbleFor({
     habits: s.habits.length, dueToday: required.length, optional: shown.filter(h => !required.includes(h) && !doneToday(h)).map(h => h.name.trim()), hadHabits: !!s.hadHabits, bestStreak: s.bestStreak, left: pendingHabits(s).map(h => h.name.trim()), allDone, lockOn, lockFrom: lockHours().start, lockUntil: lockHours().end,
-    lockApps: lockedAppNames(s).length, now, streak, focusMinutes: s.focus.lastPlanned || 50, usage, reflected: nowDate().getDay() === 0 ? reviewedThisWeek(entries) : undefined, name: s.name
+    lockApps: lockedAppNames(s).length, now, streak, focusMinutes: s.focus.lastPlanned || 50, usage, reflected: nowDate().getHours() >= 18 && improveOf(s).checked !== today() && (pendingHabits(s).length > 0 || !!offerFor(s)) ? false : undefined, name: s.name
   });
 
   return (

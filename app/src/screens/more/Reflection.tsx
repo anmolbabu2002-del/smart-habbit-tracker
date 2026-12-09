@@ -1,154 +1,92 @@
-// Reflection, the Atomic Habits way. Every tick is a vote for who you're becoming, so once a week
-// you look at the votes you cast for each identity, catch any habit missed twice in a row (never
-// miss twice), and pick one small change for next week. The week after, you say whether you made
-// it: the review closes its own loop. Everything stays on the phone. Older notes stay readable.
+// Reflection: getting 1% better every day (Atomic Habits). One card each evening (see lib/improve.ts):
+// a habit still open gets a time and place for tomorrow (never miss twice); a clean day offers one
+// small step for a habit that's been steady for a week. Below it, the record of steps taken so far.
+// Older notes from the nightly questions stay readable. Everything stays on the phone.
 import { useMemo, useState } from 'react';
 import { Check, Trash, CaretRight } from '@phosphor-icons/react';
 import { AnimatePresence } from 'motion/react';
 import { useApp } from '../../lib/store';
-import { journal, weekOf, type Entry } from '../../lib/reflect';
-import { identityOf } from '../../lib/identity';
-import { isRequired } from '../../lib/schedule';
-import { addDays, parseYmd, today } from '../../lib/dates';
+import { journal, type Entry } from '../../lib/reflect';
+import { pendingHabits, requiredHabits } from '../../lib/lock';
+import { inCryo } from '../../lib/streak';
+const clockText = (m: number) => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}${mm ? ':' + String(mm).padStart(2, '0') : ''} ${h < 12 ? 'AM' : 'PM'}`; };
+import { addDays, nowDate, parseYmd, today } from '../../lib/dates';
+import { daysToSteady, improveOf, journeys, notNow, offerFor, planOf, planTomorrow, plansKept, slipped, stepBackOf, steady, takeStep, type Offer } from '../../lib/improve';
 import { play } from '../../lib/sound';
 import { toast } from '../../lib/celebrate';
 import { haptic } from '../../lib/native';
 import { HabitIcon } from '../../components/HabitIcon';
 import { Page } from './Page';
-import type { Habit } from '../../lib/types';
+import type { Habit, State } from '../../lib/types';
 
 export const htmlToText = (html: string) => {
   const d = new DOMParser().parseFromString(html.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|h\d|li|blockquote)>/gi, '\n'), 'text/html');
   return (d.body.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
 };
-const esc = (t: string) => t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!));
 
-const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-const week = (mon: string) => Array.from({ length: 7 }, (_, i) => addDays(mon, i));
-/** A real vote: the habit was done that day (a free-pass day isn't a vote) */
-const voted = (h: Habit, d: string) => h.history.includes(d) && !(h.passDays || []).includes(d);
-const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-function span(mon: string) {
-  const a = parseYmd(mon), b = parseYmd(addDays(mon, 6));
-  const m = (d: Date) => d.toLocaleDateString(undefined, { month: 'short' });
-  return a.getMonth() === b.getMonth() ? `${m(a)} ${a.getDate()}–${b.getDate()}` : `${m(a)} ${a.getDate()} – ${m(b)} ${b.getDate()}`;
-}
+const EVENING = 18;
+const TIMES: [string, number][] = [['Morning', 7 * 60], ['Midday', 12 * 60 + 30], ['After work', 18 * 60], ['Evening', 20 * 60]];
+const shortDay = (d: string) => parseYmd(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+const planText = (p: { at?: number; place?: string }) => [p.at != null ? clockText(p.at) : '', p.place || ''].filter(Boolean).join(' · ');
+const names = (hs: Habit[]) => hs.length === 1 ? hs[0].name.trim() : `${hs.slice(0, -1).map(h => h.name.trim()).join(', ')} and ${hs[hs.length - 1].name.trim()}`;
 
-type Mark = 'done' | 'miss' | 'open' | 'off';
-type Row = { h: Habit; marks: Mark[]; votes: number; twice: boolean };
-/** Each habit's week: voted, missed (was due, not done), still open (today or later), or not due */
-function rowsOf(habits: Habit[], mon: string, t: string): Row[] {
-  const end = addDays(mon, 6);
-  return habits.filter(h => h.createdAt <= end).map(h => {
-    const marks: Mark[] = week(mon).map(d => voted(h, d) ? 'done' : d >= t ? 'open' : isRequired(h, d) ? 'miss' : 'off');
-    let run = 0, twice = false;
-    for (const m of marks) { if (m === 'miss') { if (++run >= 2) twice = true; } else if (m === 'done') run = 0; }
-    return { h, marks, votes: marks.filter(m => m === 'done').length, twice };
-  });
-}
-
-function saveWeek(mon: string, change: string, had?: Entry) {
-  const all = journal.get();
-  const fields = { ...(had?.fields || {}), week: mon, change };
-  const next: Entry = { title: `Week of ${span(mon)}`, content: `<p>${esc(change)}</p>`, template: 'week', fields, tags: [], date: had?.date || Date.now() };
-  journal.set(had ? all.map(e => (e.date === had.date ? next : e)) : [...all, next]);
-}
-function setKept(e: Entry, kept: 'yes' | 'no') {
-  journal.set(journal.get().map(x => (x.date === e.date ? { ...x, fields: { ...(x.fields || {}), kept } } : x)));
+/** Pick a time: a few common ones, or your own */
+function When({ at, onPick }: { at?: number; onPick: (m: number) => void }) {
+  const own = at != null && !TIMES.some(([, m]) => m === at);
+  return (
+    <div className="rf-times">
+      {TIMES.map(([l, m]) => <button key={l} type="button" className={'rf-time' + (at === m ? ' on' : '')} onClick={() => { play('tap'); onPick(m); }}><b>{l}</b><small>{clockText(m)}</small></button>)}
+      <label className={'rf-time own' + (own ? ' on' : '')}><b>Other</b>
+        <input type="time" value={own ? `${String(Math.floor(at! / 60)).padStart(2, '0')}:${String(at! % 60).padStart(2, '0')}` : ''}
+          onChange={e => { const [h, m] = e.target.value.split(':').map(Number); if (!Number.isNaN(h)) onPick(h * 60 + (m || 0)); }} />
+      </label>
+    </div>
+  );
 }
 
 export function Reflection({ onBack }: { onBack: () => void }) {
   const s = useApp();
   const entries = journal.use();
-  const t = today(), mon = weekOf(t), prev = addDays(mon, -7);
-  const rows = useMemo(() => rowsOf(s.habits, mon, t), [s.habits, mon, t]);
-  const total = rows.reduce((a, r) => a + r.votes, 0);
-  // compared with the same point last week (Monday to this weekday), so a week in progress isn't judged against a full one
-  const upTo = week(mon).indexOf(t), before = s.habits.reduce((a, h) => a + week(prev).slice(0, upTo + 1).filter(d => voted(h, d)).length, 0);
-  const weeks = entries.filter(e => e.template === 'week');
-  const mine = weeks.find(e => e.fields?.week === mon), last = weeks.find(e => e.fields?.week === prev);
-  const past = weeks.filter(e => e !== mine).sort((a, b) => (b.fields?.week || '').localeCompare(a.fields?.week || ''));
+  const t = today(), evening = nowDate().getHours() >= EVENING;
+  const req = requiredHabits(s), open = pendingHabits(s), clean = open.length === 0;
+  const imp = improveOf(s), checked = imp.checked === t;
+  const [again, setAgain] = useState(false);
+  const offer = useMemo(() => (clean ? offerFor(s, t) : null), [clean, t, checked]); // eslint-disable-line react-hooks/exhaustive-deps
+  const steps = journeys(s), kept = plansKept(s, t);
   const notes = entries.filter(e => e.template !== 'week').sort((a, b) => b.date - a.date);
-  const [text, setText] = useState(mine?.fields?.change || '');
-  const [editing, setEditing] = useState(!mine);
   const [showNotes, setShowNotes] = useState(false);
   const [reading, setReading] = useState<Entry | null>(null);
-  const twice = rows.filter(r => r.twice);
 
-  const save = () => {
-    const v = text.trim().replace(/\s+/g, ' ');
-    if (!v) { play('error'); toast('Write one small change first'); return; }
-    saveWeek(mon, v, mine); play('check'); haptic.success(); setEditing(false);
-  };
-  const keep = (k: 'yes' | 'no') => { if (!last) return; play(k === 'yes' ? 'check' : 'tap'); setKept(last, k); };
+  let card;
+  if (!clean && !evening) card = <TodaySoFar s={s} req={req} open={open} />;
+  else if (!clean && (!checked || again)) card = <Slips s={s} open={open} onDone={() => setAgain(false)} />;
+  else if (clean && offer && !checked) card = <Step offer={offer} />;
+  else card = <Settled s={s} clean={clean} onChange={!clean ? () => { play('tap'); setAgain(true); } : undefined} />;
 
   return (
     <Page title="Reflection" onBack={onBack}>
-      <section className="card rv-hero">
-        <span className="rv-eyebrow">This week · {span(mon)}</span>
-        <div className="rv-total"><b>{total}</b><span>{total === 1 ? 'vote' : 'votes'} for who you’re becoming</span></div>
-        {before > 0 && <small className="rv-vs">{total > before ? `${total - before} more than this point last week` : total < before ? `${before - total} fewer than this point last week` : 'Same as this point last week'}</small>}
-      </section>
+      <p className="rf-lede">Get 1% better every day. Small steps, kept, compound.</p>
+      {card}
 
-      {last?.fields?.change && (
-        <section className="card rv-loop">
-          <span className="rv-eyebrow">Last week’s change</span>
-          <p className="rv-change">{last.fields.change}</p>
-          {last.fields.kept
-            ? <span className={'rv-kept' + (last.fields.kept === 'yes' ? ' yes' : '')}>{last.fields.kept === 'yes' ? <><Check size={14} weight="bold" /> You did it</> : 'Not yet. Carry it into this week, or make it smaller.'}</span>
-            : <div className="rv-two"><button type="button" className="btn" onClick={() => keep('yes')}>I did it</button><button type="button" className="btn white" onClick={() => keep('no')}>Not yet</button></div>}
-        </section>
-      )}
-
-      {rows.length > 0 && <>
-        <h2 className="section-title">Votes by identity</h2>
-        <section className="card rv-list">
-          <div className="rv-row rv-head" aria-hidden="true"><span /><span className="rv-dots">{LETTERS.map((l, i) => <i key={i}>{l}</i>)}</span><span /></div>
-          {rows.map(r => (
-            <div key={r.h.id} className="rv-row">
-              <span className="rv-who">
-                <span className="rv-ico" style={{ background: `var(--${r.h.color}-soft)` }}><HabitIcon icon={r.h.icon} color={r.h.color} size={22} /></span>
-                <span><b>{cap(identityOf(r.h))}</b><small>{r.h.name.trim()}</small></span>
-              </span>
-              <span className="rv-dots" style={{ ['--hc' as string]: `var(--${r.h.color})` }}>{r.marks.map((m, i) => <i key={i} className={m} />)}</span>
-              <b className="rv-n">{r.votes}</b>
+      <h2 className="section-title">Your 1% steps</h2>
+      {steps.length || kept.of ? (
+        <section className="card rf-list">
+          {steps.map(j => (
+            <div key={j.h.id} className="rf-item">
+              <span className="rf-ico" style={{ background: `var(--${j.h.color}-soft)` }}><HabitIcon icon={j.h.icon} color={j.h.color} size={20} /></span>
+              <span className="rf-item-t"><b>{j.chain}</b><small>{[j.time != null && `at ${clockText(j.time)}`, j.after && `after ${j.after.name.trim()}`, `since ${shortDay(j.since)}`].filter(Boolean).join(' · ')}</small></span>
             </div>
           ))}
+          {kept.of > 0 && <div className="rf-item rf-kept"><span className="rf-ico"><Check size={16} weight="bold" /></span><span className="rf-item-t"><b>{kept.kept} of {kept.of} plans kept</b><small>Times you set after a slip, and did it</small></span></div>}
         </section>
-        {twice.length > 0 && (
-          <p className="rv-twice"><b>Never miss twice.</b> {twice.map(r => r.h.name.trim()).join(', ')} slipped two days in a row. One miss is an accident; make the next one so easy it can’t be skipped.</p>
-        )}
-      </>}
-
-      <section className="card rv-next">
-        <span className="rv-eyebrow">One change for next week</span>
-        {editing ? <>
-          <input className="field" value={text} maxLength={120} placeholder="e.g. Run before work, not after" onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') save(); }} />
-          <small className="rv-hint">Small and specific. Next week you’ll say whether you did it.</small>
-          <button type="button" className="btn block" onClick={save}>Save</button>
-        </> : <button type="button" className="rv-set" onClick={() => { play('tap'); setEditing(true); }}><span className="rv-change">{mine?.fields?.change}</span><small>Edit</small></button>}
-      </section>
-
-      {past.length > 0 && <>
-        <h2 className="section-title">Past weeks</h2>
-        <section className="card rv-past">
-          {past.map(e => (
-            <div key={e.date} className="rv-week">
-              <small>{span(e.fields!.week)}</small>
-              <span>{e.fields?.change}</span>
-              {e.fields?.kept && <i className={e.fields.kept === 'yes' ? 'yes' : ''}>{e.fields.kept === 'yes' ? 'Done' : 'Not yet'}</i>}
-            </div>
-          ))}
-        </section>
-      </>}
+      ) : <p className="rf-empty">Each step you take shows here: a bigger number, a fixed time, a habit stacked on another.</p>}
 
       {notes.length > 0 && <>
-        <button type="button" className="link rv-notes-link" onClick={() => { play('tap'); setShowNotes(v => !v); }}>{showNotes ? 'Hide older notes' : `Older notes (${notes.length})`}</button>
-        {showNotes && <section className="card rv-past">
+        <button type="button" className="link rf-notes-link" onClick={() => { play('tap'); setShowNotes(v => !v); }}>{showNotes ? 'Hide older notes' : `Older notes (${notes.length})`}</button>
+        {showNotes && <section className="card rf-list">
           {notes.map(e => (
-            <button key={e.date} type="button" className="rv-week rv-note" onClick={() => { play('tap'); setReading(e); }}>
-              <small>{new Date(e.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</small>
-              <span>{e.fields?.question || e.title || 'Untitled'}</span>
+            <button key={e.date} type="button" className="rf-item rf-note" onClick={() => { play('tap'); setReading(e); }}>
+              <span className="rf-item-t"><small>{new Date(e.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</small><b>{e.fields?.question || e.title || 'Untitled'}</b></span>
               <CaretRight size={14} weight="bold" />
             </button>
           ))}
@@ -157,6 +95,115 @@ export function Reflection({ onBack }: { onBack: () => void }) {
 
       <AnimatePresence>{reading && <Note key="note" entry={reading} onClose={() => setReading(null)} />}</AnimatePresence>
     </Page>
+  );
+}
+
+/** Before the evening: how today is going, and any plan made for it last night */
+function TodaySoFar({ s, req, open }: { s: State; req: Habit[]; open: Habit[] }) {
+  const planned = req.map(h => ({ h, p: planOf(s, h.id) })).filter(x => x.p);
+  return (
+    <section className="card rf-card">
+      <span className="rf-eyebrow">Today</span>
+      <h2 className="rf-title">{req.length - open.length} of {req.length} done</h2>
+      <p className="rf-sub">Check in here this evening. Anything still open gets a time for tomorrow.</p>
+      {planned.map(({ h, p }) => (
+        <div key={h.id} className={'rf-plan' + (h.history.includes(today()) ? ' done' : '')}>
+          {h.history.includes(today()) ? <Check size={14} weight="bold" /> : <i />}<b>{h.name.trim()}</b><small>{planText(p!)}</small>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** Evening, habits still open: never miss twice, so each gets a time (and place) for tomorrow */
+function Slips({ s, open, onDone }: { s: State; open: Habit[]; onDone: () => void }) {
+  const t = today(), tmr = addDays(t, 1), many = open.length >= 3;
+  const [pick, setPick] = useState<string | null>(many ? null : 'all');
+  const [f, setF] = useState<Record<string, { at?: number; place: string }>>(() => Object.fromEntries(open.map(h => {
+    const p = planOf(s, h.id, tmr);
+    return [h.id, { at: p?.at ?? h.at, place: p?.place || '' }];
+  })));
+  const rows = pick === 'all' ? open : open.filter(h => h.id === pick);
+  const ready = rows.filter(h => f[h.id].at != null || f[h.id].place.trim());
+  const set = (id: string, v: Partial<{ at: number; place: string }>) => setF(x => ({ ...x, [id]: { ...x[id], ...v } }));
+  const save = () => {
+    if (!ready.length) return;
+    ready.forEach(h => planTomorrow(h.id, f[h.id].at, f[h.id].place));
+    play('check'); haptic.success(); toast(ready.length === 1 ? `Planned: ${ready[0].name.trim()} tomorrow` : 'Planned for tomorrow', 'good'); onDone();
+  };
+  return (
+    <section className="card rf-card">
+      <span className="rf-eyebrow">Never miss twice</span>
+      <h2 className="rf-title">{many ? 'Tough day.' : `${names(open)} ${open.length === 1 ? 'is' : 'are'} still open.`}</h2>
+      <p className="rf-sub">{many ? 'Pick the one that matters most tomorrow, and when you’ll do it.' : 'If not tonight, when tomorrow?'}{inCryo(s) ? ' Your flame is in cryo: finishing tomorrow breaks it out.' : ''}</p>
+      {many && (
+        <div className="rf-chips">
+          {open.map(h => <button key={h.id} type="button" className={'rf-chip' + (pick === h.id ? ' on' : '')} onClick={() => { play('tap'); setPick(h.id); }}>{h.name.trim()}</button>)}
+        </div>
+      )}
+      {rows.map(h => {
+        const back = stepBackOf(s, h, t);
+        return (
+          <div key={h.id} className="rf-row">
+            <div className="rf-row-h">
+              <span className="rf-ico" style={{ background: `var(--${h.color}-soft)` }}><HabitIcon icon={h.icon} color={h.color} size={20} /></span>
+              <b>{h.name.trim()}</b>
+              {slipped(h, addDays(t, -1)) && <small className="rf-twice">Missed yesterday too</small>}
+            </div>
+            <When at={f[h.id].at} onPick={m => set(h.id, { at: m })} />
+            <input className="field rf-place" placeholder="Where? (optional)" maxLength={40} value={f[h.id].place} onChange={e => set(h.id, { place: e.target.value })} />
+            {back && back.kind === 'down' && (
+              <button type="button" className="link rf-back" onClick={() => { play('tap'); takeStep(back); toast(`Back to ${back.to}. Easier is fine; showing up is what counts.`, 'good'); }}>Too much lately? Step back to “{back.to}”</button>
+            )}
+          </div>
+        );
+      })}
+      {rows.length > 0 && <button type="button" className="btn block" disabled={!ready.length} onClick={save}>Save plan</button>}
+    </section>
+  );
+}
+
+/** Clean day: one 1% step for a habit that's been steady for a week */
+function Step({ offer: o }: { offer: Offer }) {
+  const [at, setAt] = useState<number | undefined>(undefined);
+  const name = o.h.name.trim();
+  const take = () => {
+    if (o.kind === 'time' && at == null) return;
+    takeStep(o, at); play('check'); haptic.success();
+    toast(o.kind === 'up' || o.kind === 'down' ? `Now: ${o.to}` : o.kind === 'time' ? `${name} at ${clockText(at!)}, every day` : `${name} now comes after ${(o as { after: Habit }).after.name.trim()}`, 'good');
+  };
+  return (
+    <section className="card rf-card">
+      <span className="rf-eyebrow">Clean day · your 1% step</span>
+      <h2 className="rf-title">{name} has been steady for a week.</h2>
+      {o.kind === 'up' || o.kind === 'down' ? <p className="rf-sub">Ready for a little more? <b>{o.to}</b>. Its votes and history stay.</p>
+        : o.kind === 'time' ? <p className="rf-sub">Give it a fixed time. The same time every day makes it automatic, and you’ll get a reminder then.</p>
+        : <p className="rf-sub">Stack it: after <b>{(o as { after: Habit }).after.name.trim()}</b>, do <b>{name}</b>. One habit becomes the cue for the next.</p>}
+      {o.kind === 'time' && <When at={at} onPick={setAt} />}
+      <div className="rf-two">
+        <button type="button" className="btn" disabled={o.kind === 'time' && at == null} onClick={take}>{o.kind === 'up' || o.kind === 'down' ? 'Step up' : o.kind === 'time' ? 'Set time' : 'Stack it'}</button>
+        <button type="button" className="btn white" onClick={() => { play('tap'); notNow(o.h.id); toast('Not now. Asked again next week.'); }}>Not now</button>
+      </div>
+    </section>
+  );
+}
+
+/** After the check-in, or a clean day with nothing to step up yet */
+function Settled({ s, clean, onChange }: { s: State; clean: boolean; onChange?: () => void }) {
+  const t = today(), tmr = addDays(t, 1), imp = improveOf(s);
+  const plans = s.habits.map(h => ({ h, p: planOf(s, h.id, tmr) })).filter(x => x.p);
+  const step = [...imp.steps].reverse().find(x => x.day === t);
+  const stepH = step && s.habits.find(h => h.id === step.habit);
+  const next = s.habits.filter(h => !steady(h, t)).map(h => ({ h, n: daysToSteady(h, t) })).filter(x => x.n > 0).sort((a, b) => a.n - b.n)[0];
+  return (
+    <section className="card rf-card">
+      <span className="rf-eyebrow">{clean ? 'Clean day' : 'Tomorrow'}</span>
+      <h2 className="rf-title">{clean ? (step ? 'Step taken.' : 'Keep the chain.') : 'Planned. Never miss twice.'}</h2>
+      {step && stepH && <p className="rf-sub">{step.kind === 'up' || step.kind === 'down' ? <>Now: <b>{stepH.name.trim()}</b>.</> : step.kind === 'time' ? <><b>{stepH.name.trim()}</b> at {clockText(stepH.at ?? 0)}, every day.</> : <><b>{stepH.name.trim()}</b> now comes after {s.habits.find(h => h.id === step.to)?.name.trim()}.</>}</p>}
+      {clean && !step && <p className="rf-sub">{next ? `${next.h.name.trim()} is ${next.n} ${next.n === 1 ? 'day' : 'days'} from its next step.` : 'Every habit got its vote today.'}</p>}
+      {plans.map(({ h, p }) => <div key={h.id} className="rf-plan"><i /><b>{h.name.trim()}</b><small>{planText(p!)}</small></div>)}
+      {onChange && <button type="button" className="link rf-change" onClick={onChange}>Change</button>}
+    </section>
   );
 }
 
@@ -170,7 +217,7 @@ function Note({ entry, onClose }: { entry: Entry; onClose: () => void }) {
   };
   return (
     <Page title={d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} onBack={onClose}>
-      <article className="card rv-read">
+      <article className="card rf-read">
         <h2>{entry.fields?.question || entry.title || 'Untitled'}</h2>
         {htmlToText(entry.content).split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}
         {entry.doodle && <img src={entry.doodle} alt="Your drawing" />}
