@@ -309,12 +309,12 @@ export const SMALL_FLOWERS: Record<Season, string[]> = {
   spring: ['#ffc4d6', '#ffffff', '#ffe58a', '#cdb8ff'], summer: ['#ffffff', '#ffb0c6', '#c3b2ff', '#ffd76e'],
   autumn: ['#e58bc9', '#f4744f', '#fff6e0', '#b184e0'], winter: ['#b79cf0', '#f3a3c4', '#8fb3f5', '#ffffff']
 };
-/** Now and then a loose clump of a few small flowers beside the bed: most beds have none */
+/** About one bed in four gets a tiny clump of two small flowers beside it; the rest have none */
 function border(r: () => number) {
-  if (r() > 0.35) return '';
+  if (r() > 0.25) return '';
   const cs = SMALL_FLOWERS[SEASON], pick = (r() * cs.length) | 0, green = SEASON === 'winter' ? ['#6f9a80', '#8bb397'] : SEASON === 'autumn' ? ['#7f9a4c', '#a3b25c'] : ['#4f9f58', '#6dbb6c'];
   let leaves = ['', ''], petals = ['', ''], hearts = '';
-  const side = r() < 0.5 ? -1 : 1, n = 2 + ((r() * 2) | 0), cx0 = X + side * (46 + r() * 10);
+  const side = r() < 0.5 ? -1 : 1, n = 2, cx0 = X + side * (46 + r() * 10);
   for (let k = 0; k < n; k++) {
     // scattered, not in a row: each one at its own distance, height and depth
     const cx = cx0 + (r() - 0.5) * 16, cy = Y + 6 + (r() - 0.3) * 9;

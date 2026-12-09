@@ -147,11 +147,13 @@ function lampBox(g: CanvasRenderingContext2D, x: number, y: number, sc: number, 
   g.fillRect(x - bw / 2, y - h - bw * 1.3, bw, bw * 1.3); g.strokeRect(x - bw / 2, y - h - bw * 1.3, bw, bw * 1.3);
   g.fillStyle = '#4a3a30'; g.beginPath(); g.moveTo(x - bw * 0.7, y - h - bw * 1.3); g.lineTo(x, y - h - bw * 2); g.lineTo(x + bw * 0.7, y - h - bw * 1.3); g.closePath(); g.fill();
 }
-const FLOWERS = ['#fff', '#ffe27a', '#ffb3c7', '#c7b5ff'];
+/** Flowers out in the meadow and along the path: off, the garden stays minimal and clean */
+const FIELD_FLOWERS = false;
 const TUFTS: Record<Season, [string, string]> = { spring: ['#4fae5c', '#74cb76'], summer: ['#3f9a52', '#5cb868'], autumn: ['#94973f', '#c2a64c'], winter: ['#8fa597', '#b4c4b9'] };
 const LEAVES = ['#e0762c', '#c94535', '#f3b13c'];
 
-/** A clump of three small flowers, drawn once per colour and then reused (walking redraws hundreds) */
+/** A few small flowers growing as they like (one to three, uneven heights and spacing, never in a
+ *  row), drawn once per colour and kind and then reused (walking redraws hundreds) */
 const clumps = new Map<string, HTMLCanvasElement>();
 function clumpArt(c: string, stem: string, kind: number) {
   const key = c + stem + kind, had = clumps.get(key);
@@ -159,11 +161,14 @@ function clumpArt(c: string, stem: string, kind: number) {
   const el = document.createElement('canvas'), K = 4, r = rng(kind * 131 + 5);
   el.width = 26 * K; el.height = 20 * K;
   const g = el.getContext('2d')!; g.scale(K, K); g.lineCap = 'round';
-  for (let k = 0; k < 3; k++) {
-    const a = r(), x = 13 + (k - 1) * 6.5 + (a - 0.5) * 3, y = 18 - (6 + r() * 6), q = 2.2;
-    g.strokeStyle = stem; g.lineWidth = 1.4; g.beginPath(); g.moveTo(x, 18); g.lineTo(x, y); g.stroke();
-    for (let p = 0; p < 5; p++) ellipse(g, x + Math.cos(p * 1.2566 + a) * q * 0.9, y + Math.sin(p * 1.2566 + a) * q * 0.9, q * 0.7, q * 0.7, c);
-    ellipse(g, x, y, q * 0.55, q * 0.55, '#ffd24a');
+  const n = 1 + (kind % 3), spots = [13 + (r() - 0.5) * 6];
+  while (spots.length < n) { const x = 13 + (r() - 0.5) * 18; if (spots.every(o => Math.abs(o - x) > 4.5)) spots.push(x); }
+  for (let k = 0; k < n; k++) {
+    const a = r(), base = 18 - r() * 2.5, x = spots[k], y = base - (4 + r() * 9), lean = (r() - 0.5) * 3, q = 1.9 + r() * 0.6;
+    g.strokeStyle = stem; g.lineWidth = 1.3; g.beginPath(); g.moveTo(x, base); g.quadraticCurveTo(x, (base + y) / 2, x + lean, y); g.stroke();
+    const fx = x + lean;
+    for (let p = 0; p < 5; p++) ellipse(g, fx + Math.cos(p * 1.2566 + a) * q * 0.9, y + Math.sin(p * 1.2566 + a) * q * 0.9, q * 0.7, q * 0.7, c);
+    ellipse(g, fx, y, q * 0.55, q * 0.55, '#ffd24a');
   }
   clumps.set(key, el);
   return el;
@@ -202,7 +207,6 @@ function drawMeadow(c: HTMLCanvasElement, w: World, cam: number, far: string, ne
     for (let k = 0; k < 2; k++) {
       const z = (cell + r()) * 0.02, L = (r() * 2 - 1) * 1.7, pick = r(), roll = r(), hue = r(), t = z - cam;
       const col = (TUFTS[season] || TUFTS.summer)[pick < 0.5 ? 0 : 1];
-      const flower = season === 'autumn' || season === 'winter' ? '' : roll < (season === 'spring' ? 0.3 : 0.16) ? FLOWERS[(hue * 4) | 0] : '';
       if (t < NEAR || t > FAR) continue;
       if (season === 'autumn' && roll < 0.35) { // fallen leaves, on the grass and the path
         const sc = sAt(t), lx = pathX(w, cam, t) + L * w.sw * (1 - t * 0.55) * 0.8;
@@ -214,18 +218,18 @@ function drawMeadow(c: HTMLCanvasElement, w: World, cam: number, far: string, ne
       const sc = sAt(t), y = yAt(w, t), h = 9 * sc + 2;
       g.strokeStyle = col; g.lineWidth = 1.6 * sc + 0.4; g.beginPath();
       g.moveTo(x - 3 * sc, y); g.lineTo(x - 5 * sc, y - h); g.moveTo(x, y); g.lineTo(x, y - h * 1.25); g.moveTo(x + 3 * sc, y); g.lineTo(x + 5 * sc, y - h); g.stroke();
-      if (flower) ellipse(g, x, y - h * 1.3, 2.2 * sc + 0.6, 2.2 * sc + 0.6, flower);
     }
   }
   // flowers: one clump of three, standing at x (used along the path and out in the field)
   const cs = SMALL_FLOWERS[season], stem = (TUFTS[season] || TUFTS.summer)[0];
   const clump = (x: number, t: number, c: string, kind: number) => { const k = sAt(t), top = yAt(w, t) - 18 * k; if (top > hz) g.drawImage(clumpArt(c, stem, kind), x - 13 * k, top, 26 * k, 20 * k); };
-  // drifts of one colour out in the field
-  for (let cell = Math.floor((cam + FAR) / 0.12); cell >= Math.floor((cam + NEAR) / 0.12); cell--) {
+  // here and there out in the field, a few flowers of one colour
+  for (let cell = Math.floor((cam + FAR) / 0.12); FIELD_FLOWERS && cell >= Math.floor((cam + NEAR) / 0.12); cell--) {
     const r = rng(cell * 9173 + 41);
     for (const side of [-1, 1]) {
-      const z0 = (cell + r()) * 0.12, L0 = 0.42 + r() * 0.6, c = cs[(r() * 4) | 0];
-      const bunch = Array.from({ length: 5 }, () => ({ z: z0 + (r() - 0.5) * 0.06, L: L0 + (r() - 0.5) * 0.3, kind: (r() * 4) | 0 }));
+      const z0 = (cell + r()) * 0.12, L0 = 0.42 + r() * 0.6, c = cs[(r() * 4) | 0], none = r() < 0.6, many = 1 + ((r() * 3) | 0);
+      if (none) continue; // most of the meadow is just grass
+      const bunch = Array.from({ length: many }, () => ({ z: z0 + (r() - 0.5) * 0.08, L: L0 + (r() - 0.5) * 0.45, kind: (r() * 9) | 0 }));
       for (const b of bunch.sort((p, q) => q.z - p.z)) {
         const t = b.z - cam;
         if (t < NEAR || t > FAR) continue;
@@ -235,12 +239,12 @@ function drawMeadow(c: HTMLCanvasElement, w: World, cam: number, far: string, ne
     }
   }
   // a few small clumps near the path, at uneven distances (not a border), in drifts of one colour
-  for (let cell = Math.floor((cam + FAR) / 0.028); cell >= Math.floor((cam + NEAR) / 0.028); cell--) {
+  for (let cell = Math.floor((cam + FAR) / 0.028); FIELD_FLOWERS && cell >= Math.floor((cam + NEAR) / 0.028); cell--) {
     const r = rng(cell * 6101 + 29);
     for (const side of [-1, 1]) {
       const z = (cell + r()) * 0.028, skip = r() < 0.75, out = r(), t = z - cam;
       const c = cs[(Math.floor(cell / 5) + (side > 0 ? 2 : 0)) & 3];
-      const kind = (r() * 4) | 0;
+      const kind = (r() * 9) | 0;
       if (skip || t < NEAR || t > FAR) continue;
       clump(pathX(w, cam, t) + side * (pathHalf(w, t) + (6 + out * out * 40) * sAt(t)), t, c, kind);
     }
