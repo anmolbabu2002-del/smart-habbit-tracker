@@ -16,6 +16,7 @@ name: Build Android app
 on:
   push:
     branches: [main]
+    tags: ['apk-*'] # a test APK from any commit (kept as an artifact, never published)
     paths-ignore:
       - '**.md'
       - 'netlify/**'
