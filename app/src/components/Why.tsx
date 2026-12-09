@@ -1,4 +1,4 @@
-// "Your why": a new line every day, or one in the user's own words. On Today and on the widget, nowhere else:
+// "Your why": the user's own words, or a line of the day until they add their own. On Today and on the widget, nowhere else:
 // on a lock screen or a 'give up?' moment it would read as pressure.
 import { Fragment, useState } from 'react';
 import { PencilSimple } from '@phosphor-icons/react';
@@ -46,12 +46,11 @@ export function WhyEditor({ open, onClose }: { open: boolean; onClose: () => voi
   return (
     <Sheet open={open} onClose={onClose} title="Note to self">
       <div className="editor">
-        <p className="why-help">Today and your widget show a new line every day. Write your own here and it stays instead.</p>
-        <textarea className="field big why-field" rows={2} maxLength={90} autoFocus placeholder={lineFor(today())} value={text}
+        <p className="why-help">Add your personal touch: the line that pulls you forward, in your own words. It stays on Today and your widget.</p>
+        <textarea className="field big why-field" rows={2} maxLength={90} autoFocus placeholder="e.g. Build the company I’d want to work for." value={text}
           onChange={e => setText(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); save(text); } }} />
         <button type="button" className="btn big block" onClick={() => save(text)}>Save</button>
-        {(s.why || '').trim() && <button type="button" className="btn block ghost" onClick={() => save('')}>Show a new line every day</button>}
       </div>
     </Sheet>
   );

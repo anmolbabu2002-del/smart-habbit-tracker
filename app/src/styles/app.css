@@ -1432,7 +1432,7 @@ button.bubble:active { transform: scale(0.985); }
 .today-title { margin: 0; }
 .why { display: block; width: 100%; margin: -2px 0 18px; padding: 0 4px 0 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; color: var(--ink); -webkit-tap-highlight-color: transparent; }
 /* the line of the day: orange quote marks, then a small italic serif beside the streak. Quiet, two lines, never more than three. */
-.why-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font: italic 500 1.02rem/1.36 Lora, Georgia, 'Noto Serif', serif; overflow-wrap: anywhere; text-wrap: balance; color: var(--ink-soft); }
+.why-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font: italic 500 1.02rem/1.36 Lora, Georgia, 'Noto Serif', serif; overflow-wrap: anywhere; text-wrap: balance; color: color-mix(in srgb, var(--ink) 82%, var(--ink-soft)); }
 .why.long .why-text { font-size: 0.9rem; text-wrap: wrap; }
 .why-part { display: inline-block; max-width: 100%; text-wrap: balance; }
 .today-head:has(.today-why) { align-items: center; }
@@ -1451,6 +1451,10 @@ button.bubble:active { transform: scale(0.985); }
 .habit.done { background: var(--card); border-color: var(--line); --ce: var(--line-strong); }
 .habit.done .habit-text b { color: var(--ink-soft); }
 .habit-text small svg { flex-shrink: 0; }
+/* just ticked: '+1 vote for being a runner', readable at a glance, then back to the usual line */
+.habit .habit-text small.row-vote { display: flex; flex-wrap: nowrap; gap: 5px; min-width: 0; color: var(--he, var(--mint-edge)); font-size: 0.84rem; font-weight: 700; }
+.habit .habit-text .row-vote b { flex-shrink: 0; font-size: inherit; font-weight: 900; color: var(--he, var(--mint-edge)); }
+.row-vote span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* habit calendar: the month first, three numbers, one tip */
 .cal-head { margin-bottom: 4px; }

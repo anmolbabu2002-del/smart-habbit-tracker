@@ -18,6 +18,10 @@ const BRAND = ['#ff8c42', '#ffc800', '#12c79b', '#1cb0f6', '#a560e8', '#ff4b4b']
 
 // ── Habits ──
 export const doneToday = (h: Habit, day = today()) => h.history.includes(day);
+/** Habits whose Today row is on screen: the row itself says '+1 vote', so no toast for those */
+export const rowsOnScreen = new Set<string>();
+/** How long the row's '+1 vote' line stays after a tick */
+export const VOTE_MS = 4200;
 /** Days in a row this one habit was done (ending today, or yesterday if not done yet) */
 export const habitStreak = (h: Habit, day = today()) => habitStreakIn(getState(), h, day).n;
 
@@ -34,7 +38,8 @@ export function completeHabit(id: string, at?: At) {
   play('habit');
   haptic.success();
   void at; // one tick, one calm moment: the ring fills, a sound and a buzz
-  if (!inCryo(getState())) toast(`+1 vote for being ${identityOf(h)}`, 'good'); // every tick is a vote for who you're becoming
+  // every tick is a vote for who you're becoming: said in the habit's own row when it's on screen
+  if (!inCryo(getState()) && (document.hidden || !rowsOnScreen.has(id))) toast(`+1 vote for being ${identityOf(h)}`, 'good');
   afterHabitsChanged();
 }
 

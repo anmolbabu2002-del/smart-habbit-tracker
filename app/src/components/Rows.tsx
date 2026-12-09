@@ -1,8 +1,10 @@
 import { Camera, Check, Trash, PencilSimple, Alarm, Bell } from '@phosphor-icons/react';
 import { Swipe } from './Swipe';
+import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { centerOf } from '../lib/celebrate';
-import { completeHabit, requestDeleteHabit, doneToday, undoHabit } from '../lib/actions';
+import { completeHabit, requestDeleteHabit, doneToday, undoHabit, rowsOnScreen, VOTE_MS } from '../lib/actions';
+import { inCryo } from '../lib/streak';
 import { describe, doneThisWeek, scheduleOn, upcomingSchedule, weekTarget } from '../lib/schedule';
 import { clockText } from '../lib/nudge';
 import { WeekStrip } from './WeekStrip';
@@ -10,7 +12,7 @@ import { StageRing } from './StageRing';
 import { proofOf } from '../lib/proof';
 import { play } from '../lib/sound';
 import { HabitIcon } from './HabitIcon';
-import { votesOf } from '../lib/identity';
+import { identityOf, votesOf } from '../lib/identity';
 import { useApp } from '../lib/store';
 import { planOf } from '../lib/improve';
 import type { Habit } from '../lib/types';
@@ -37,7 +39,13 @@ export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen
   const timed = !off && !done && !plan && h.at != null;
   const votesText = !off && !done && !strip && !week && !timed && !plan && votes > 0 ? `${votes} ${votes === 1 ? 'vote' : 'votes'}` : '';
   const offText = off ? describe(upcomingSchedule(h)) : '';
-  const hasLine = strip || week || timed || votesText || offText || planText;
+  // just ticked: the line says what the tick meant for a few seconds, then goes back to normal
+  const [, rerender] = useState(0);
+  const left = done && h.doneAt ? VOTE_MS - (Date.now() - h.doneAt) : 0;
+  const voted = left > 0 && !inCryo(s);
+  useEffect(() => { if (left > 0) { const t = setTimeout(() => rerender(n => n + 1), left); return () => clearTimeout(t); } }, [left > 0, h.doneAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (off) return; rowsOnScreen.add(h.id); return () => { rowsOnScreen.delete(h.id); }; }, [h.id, off]);
+  const hasLine = voted || strip || week || timed || votesText || offText || planText;
 
   return (
     <Swipe holdOnly actions={[
@@ -49,7 +57,9 @@ export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen
         <StageRing votes={votes}><span className="habit-tile" style={{ background: `var(--${h.color}-soft)` }}><HabitIcon icon={h.icon} color={h.color} size={30} /></span></StageRing>
         <span className="habit-text">
           <b>{h.name}</b>
-          {hasLine && <small>
+          {voted ? <motion.small key="voted" className="row-vote" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: 'easeOut' }}>
+            <b>+1 vote</b><span>for being {identityOf(h)}</span>
+          </motion.small> : hasLine && <small>
             {strip && <WeekStrip h={h} />}{week}{offText}{votesText}
             {(strip || week) && (timed || planText) && <span className="row-dot">·</span>}
             {planText && <span className="row-plan">{plan?.alarm ? <Alarm size={13} weight="bold" /> : <Bell size={13} weight="bold" />}{planText}</span>}
