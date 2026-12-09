@@ -1,8 +1,7 @@
 // The growth ring around a habit's icon on Today. The arc fills toward the plant's next garden
 // stage (Seed 1, Sprout 3, Sapling 7, Young 21, Grown 50, Flourishing 100, Golden 365 votes), and
 // the stage itself shows as a laurel wreath growing up both sides of the ring: none for a Seed,
-// one leaf a side for a Sprout, then two, three, four, and the full five with buds at the tips
-// for Flourishing. Early stages stay flat; power builds from Young: veined two-tone leaves, a
+// one leaf a side for a Sprout, then two, three, four, and the full five for Flourishing. Early stages stay flat; power builds from Young: veined two-tone leaves, a
 // glossy tile and a cute little crown, tilted; then a glow behind, a gem clasping the wreath and a
 // bigger crown with pearls (Grown); a breathing glow, sparkles and a five-point jewelled crown
 // (Flourishing); and for Golden a royal gold crown, upright, slow light rays, gold sparkles and a
@@ -37,7 +36,7 @@ function pointAt(t: number): [number, number] {
 
 /** The wreath: leaves up both sides from the lower corners, leaning out; bud at each tip */
 const LEAVES_PER_SIDE = [0, 1, 2, 3, 4, 5, 5];
-const UP = [0.15, 0.205, 0.26, 0.315, 0.37];
+const UP = [0.14, 0.187, 0.234, 0.281, 0.328]; // stops at the ring's shoulders, clear of the crown
 const LEAF = 'M0 0C2.5-2.6 6.1-2.7 8.8 0C6.1 2.7 2.5 2.6 0 0Z';
 type Leaf = { x: number; y: number; a: number; s: number; side: number; k: number };
 function wreath(perSide: number): Leaf[] {
@@ -51,7 +50,6 @@ function wreath(perSide: number): Leaf[] {
   }
   return out;
 }
-const tipOf = (side: number) => { const [px, py] = pointAt(0.5 + side * 0.425); let nx = px - CX, ny = py - CX; const nl = Math.hypot(nx, ny); return [px + (nx / nl) * 2.6, py + (ny / nl) * 2.6]; };
 
 const SPARKS: [number, number, number][] = [[2, -5, 0], [61, 10, 0.75], [58, 52, 1.5], [-7, 30, 2.25]]; // x, y, delay
 const STAR = 'M0-3.4C.45-.45.45-.45 3.4 0C.45.45.45.45 0 3.4C-.45.45-.45.45-3.4 0C-.45-.45-.45-.45 0-3.4Z';
@@ -143,7 +141,6 @@ export function StageRing({ votes, children }: { votes: number; children: ReactN
             {i >= 3 && <path className={'sr-rib' + (burst && n >= grewFrom.current ? ' new' : '')} d="M1.2 0H7.2" />}
           </g>
         ))}
-        {i === 5 && [-1, 1].map(side => { const [x, y] = tipOf(side); return <circle key={side} className="sr-bud" cx={x} cy={y} r={1.7} style={gold ? { fill: '#fff6d6' } : undefined} />; })}
         {gold ? <>
           <path className="sr-gold" d={PATH} stroke={`url(#${id}au)`} />
           <path className="sr-sheen" d={PATH} stroke={`url(#${id}sh)`} />

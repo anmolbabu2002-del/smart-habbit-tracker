@@ -1989,8 +1989,6 @@ button.bubble:active { transform: scale(0.985); }
 .sr-svg .sr-leaf { fill: var(--hc); stroke: none; }
 .sr.s2 .sr-svg .sr-leaf, .sr.s3 .sr-svg .sr-leaf { fill: color-mix(in srgb, var(--hc) 85%, #fff); }
 .sr.s6 .sr-leaf { filter: drop-shadow(0 0 1.5px color-mix(in srgb, var(--hc) 60%, transparent)); }
-.sr-bud { fill: #fff; stroke: var(--hc); stroke-width: 1.3; }
-.sr.s7 .sr-bud { stroke: #c98b05; }
 .sr-leaf.new, .sr-rib.new { animation: sr-leaf 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
 @keyframes sr-leaf { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 /* power, from Young on: veined two-tone leaves and a glossy tile; then glow, gem, sparkles, crown */
