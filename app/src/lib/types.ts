@@ -86,7 +86,6 @@ export interface State {
   lock: {
     enabled: boolean;
     extra?: { pkg: string; name: string }[];            // apps locked on top of the 5 that always are
-    hours?: { from: string; start: number; end: number }[]; // lock hours (minutes), each from a day on; none = 4–9 PM
   };
   remind?: boolean;        // habit reminders 10 AM–4 PM (on unless switched off)
   feats: string[];        // milestones already celebrated

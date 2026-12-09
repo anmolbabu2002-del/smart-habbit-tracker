@@ -1166,12 +1166,6 @@ button.bubble:active { transform: scale(0.985); }
 .la-list { margin-top: 10px; max-height: 46vh; overflow-y: auto; }
 .la-ico { width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0; background: var(--bg); object-fit: contain; }
 .field-label small { font-weight: 800; color: var(--ink-faint); margin-left: 6px; }
-.lh-card { padding: 8px 14px 12px; display: grid; gap: 4px; }
-.lh-row { display: grid; grid-template-columns: 1fr auto 118px auto; align-items: center; gap: 10px; padding: 6px 0; }
-.lh-row > span { font-weight: 900; color: var(--ink-soft); }
-.lh-row b { text-align: center; font-size: 1.15rem; font-weight: 900; }
-.lh-row .rp-step { display: grid; place-items: center; }
-.lh-len { margin: 4px 0 0; text-align: center; color: var(--purple-edge); font-weight: 900; }
 
 .cam-use-pass { margin-top: 8px; display: inline-flex; justify-content: center; align-items: center; gap: 6px; font-size: 0.9rem; }
 

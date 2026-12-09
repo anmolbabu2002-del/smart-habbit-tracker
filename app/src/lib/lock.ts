@@ -1,4 +1,4 @@
-// Habit Lock (Android app only): during the lock hours (4–9 PM unless changed; at least 5 hours) until every
+// Habit Lock (Android app only): from 4 to 9 PM (the same for everyone, not changeable) until every
 // habit of the day is done, the 5 social apps below (always) and any apps the user added are covered by a lock screen. During a focus session with "Lock social apps" on, they are
 // locked until the timer ends. The blocking itself is native (.github/android/HabitLock*.java).
 import { whyAhead, whyText } from './why';
@@ -11,7 +11,7 @@ import { doneThisWeek, isRequired, isShown, scheduleOn, upcomingSchedule, weekTa
 const weekLabel = (h: import('./types').Habit) => { const s = scheduleOn(h); return s.kind === 'weekly' ? `${doneThisWeek(h)}/${weekTarget(h)}` : ''; };
 import { native, isNative, listenNative } from './native';
 import { getState, update } from './store';
-import { addDays, nowDate, setClockShift, today } from './dates';
+import { nowDate, setClockShift, today } from './dates';
 import type { State } from './types';
 
 export const LOCK_FROM = 16 * 60; // 4:00 PM
@@ -25,32 +25,8 @@ export const LOCK_APPS = [
 ];
 const PLUGIN = 'UltradianHabitLock';
 
-// ── Lock hours: can be moved, never shrunk below 5 hours; changes start tomorrow ──
-export const MIN_LOCK_MINUTES = 5 * 60;
-export const EARLIEST_START = 6 * 60, LATEST_START = 19 * 60, LATEST_END = 24 * 60;
-export function lockHours(s: State = getState(), day = today()) {
-  let h = { start: LOCK_FROM, end: LOCK_UNTIL };
-  for (const e of s.lock.hours || []) if (e.from <= day) h = { start: e.start, end: e.end };
-  return h;
-}
-/** Valid hours: at least 5 hours, starting 6 AM–7 PM, ending by midnight */
-export function fitHours(start: number, end: number) {
-  start = Math.min(LATEST_START, Math.max(EARLIEST_START, start));
-  end = Math.min(LATEST_END, Math.max(start + MIN_LOCK_MINUTES, end));
-  if (end - start < MIN_LOCK_MINUTES) start = end - MIN_LOCK_MINUTES;
-  return { start, end };
-}
-/** Save new lock hours from tomorrow. False if refused (apps are locked right now). */
-export function setLockHours(start: number, end: number) {
-  const s = getState();
-  if (habitLocked(s)) return false;
-  const h = fitHours(start, end), from = addDays(today(), 1);
-  const next = lockHours(s, from);
-  if (next.start === h.start && next.end === h.end) return true;
-  update(d => { d.lock.hours = [...(d.lock.hours || []).filter(e => e.from < from), { from, ...h }]; });
-  syncLock();
-  return true;
-}
+// ── Lock hours: 4–9 PM for everyone, never changeable (moving them on a bad day would undo the lock) ──
+export const lockHours = () => ({ start: LOCK_FROM, end: LOCK_UNTIL });
 
 // ── Locked apps: the 5 always, plus any the user adds ──
 export const lockedAppNames = (s: State = getState()) => [...LOCK_APPS.map(a => a.name), ...(s.lock.extra || []).map(a => a.name)];
@@ -81,7 +57,7 @@ const label = (h: { name: string }) => h.name.trim();
 
 /** Habits are holding the apps locked right now */
 export function habitLocked(s: State = getState()) {
-  const h = lockHours(s), m = minutesNow();
+  const h = lockHours(), m = minutesNow();
   return isNative && s.lock.enabled && requiredHabits(s).length > 0 && m >= h.start && m < h.end && !dayWon(s);
 }
 
@@ -102,8 +78,8 @@ export function syncLock() {
     const s = getState(), left = pendingHabits(s), a = s.focus.active;
     native(PLUGIN, 'update', {
       enabled: s.lock.enabled,
-      lockFrom: lockHours(s).start,
-      lockUntil: lockHours(s).end,
+      lockFrom: lockHours().start,
+      lockUntil: lockHours().end,
       today: today(),
       habitCount: requiredHabits(s).length,
       done: dayWon(s),

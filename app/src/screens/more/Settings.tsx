@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { LockSimple, Bell, SquaresFour, Moon, SpeakerHigh, DownloadSimple, UploadSimple, User, CheckCircle, WarningCircle, CaretRight, Clock, Vibrate, Quotes } from '@phosphor-icons/react';
+import { LockSimple, Bell, SquaresFour, Moon, SpeakerHigh, DownloadSimple, UploadSimple, User, CheckCircle, WarningCircle, CaretRight, Vibrate, Quotes } from '@phosphor-icons/react';
 import { useApp, update } from '../../lib/store';
 import { habitLocked, lockStatus, openOverlay, openUsageAccess, syncLock, lockHours, lockedAppNames, type LockStatus } from '../../lib/lock';
-import { LockedAppsSheet, LockHoursSheet, hoursText } from '../../components/LockSettings';
+import { LockedAppsSheet, hoursText } from '../../components/LockSettings';
 import { isNative, native, feel, setHapticsEnabled } from '../../lib/native';
 import { saveBackup, restoreBackup } from '../../lib/backup';
 import { lockedToast } from '../../lib/actions';
@@ -29,8 +29,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
   const [appsOpen, setAppsOpen] = useState(false);
   const [taps, setTaps] = useState(0);
   const [diag, setDiag] = useState<string | null>(null); // tap 'Habit Lock' 5 times: what the lock saw (for bug reports)
-  const [hoursOpen, setHoursOpen] = useState(false);
-  const names = lockedAppNames(s), hrs = lockHours(s);
+  const names = lockedAppNames(s), hrs = lockHours();
   const setLock = (on: boolean) => { update(d => { d.lock.enabled = on; }); syncLock(); };
   const toggleLock = () => {
     if (s.lock.enabled && habitLocked()) { lockedToast('Turning Habit Lock off'); return; }
@@ -65,11 +64,6 @@ export function Settings({ onBack }: { onBack: () => void }) {
         <button type="button" className="set-row" onClick={() => { play('tap'); setAppsOpen(true); }}>
           <span className="set-ico red"><SquaresFour size={22} weight="fill" /></span>
           <span className="set-text"><b>Locked apps</b><small>{names.length <= 6 ? names.join(', ') : `${names.slice(0, 5).join(', ')} and ${names.length - 5} more`}</small></span>
-          <CaretRight size={18} weight="bold" />
-        </button>
-        <button type="button" className="set-row" onClick={() => { play('tap'); setHoursOpen(true); }}>
-          <span className="set-ico purple"><Clock size={22} weight="fill" /></span>
-          <span className="set-text"><b>Lock hours</b><small>{hoursText(hrs)}</small></span>
           <CaretRight size={18} weight="bold" />
         </button>
         {isNative && <>
@@ -127,7 +121,6 @@ export function Settings({ onBack }: { onBack: () => void }) {
         <p className="fine left">Newest first. Kept only on this phone. Take a screenshot to report a problem.</p>
         <pre className="diag-log">{diag}</pre>
       </Sheet>
-      <LockHoursSheet open={hoursOpen} onClose={() => setHoursOpen(false)} />
       <TurnOffCoach open={coach} streak={streakOf(s)} onKeep={() => setCoach(false)} onOff={() => { setCoach(false); setLock(false); play('pop'); toast('Habit Lock is off'); }} />
     </Page>
   );
