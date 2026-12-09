@@ -16,7 +16,7 @@ import { isNative } from '../lib/native';
 import { inCryo, litToday, perfectOf, stageIndex, streakOf, stageProgress } from '../lib/streak';
 import { nowDate, today } from '../lib/dates';
 import { isRequired } from '../lib/schedule';
-import { journal, openReflection, reflectedToday } from '../lib/reflect';
+import { journal, openReflection, reviewedThisWeek } from '../lib/reflect';
 import { play } from '../lib/sound';
 import { readUsage, type Usage } from '../lib/usage';
 import { bubbleFor } from '../lib/bubble';
@@ -76,7 +76,7 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
 
   const bubble = bubbleFor({
     habits: s.habits.length, dueToday: required.length, optional: shown.filter(h => !required.includes(h) && !doneToday(h)).map(h => h.name.trim()), hadHabits: !!s.hadHabits, bestStreak: s.bestStreak, left: pendingHabits(s).map(h => h.name.trim()), allDone, lockOn, lockFrom: lockHours().start, lockUntil: lockHours().end,
-    lockApps: lockedAppNames(s).length, now, streak, focusMinutes: s.focus.lastPlanned || 50, usage, reflected: reflectedToday(entries), name: s.name
+    lockApps: lockedAppNames(s).length, now, streak, focusMinutes: s.focus.lastPlanned || 50, usage, reflected: nowDate().getDay() === 0 ? reviewedThisWeek(entries) : undefined, name: s.name
   });
 
   return (

@@ -21,7 +21,7 @@ export interface BubbleCtx {
   streak: number;
   focusMinutes: number;     // the user's usual focus length
   usage: Usage | null;
-  reflected?: boolean;      // tonight's reflection is written
+  reflected?: boolean;      // on Sundays: this week's review is done (undefined on other days)
   name?: string;            // what Noto calls you (Settings)
 }
 
@@ -86,10 +86,10 @@ export function bubbleFor(c: BubbleCtx): Bubble | null {
     };
   }
 
-  // 1a. After 9 PM: tonight's question is ready (tap opens Reflection)
-  if (nowMin >= 21 * 60 && c.reflected === false) {
-    if (c.allDone) return { title: 'All done for today!', line: 'Tonight’s question is ready. Tap to reflect.', mood: 'cheer', tappable: true, reflect: true };
-    return { title: n ? `${togo}.` : 'Tonight’s question is ready.', line: n ? 'Tonight’s question is ready. Tap to reflect.' : 'Two minutes to look back on today. Tap to reflect.', mood: 'sleepy', tappable: true, reflect: true };
+  // 1a. Sunday from 6 PM: the week's review is ready (tap opens Reflection)
+  if (nowMin >= 18 * 60 && c.reflected === false) {
+    if (c.allDone) return { title: 'All done for today!', line: 'Your week is ready to review. Tap to see your votes.', mood: 'cheer', tappable: true, reflect: true };
+    return { title: n ? `${togo}.` : 'Your week is ready.', line: 'One minute: your votes this week, and one change for next. Tap to review.', mood: 'happy', tappable: true, reflect: true };
   }
 
   // 1b. Rest day: habits exist but none is due today (e.g. a Mon/Wed/Fri habit on a Tuesday)

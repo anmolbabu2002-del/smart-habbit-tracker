@@ -12,7 +12,7 @@ const NotoIcon: Icon = (() => <span className="noto-tile-art"><NotoArt f={NOTO_F
 
 const TILES: { id: MorePage; title: string; sub: string; icon: Icon; color: Color }[] = [
   { id: 'noto', title: 'Noto', sub: 'Plan, review, suggest, reset', icon: NotoIcon, color: 'blue' },
-  { id: 'journal', title: 'Reflection', sub: 'One question a night', icon: MoonStars, color: 'purple' },
+  { id: 'journal', title: 'Reflection', sub: 'Your week in votes, and one change', icon: MoonStars, color: 'purple' },
   { id: 'meditate', title: 'Meditate', sub: 'Breathe and focus', icon: FlowerLotus, color: 'mint' },
   { id: 'settings', title: 'Settings', sub: 'Lock, backup, theme', icon: GearSix, color: 'yellow' }
 ];
