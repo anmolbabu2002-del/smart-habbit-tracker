@@ -1830,3 +1830,17 @@ button.bubble:active { transform: scale(0.985); }
 .nt-i-me { align-self: flex-end; max-width: 88%; } .nt-i-me .tl, .nt-i-noto .tl { max-width: none; }
 .nt-i-noto, .nt-i-noted { align-self: flex-start; max-width: 88%; }
 .nt-i-steps, .nt-i-pick, .nt-i-review, .nt-i-ideas, .nt-i-exercise, .nt-i-help, .nt-i-cards { width: 100%; }
+
+/* Noto face to face: the stage with its speech bubble, then what it's working on */
+.nt .page-bar .nt-new { margin-left: auto; }
+.nt-stage { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 0 -16px; padding: 14px 16px 10px; background: radial-gradient(110% 90% at 50% 100%, var(--blue-soft), transparent 72%); }
+.nt-bubble { position: relative; width: 100%; max-width: 440px; min-height: 76px; display: grid; align-items: center; padding: 14px 18px; border-radius: 22px; background: var(--card); border: 1.5px solid var(--line); box-shadow: 0 6px 20px rgba(20, 30, 60, .06); margin-bottom: 12px; }
+.nt-bubble::after { content: ''; position: absolute; left: 50%; bottom: -8px; width: 14px; height: 14px; background: var(--card); border-right: 1.5px solid var(--line); border-bottom: 1.5px solid var(--line); transform: translateX(-50%) rotate(45deg); }
+.nt-bubble p { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.45; color: var(--ink); text-wrap: pretty; }
+.nt-bubble p + p { margin-top: 6px; }
+.nt-bubble.failed p { color: var(--ink-soft); }
+.nt-dots { display: flex; gap: 6px; justify-content: center; } .nt-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-faint); animation: tl-dot 1s infinite ease-in-out; } .nt-dots i:nth-child(2) { animation-delay: .15s; } .nt-dots i:nth-child(3) { animation-delay: .3s; }
+.nt-stage .nt-noto { width: 126px; height: 130px; }
+.nt-status { font-size: 12.5px; font-weight: 800; color: var(--ink-faint); }
+.nt-work { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 12px 0; }
+.nt-you { align-self: flex-end; max-width: 85%; margin: 0; padding: 8px 14px; border-radius: 16px; background: var(--bg); border: 1.5px dashed var(--line); color: var(--ink-soft); font-weight: 700; font-size: 14px; }

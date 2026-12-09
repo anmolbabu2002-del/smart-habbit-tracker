@@ -53,6 +53,7 @@ const DID: Record<Exercise['kind'], string> = { breathe: 'I did the breathing.',
 const THREAD = 'notoThread', MISSION = 'notoMission', FIX = 'notoFix';
 
 let nextId = Date.now();
+const note = (l: string[]) => { const a = remember(l); if (a.length) toast(`Noto will remember: ${a.join(', ')}`); };
 const day = () => new Date().toDateString();
 function load(): Saved | null {
   try { const s = JSON.parse(localStorage.getItem(THREAD) || 'null'); return s && s.day === day() && Array.isArray(s.items) && Array.isArray(s.log) ? s : null; } catch { return null; }
@@ -102,7 +103,7 @@ export function NotoTalk({ onBack }: { onBack: () => void }) {
 
   useEffect(() => { alive.current = true; return () => { alive.current = false; run.current++; brain.hush(); stopClip(); }; }, [brain]);
   useEffect(() => { void canListen().then(setHears); }, []);
-  useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [items.length, busy]);
+  useEffect(() => { end.current?.closest('.page')?.scrollTo({ top: 0, behavior: 'smooth' }); }, [items.length, busy]);
   // the thread is kept for the day, except a reset: that is never written down
   useEffect(() => {
     try {
@@ -170,7 +171,7 @@ export function NotoTalk({ onBack }: { onBack: () => void }) {
         const r = await askNoto(NOTO_URL, { ...who, message: m, ritual: 'chat', dayPart: dayPartOf(new Date().getHours()), history });
         if (n !== run.current || !alive.current) return;
         setBusy(false); brain.feel('happy');
-        answer(r.lines, [...(r.cards.length ? [{ k: 'cards', cards: r.cards } as New] : []), ...remember(r.remember).map(t => ({ k: 'noted', text: t }) as New)]);
+        answer(r.lines, [...(r.cards.length ? [{ k: 'cards', cards: r.cards } as New] : []), ]); note(r.remember);
         return;
       }
       const part = mode as Part, turns = [...log.current, { me: true, text: said }];
@@ -180,10 +181,10 @@ export function NotoTalk({ onBack }: { onBack: () => void }) {
       setBusy(false); brain.feel('happy');
       log.current = [...turns, { me: false, text: summary(r) }];
       const more: New[] = [];
-      if (part !== 'rate' && part !== 'calm') more.push(...remember(r.remember).map(t => ({ k: 'noted', text: t }) as New));
+      if (part !== 'rate' && part !== 'calm') note(r.remember);
       if (r.steps?.length) more.push({ k: 'steps', steps: r.steps });
       if (r.cards?.length) { const have = getState().habits.map(h => h.name.toLowerCase()), c = r.cards.filter(x => !have.includes(x.name.toLowerCase())); if (c.length) more.push({ k: 'ideas', ideas: c }); }
-      if (part === 'rate') { const s = honest(r.stops || []); if (s.length || r.fix) more.push({ k: 'review', stops: s, fix: r.fix || null, sent: true }); }
+      if (part === 'rate' && turns.length === 1) { const s = honest(r.stops || []); if (s.length || r.fix) more.push({ k: 'review', stops: s, fix: r.fix || null, sent: true }); }
       if (r.exercise) more.push({ k: 'exercise', ex: r.exercise });
       if (r.serious) more.push({ k: 'help' });
       answer(r.lines, more, r.exercise ? [] : r.options);
@@ -231,39 +232,43 @@ export function NotoTalk({ onBack }: { onBack: () => void }) {
     if (said) void send(said);
   }
 
+  // face to face: Noto says its latest reply in a bubble; what it's working on sits below
+  const lastMe = [...items].reverse().find(i => i.k === 'me') as Extract<Item, { k: 'me' }> | undefined;
+  const latest = items.slice(lastMe ? items.indexOf(lastMe) + 1 : 0);
+  const said = latest.filter(i => i.k === 'noto') as Extract<Item, { k: 'noto' }>[];
+  const card = [...items].reverse().find(i => !['me', 'noto', 'noted'].includes(i.k));
+  const bubble = busy ? null : said.length ? said.map(x => x.text) : items.length ? [] : [`What do you need${firstName() ? `, ${firstName()}` : ''}?`];
   const status = listening ? 'Listening…' : busy ? 'Thinking…' : talking ? 'Speaking' : STATUS[mode];
   return (
     <Page title="Noto" onBack={onBack} className="noto-page nt"
-      action={<button type="button" className="rd-ic" onClick={() => { play('tap'); setInfo(true); }} aria-label="Noto settings"><GearSix size={24} weight="bold" /></button>}>
-      <div className="nt-head">
-        <div className="nt-noto"><NotoLive brain={brain} size={58} /></div>
-        <div className="nt-who"><b>Noto</b><small aria-live="polite">{status}</small></div>
+      action={<>
         {items.length > 0 && <button type="button" className="nt-new" onClick={fresh}><ArrowCounterClockwise size={16} weight="bold" /> New</button>}
+        <button type="button" className="rd-ic" onClick={() => { play('tap'); setInfo(true); }} aria-label="Noto settings"><GearSix size={24} weight="bold" /></button>
+      </>}>
+      <div className="nt-stage">
+        <div className={'nt-bubble' + (said.some(x => x.failed) ? ' failed' : '')} aria-live="polite">
+          {bubble ? <motion.div key={bubble.join('|')} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>{bubble.map((t, n) => <p key={n}>{t}</p>)}</motion.div>
+            : <div className="nt-dots" role="status" aria-label="Thinking"><i /><i /><i /></div>}
+        </div>
+        <div className="nt-noto"><NotoLive brain={brain} size={118} /></div>
+        <small className="nt-status">{status}</small>
       </div>
 
-      {!items.length ? (
-        <div className="nt-home">
-          <h2>What do you need{firstName() ? `, ${firstName()}` : ''}?</h2>
-          {SHORTCUTS.map(s => (
-            <button key={s.mode} type="button" className="nt-short" onClick={() => begin(s.mode)}>
-              <span className={'nt-ico ' + s.tone}><s.icon size={22} weight="bold" /></span>
-              <span><b>{s.title}</b><small>{s.sub}</small></span>
-            </button>
-          ))}
-          <p className="nt-fine">Or just ask below. Noto’s AI sees what you type and your first name, never your other data.</p>
-        </div>
-      ) : (
-        <div className="talk-log">
-          {items.map(i => (
-            <motion.div key={i.id} className={'nt-item nt-i-' + i.k} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}>
-              <Thing item={i} habits={chosen} picked={picked} setPicked={setPicked} review={review} st={st} sentLast={!!mayLast}
-                start={startStep} done={exerciseDone} />
-            </motion.div>
-          ))}
-          {busy && <div className="tl model typing"><i /><i /><i /></div>}
-          <div ref={end} />
-        </div>
-      )}
+      <div className="nt-work">
+        {lastMe && <p className="nt-you">{lastMe.text}</p>}
+        {!items.length ? SHORTCUTS.map(s => (
+          <button key={s.mode} type="button" className="nt-short" onClick={() => begin(s.mode)}>
+            <span className={'nt-ico ' + s.tone}><s.icon size={22} weight="bold" /></span>
+            <span><b>{s.title}</b><small>{s.sub}</small></span>
+          </button>
+        )) : card && (
+          <motion.div key={card.id} className={'nt-item nt-i-' + card.k} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
+            <Thing item={card} habits={chosen} picked={picked} setPicked={setPicked} review={review} st={st} sentLast={!!mayLast} start={startStep} done={exerciseDone} />
+          </motion.div>
+        )}
+        {!items.length && <p className="nt-fine">Or just talk to Noto. Its AI sees what you say and your first name, never your other data.</p>}
+        <div ref={end} />
+      </div>
 
       {!busy && options.length > 0 && <div className="nt-opts">{options.map(o => <button key={o} type="button" onClick={() => void send(o)}>{o}</button>)}</div>}
       <form className="composer talk" onSubmit={e => { e.preventDefault(); void send(text); }}>
