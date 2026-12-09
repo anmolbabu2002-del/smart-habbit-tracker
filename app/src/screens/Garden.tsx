@@ -21,7 +21,7 @@ import { completeHabit, doneToday } from '../lib/actions';
 import { centerOf } from '../lib/celebrate';
 import { proofOf } from '../lib/proof';
 import { isRequired, isShown } from '../lib/schedule';
-import { Check } from '@phosphor-icons/react';
+import { Check, Plant as Sprout } from '@phosphor-icons/react';
 import type { Habit } from '../lib/types';
 
 type Period = 'dawn' | 'day' | 'golden' | 'dusk' | 'night';
@@ -495,11 +495,11 @@ export function Garden() {
     const from = start.current!, total = habits.reduce((a, h) => a + target[h.id], 0);
     const grown = habits.reduce((a, h) => a + Math.max(0, target[h.id] - from[h.id]), 0);
     const leveled = habits.filter(h => stageOf(target[h.id]).index > stageOf(from[h.id]).index && target[h.id] > 0);
-    if (!seenDay.current) return { title: total === 1 ? 'Your first seed is planted' : total ? `Your garden, grown from ${total} votes` : '', line: '', leveled: total < 21 ? leveled : [] };
-    if (!grown) return { title: '', line: '', leveled };
+    if (!seenDay.current) return { title: total === 1 ? 'Your first seed is planted' : total ? `${total} votes grew this garden` : '', big: total > 1 ? String(total) : '', line: '', leveled: total < 21 ? leveled : [] };
+    if (!grown) return { title: '', big: '', line: '', leveled };
     const h = leveled[0], g = habits.find(x => giftsAt(target[x.id]) > giftsAt(from[x.id]));
     const line = !h && g ? `${g.name}: your ${SPECIES_NAME[plantOf(g)].toLowerCase()} grew ${giftWords(plantOf(g), giftsAt(target[g.id]))}` : h ? `${h.name}: ${stageOf(target[h.id]).index ? `your ${SPECIES_NAME[plantOf(h)].toLowerCase()} is now ${stageWords(stageOf(target[h.id]).index)}` : 'its seed is planted'}${leveled.length > 1 ? ` (and ${leveled.length - 1} more)` : ''}` : '';
-    return { title: `${sinceWords(seenDay.current)}: ${grown} new ${grown === 1 ? 'vote' : 'votes'}`, line, leveled };
+    return { title: `+${grown} ${grown === 1 ? 'vote' : 'votes'} · ${sinceWords(seenDay.current).toLowerCase()}`, big: `+${grown}`, line, leveled };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the catch-up: each plant grows from where it was to where it is, front to back
@@ -615,7 +615,7 @@ export function Garden() {
           <header className="g-head">
             <h1>Garden</h1>
             <p>{summary}</p>
-            {story.title && !storyOff && <div className={'g-story' + (storyGone ? ' gone' : '')}><b>{story.title}</b>{story.line && <span>{story.line}</span>}</div>}
+            {story.title && !storyOff && <div className={'g-story' + (story.line ? ' two' : '') + (storyGone ? ' gone' : '')}><i aria-hidden="true"><Sprout size={14} weight="fill" /></i><span className="g-story-t">{story.big ? <><b>{story.big}</b>{story.title.slice(story.big.length)}</> : story.title}</span>{story.line && <span className="g-story-l">{story.line}</span>}</div>}
             {habits.length > 0 && (!story.title || storyOff) && (places.end > 0 && !tips.walked ? <p className="g-hint">Scroll to walk along the path</p>
               : !tips.tapped ? <p className="g-hint">Tap a plant to see how it’s growing</p> : starter ? <p className="g-hint">{starter}</p> : null)}
           </header>

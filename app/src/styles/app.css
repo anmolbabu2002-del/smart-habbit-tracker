@@ -1366,8 +1366,14 @@ button.bubble:active { transform: scale(0.985); }
 @keyframes tab-leaf { 0% { opacity: 0; transform: translate(-50%, 6px) rotate(0); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(4px, -22px) rotate(160deg); } }
 
 /* the garden speaks the app's language: its notes are the same chunky tiles */
-.g-story { color: var(--ink); background: var(--card); border: 2px solid var(--line); box-shadow: 0 3px 0 var(--line-strong); backdrop-filter: none; -webkit-backdrop-filter: none; }
-.g-story span { color: var(--ink-soft); opacity: 1; }
+/* the garden's note: a slim frosted pill over the sky, there to read, not to shout */
+.g-story { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 8px; row-gap: 1px; padding: 6px 14px 6px 6px; border-radius: 99px; color: #24324a;
+  background: rgba(255, 255, 255, 0.5); border: 1px solid rgba(255, 255, 255, 0.7); box-shadow: 0 6px 18px rgba(20, 40, 80, 0.08); backdrop-filter: blur(12px) saturate(1.2); -webkit-backdrop-filter: blur(12px) saturate(1.2); }
+.g-story.two { border-radius: 18px; padding: 8px 14px 8px 8px; }
+.g-story > i { grid-row: span 2; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: rgba(46, 160, 98, 0.16); color: #2a9a5e; }
+.g-story-t { font-size: 0.9rem; font-weight: 700; color: #3c4a63; }
+.g-story-t b { font-weight: 900; color: #1f2a3d; }
+.g-story-l { font-size: 0.8rem; font-weight: 700; color: #5a6780; }
 /* walking in: the scene opens up from the app's own background */
 .garden .g-stage { animation: g-enter 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 @keyframes g-enter { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
