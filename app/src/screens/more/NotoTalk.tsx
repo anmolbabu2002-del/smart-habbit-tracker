@@ -9,8 +9,9 @@ import { Page } from './Page';
 import { NotoSettings } from '../../components/NotoSettings';
 import { NotoLive, useNotoBrain } from '../../components/NotoLive';
 import { NotoCard, firstName } from '../../components/NotoCards';
+import { NotoVisual } from '../../components/NotoVisual';
 import { HABIT_ICONS, HabitIcon, colorFor, iconFor } from '../../components/HabitIcon';
-import { askNoto, dayPartOf, live, voiceStream, NOTO_URL, type Exercise, type FocusStep, type Fix, type Idea, type Live, type LiveTurn, type Part, type Stop } from '../../lib/noto/ask';
+import { askNoto, dayPartOf, live, voiceStream, NOTO_URL, type Exercise, type FocusStep, type Visual, type VisualItem, type Fix, type Idea, type Live, type LiveTurn, type Part, type Stop } from '../../lib/noto/ask';
 import type { Card, Line } from '../../lib/noto/talk-types';
 import type { NotoBrain } from '../../lib/noto/brain';
 import { EXPRESSIONS, type ExpressionId } from '../../lib/noto/face';
@@ -36,6 +37,7 @@ type Item =
   | { id: number; k: 'review'; stops: Stop[]; fix: Fix | null; sent: boolean }
   | { id: number; k: 'ideas'; ideas: Idea[] }
   | { id: number; k: 'exercise'; ex: Exercise; alone?: boolean }
+  | { id: number; k: 'visual'; show: Visual }
   | { id: number; k: 'help' };
 type New = { [K in Item['k']]: Omit<Extract<Item, { k: K }>, 'id'> }[Item['k']];
 type Saved = { day: string; mode: Mode; items: Item[]; log: LiveTurn[]; options: string[]; picked: string[] };
@@ -73,19 +75,22 @@ function composed(l: Line): { text: string; feel: ExpressionId; gesture: 'nod' |
   return { text: l.say, feel: loud ? 'happy' : l.feel, gesture: l.move === 'nod' ? 'nod' : 'none' };
 }
 /** Says the lines: in Noto's voice when it's on, split across the lines by length */
-async function speak(brain: NotoBrain, lines: Line[], ok: () => boolean, voice = true) {
+async function speak(brain: NotoBrain, lines: Line[], ok: () => boolean, voice = true, onLine: (l: Line | null) => void = () => {}) {
   const clip = voice && voiceMode() === 'voice' ? await streamClip(voiceStream(NOTO_URL, lines.map(l => ({ text: l.say, feel: l.feel })))).catch(() => null) : null;
   if (!ok()) { clip?.stop(); return; }
   const w = lines.map(l => l.say.length + 14), sum = w.reduce((a, b) => a + b, 0), segs = lines.map(() => ({ clip: clip!, from: 0, to: 0 }));
   const place = (dur: number, last: boolean) => { let acc = 0; segs.forEach((s, i) => { s.from = (dur * acc) / sum; acc += w[i]; s.to = i === segs.length - 1 ? (last ? dur + 0.3 : Infinity) : (dur * acc) / sum; }); };
   if (clip) { place(Math.max(clip.duration, lines.reduce((a, l) => a + l.say.length, 0) * 0.066), false); void clip.ended.then(d => place(d, true)); }
-  for (let i = 0; i < lines.length && ok(); i++) await brain.say(composed(lines[i]), clip ? segs[i] : undefined);
+  for (let i = 0; i < lines.length && ok(); i++) { onLine(lines[i]); await brain.say(composed(lines[i]), clip ? segs[i] : undefined); }
+  if (ok()) onLine(null);
 }
+const onScreen = (v: Visual) => `${v.kind} "${v.title}": ${v.items.map(x => x.label).join(', ')}`;
 const summary = (r: Live) => r.lines.map(l => l.say).join(' ') + [
   r.steps?.length && ' STEPS: ' + r.steps.map(s => `${s.label} (${s.minutes} min)`).join('; '),
   r.cards?.length && ' CARDS: ' + r.cards.map(c => c.name).join(', '),
   r.exercise && ' EXERCISE: ' + r.exercise.kind,
-  r.fix && ' FIX: ' + r.fix.text
+  r.fix && ' FIX: ' + r.fix.text,
+  r.show && ` SHOWN: ${onScreen(r.show)}`
 ].filter(Boolean).join('');
 
 export function NotoTalk({ onBack }: { onBack: () => void }) {
@@ -96,7 +101,7 @@ export function NotoTalk({ onBack }: { onBack: () => void }) {
   const [items, setItems] = useState<Item[]>(saved?.items ?? []);
   const [options, setOptions] = useState<string[]>(saved?.options ?? []);
   const [picked, setPicked] = useState<string[]>(saved?.picked ?? []);
-  const [text, setText] = useState(''), [busy, setBusy] = useState(false), [talking, setTalking] = useState(false);
+  const [lit, setLit] = useState<string[]>([]), [text, setText] = useState(''), [busy, setBusy] = useState(false), [talking, setTalking] = useState(false);
   const [info, setInfo] = useState(false), [hears, setHears] = useState(false), [listening, setListening] = useState(false);
   const log = useRef<LiveTurn[]>(saved?.log ?? []), run = useRef(0), alive = useRef(true), end = useRef<HTMLDivElement>(null);
   const report = useRef(''), after = useRef('');
@@ -117,10 +122,10 @@ export function NotoTalk({ onBack }: { onBack: () => void }) {
     const n = ++run.current;
     add(...lines.map(l => ({ k: 'noto', text: l.say }) as New), ...more);
     setOptions(opts); setTalking(true);
-    void speak(brain, lines, () => n === run.current && alive.current, voice).then(() => { if (n === run.current && alive.current) setTalking(false); });
+    void speak(brain, lines, () => n === run.current && alive.current, voice, l => setLit(l?.point || [])).then(() => { if (n === run.current && alive.current) setTalking(false); });
   };
   const own = (say: string, opts: string[] = [], more: New[] = []) => answer([{ say, feel: 'happy', move: 'none' }], more, opts, false);
-  const quiet = () => { run.current++; brain.hush(); stopClip(); setTalking(false); };
+  const quiet = () => { run.current++; brain.hush(); stopClip(); setTalking(false); setLit([]); };
 
   // back from a focus session Noto planned: how did it go?
   useEffect(() => {
@@ -167,11 +172,11 @@ export function NotoTalk({ onBack }: { onBack: () => void }) {
     const who = { name: firstName(), memory: memoryOn(), notes: memoryOn() ? keptNotes().map(x => x.text) : [] };
     try {
       if (mode === 'chat') {
-        const history = items.flatMap((i): { role: 'user' | 'model'; text: string }[] => (i.k === 'me' ? [{ role: 'user' as const, text: i.text }] : i.k === 'noto' && !i.failed ? [{ role: 'model' as const, text: i.text }] : []));
+        const history = items.flatMap((i): { role: 'user' | 'model'; text: string }[] => (i.k === 'me' ? [{ role: 'user' as const, text: i.text }] : i.k === 'noto' && !i.failed ? [{ role: 'model' as const, text: i.text }] : i.k === 'visual' ? [{ role: 'model' as const, text: `(On screen: ${onScreen(i.show)})` }] : []));
         const r = await askNoto(NOTO_URL, { ...who, message: m, ritual: 'chat', dayPart: dayPartOf(new Date().getHours()), history });
         if (n !== run.current || !alive.current) return;
         setBusy(false); brain.feel('happy');
-        answer(r.lines, [...(r.cards.length ? [{ k: 'cards', cards: r.cards } as New] : []), ]); note(r.remember);
+        answer(r.lines, [...(r.show ? [{ k: 'visual', show: r.show } as New] : []), ...(r.cards.length ? [{ k: 'cards', cards: r.cards } as New] : [])]); note(r.remember);
         return;
       }
       const part = mode as Part, turns = [...log.current, { me: true, text: said }];
@@ -186,6 +191,7 @@ export function NotoTalk({ onBack }: { onBack: () => void }) {
       if (r.cards?.length) { const have = getState().habits.map(h => h.name.toLowerCase()), c = r.cards.filter(x => !have.includes(x.name.toLowerCase())); if (c.length) more.push({ k: 'ideas', ideas: c }); }
       if (part === 'rate' && turns.length === 1) { const s = honest(r.stops || []); if (s.length || r.fix) more.push({ k: 'review', stops: s, fix: r.fix || null, sent: true }); }
       if (r.exercise) more.push({ k: 'exercise', ex: r.exercise });
+      if (r.show) more.push({ k: 'visual', show: r.show });
       if (r.serious) more.push({ k: 'help' });
       answer(r.lines, more, r.exercise ? [] : r.options);
     } catch {
@@ -222,6 +228,12 @@ export function NotoTalk({ onBack }: { onBack: () => void }) {
     own('How do you feel now?', ['Lighter', 'A little lighter', 'The same', 'Worse']);
   }
 
+  function act(x: VisualItem) {
+    if (x.act === 'focus') startStep({ label: x.label, minutes: x.minutes || 25, first: '', done: '' });
+    else if (x.act === 'habit') { const icon = iconFor(x.label); if (saveHabit({ name: x.label, icon, color: colorFor(icon), at: null })) { play('add'); toast(`${x.label} added`); } }
+    else if (x.act === 'ask') void send(x.ask || `Tell me more about ${x.label}`);
+  }
+
   async function hear() {
     if (busy || listening) return;
     play('tap'); quiet(); setListening(true); brain.feel('listening');
@@ -236,7 +248,8 @@ export function NotoTalk({ onBack }: { onBack: () => void }) {
   const lastMe = [...items].reverse().find(i => i.k === 'me') as Extract<Item, { k: 'me' }> | undefined;
   const latest = items.slice(lastMe ? items.indexOf(lastMe) + 1 : 0);
   const said = latest.filter(i => i.k === 'noto') as Extract<Item, { k: 'noto' }>[];
-  const card = [...items].reverse().find(i => !['me', 'noto', 'noted'].includes(i.k));
+  const isCard = (i: Item) => !['me', 'noto', 'noted'].includes(i.k);
+  const fresh0 = latest.filter(isCard), cards = fresh0.length ? fresh0 : [...items].reverse().filter(isCard).slice(0, 1);
   const bubble = busy ? null : said.length ? said.map(x => x.text) : items.length ? [] : [`What do you need${firstName() ? `, ${firstName()}` : ''}?`];
   const status = listening ? 'Listening…' : busy ? 'Thinking…' : talking ? 'Speaking' : STATUS[mode];
   return (
@@ -261,11 +274,12 @@ export function NotoTalk({ onBack }: { onBack: () => void }) {
             <span className={'nt-ico ' + s.tone}><s.icon size={22} weight="bold" /></span>
             <span><b>{s.title}</b><small>{s.sub}</small></span>
           </button>
-        )) : card && (
+        )) : cards.map(card => (
           <motion.div key={card.id} className={'nt-item nt-i-' + card.k} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-            <Thing item={card} habits={chosen} picked={picked} setPicked={setPicked} review={review} st={st} sentLast={!!mayLast} start={startStep} done={exerciseDone} />
+            {card.k === 'visual' ? <NotoVisual v={card.show} lit={lit} onAct={act} onSay={t => void send(t)} />
+              : <Thing item={card} habits={chosen} picked={picked} setPicked={setPicked} review={review} st={st} sentLast={!!mayLast} start={startStep} done={exerciseDone} />}
           </motion.div>
-        )}
+        ))}
         {!items.length && <p className="nt-fine">Or just talk to Noto. Its AI sees what you say and your first name, never your other data.</p>}
         <div ref={end} />
       </div>

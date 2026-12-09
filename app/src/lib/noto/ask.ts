@@ -41,7 +41,18 @@ export function buildPayload(input: { message: unknown; name?: unknown; ritual?:
   };
 }
 
-export type Reply = { lines: Line[]; cards: Card[]; remember: string[] };
+export type Reply = { lines: Line[]; cards: Card[]; remember: string[]; show: Visual | null };
+
+/** A visual Noto shows while it talks (drawn by components/NotoVisual.tsx) */
+export type VisualItem = { id: string; label: string; note: string; group: number; value: number | null; minutes: number | null; to: string[]; points: string[]; tone: 'key' | 'good' | 'bad' | 'plain'; act: 'ask' | 'focus' | 'habit' | 'none'; ask: string };
+export type Visual = { kind: 'grid' | 'timeline' | 'choice' | 'loop' | 'flow' | 'ladder' | 'bars' | 'scale' | 'checklist'; title: string; items: VisualItem[]; groups: string[]; unit: string; low: string; high: string };
+const KINDS = ['grid', 'timeline', 'choice', 'loop', 'flow', 'ladder', 'bars', 'scale', 'checklist'];
+function visualOf(v: unknown): Visual | null {
+  const x = v as Visual | null;
+  if (!x || typeof x !== 'object' || !KINDS.includes(x.kind) || !Array.isArray(x.items)) return null;
+  const items = x.items.filter(i => i && typeof i.id === 'string' && typeof i.label === 'string').map(i => ({ ...i, note: str(i.note, 90), to: Array.isArray(i.to) ? i.to : [], points: Array.isArray(i.points) ? i.points : [], ask: str(i.ask, 60) }));
+  return { ...x, title: str(x.title, 60), items, groups: Array.isArray(x.groups) ? x.groups : [], unit: str(x.unit, 16), low: str(x.low, 24), high: str(x.high, 24) };
+}
 
 async function post(url: string, body: object, ms: number) {
   const ctrl = new AbortController();
@@ -57,7 +68,7 @@ async function post(url: string, body: object, ms: number) {
 export async function askNoto(url: string, input: Parameters<typeof buildPayload>[0]): Promise<Reply> {
   const { ok, data } = await post(url, buildPayload(input), 25000);
   if (!ok || !Array.isArray(data.lines)) throw new Error(data.error || 'Noto is busy');
-  return { lines: data.lines, cards: Array.isArray(data.cards) ? data.cards : [], remember: Array.isArray(data.remember) ? data.remember.filter((r: unknown) => typeof r === 'string').slice(0, 2) : [] };
+  return { lines: data.lines, show: visualOf(data.show), cards: Array.isArray(data.cards) ? data.cards : [], remember: Array.isArray(data.remember) ? data.remember.filter((r: unknown) => typeof r === 'string').slice(0, 2) : [] };
 }
 
 // ── Noto's powers: live conversations where the AI also runs the screen ──
@@ -74,7 +85,7 @@ export type Beat = { when: string; text: string; mood: string; pic: string };
 export type Live = {
   lines: Line[]; options: string[]; remember: string[];
   stops?: Stop[]; fix?: Fix | null; cards?: Idea[]; steps?: FocusStep[]; exercise?: Exercise | null; serious?: boolean;
-  good?: string[]; bad?: string[]; items?: string[]; beat?: Beat; go?: { label: string; minutes: number } | null;
+  show?: Visual | null; good?: string[]; bad?: string[]; items?: string[]; beat?: Beat; go?: { label: string; minutes: number } | null;
 };
 export const LIVE_FIELDS: Record<Part, readonly string[]> = {
   rate: ['do', 'part', 'name', 'turns', 'habits', 'found', 'last'],
@@ -110,7 +121,7 @@ export function buildLive(part: Part, i: LiveInput) {
 export async function live(part: Part, i: LiveInput): Promise<Live> {
   const { ok, data } = await post(NOTO_URL, buildLive(part, i), 30000);
   if (!ok || !data || data.error || !Array.isArray(data.lines) || !data.lines.length) throw new Error(data?.error || 'Noto is busy');
-  return { ...data, options: strs(data.options, 4, 60), remember: strs(data.remember, 2, 100) };
+  return { ...data, show: visualOf(data.show), options: strs(data.options, 4, 60), remember: strs(data.remember, 2, 100) };
 }
 
 /** Noto's voice: only Noto's own lines (what it says and the feeling to say it with) */

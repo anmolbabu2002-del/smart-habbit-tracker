@@ -1844,3 +1844,62 @@ button.bubble:active { transform: scale(0.985); }
 .nt-status { font-size: 12.5px; font-weight: 800; color: var(--ink-faint); }
 .nt-work { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 12px 0; }
 .nt-you { align-self: flex-end; max-width: 85%; margin: 0; padding: 8px 14px; border-radius: 16px; background: var(--bg); border: 1.5px dashed var(--line); color: var(--ink-soft); font-weight: 700; font-size: 14px; }
+
+/* Noto's visuals (NotoVisual): calm diagrams whose parts light up as Noto talks about them */
+.vz { padding: 16px; border-radius: 18px; background: var(--card); border: 1.5px solid var(--line); display: grid; gap: 12px; color: var(--ink); }
+.vz-node { appearance: none; position: relative; display: grid; gap: 2px; text-align: left; width: 100%; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; cursor: pointer; transition: opacity .3s, border-color .3s, background-color .3s, box-shadow .3s; }
+.vz-node:disabled { cursor: default; color: var(--ink); opacity: 1; }
+.vz-node b { font-weight: 800; font-size: 14.5px; line-height: 1.3; }
+.vz-node small { font-size: 12.5px; font-weight: 600; color: var(--ink-soft); line-height: 1.35; }
+.vz-node.t-key { border-color: var(--ink); }
+.vz-node.t-good { border-color: color-mix(in srgb, var(--mint) 60%, var(--line)); }
+.vz-node.t-bad { border-color: color-mix(in srgb, var(--orange) 60%, var(--line)); }
+.vz-node:not(:disabled):active { background: var(--card); }
+.vz-node.dim, .vz-tick.dim { color: var(--ink-faint); border-color: var(--line); } .vz-node.dim small, .vz-node.dim em, .vz-tick.dim small { color: var(--ink-faint); } .vz-node.dim .vz-do, .vz-node.dim .vz-bar i { opacity: .5; }
+.vz-node.lit, .vz-tick.lit { border-color: var(--blue); background: var(--blue-soft); box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 18%, transparent); }
+.vz-do { display: inline-flex; align-items: center; gap: 4px; justify-self: start; margin-top: 4px; padding: 3px 8px; border-radius: 99px; background: var(--ink); color: var(--card); font-style: normal; font-size: 11.5px; font-weight: 800; }
+.vz-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.vz-q { display: grid; align-content: start; gap: 6px; min-height: 92px; padding: 10px; border-radius: 14px; background: var(--bg); }
+.vz-q > small { font-size: 11.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-faint); }
+.vz-q.q0 { background: color-mix(in srgb, var(--orange) 10%, var(--bg)); }
+.vz-q .vz-node { background: var(--card); padding: 8px 10px; }
+.vz-time { list-style: none; margin: 0; padding: 0; display: grid; }
+.vz-time li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; align-items: stretch; position: relative; padding-bottom: 8px; }
+.vz-time li::before { content: ''; position: absolute; left: 70px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+.vz-when { font-size: 12.5px; font-weight: 800; color: var(--ink-soft); text-align: right; padding: 11px 0 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vz-time .vz-node { margin-left: 12px; align-content: start; }
+.vz-choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.vz-choice .vz-node { align-content: start; padding: 12px; }
+.vz-choice ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.vz-choice li { position: relative; padding-left: 16px; font-size: 13px; font-weight: 600; color: var(--ink-soft); line-height: 1.35; }
+.vz-choice li::before { position: absolute; left: 0; font-weight: 900; }
+.vz-choice li.pro::before { content: '+'; color: var(--mint-edge, #1f9d63); } .vz-choice li.con::before { content: '−'; color: var(--orange); }
+.vz-loop { position: relative; width: min(100%, 320px); aspect-ratio: 1; justify-self: center; margin: 8px 0; color: var(--ink-faint); }
+.vz-loop svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.vz-at { position: absolute; transform: translate(-50%, -50%); width: 31%; }
+.vz-at .vz-node { text-align: center; justify-items: center; background: var(--card); padding: 8px; }
+.vz-flow { position: relative; display: grid; gap: 26px; color: var(--ink-faint); }
+.vz-flow svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.vz-row { position: relative; display: flex; gap: 8px; justify-content: center; }
+.vz-row .vz-node { flex: 1 1 0; max-width: 220px; text-align: center; justify-items: center; background: var(--card); }
+.vz-ladder { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.vz-ladder li { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 8px; align-items: center; }
+.vz-ladder li > span { font-size: 11.5px; font-weight: 800; color: var(--ink-faint); text-align: right; text-transform: uppercase; letter-spacing: .03em; }
+.vz-node.first { border-color: var(--ink); }
+.vz-bars { display: grid; gap: 6px; }
+.vz-bars .vz-node { gap: 6px; }
+.vz-bar-top { display: flex; justify-content: space-between; gap: 10px; }
+.vz-bar-top em { font-style: normal; font-weight: 800; font-size: 13px; color: var(--ink-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.vz-bar { display: block; height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.vz-bar i { display: block; height: 100%; border-radius: inherit; background: var(--blue); }
+.vz-scale-row { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 4px; }
+.vz-scale-row button { appearance: none; height: 44px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; padding: 0; }
+.vz-scale-row button.on { background: var(--ink); color: var(--card); border-color: var(--ink); }
+.vz-scale-ends { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 700; color: var(--ink-soft); margin-top: 6px; }
+.vz-check { display: grid; gap: 6px; }
+.vz-tick { appearance: none; display: flex; gap: 12px; align-items: flex-start; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; cursor: pointer; transition: opacity .3s, border-color .3s, background-color .3s; }
+.vz-tick > i { width: 22px; height: 22px; flex: none; border-radius: 50%; border: 2px solid var(--line-strong, var(--line)); display: grid; place-items: center; margin-top: 1px; }
+.vz-tick.ok > i { background: var(--mint, #2ecc71); border-color: var(--mint, #2ecc71); color: #fff; }
+.vz-tick.ok b { text-decoration: line-through; color: var(--ink-soft); }
+.vz-tick span { display: grid; gap: 2px; } .vz-tick b { font-weight: 800; font-size: 14.5px; } .vz-tick small { font-size: 12.5px; font-weight: 600; color: var(--ink-soft); }
+@media (prefers-reduced-motion: reduce) { .vz-node, .vz-tick { transition: none; } }

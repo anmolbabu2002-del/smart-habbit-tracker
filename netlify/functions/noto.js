@@ -9,6 +9,7 @@
 
 const { guard, json, clampString } = require("../lib/guard");
 const pages = require("../lib/noto-do");
+const VIS = require("../lib/noto-show");
 
 // fastest first (about 3 s a reply on the free tier); the bigger model is the backup
 const GEMINI_MODELS = (process.env.GEMINI_MODEL || "gemini-3.1-flash-lite,gemini-3.8-flash").split(",").map(s => s.trim()).filter(Boolean);
@@ -97,9 +98,15 @@ exports.handler = async function (event) {
   const system = prompt({ name, ritual, dayPart, memory, notes });
   let raw = "";
   try {
-    if (GEMINI_API_KEY) for (const [i, model] of GEMINI_MODELS.entries()) {
-      // a stuck reply shouldn't freeze the chat: give the fast model 8 s, the backup a little more
-      try { raw = await gemini(model, system, history, message, GEMINI_API_KEY, i ? 14000 : 8000); } catch (e) { console.warn(`Gemini ${model} failed:`, e.message); }
+    // the same models as Noto's powers, best first, inside one time budget; a model over its free
+    // limit rests for a while
+    const until = Date.now() + 22000;
+    if (GEMINI_API_KEY) for (const model of POWER_MODELS) {
+      const left = until - Date.now();
+      if (left < 2500) break;
+      if (Date.now() < (restsUntil[model] || 0)) continue;
+      try { raw = await gemini(model, system, history, message, GEMINI_API_KEY, Math.min(left, 12000)); }
+      catch (e) { console.warn(`Gemini ${model} failed:`, e.message); if (/^HTTP (404|429)/.test(e.message)) restsUntil[model] = Date.now() + (/PerDay|404/.test(e.message) ? 60 : 1) * 60000; }
       if (raw) break;
     }
   } catch (e) { console.warn("Gemini failed:", e.message); }
@@ -167,6 +174,7 @@ CARDS (optional, only when genuinely useful; the person confirms each on their p
 - {"type":"habit","name":"Read 10 pages","time":"21:00"}  (time optional, 24h)
 - {"type":"plan","items":[{"title":"Slides","minutes":50,"kind":"focus"},{"title":"Break","minutes":10,"kind":"break"},{"title":"Call mom","minutes":10,"kind":"task"}]}
 At most 2 cards per reply. Never claim something is done; say you've put it on a card for them.
+${VIS.GUIDE}
 
 Reply with JSON only:
 {"lines":[{"say":"...","feel":"happy","move":"wave"}],"cards":[]${memory ? ',"remember":[]' : ""}}`;
@@ -175,7 +183,8 @@ Reply with JSON only:
 const SCHEMA = {
   type: "OBJECT",
   properties: {
-    lines: { type: "ARRAY", items: { type: "OBJECT", properties: { say: { type: "STRING" }, feel: { type: "STRING", enum: FEELINGS }, move: { type: "STRING", enum: MOVES } }, required: ["say", "feel", "move"] } },
+    lines: { type: "ARRAY", items: { type: "OBJECT", properties: { say: { type: "STRING" }, feel: { type: "STRING", enum: FEELINGS }, move: { type: "STRING", enum: MOVES }, point: { type: "ARRAY", items: { type: "STRING" } } }, required: ["say", "feel", "move", "point"] } },
+    show: VIS.SCHEMA,
     cards: { type: "ARRAY", items: { type: "OBJECT", properties: {
       type: { type: "STRING", enum: ["focus", "habit", "plan"] }, label: { type: "STRING" }, minutes: { type: "INTEGER" }, name: { type: "STRING" }, time: { type: "STRING" },
       items: { type: "ARRAY", items: { type: "OBJECT", properties: { title: { type: "STRING" }, minutes: { type: "INTEGER" }, kind: { type: "STRING", enum: ["focus", "task", "break"] } }, required: ["title", "minutes", "kind"] } }
@@ -248,7 +257,8 @@ function shape(raw, memory = false) {
     }
   }
   const remember = memory && Array.isArray(d.remember) ? d.remember.map(r => str(r, 100)).filter(Boolean).slice(0, 2) : [];
-  return { lines, cards, remember };
+  const show = VIS.showOf(d.show), said = Array.isArray(d.lines) ? d.lines : [];
+  return { lines: lines.map((l, n) => ({ ...l, point: VIS.pointOf(said.filter(x => str(x && x.say, 240))[n], show) })), cards, remember, show };
 }
 
 // ── Noto's voice (Gemini text-to-speech) ──

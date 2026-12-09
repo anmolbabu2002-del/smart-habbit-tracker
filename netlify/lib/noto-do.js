@@ -11,6 +11,7 @@
 // that nothing else can be sent). `make` returns { system, history, message, schema, shape }, or null.
 
 const { clampString } = require("./guard");
+const VIS = require("./noto-show");
 
 const FEELINGS = ["happy", "joy", "laugh", "proud", "love", "starstruck", "excited", "surprised", "shocked", "sad", "annoyed", "smug", "thinking", "idea", "sleepy", "nervous", "determined", "confused", "wink", "embarrassed", "dizzy", "sorry"];
 const MOVES = ["none", "jump", "nod", "shake", "wave", "dance", "spin", "bounce", "flex", "shrug", "facepalm", "clap"];
@@ -43,11 +44,11 @@ HOW YOU TALK
 - "options": replies they might tap, in THEIR voice, 2 to 4, each under 6 words and clearly different. They can also type or speak. Use an empty list when there's nothing to answer.
 - Ask at most one question at a time.`;
 }
-const TALK = { lines: many(obj({ say: S, feel: one(FEELINGS), move: one(MOVES) })), options: many(S) };
+const TALK = { lines: many(obj({ say: S, feel: one(FEELINGS), move: one(MOVES), point: many(S) })), options: many(S) };
 const face = l => ({ feel: FEELINGS.includes(l && l.feel) ? l.feel : "happy", move: MOVES.includes(l && l.move) ? l.move : "none" });
 /** The talking part of an answer, or null if Noto said nothing */
 function talk(d) {
-  const lines = list(d.lines).slice(0, 3).map(l => ({ say: clean(l && l.say, 240), ...face(l) })).filter(l => l.say);
+  const lines = list(d.lines).slice(0, 3).map(l => ({ say: clean(l && l.say, 240), ...face(l), point: list(l && l.point) })).filter(l => l.say);
   return lines.length ? { lines, options: cleans(d.options, 4, 60) } : null;
 }
 /** The conversation: [{ me, text }], ending with them */
@@ -263,7 +264,15 @@ function make(body) {
   const m = ["rate", "calm"].includes(body.part) ? memoryOf({}) : memoryOf(body); // these two never keep notes
   const job = f(body, clampString(body.name, 30).split(/\s+/)[0] || "", t, m);
   if (!job) return null;
-  return { ...job, history: t.history, message: t.message, shape: d => { const r = job.shape(d); return r && { ...r, remember: m.kept(d) }; } };
+  // the powers the app shows can also put a visual on screen
+  const vis = ["focus", "habits", "rate", "calm"].includes(body.part);
+  if (vis) { job.system += "\n" + VIS.GUIDE; job.schema.properties.show = VIS.SCHEMA; }
+  return { ...job, history: t.history, message: t.message, shape: d => {
+    const r = job.shape(d);
+    if (!r) return null;
+    const show = vis ? VIS.showOf(d.show) : null;
+    return { ...r, lines: r.lines.map(l => ({ ...l, point: VIS.pointOf(l, show) })), show, remember: m.kept(d) };
+  } };
 }
 
 module.exports = { make, KINDS: Object.keys(PARTS) };
