@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import { Check, Trash, CaretRight, Alarm as AlarmIcon } from '@phosphor-icons/react';
 import { AnimatePresence } from 'motion/react';
 import { getState, useApp } from '../../lib/store';
+import { classify } from '../../lib/proofDictionary';
 import { journal, type Entry } from '../../lib/reflect';
 import { pendingHabits, requiredHabits } from '../../lib/lock';
 import { inCryo } from '../../lib/streak';
@@ -30,6 +31,15 @@ export const htmlToText = (html: string) => {
 const EVENING = 18;
 const TIMES: [string, number][] = [['Morning', 7 * 60], ['Midday', 12 * 60 + 30], ['After work', 18 * 60], ['Evening', 20 * 60]];
 const shortDay = (d: string) => parseYmd(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+// an example place for the Where field, from what the habit is ("Where? e.g. the park")
+const PLACES: Record<string, string> = {
+  running: 'the park', walking: 'the park', walkdog: 'the park', cycling: 'the river path', swimming: 'the pool', sports: 'the court',
+  gym: 'the gym', workout: 'the gym', pushups: 'my bedroom', squats: 'my bedroom', plank: 'my bedroom', skipping: 'the terrace',
+  yoga: 'my mat', stretch: 'my mat', meditate: 'my bedroom', reading: 'the sofa', study: 'my desk', coding: 'my desk', writing: 'my desk',
+  speaking: 'my room', music: 'my room', art: 'my desk', cooking: 'the kitchen', healthyfood: 'the kitchen', dishes: 'the kitchen',
+  water: 'my desk', plants: 'the balcony', makebed: 'my bedroom', cleaning: 'my room', teeth: 'the bathroom', skincare: 'the bathroom'
+};
+const placeFor = (name: string) => PLACES[classify(name).category || ''] || 'at home';
 const planText = (p: { at?: number; place?: string }) => [p.at != null ? clockText(p.at) : '', p.place || ''].filter(Boolean).join(' · ');
 const names = (hs: Habit[]) => hs.length === 1 ? hs[0].name.trim() : `${hs.slice(0, -1).map(h => h.name.trim()).join(', ')} and ${hs[hs.length - 1].name.trim()}`;
 
@@ -176,7 +186,7 @@ function Slips({ s, open, onDone }: { s: State; open: Habit[]; onDone: () => voi
                 </button>
               );
             })()}
-            <input className="field rf-place" placeholder="Where? (optional)" maxLength={40} value={f[h.id].place} onChange={e => set(h.id, { place: e.target.value })} />
+            <input className="field rf-place" placeholder={`Where? e.g. ${placeFor(h.name)}`} maxLength={40} value={f[h.id].place} onChange={e => set(h.id, { place: e.target.value })} />
             {back && (
               <button type="button" className="link rf-back" onClick={() => { play('tap'); stepBack(back); toast(`Back to ${back.to}. Easier is fine; showing up is what counts.`, 'good'); }}>Too much lately? Go back to “{back.to}”</button>
             )}
