@@ -1903,3 +1903,8 @@ button.bubble:active { transform: scale(0.985); }
 .vz-tick.ok b { text-decoration: line-through; color: var(--ink-soft); }
 .vz-tick span { display: grid; gap: 2px; } .vz-tick b { font-weight: 800; font-size: 14.5px; } .vz-tick small { font-size: 12.5px; font-weight: 600; color: var(--ink-soft); }
 @media (prefers-reduced-motion: reduce) { .vz-node, .vz-tick { transition: none; } }
+
+.vz-pages { display: flex; justify-content: center; gap: 4px; margin-top: 6px; }
+.vz-pages button { appearance: none; border: 0; padding: 0; width: 28px; height: 28px; background: none; cursor: pointer; display: grid; place-items: center; }
+.vz-pages button::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--line-strong, var(--line)); transition: width .2s, background-color .2s; }
+.vz-pages button.on::before { width: 18px; border-radius: 99px; background: var(--ink-soft); }

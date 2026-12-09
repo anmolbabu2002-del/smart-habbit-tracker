@@ -39,7 +39,9 @@ You can put one visual on screen under you. Use it only when a picture explains 
 - checklist: 3 to 7 short things to do right now, ticked off on screen.
 Items: "id" short and unique (a, b, c), "label" under 6 words, "note" under 12 words or empty, "tone" ("key" for the main one, "good", "bad", "plain"), and what tapping it does: "act" "ask" (they ask you about it; write their question in "ask", under 8 words, in their voice), "focus" (starts a focus session called "label", "minutes" 10 to 120), "habit" (adds "label" as a habit) or "none".
 "title": what it shows, under 7 words.
-While you talk, point: each line's "point" lists the ids that line is about (empty if none). Don't read the visual out; say what matters and let it show the rest.`;
+While you talk, point: each line's "point" lists the ids that line is about (empty if none). Don't read the visual out; say what matters and let it show the rest.
+A visual you sent earlier stays on screen until you send a new one; the conversation shows it as "(On screen: ...)" with its ids. To talk about it, point at those ids and send no new visual.
+Restraint: every visual must help them decide or act; never one for decoration. Don't send a new visual in two replies in a row unless they ask for one or the subject clearly changes.`;
 
 const clean = (s, n) => (typeof s === "string" ? s.replace(/[*_#`]/g, "").replace(/\s*[—–]\s*/g, ", ").replace(/\s+/g, " ").trim().slice(0, n) : "");
 const list = v => (Array.isArray(v) ? v : []);
@@ -85,9 +87,8 @@ function showOf(v) {
 }
 /** What a line points at: only ids the visual really has */
 function pointOf(l, show) {
-  if (!show) return [];
-  const ids = new Set(show.items.map(x => x.id));
-  return list(l && l.point).map(p => clean(p, 16)).filter(p => ids.has(p)).slice(0, 6);
+  const ids = show ? new Set(show.items.map(x => x.id)) : null; // with no new visual: the one still on screen (the app matches the ids)
+  return list(l && l.point).map(p => clean(p, 16)).filter(p => p && (!ids || ids.has(p))).slice(0, 6);
 }
 
 module.exports = { SCHEMA, GUIDE, showOf, pointOf };

@@ -84,7 +84,7 @@ async function speak(brain: NotoBrain, lines: Line[], ok: () => boolean, voice =
   for (let i = 0; i < lines.length && ok(); i++) { onLine(lines[i]); await brain.say(composed(lines[i]), clip ? segs[i] : undefined); }
   if (ok()) onLine(null);
 }
-const onScreen = (v: Visual) => `${v.kind} "${v.title}": ${v.items.map(x => x.label).join(', ')}`;
+const onScreen = (v: Visual) => `${v.kind} "${v.title}", ids ${v.items.map(x => `${x.id}=${x.label}`).join(', ')}`;
 const summary = (r: Live) => r.lines.map(l => l.say).join(' ') + [
   r.steps?.length && ' STEPS: ' + r.steps.map(s => `${s.label} (${s.minutes} min)`).join('; '),
   r.cards?.length && ' CARDS: ' + r.cards.map(c => c.name).join(', '),
@@ -101,7 +101,7 @@ export function NotoTalk({ onBack }: { onBack: () => void }) {
   const [items, setItems] = useState<Item[]>(saved?.items ?? []);
   const [options, setOptions] = useState<string[]>(saved?.options ?? []);
   const [picked, setPicked] = useState<string[]>(saved?.picked ?? []);
-  const [lit, setLit] = useState<string[]>([]), [text, setText] = useState(''), [busy, setBusy] = useState(false), [talking, setTalking] = useState(false);
+  const [lit, setLit] = useState<string[]>([]), [view, setView] = useState<number | null>(null), [text, setText] = useState(''), [busy, setBusy] = useState(false), [talking, setTalking] = useState(false);
   const [info, setInfo] = useState(false), [hears, setHears] = useState(false), [listening, setListening] = useState(false);
   const log = useRef<LiveTurn[]>(saved?.log ?? []), run = useRef(0), alive = useRef(true), end = useRef<HTMLDivElement>(null);
   const report = useRef(''), after = useRef('');
@@ -121,6 +121,7 @@ export function NotoTalk({ onBack }: { onBack: () => void }) {
   const answer = (lines: Line[], more: New[] = [], opts: string[] = [], voice = true) => {
     const n = ++run.current;
     add(...lines.map(l => ({ k: 'noto', text: l.say }) as New), ...more);
+    setView(null);
     setOptions(opts); setTalking(true);
     void speak(brain, lines, () => n === run.current && alive.current, voice, l => setLit(l?.point || [])).then(() => { if (n === run.current && alive.current) setTalking(false); });
   };
@@ -250,6 +251,9 @@ export function NotoTalk({ onBack }: { onBack: () => void }) {
   const said = latest.filter(i => i.k === 'noto') as Extract<Item, { k: 'noto' }>[];
   const isCard = (i: Item) => !['me', 'noto', 'noted'].includes(i.k);
   const fresh0 = latest.filter(isCard), cards = fresh0.length ? fresh0 : [...items].reverse().filter(isCard).slice(0, 1);
+  // every visual of this conversation, newest last: the dots step back through them
+  const visuals = items.filter((i): i is Extract<Item, { k: 'visual' }> => i.k === 'visual');
+  const at = view == null || view >= visuals.length ? visuals.length - 1 : view;
   const bubble = busy ? null : said.length ? said.map(x => x.text) : items.length ? [] : [`What do you need${firstName() ? `, ${firstName()}` : ''}?`];
   const status = listening ? 'Listening…' : busy ? 'Thinking…' : talking ? 'Speaking' : STATUS[mode];
   return (
@@ -276,7 +280,12 @@ export function NotoTalk({ onBack }: { onBack: () => void }) {
           </button>
         )) : cards.map(card => (
           <motion.div key={card.id} className={'nt-item nt-i-' + card.k} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-            {card.k === 'visual' ? <NotoVisual v={card.show} lit={lit} onAct={act} onSay={t => void send(t)} />
+            {card.k === 'visual' ? <>
+              <NotoVisual key={visuals[at]?.id} v={(visuals[at] || card).show} lit={at === visuals.length - 1 ? lit : []} onAct={act} onSay={t => void send(t)} />
+              {visuals.length > 1 && <div className="vz-pages" role="tablist" aria-label="Earlier visuals">
+                {visuals.map((x, n) => <button key={x.id} type="button" role="tab" aria-selected={n === at} aria-label={x.show.title || `Visual ${n + 1}`} className={n === at ? 'on' : ''} onClick={() => { play('tap'); setView(n === visuals.length - 1 ? null : n); }} />)}
+              </div>}
+            </>
               : <Thing item={card} habits={chosen} picked={picked} setPicked={setPicked} review={review} st={st} sentLast={!!mayLast} start={startStep} done={exerciseDone} />}
           </motion.div>
         ))}
