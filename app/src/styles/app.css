@@ -1956,3 +1956,34 @@ button.bubble:active { transform: scale(0.985); }
 .rf-own small { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 0.72rem; font-weight: 800; color: var(--ink-faint); }
 .rf-fine { font-size: 0.78rem; font-weight: 700; color: var(--ink-faint); line-height: 1.45; }
 .rf-fine .link { font-size: inherit; padding: 0; }
+/* Growth ring round a habit's icon on Today (StageRing): richer at every garden stage; from Sprout
+   the ring already earned stays underneath, tinted, so a new stage never looks like a loss */
+.sr { position: relative; display: grid; flex-shrink: 0; margin-right: 3px; }
+.sr-svg { position: absolute; inset: -5px; width: 54px; height: 54px; overflow: visible; pointer-events: none; }
+.sr-svg path { fill: none; stroke-linecap: round; }
+.sr-g0 { stop-color: color-mix(in srgb, var(--hc) 40%, #fff); }
+.sr-g1 { stop-color: var(--hc); }
+.sr-track { stroke: var(--line); stroke-width: 1.5; }
+.sr-arc { stroke: var(--hc); stroke-width: 2; }
+.sr-bead { fill: var(--hc); }
+.sr.s3 .sr-arc { stroke-width: 2.5; }
+.sr.s3 .sr-bead, .sr.s4 .sr-bead, .sr.s5 .sr-bead, .sr.s6 .sr-bead { fill: #fff; stroke: var(--hc); stroke-width: 1.7; }
+.sr.s2 .sr-track { stroke: color-mix(in srgb, var(--hc) 16%, transparent); stroke-width: 2; }
+.sr.s3 .sr-track { stroke: color-mix(in srgb, var(--hc) 20%, transparent); stroke-width: 2.5; }
+.sr.s4 .sr-track, .sr.s5 .sr-track, .sr.s6 .sr-track { stroke: color-mix(in srgb, var(--hc) 24%, transparent); stroke-width: 2.75; }
+.sr.s4 .sr-arc { stroke-width: 2.75; }
+.sr.s5 .sr-arc, .sr.s6 .sr-arc { stroke-width: 3; }
+.sr.s5 .habit-tile, .sr.s6 .habit-tile { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--hc) 32%, transparent); }
+.sr.s6 .habit-tile { background: linear-gradient(150deg, var(--hs), color-mix(in srgb, var(--hc) 24%, var(--hs))) !important; }
+.sr.s6 .sr-arc, .sr.s6 .sr-bead { filter: drop-shadow(0 0 2.5px color-mix(in srgb, var(--hc) 70%, transparent)); }
+.sr.s7 .sr-track { stroke: none; }
+.sr.s7 .sr-gold, .sr.s7 .sr-sheen { stroke-width: 3; }
+.sr.s7 .sr-sheen { opacity: 0.85; }
+.sr.s7 .sr-svg { filter: drop-shadow(0 0 3px rgba(229, 169, 15, 0.45)); }
+.sr.s7 .habit-tile { background: linear-gradient(150deg, #fff8e1, #ffe7a6) !important; box-shadow: inset 0 0 0 1.5px rgba(214, 156, 10, 0.45); }
+.sr-burst { stroke: var(--hc); stroke-width: 2.5; transform-box: fill-box; transform-origin: center; animation: sr-burst 0.8s cubic-bezier(0.2, 0.7, 0.3, 1) forwards; }
+.sr.s7 .sr-burst { stroke: #e5a90f; }
+.sr.up .habit-tile { animation: sr-pop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes sr-burst { from { transform: scale(1); opacity: 0.9; } to { transform: scale(1.32); opacity: 0; } }
+@keyframes sr-pop { 0% { transform: scale(1); } 40% { transform: scale(1.12); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .sr-burst, .sr.up .habit-tile { animation: none; } .sr-sheen { display: none; } }

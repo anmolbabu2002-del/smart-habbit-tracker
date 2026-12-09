@@ -6,6 +6,7 @@ import { completeHabit, requestDeleteHabit, doneToday, undoHabit } from '../lib/
 import { describe, doneThisWeek, scheduleOn, upcomingSchedule, weekTarget } from '../lib/schedule';
 import { clockText } from '../lib/nudge';
 import { WeekStrip } from './WeekStrip';
+import { StageRing } from './StageRing';
 import { proofOf } from '../lib/proof';
 import { play } from '../lib/sound';
 import { HabitIcon } from './HabitIcon';
@@ -45,7 +46,7 @@ export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen
     ]}>
     <motion.div layout className={'card habit' + (done ? ' done' : '') + (off ? ' off' : '')} style={{ ['--hc' as string]: `var(--${h.color})`, ['--hs' as string]: `var(--${h.color}-soft)`, ['--he' as string]: `var(--${h.color}-edge)` }}>
       <div className="habit-main" role="button" tabIndex={0} onClick={() => { if (onView) { play('tap'); onView(); } }}>
-        <span className="habit-tile" style={{ background: `var(--${h.color}-soft)` }}><HabitIcon icon={h.icon} color={h.color} size={30} /></span>
+        <StageRing votes={votes}><span className="habit-tile" style={{ background: `var(--${h.color}-soft)` }}><HabitIcon icon={h.icon} color={h.color} size={30} /></span></StageRing>
         <span className="habit-text">
           <b>{h.name}</b>
           {hasLine && <small>
