@@ -1938,7 +1938,7 @@ button.bubble:active { transform: scale(0.985); }
 .rf-read h2 { margin: 0 0 10px; font-size: 1.15rem; }
 .rf-read p { margin: 0 0 10px; line-height: 1.55; color: var(--ink-soft); font-weight: 600; white-space: pre-wrap; }
 .rf-read img { max-width: 100%; border-radius: 12px; }
-.row-plan { display: inline-flex; align-items: center; gap: 4px; color: var(--he, var(--ink)); font-weight: 800; }
+.row-plan { display: inline-flex; align-items: center; gap: 4px; }
 .rf-alarm { appearance: none; cursor: pointer; font: inherit; color: var(--ink); text-align: left; display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 14px; border: 1.5px solid var(--line-strong); background: var(--card); }
 .rf-alarm > span:nth-child(2) { flex: 1; display: grid; gap: 1px; min-width: 0; }
 .rf-alarm b { font-size: 0.9rem; font-weight: 900; }

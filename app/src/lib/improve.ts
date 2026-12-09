@@ -26,7 +26,10 @@ const voted = (h: Habit, d: string) => h.history.includes(d) && !passed(h, d);
 export const slipped = (h: Habit, d: string) => !h.history.includes(d) && !passed(h, d) && isRequired(h, d);
 
 /** The plan made for this habit on that day (made the evening before) */
-export const planOf = (s: State, id: string, day = today()) => improveOf(s).plans.find(p => p.habit === id && p.day === day);
+/** Plans still standing: one made after a slip is cancelled (time, place and alarm) if the habit
+ *  was done after all that evening, since nothing was missed */
+export const livePlans = (s: State) => improveOf(s).plans.filter(p => !s.habits.find(h => h.id === p.habit)?.history.includes(addDays(p.day, -1)));
+export const planOf = (s: State, id: string, day = today()) => livePlans(s).find(p => p.habit === id && p.day === day);
 // ── alarms: at most two habits ring at the same minute (a third would just be noise) ──
 export const MAX_SAME_ALARM = 2;
 /** Habits whose alarm rings at this minute every day (their own time), not counting `except` */
@@ -163,7 +166,7 @@ export function journeys(s: State): Journey[] {
 }
 /** Plans made after a slip that are over: how many were kept */
 export function plansKept(s: State, t = today()) {
-  const past = improveOf(s).plans.filter(p => p.day < t || (p.day === t && s.habits.find(h => h.id === p.habit)?.history.includes(t)));
+  const past = livePlans(s).filter(p => p.day < t || (p.day === t && s.habits.find(h => h.id === p.habit)?.history.includes(t)));
   const kept = past.filter(p => s.habits.find(h => h.id === p.habit)?.history.includes(p.day)).length;
   return { kept, of: past.length };
 }
