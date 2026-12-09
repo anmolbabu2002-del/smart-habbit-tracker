@@ -47,20 +47,21 @@ const truthy = mod.buildPayload({ message: 'hi', memory: 'yes', notes: ['x'] });
 if (truthy.memory || truthy.notes.length) fail('memory must be exactly true to send notes');
 const text = JSON.stringify(out);
 for (const secret of ['secret', 'Surname', 'private', 'a@b.c', '99', '40']) if (text.includes(secret)) fail(`"${secret}" leaked into the payload`);
-// 3b. Noto's pages: only their own fields, and "Rate me" sends the ticked habits and nothing about the others
-const PAGES = { rate: 'do name habits', habits: 'do name areas wish memory notes', focus: 'do name goal answers dayPart memory notes', calm: 'do name thought mood', future: 'do name goal memory notes' };
-if (JSON.stringify(Object.fromEntries(Object.entries(mod.PAGE_FIELDS).map(([k, v]) => [k, v.join(' ')]))) !== JSON.stringify(PAGES)) fail('PAGE_FIELDS changed: ' + JSON.stringify(mod.PAGE_FIELDS));
+// 3b. Noto's powers: only their own fields, and "Rate me" sends the ticked habits and nothing about the others
+const PARTS = { rate: 'do part name turns habits found last', habits: 'do part name turns memory notes', focus: 'do part name turns dayPart memory notes', calm: 'do part name turns', future: 'do part name turns memory notes', call: 'do part name turns side memory notes', story: 'do part name turns memory notes' };
+if (JSON.stringify(Object.fromEntries(Object.entries(mod.LIVE_FIELDS).map(([k, v]) => [k, v.join(' ')]))) !== JSON.stringify(PARTS)) fail('LIVE_FIELDS changed: ' + JSON.stringify(mod.LIVE_FIELDS));
 const file = (id, name) => ({ id, name, plan: 'Every day', since: '2026-01-01', votes: 3, done: ['2026-01-02', 'secret'], missed: [], facts: 'ok', identity: 'secret', at: 432, streak: 99 });
-const rate = mod.buildRate({ name: 'Alex Private Surname', picked: ['a'], files: [file('a', 'Read'), file('b', 'hidden habit')], screenTime: 'secret' });
-if (Object.keys(rate).sort().join(' ') !== 'do habits name') fail('Rate me sends ' + Object.keys(rate).join(', '));
-if (rate.habits.length !== 1 || rate.name !== 'Alex' || Object.keys(rate.habits[0]).sort().join(' ') !== 'done facts missed name plan since votes') fail('Rate me sends ' + JSON.stringify(rate));
-for (const secret of ['secret', 'hidden', 'Surname', '432', '99']) if (JSON.stringify(rate).includes(secret)) fail(`"${secret}" leaked into Rate me`);
-if (mod.buildRate({ picked: [], files: [file('a', 'Read')] }).habits.length) fail('Rate me sends habits nobody ticked');
-for (const k of ['habits', 'focus', 'calm', 'future']) {
-  const p = mod.buildPage(k, { name: 'Alex Surname', goal: 'g', wish: 'w', areas: ['x'], thought: 't', mood: 'm', answers: [{ q: 'q', a: 'a', secret: 'secret' }], memory: false, notes: ['secret note'], habits: ['secret'], streak: 99 });
-  if (Object.keys(p).sort().join(' ') !== PAGES[k].split(' ').sort().join(' ')) fail(`${k} sends ${Object.keys(p).join(', ')}`);
-  for (const secret of ['secret', 'Surname', '99']) if (JSON.stringify(p).includes(secret)) fail(`"${secret}" leaked into ${k}`);
+for (const k of Object.keys(PARTS)) {
+  const p = mod.buildLive(k, { name: 'Alex Private Surname', turns: [{ me: true, text: 'hi', extra: 'secret' }], picked: ['a'], files: [file('a', 'Read'), file('b', 'hidden habit')], found: ['f'], last: 'l', memory: false, notes: ['secret note'], habits: ['secret'], screenTime: 'secret', streak: 99, do: 'secret', part: 'secret' });
+  if (Object.keys(p).sort().join(' ') !== PARTS[k].split(' ').sort().join(' ')) fail(`${k} sends ${Object.keys(p).join(', ')}`);
+  if (p.name !== 'Alex' || Object.keys(p.turns[0]).sort().join(' ') !== 'me text') fail(`${k} sends ${JSON.stringify(p)}`);
+  for (const secret of ['secret', 'hidden', 'Surname', '432', '99']) if (JSON.stringify(p).includes(secret)) fail(`"${secret}" leaked into ${k}`);
+  if (k !== 'rate' && JSON.stringify(p).includes('Read')) fail(`${k} sends habits`);
 }
+const rate = mod.buildLive('rate', { picked: ['a'], files: [file('a', 'Read'), file('b', 'hidden habit')], turns: [] });
+if (rate.habits.length !== 1 || Object.keys(rate.habits[0]).sort().join(' ') !== 'done facts missed name plan since votes') fail('Rate me sends ' + JSON.stringify(rate));
+const none = mod.buildLive('rate', { picked: [], files: [file('a', 'Read')], found: ['f'], last: 'l', turns: [] });
+if (none.habits.length || none.found.length || none.last) fail('Rate me sends habits nobody ticked');
 
 // 4. Noto's voice: only Noto's lines and their feeling go out
 if (JSON.stringify([...mod.VOICE_FIELDS]) !== '["speak"]') fail('VOICE_FIELDS changed: ' + mod.VOICE_FIELDS.join(', '));

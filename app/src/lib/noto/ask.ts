@@ -60,53 +60,58 @@ export async function askNoto(url: string, input: Parameters<typeof buildPayload
   return { lines: data.lines, cards: Array.isArray(data.cards) ? data.cards : [], remember: Array.isArray(data.remember) ? data.remember.filter((r: unknown) => typeof r === 'string').slice(0, 2) : [] };
 }
 
-// ── Noto's pages ──
+// ── Noto's powers: live conversations where the AI also runs the screen ──
+export type Part = 'rate' | 'habits' | 'focus' | 'calm' | 'future' | 'call' | 'story';
+export type LiveTurn = { me: boolean; text: string };
 export type HabitFile = { id: string; name: string; plan: string; since: string; votes: number; done: string[]; missed: string[]; facts: string };
-export type Rating = { headline: string; patterns: { title: string; text: string; good: boolean }[]; move: string; why: string };
+export type Show = { weekdays?: number[]; from?: string; to?: string; habits?: string[] };
+export type Stop = { title: string; say: string; feel: Line['feel']; move: Line['move']; good: boolean; show: Show };
+export type Fix = { text: string; why: string };
 export type Idea = { name: string; why: string; tiny: string; time: string; icon?: string };
-export type FocusPlan = { label: string; minutes: number; first: string; done: string; says: string };
-export type Kinder = { heard: string; true: string[]; step: string; serious: boolean };
-export type Futures = { good: string[]; bad: string[]; call: string[] };
-export const PAGE_FIELDS = {
-  rate: ['do', 'name', 'habits'],
-  habits: ['do', 'name', 'areas', 'wish', 'memory', 'notes'],
-  focus: ['do', 'name', 'goal', 'answers', 'dayPart', 'memory', 'notes'],
-  calm: ['do', 'name', 'thought', 'mood'],
-  future: ['do', 'name', 'goal', 'memory', 'notes']
-} as const;
+export type FocusStep = { label: string; minutes: number; first: string; done: string };
+export type Exercise = { kind: 'breathe' | 'unclench' | 'ground' | 'release' | 'rewrite'; in: number; out: number; rounds: number; text: string; lines: string[] };
+export type Beat = { when: string; text: string; mood: string; pic: string };
+export type Live = {
+  lines: Line[]; options: string[]; remember: string[];
+  stops?: Stop[]; fix?: Fix | null; cards?: Idea[]; steps?: FocusStep[]; exercise?: Exercise | null; serious?: boolean;
+  good?: string[]; bad?: string[]; items?: string[]; beat?: Beat; go?: { label: string; minutes: number } | null;
+};
+export const LIVE_FIELDS: Record<Part, readonly string[]> = {
+  rate: ['do', 'part', 'name', 'turns', 'habits', 'found', 'last'],
+  habits: ['do', 'part', 'name', 'turns', 'memory', 'notes'],
+  focus: ['do', 'part', 'name', 'turns', 'dayPart', 'memory', 'notes'],
+  calm: ['do', 'part', 'name', 'turns'],
+  future: ['do', 'part', 'name', 'turns', 'memory', 'notes'],
+  call: ['do', 'part', 'name', 'turns', 'side', 'memory', 'notes'],
+  story: ['do', 'part', 'name', 'turns', 'memory', 'notes']
+};
 const strs = (v: unknown, n: number, len: number) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').map(x => x.trim().slice(0, len)).filter(Boolean).slice(0, n) : []);
 const days = (v: unknown) => (Array.isArray(v) ? v.filter((d): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)).slice(-100) : []);
+export type LiveInput = { name?: unknown; turns?: unknown; picked?: string[]; files?: HabitFile[]; found?: unknown; last?: unknown; dayPart?: unknown; side?: unknown; memory?: unknown; notes?: unknown };
 
-/** "Rate me": the ticked habits, and only those. A habit that isn't ticked is dropped here even if it was passed in. */
-export function buildRate(input: { name?: unknown; picked: string[]; files: HabitFile[] }) {
-  const { name } = buildPayload({ message: '', name: input.name });
-  return {
-    do: 'rate' as const, name,
-    habits: input.files.filter(f => input.picked.includes(f.id)).slice(0, 12).map(f => ({
-      name: str(f.name, 60), plan: str(f.plan, 60), since: days([f.since])[0] || '', votes: Math.max(0, Math.round(Number(f.votes)) || 0), done: days(f.done), missed: days(f.missed), facts: str(f.facts, 400)
-    }))
-  };
-}
-type PageInput = { name?: unknown; areas?: unknown; wish?: unknown; goal?: unknown; answers?: unknown; thought?: unknown; mood?: unknown; dayPart?: unknown; memory?: unknown; notes?: unknown };
-/** The other pages: what was typed or tapped there (and Noto's notes, where a goal is discussed and memory is on) */
-export function buildPage(kind: 'habits' | 'focus' | 'calm' | 'future', i: PageInput) {
+/** What one of Noto's powers sends: the conversation there, and that power's own fields. "Rate me"
+ *  sends the ticked habits, and only those: one that isn't ticked is dropped even if passed in. */
+export function buildLive(part: Part, i: LiveInput) {
   const { name, memory, notes, dayPart } = buildPayload({ message: '', name: i.name, memory: i.memory, notes: i.notes, dayPart: i.dayPart });
-  if (kind === 'habits') return { do: kind, name, areas: strs(i.areas, 4, 30), wish: str(i.wish, 300).trim(), memory, notes };
-  if (kind === 'calm') return { do: kind, name, thought: str(i.thought, 500).trim(), mood: str(i.mood, 30) };
-  if (kind === 'future') return { do: kind, name, goal: str(i.goal, 300).trim(), memory, notes };
-  const answers = (Array.isArray(i.answers) ? i.answers : []).slice(0, 2).map((a: { q?: unknown; a?: unknown }) => ({ q: str(a && a.q, 140), a: str(a && a.a, 140) }));
-  return { do: kind, name, goal: str(i.goal, 300).trim(), answers, dayPart, memory, notes };
+  const turns = (Array.isArray(i.turns) ? i.turns : []).slice(-24).map((t: LiveTurn) => ({ me: !!(t && t.me === true), text: str(t && t.text, 700) })).filter(t => t.text.trim());
+  const base = { do: 'live' as const, part, name, turns };
+  if (part === 'calm') return base;
+  if (part === 'rate') {
+    const picked = i.picked || [], files = (i.files || []).filter(f => picked.includes(f.id)).slice(0, 12);
+    return {
+      ...base, found: files.length ? strs(i.found, 8, 220) : [], last: files.length ? str(i.last, 260) : '',
+      habits: files.map(f => ({ name: str(f.name, 60), plan: str(f.plan, 60), since: days([f.since])[0] || '', votes: Math.max(0, Math.round(Number(f.votes)) || 0), done: days(f.done), missed: days(f.missed), facts: str(f.facts, 400) }))
+    };
+  }
+  if (part === 'focus') return { ...base, dayPart, memory, notes };
+  if (part === 'call') return { ...base, side: i.side === 'bad' ? 'bad' : 'good', memory, notes };
+  return { ...base, memory, notes };
 }
-async function page<T>(body: object): Promise<T & { remember: string[] }> {
-  const { ok, data } = await post(NOTO_URL, body, 28000);
-  if (!ok || !data || data.error || data.lines) throw new Error(data?.error || 'Noto is busy');
-  return { ...data, remember: strs(data.remember, 2, 100) };
+export async function live(part: Part, i: LiveInput): Promise<Live> {
+  const { ok, data } = await post(NOTO_URL, buildLive(part, i), 30000);
+  if (!ok || !data || data.error || !Array.isArray(data.lines) || !data.lines.length) throw new Error(data?.error || 'Noto is busy');
+  return { ...data, options: strs(data.options, 4, 60), remember: strs(data.remember, 2, 100) };
 }
-export const rateMe = (i: Parameters<typeof buildRate>[0]) => page<Rating>(buildRate(i));
-export const ideasFor = (i: PageInput) => page<{ says: string; habits: Idea[] }>(buildPage('habits', i));
-export const focusStep = (i: PageInput) => page<{ ask?: { q: string; options: string[] }; plan?: FocusPlan }>(buildPage('focus', i));
-export const kinder = (i: PageInput) => page<Kinder>(buildPage('calm', i));
-export const futures = (i: PageInput) => page<Futures>(buildPage('future', i));
 
 /** Noto's voice: only Noto's own lines (what it says and the feeling to say it with) */
 export function buildSpeech(lines: unknown): { speak: { text: string; feel: string }[] } {

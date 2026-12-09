@@ -1,7 +1,7 @@
 // The illustrated worlds in Noto's pad, all drawn here. Motion is CSS only (styles/noto.css) and
 // stops under "reduce motion".
 import { useId, type ReactNode } from 'react';
-import { HabitIcon } from '../../components/HabitIcon';
+import { HabitIcon, colorFor } from '../../components/HabitIcon';
 import type { Cell } from '../../lib/noto/study';
 import type { Story } from '../../lib/noto/ideas';
 
@@ -50,17 +50,17 @@ export function LockScene({ fly = false }: { fly?: boolean }) {
 }
 
 // ── Rate me: your calendar as a city. Every block is a day; the more you did, the taller it is ──
-type Block = { h: number; lot?: 'empty' | 'future' | 'none'; gold?: boolean };
+type Block = { h: number; dim?: boolean; lot?: 'empty' | 'future' | 'none'; gold?: boolean };
 function tower(x: number, y: number, w: number, b: Block, key: number, delay: number) {
   const q = w / 2;
-  if (b.lot) return <path key={key} d={`M${x} ${y - q} L${x + w} ${y} L${x} ${y + q} L${x - w} ${y} Z`} fill={b.lot === 'empty' ? '#ffffff' : 'none'} fillOpacity={0.2} stroke="#fff" strokeWidth="0.8" strokeOpacity={b.lot === 'empty' ? 0.75 : 0.35} strokeDasharray={b.lot === 'future' ? '2 2' : undefined} />;
+  if (b.lot) return <path key={key} opacity={b.dim ? 0.25 : 1} d={`M${x} ${y - q} L${x + w} ${y} L${x} ${y + q} L${x - w} ${y} Z`} fill={b.lot === 'empty' ? '#ffffff' : 'none'} fillOpacity={0.2} stroke="#fff" strokeWidth="0.8" strokeOpacity={b.lot === 'empty' ? 0.75 : 0.35} strokeDasharray={b.lot === 'future' ? '2 2' : undefined} />;
   const c = b.gold ? ['#fff0a8', '#ffc21f', '#e58e00'] : ['#f4fbff', '#8fd0ff', '#3d8fe8'], h = b.h, lit = b.gold ? '#fff7cf' : '#fff3b8';
   const win = [];
   for (let k = 0; k * 9 + 10 < h; k++) win.push(
     <path key={'l' + k} d={`M${x - w * 0.72} ${y - h + 6.5 + k * 9 + q * 0.28} l${w * 0.42} ${q * 0.42} v3.6 l${-w * 0.42} ${-q * 0.42} Z`} fill={lit} opacity={rnd(key * 3 + k) > 0.3 ? 0.95 : 0.25} />,
     <path key={'r' + k} d={`M${x + w * 0.3} ${y - h + 6.5 + k * 9 + q * 0.7} l${w * 0.42} ${-q * 0.42} v3.6 l${-w * 0.42} ${q * 0.42} Z`} fill={lit} opacity={rnd(key * 7 + k) > 0.45 ? 0.8 : 0.18} />);
   return (
-    <g key={key} className="np-tower" style={{ animationDelay: `${delay}s`, transformOrigin: `${x}px ${y + q}px` }}>
+    <g key={key} className="np-tower" style={{ animationDelay: `${delay}s`, transformOrigin: `${x}px ${y + q}px`, opacity: b.dim ? 0.22 : 1, transition: 'opacity .5s' }}>
       <path d={`M${x - w} ${y - h} L${x} ${y - h + q} V${y + q} L${x - w} ${y} Z`} fill={c[1]} />
       <path d={`M${x + w} ${y - h} L${x} ${y - h + q} V${y + q} L${x + w} ${y} Z`} fill={c[2]} />
       <path d={`M${x} ${y - h - q} L${x + w} ${y - h} L${x} ${y - h + q} L${x - w} ${y - h} Z`} fill={c[0]} />
@@ -79,20 +79,28 @@ function cityOf(rows: number, cols: number, w: number, cx: number, cy: number, a
   return out.map(({ r, c }) => tower(cx + (c - r) * g, cy + (c + r) * (g / 2), w, at(r, c), r * cols + c, (r + c) * 0.045));
 }
 /** The last weeks as a city: a column of blocks per week, Monday to Sunday */
-export function City({ cells }: { cells: Cell[] }) {
+/** Where Noto stands: in the middle of what's lit (percent of the drawing) */
+export function cityAt(cells: Cell[], lit: Set<string> | null) {
+  const g = 19 * 1.16, p = cells.map((x, i) => ({ x, c: Math.floor(i / 7), r: i % 7 })).filter(o => !lit || lit.has(o.x.day)), n = p.length || 1;
+  return { x: ((169 + (p.reduce((a, o) => a + o.c - o.r, 0) / n) * g) / 360) * 100, y: ((78 + (p.reduce((a, o) => a + o.c + o.r, 0) / n) * (g / 2) - 24) / 262) * 100 };
+}
+export function City({ cells, lit = null }: { cells: Cell[]; lit?: Set<string> | null }) {
   const weeks = cells.length / 7;
   return (
     <svg className="np-city" viewBox="0 24 360 262" aria-hidden="true">
       <ellipse cx="180" cy="166" rx="186" ry="104" fill="#fff" opacity=".09" />
       {cityOf(7, weeks, 19, 169, 78, (r, c) => {
-        const x = cells[c * 7 + r];
+        const x = cells[c * 7 + r], b: Block = block(x);
+        return lit && !lit.has(x.day) ? { ...b, dim: true } : b;
+      })}
+    </svg>
+  );
+}
+function block(x: Cell): Block {
         if (x.future) return { h: 0, lot: 'future' };
         if (!x.due) return { h: 0, lot: 'none' };
         if (!x.done) return { h: 0, lot: 'empty' };
         return { h: 10 + 26 * (x.done / x.due), gold: x.done >= x.due };
-      })}
-    </svg>
-  );
 }
 export function RateScene() {
   const id = uid(useId());
@@ -232,7 +240,7 @@ export function BigLantern({ size = 150 }: { size?: number }) {
 }
 
 // ── Two futures: the same room, `t` from 0 (today) to 1 (ten years on) ──
-export function Room({ good, t }: { good: boolean; t: number }) {
+export function Room({ good, t, items = [] }: { good: boolean; t: number; items?: string[] }) {
   const id = uid(useId()), n = (a: number, b: number) => a + (b - a) * t;
   const mix = (a: number[], b: number[]) => `rgb(${a.map((v, i) => Math.round(n(v, b[i]))).join(',')})`;
   const start = { wall: [112, 116, 156], floor: [92, 78, 92], top: [120, 140, 200], low: [224, 190, 190] };
@@ -257,7 +265,7 @@ export function Room({ good, t }: { good: boolean; t: number }) {
       {[104, 168].map((y, r) => <g key={y}><rect x="266" y={y} width="84" height="7" rx="3" fill={good ? '#b3682f' : '#5d567c'} />{Array.from({ length: 11 }, (_, i) => r * 11 + i < books && <rect key={i} x={270 + i * 7} y={y - 28 - rnd(i + r * 9) * 9} width="6" height={28 + rnd(i + r * 9) * 9} rx="1.2" fill={good ? colors[(i + r) % 6] : '#6b7190'} transform={!good && i === 1 ? `rotate(18 ${270 + i * 7} ${y})` : undefined} />)}</g>)}
       {!good && <path d="M350 60 Q330 64 322 82 M350 60 Q340 76 342 92 M346 64 L326 80 M349 72 L336 86" stroke="#c9cfe6" strokeWidth="1" fill="none" opacity={t * 0.7} />}
       {/* on the wall: what you made, or the same old sticky note */}
-      {good ? [[24, 66, 0.2], [66, 60, 0.45], [30, 122, 0.7], [70, 118, 0.9]].map(([x, y, from], i) => <g key={i} opacity={t >= from ? 1 : 0} style={{ transition: 'opacity .4s' }}><rect x={x} y={y} width="34" height="42" rx="4" fill="#8a4b1f" /><rect x={x + 4} y={y + 4} width="26" height="34" rx="2" fill="#fff7e6" />{i % 2 ? <path d={`M${x + 17} ${y + 11} l3 7 7 .6 -5.4 4.6 1.8 7 -6.4 -4 -6.4 4 1.8 -7 -5.4 -4.6 7 -.6 Z`} fill="#ffc21f" /> : <path d={`M${x + 8} ${y + 31} l6 -10 5 5 7 -13`} stroke="#12c79b" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />}</g>)
+      {good ? [[24, 66, 0.2], [66, 60, 0.45], [30, 122, 0.7], [70, 118, 0.9]].map(([x, y, from], i) => <g key={i} opacity={t >= from ? 1 : 0} style={{ transition: 'opacity .4s' }}><rect x={x} y={y} width="34" height="42" rx="4" fill="#8a4b1f" /><rect x={x + 4} y={y + 4} width="26" height="34" rx="2" fill="#fff7e6" />{items[i] ? <g transform={`translate(${x + 4} ${y + 8})`}><HabitIcon icon={items[i]} color={colorFor(items[i])} size={26} /></g> : i % 2 ? <path d={`M${x + 17} ${y + 11} l3 7 7 .6 -5.4 4.6 1.8 7 -6.4 -4 -6.4 4 1.8 -7 -5.4 -4.6 7 -.6 Z`} fill="#ffc21f" /> : <path d={`M${x + 8} ${y + 31} l6 -10 5 5 7 -13`} stroke="#12c79b" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />}</g>)
         : <g transform={`rotate(${n(0, 11)} 50 80)`}><rect x="30" y="72" width="44" height="44" fill="#e8d98a" opacity={n(1, 0.6)} /><path d="M37 86 h30 M37 95 h24 M37 104 h16" stroke="#5c5636" strokeWidth="2.6" /></g>}
       {/* the plant */}
       <g transform="translate(44 318)"><path d="M-17 -30 H17 L12 0 H-12 Z" fill={good ? '#e26b1f' : '#5a4a55'} /><rect x="-20" y="-36" width="40" height="9" rx="3" fill={good ? '#ff8c42' : '#6b5863'} />

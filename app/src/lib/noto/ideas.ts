@@ -1,6 +1,8 @@
 // What Noto knows without asking anyone: habits worth starting and exactly why, quick focus
 // questions, two futures, calls from ten years ahead, and true stories. All of it works offline.
-import type { FocusPlan, Futures, Idea } from './ask';
+import type { Idea } from './ask';
+export type FocusPlan = { label: string; minutes: number; first: string; done: string; says: string };
+export type Futures = { good: string[]; bad: string[]; call: string[]; items?: string[] };
 
 const idea = (name: string, icon: string, time: string, tiny: string, why: string): Idea => ({ name, icon, time, tiny, why });
 

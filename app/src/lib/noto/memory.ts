@@ -21,4 +21,4 @@ export function remember(texts: string[]): string[] {
   return added;
 }
 export function forget(at: number) { save(notes().filter(n => n.at !== at)); }
-export function forgetAll() { localStorage.removeItem(KEY); }
+export function forgetAll() { localStorage.removeItem(KEY); localStorage.removeItem('notoMission'); localStorage.removeItem('notoFix'); }

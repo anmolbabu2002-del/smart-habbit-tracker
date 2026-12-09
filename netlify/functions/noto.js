@@ -12,6 +12,7 @@ const pages = require("../lib/noto-do");
 
 // fastest first (about 3 s a reply on the free tier); the bigger model is the backup
 const GEMINI_MODELS = (process.env.GEMINI_MODEL || "gemini-3.1-flash-lite,gemini-3.8-flash").split(",").map(s => s.trim()).filter(Boolean);
+const POWER_MODELS = (process.env.NOTO_POWER_MODELS || "gemini-4-hydrogen,gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite").split(",").map(s => s.trim()).filter(Boolean);
 const GROQ_MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
 
 const FEELINGS = ["happy", "joy", "laugh", "proud", "love", "starstruck", "excited", "surprised", "shocked", "sad", "crying", "angry", "annoyed", "smug", "thinking", "idea", "sleepy", "nervous", "determined", "confused", "wink", "embarrassed", "dizzy", "singing", "sorry"];
@@ -19,6 +20,7 @@ const MOVES = ["none", "jump", "nod", "shake", "wave", "dance", "spin", "bounce"
 const RITUALS = ["chat", "huddle", "debrief", "stuck"];
 const PARTS = ["morning", "afternoon", "evening", "night"];
 
+const restsUntil = {}; // a model whose free limit ran out, left alone for a while
 const MAX_TURNS = 16, MAX_TURN_CHARS = 1500, MAX_MESSAGE = 2000;
 
 exports.handler = async function (event) {
@@ -60,18 +62,24 @@ exports.handler = async function (event) {
   }
 
 
-  // Noto's pages (rate me, level me up, lock me in, calm me, move me): one question, one shaped answer
+  // Noto's powers: a live conversation that also runs the screen (../lib/noto-do.js)
   if (body.do !== undefined) {
     const job = pages.make(body);
     if (!job) return json(400, { error: "Nothing to work with" }, origin);
     const read = raw => { try { return job.shape(JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, ""))); } catch { return null; } };
     let d = null;
-    if (GEMINI_API_KEY) for (const [i, model] of GEMINI_MODELS.entries()) {
-      try { d = read(await gemini(model, job.system, [], job.message, GEMINI_API_KEY, i ? 14000 : 10000, job)); } catch (e) { console.warn(`Gemini ${model} failed:`, e.message); }
+    // the best writer first (or the quick one, for back-and-forth); each has its own free limit
+    const until = Date.now() + 24000;
+    if (GEMINI_API_KEY) for (const model of job.quick ? [...POWER_MODELS.slice(1), POWER_MODELS[0]] : POWER_MODELS) {
+      const left = until - Date.now();
+      if (left < 2500) break;
+      if (Date.now() < (restsUntil[model] || 0)) continue;
+      try { d = read(await gemini(model, job.system, job.history, job.message, GEMINI_API_KEY, Math.min(left, job.ms || 9000), job)); }
+      catch (e) { console.warn(`Gemini ${model} failed:`, e.message); if (/^HTTP (404|429)/.test(e.message)) restsUntil[model] = Date.now() + (/PerDay|404/.test(e.message) ? 60 : 1) * 60000; }
       if (d) break;
     }
     if (!d && GROQ_API_KEY) {
-      try { d = read(await groq(`${job.system}\nThe JSON has these fields: ${JSON.stringify(job.schema.properties)}`, [], job.message, GROQ_API_KEY)); } catch (e) { console.error("Groq failed:", e.message); }
+      try { d = read(await groq(`${job.system}\nThe JSON has these fields: ${JSON.stringify(job.schema.properties)}`, job.history, job.message, GROQ_API_KEY)); } catch (e) { console.error("Groq failed:", e.message); }
     }
     return d ? json(200, d, origin) : json(502, { error: "Noto is busy right now. Try again in a minute." }, origin);
   }
@@ -181,7 +189,7 @@ SCHEMA.properties.remember = { type: "ARRAY", items: { type: "STRING" } };
 // Noto replies in a few short lines: barely any thinking needed, and it keeps replies quick
 const THINKING = process.env.GEMINI_THINKING || "low";
 
-async function gemini(model, system, history, message, key, ms = 14000, { schema = SCHEMA, temperature = 0.85 } = {}) {
+async function gemini(model, system, history, message, key, ms = 14000, { schema = SCHEMA, temperature = 0.85, thinking: think = THINKING } = {}) {
   const contents = history.map(m => ({ role: m.role, parts: [{ text: m.text }] }));
   contents.push({ role: "user", parts: [{ text: message }] });
   const t0 = Date.now();
@@ -197,9 +205,9 @@ async function gemini(model, system, history, message, key, ms = 14000, { schema
       generationConfig: { temperature, maxOutputTokens: 2048, responseMimeType: "application/json", responseSchema: schema, ...(thinking ? { thinkingConfig: { thinkingLevel: thinking } } : {}) }
     })
   });
-  let r = await ask(THINKING);
-  if (r.status === 400 && THINKING) { console.warn(`thinking level "${THINKING}" refused: ${(await r.text()).slice(0, 160)}`); r = await ask(""); } // a model without it
-  if (!r.ok) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  let r = await ask(think);
+  if (r.status === 400 && think) { console.warn(`thinking level "${think}" refused: ${(await r.text()).slice(0, 160)}`); r = await ask(""); } // a model without it
+  if (!r.ok) { const t = await r.text(); throw new Error(`HTTP ${r.status}: ${r.status === 429 ? quota(t) : t.slice(0, 200)}`); }
   const d = await r.json();
   clearTimeout(timer);
   console.log(`chat ${model}: ${Date.now() - t0} ms, thoughts ${d?.usageMetadata?.thoughtsTokenCount || 0} tokens`);
