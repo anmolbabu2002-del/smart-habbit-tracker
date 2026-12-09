@@ -1991,6 +1991,40 @@ button.bubble:active { transform: scale(0.985); }
 .sr.s6 .sr-leaf { filter: drop-shadow(0 0 1.5px color-mix(in srgb, var(--hc) 60%, transparent)); }
 .sr-bud { fill: #fff; stroke: var(--hc); stroke-width: 1.3; }
 .sr.s7 .sr-bud { stroke: #c98b05; }
-.sr-leaf.new { animation: sr-leaf 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+.sr-leaf.new, .sr-rib.new { animation: sr-leaf 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
 @keyframes sr-leaf { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .sr-burst, .sr.up .habit-tile, .sr-leaf.new { animation: none; } .sr-sheen { display: none; } }
+/* power, from Young on: veined two-tone leaves and a glossy tile; then glow, gem, sparkles, crown */
+.sr .habit-tile { position: relative; }
+.sr-l0 { stop-color: color-mix(in srgb, var(--hc) 70%, #000); }
+.sr-l1 { stop-color: color-mix(in srgb, var(--hc) 80%, #fff); }
+.sr-svg .sr-rib { stroke: rgba(255, 255, 255, 0.55); stroke-width: 0.55; }
+.sr.s7 .sr-svg .sr-rib { stroke: rgba(255, 250, 225, 0.8); }
+.sr.s4 .habit-tile::after, .sr.s5 .habit-tile::after, .sr.s6 .habit-tile::after, .sr.s7 .habit-tile::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(170deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 48%); }
+.sr-aura { position: absolute; inset: -13px; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, color-mix(in srgb, var(--hc) 42%, transparent), transparent); }
+.sr.s6 .sr-aura { inset: -16px; background: radial-gradient(closest-side, color-mix(in srgb, var(--hc) 62%, transparent), transparent); animation: sr-breathe 4.5s ease-in-out infinite; }
+.sr.s7 .sr-aura { inset: -18px; background: radial-gradient(closest-side, rgba(255, 190, 40, 0.78), rgba(255, 190, 40, 0) 92%); animation: sr-breathe 4.5s ease-in-out infinite; }
+.sr.s7 .sr-aura::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: repeating-conic-gradient(rgba(255, 200, 70, 0.75) 0 7deg, transparent 7deg 30deg); -webkit-mask: radial-gradient(closest-side, #000 35%, transparent); mask: radial-gradient(closest-side, #000 35%, transparent); animation: sr-spin 36s linear infinite; }
+.sr-m0 { stop-color: color-mix(in srgb, var(--hc) 30%, #fff); }
+.sr-m1 { stop-color: color-mix(in srgb, var(--hc) 65%, #000); }
+.sr-gem { filter: drop-shadow(0 0 2px color-mix(in srgb, var(--hc) 70%, transparent)); }
+.sr-svg .sr-facet { fill: rgba(255, 255, 255, 0.7); }
+.sr-svg .sr-spark { fill: #fff; stroke: none; transform-box: fill-box; transform-origin: center; filter: drop-shadow(0 0 2px var(--hc)); animation: sr-tw 3s ease-in-out infinite both; }
+.sr.s7 .sr-svg .sr-spark { fill: #fff6cf; filter: drop-shadow(0 0 2px #f0b400); }
+@keyframes sr-breathe { 0%, 100% { opacity: 0.75; transform: scale(0.96); } 50% { opacity: 1; transform: scale(1.04); } }
+@keyframes sr-spin { to { transform: rotate(360deg); } }
+@keyframes sr-tw { 0%, 100% { opacity: 0.35; transform: scale(0.5); } 45% { opacity: 1; transform: scale(1); } 60% { opacity: 1; transform: scale(0.9); } }
+/* the crown: cute and tilted at Young, pearls at Grown, jewelled and glowing at Flourishing, royal gold at Golden */
+.sr-svg .sr-crown path { stroke: none; }
+.sr-c0 { stop-color: color-mix(in srgb, var(--hc) 45%, #fff); }
+.sr-crown.c1 { filter: drop-shadow(0 0.6px 0.6px rgba(0, 0, 0, 0.18)); }
+.sr-crown.c2 { filter: drop-shadow(0 0 1.4px color-mix(in srgb, var(--hc) 55%, transparent)); }
+.sr-crown.c3 { filter: drop-shadow(0 0 2.4px color-mix(in srgb, var(--hc) 85%, transparent)); }
+.sr-crown.c4 { filter: drop-shadow(0 0 2.6px rgba(240, 175, 20, 0.85)); }
+.sr-svg .sr-band { fill: color-mix(in srgb, var(--hc) 75%, #000); }
+.sr.s7 .sr-svg .sr-band { fill: #b77d05; }
+.sr-svg .sr-jewel { fill: #fff; }
+.sr-pearl { fill: #fff; }
+.sr.s7 .sr-pearl { fill: #fff4cc; }
+.sr-crown.new { transform-box: fill-box; transform-origin: 50% 100%; animation: sr-crown-in 0.7s 0.3s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+@keyframes sr-crown-in { from { transform: translateY(-7px) scale(0.5); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sr-burst, .sr.up .habit-tile, .sr-leaf.new, .sr-rib.new, .sr-crown.new, .sr-aura, .sr-aura::before, .sr-spark { animation: none !important; } .sr-sheen { display: none; } }
