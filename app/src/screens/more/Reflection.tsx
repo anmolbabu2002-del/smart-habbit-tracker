@@ -68,8 +68,8 @@ export function Reflection({ onBack }: { onBack: () => void }) {
       <p className="rf-lede">Get 1% better every day. Small steps, kept, compound.</p>
       {card}
 
-      <h2 className="section-title">Your 1% steps</h2>
-      {steps.length || kept.of ? (
+      {(steps.length > 0 || kept.of > 0) && <>
+        <h2 className="section-title">Your 1% steps</h2>
         <section className="card rf-list">
           {steps.map(j => (
             <div key={j.h.id} className="rf-item">
@@ -79,7 +79,7 @@ export function Reflection({ onBack }: { onBack: () => void }) {
           ))}
           {kept.of > 0 && <div className="rf-item rf-kept"><span className="rf-ico"><Check size={16} weight="bold" /></span><span className="rf-item-t"><b>{kept.kept} of {kept.of} plans kept</b><small>Times you set after a slip, and did it</small></span></div>}
         </section>
-      ) : <p className="rf-empty">Each step you take shows here: a bigger number, a fixed time, a habit stacked on another.</p>}
+      </>}
 
       {notes.length > 0 && <>
         <button type="button" className="link rf-notes-link" onClick={() => { play('tap'); setShowNotes(v => !v); }}>{showNotes ? 'Hide older notes' : `Older notes (${notes.length})`}</button>

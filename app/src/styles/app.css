@@ -1931,7 +1931,6 @@ button.bubble:active { transform: scale(0.985); }
 .rf-item-t b { font-weight: 900; line-height: 1.3; }
 .rf-item-t small { font-size: 0.78rem; font-weight: 700; color: var(--ink-faint); }
 .rf-kept .rf-ico { background: color-mix(in srgb, var(--mint) 18%, transparent); color: var(--mint-edge, #2a9a5e); }
-.rf-empty { margin: 0 4px; font-weight: 700; color: var(--ink-faint); line-height: 1.45; font-size: 0.9rem; }
 .rf-note { appearance: none; border-left: 0; border-right: 0; border-bottom: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
 .rf-note svg { color: var(--ink-faint); flex: none; }
 .rf-notes-link { display: block; margin: 18px auto 6px; }
