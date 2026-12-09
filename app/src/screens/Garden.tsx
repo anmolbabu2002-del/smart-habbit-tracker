@@ -553,7 +553,7 @@ export function Garden() {
   // the first weeks: how close the next change is
   const soonest = habits.filter(h => target[h.id] > 0).sort((a, b) => stageOf(target[a.id]).toNext - stageOf(target[b.id]).toNext)[0];
   const soon = soonest && stageOf(target[soonest.id]);
-  const starter = soon && habits.every(h => target[h.id] < 21) ? `${soonest.name}: ${soon.next} ${soon.toNext === 1 ? 'with your next vote' : `in ${soon.toNext} more votes`}` : '';
+  const starter = soon && habits.every(h => target[h.id] < 21) ? `${soon.next} ${soon.toNext === 1 ? 'with your next vote' : `in ${soon.toNext} more votes`}` : '';
   // a touch: the plant moves in its own way and something flies off it, then its card opens
   const tap = (h: Habit) => {
     learn('tapped');
@@ -617,7 +617,7 @@ export function Garden() {
             <p>{summary}</p>
             {story.title && !storyOff && <div className={'g-story' + (story.line ? ' two' : '') + (storyGone ? ' gone' : '')}><i aria-hidden="true"><Sprout size={14} weight="fill" /></i><span className="g-story-t">{story.big ? <><b>{story.big}</b>{story.title.slice(story.big.length)}</> : story.title}</span>{story.line && <span className="g-story-l">{story.line}</span>}</div>}
             {habits.length > 0 && (!story.title || storyOff) && (places.end > 0 && !tips.walked ? <p className="g-hint">Scroll to walk along the path</p>
-              : !tips.tapped ? <p className="g-hint">Tap a plant to see how it’s growing</p> : starter ? <p className="g-hint">{starter}</p> : null)}
+              : !tips.tapped ? <p className="g-hint">Tap a plant to see how it’s growing</p> : starter ? <p className="g-hint"><i aria-hidden="true"><Sprout size={12} weight="fill" /></i><span><b>{soonest.name}</b> {starter}</span></p> : null)}
           </header>
           {habits.length === 0 && (
             <div className="g-welcome">
