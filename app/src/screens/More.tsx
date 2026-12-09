@@ -11,7 +11,7 @@ const NOTO_FACE = { ...REST, ...EXPRESSIONS.joy.face, armL: 20, armR: 125, tilt:
 const NotoIcon: Icon = (() => <span className="noto-tile-art"><NotoArt f={NOTO_FACE} size={50} /></span>) as unknown as Icon;
 
 const TILES: { id: MorePage; title: string; sub: string; icon: Icon; color: Color }[] = [
-  { id: 'noto', title: 'Noto', sub: 'Focus, judge, inspire, calm', icon: NotoIcon, color: 'blue' },
+  { id: 'noto', title: 'Noto', sub: 'Plan, review, suggest, reset', icon: NotoIcon, color: 'blue' },
   { id: 'journal', title: 'Reflection', sub: 'One question a night', icon: MoonStars, color: 'purple' },
   { id: 'meditate', title: 'Meditate', sub: 'Breathe and focus', icon: FlowerLotus, color: 'mint' },
   { id: 'settings', title: 'Settings', sub: 'Lock, backup, theme', icon: GearSix, color: 'yellow' }

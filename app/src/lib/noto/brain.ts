@@ -8,6 +8,10 @@ import { stopClip, voiceMode, type Clip } from './speech';
 
 type Keys = keyof Face;
 const KEYS = Object.keys(REST) as Keys[];
+const SPRING = Object.fromEntries(KEYS.map(k => {
+  const stiff = k.startsWith('mouth') || k === 'teeth' ? 700 : k === 'spin' || k === 'lift' || k === 'squash' ? 420 : k.startsWith('arm') ? 260 : 320;
+  return [k, [stiff, 2 * Math.sqrt(stiff) * (k === 'squash' || k === 'lift' ? 0.6 : 0.85)]];
+})) as Record<Keys, [number, number]>;
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 const ease = (p: number) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
 const env = (p: number, inn = 0.15, out = 0.2) => (p < inn ? ease(p / inn) : p > 1 - out ? ease((1 - p) / out) : 1);
@@ -57,6 +61,7 @@ export class NotoBrain {
   private quietSince = 0;
   private sleepy = 0;               // 0 awake, 1 drowsy, 2 asleep
   private listeners = new Set<() => void>();
+  private level = 0;                // the voice's loudness, smoothed (raw loudness flickers)
   caption = '';
   private captionOff = 0;           // when the last line's bubble goes away
   captionShown = 0;                 // characters of the caption revealed so far
@@ -163,9 +168,12 @@ export class NotoBrain {
       // with a voice: where we are in this line of the clip, scaled onto the line's mouth shapes
       const ms = seg ? Math.max(0, (seg.clip.elapsed() - seg.from) / Math.max(0.2, seg.to - seg.from)) * this.talk.end * 1000 : (t - this.talk.t0) * 1000;
       Object.assign(target, VISEMES[visemeAt(this.talk.track, ms)]);
-      if (seg) { const lv = seg.clip.level(); target.mouthOpen = target.mouthOpen * Math.min(1.25, 0.15 + lv * 1.6); if (lv < 0.04) target.mouthOpen = 0.02; }
+      if (seg) {
+        const lv = seg.clip.level();
+        this.level += (lv - this.level) * Math.min(1, dt * (lv > this.level ? 22 : 9));
+        target.mouthOpen *= clamp(this.level * 2.2, 0.08, 1.15);
+      }
       target.mouthSmile = Math.max(target.mouthSmile, 0.1);
-      target.lift += Math.max(0, Math.sin(ms / 95)) * 1.2;                // a little bob on the beat
       if (/[?]\s*$/.test(this.talk.text) && ms > this.talk.end * 1000 - 600) target.browY += 0.6, target.tilt -= 5;
       this.captionShown = Math.min(this.talk.text.length, Math.ceil((ms / (this.talk.end * 1000)) * this.talk.text.length * 1.05));
       if (seg ? seg.clip.elapsed() >= seg.to : t > this.talk.t0 + this.talk.end) this.endTalk();
@@ -207,13 +215,16 @@ export class NotoBrain {
       target.armL = 150; target.armR = 150;
     }
 
-    // spring every number towards its target (fast for the mouth, bouncy for the body)
+    // spring every number towards its target (fast for the mouth, bouncy for the body), in small
+    // steps: one big step on a slow frame overshoots, and the face and body start to shake
+    const steps = Math.ceil(dt / (1 / 240)), h = dt / steps;
     for (const k of KEYS) {
-      const stiff = k.startsWith('mouth') || k === 'teeth' ? 900 : k === 'spin' || k === 'lift' || k === 'squash' ? 520 : k.startsWith('arm') ? 260 : 320;
-      const damp = 2 * Math.sqrt(stiff) * (k === 'squash' || k === 'lift' ? 0.45 : 0.8);
-      const a = stiff * (target[k] - this.s[k]) - damp * this.v[k];
-      this.v[k] += a * dt;
-      this.s[k] += this.v[k] * dt;
+      const [stiff, damp] = SPRING[k];
+      for (let i = 0; i < steps; i++) {
+        this.v[k] += (stiff * (target[k] - this.s[k]) - damp * this.v[k]) * h;
+        this.s[k] += this.v[k] * h;
+      }
+      if (!Number.isFinite(this.s[k])) { this.s[k] = target[k]; this.v[k] = 0; }
     }
     this.f = { ...this.s };
 
