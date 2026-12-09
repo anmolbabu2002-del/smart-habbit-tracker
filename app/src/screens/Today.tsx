@@ -97,15 +97,6 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
 
       {s.lock.enabled && <PermCard />}
 
-      {cryo && (
-        <button type="button" className="card cryo-card" onClick={() => { play('tap'); setStreakOpen(true); }}>
-          <span key={done} className="cryo-hit"><CryoFlame stage={stageIndex(streak)} size={72} cracks={cracks} /></span>
-          <span>
-            <b>{done > 0 && left > 0 ? 'It’s cracking' : 'Your flame is in cryo'}</b>
-            <small>{left > 0 ? `Finish ${left} ${done ? 'more ' : ''}${left === 1 ? 'habit' : 'habits'} to break it out. Your ${streak}-day streak is safe inside.` : `Your ${streak}-day streak is safe inside. Finish the next day that has habits due to break it out.`}</small>
-          </span>
-        </button>
-      )}
 
       <section className={'card hero' + (allDone ? ' won' : '')}>
         <div className="hero-top">

@@ -309,12 +309,16 @@ export const SMALL_FLOWERS: Record<Season, string[]> = {
   spring: ['#ffc4d6', '#ffffff', '#ffe58a', '#cdb8ff'], summer: ['#ffffff', '#ffb0c6', '#c3b2ff', '#ffd76e'],
   autumn: ['#e58bc9', '#f4744f', '#fff6e0', '#b184e0'], winter: ['#b79cf0', '#f3a3c4', '#8fb3f5', '#ffffff']
 };
-/** low clumps of flowers at both ends of the bed and in front of it */
+/** Now and then a loose clump of a few small flowers beside the bed: most beds have none */
 function border(r: () => number) {
+  if (r() > 0.35) return '';
   const cs = SMALL_FLOWERS[SEASON], pick = (r() * cs.length) | 0, green = SEASON === 'winter' ? ['#6f9a80', '#8bb397'] : SEASON === 'autumn' ? ['#7f9a4c', '#a3b25c'] : ['#4f9f58', '#6dbb6c'];
   let leaves = ['', ''], petals = ['', ''], hearts = '';
-  for (const [cx, cy, n] of [[X - 55, Y + 8, 4], [X + 54, Y + 8, 4], [X - 30, Y + 15, 3], [X + 32, Y + 15, 3]] as const) for (let k = 0; k < n; k++) {
-    const x = cx + (k - (n - 1) / 2) * 6 + (r() - 0.5) * 3, h = 7 + r() * 8, y = cy - h, q = 2.7 + r() * 0.9, o = k % 2;
+  const side = r() < 0.5 ? -1 : 1, n = 2 + ((r() * 2) | 0), cx0 = X + side * (46 + r() * 10);
+  for (let k = 0; k < n; k++) {
+    // scattered, not in a row: each one at its own distance, height and depth
+    const cx = cx0 + (r() - 0.5) * 16, cy = Y + 6 + (r() - 0.3) * 9;
+    const x = cx, h = 6 + r() * 10, y = cy - h, q = 2.7 + r() * 0.9, o = k % 2;
     leaves[o] += `M${f(x)} ${f(cy)}L${f(x)} ${f(y)}M${f(x)} ${f(cy)}l${k % 2 ? 4 : -4} ${f(-h * 0.5)}`;
     for (let p = 0; p < 5; p++) { const a = p * 1.2566, px = x + Math.sin(a) * q * 0.75, py = y - Math.cos(a) * q * 0.75; petals[o] += `M${f(px - q * 0.6)} ${f(py)}a${f(q * 0.6)} ${f(q * 0.6)} 0 1 0 ${f(q * 1.2)} 0a${f(q * 0.6)} ${f(q * 0.6)} 0 1 0 ${f(-q * 1.2)} 0Z`; }
     hearts += `M${f(x - 1)} ${f(y)}a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z`;

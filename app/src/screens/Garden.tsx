@@ -234,15 +234,15 @@ function drawMeadow(c: HTMLCanvasElement, w: World, cam: number, far: string, ne
       }
     }
   }
-  // the path's flower border: small clumps on both sides, in drifts of one colour
+  // a few small clumps near the path, at uneven distances (not a border), in drifts of one colour
   for (let cell = Math.floor((cam + FAR) / 0.028); cell >= Math.floor((cam + NEAR) / 0.028); cell--) {
     const r = rng(cell * 6101 + 29);
     for (const side of [-1, 1]) {
-      const z = (cell + r()) * 0.028, skip = r() < 0.34, out = r(), t = z - cam;
+      const z = (cell + r()) * 0.028, skip = r() < 0.75, out = r(), t = z - cam;
       const c = cs[(Math.floor(cell / 5) + (side > 0 ? 2 : 0)) & 3];
       const kind = (r() * 4) | 0;
       if (skip || t < NEAR || t > FAR) continue;
-      clump(pathX(w, cam, t) + side * (pathHalf(w, t) + (5 + out * 12) * sAt(t)), t, c, kind);
+      clump(pathX(w, cam, t) + side * (pathHalf(w, t) + (6 + out * out * 40) * sAt(t)), t, c, kind);
     }
   }
   // lantern posts

@@ -39,7 +39,12 @@ export function StreakSheet({ open, onClose }: { open: boolean; onClose: () => v
         <span className="streak-label">day streak · {st.name}</span>
         <p>{status}</p>
       </div>
-      {nxt && (
+      {cryo ? (
+        <div className="evo-next cryo-card">
+          <span className="cryo-hit"><CryoFlame stage={idx} size={52} cracks={due ? 1 - todo / due : 0} /></span>
+          <span><span><b>{todo > 0 && todo < due ? 'It’s cracking' : 'Your flame is in cryo'}</b></span><small>{todo > 0 ? `Finish ${todo} ${todo < due ? 'more ' : ''}${todo === 1 ? 'habit' : 'habits'} today to break it out. Your ${streak}-day streak is safe inside.` : `Your ${streak}-day streak is safe inside. Finish the next day that has habits due to break it out.`}</small></span>
+        </div>
+      ) : nxt && (
         <div className="evo-next">
           <StreakFlame stage={idx + 1} size={40} still locked />
           <span><span><b>{nxt.min - streak} {nxt.min - streak === 1 ? 'day' : 'days'}</b> until it evolves</span><small>Every day fills the ring a little more. When it closes, your flame changes form.</small></span>
