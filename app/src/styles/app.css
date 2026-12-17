@@ -380,6 +380,33 @@ h1 { margin: 2px 0 0; font-size: 1.75rem; font-weight: 900; letter-spacing: -0.0
 .roll > b { grid-area: 1 / 1; }
 @media (prefers-reduced-motion: reduce) { .party-week .wd.pop i, .party-week .wd.pop i::after { animation: none; } }
 .party .btn.block { max-width: 360px; margin-top: 6px; }
+/* The celebration button: a fat glossy pill in the scene's own ink, with a shine that sweeps across it and a
+   little breathing bounce, so it begs to be tapped */
+.party .btn.cta {
+  --c: #fff; --e: var(--cta-edge, rgba(120, 40, 0, 0.38)); --edge: 6px;
+  color: var(--cta-ink, var(--orange-edge)); min-height: 60px; border-radius: 999px; font-size: 1.18rem; letter-spacing: 0.01em;
+  background: linear-gradient(180deg, #fff 0%, #fff 45%, color-mix(in srgb, var(--cta-ink, var(--orange-edge)) 9%, #fff) 100%);
+  box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--cta-ink, var(--orange-edge)) 12%, transparent), 0 var(--edge) 0 var(--e), 0 16px 26px -12px rgba(0, 0, 0, 0.45);
+  animation: cta-breathe 2.2s ease-in-out 2.4s infinite;
+}
+.party .btn.cta:active { animation: none; box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--cta-ink, var(--orange-edge)) 12%, transparent), 0 0 0 var(--e); }
+.party .btn.cta::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: -40%; width: 30%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.95), transparent); mix-blend-mode: overlay;
+  transform: skewX(-20deg); animation: cta-shine 3.2s ease-in-out 1.6s infinite;
+}
+.party .btn.cta.gold { --c: #ffd23f; --cta-ink: #6b3d00; --e: #b97800; background: linear-gradient(180deg, #ffe98a 0%, #ffd23f 50%, #ffbf1a 100%); }
+.party .btn.cta.gold::after { mix-blend-mode: normal; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.7), transparent); }
+.party .btn.ghost-white { --edge: 4px; border-radius: 999px; background: transparent; box-shadow: none; color: #fff; border: 2px solid rgba(255, 255, 255, 0.55); }
+.party-focus { --cta-ink: var(--purple-edge); --cta-edge: rgba(60, 10, 110, 0.45); }
+.party-feat { --cta-ink: #c46a00; --cta-edge: rgba(130, 70, 0, 0.45); }
+.party-evolve, .party-allDone:has(.evolve) { --cta-ink: #5b3fc4; --cta-edge: rgba(0, 0, 0, 0.5); }
+.party-freezeUsed { --cta-ink: #0f6bb8; --cta-edge: rgba(5, 50, 100, 0.45); }
+.party-gaveup, .party-streakLost { --cta-ink: #3d4354; --cta-edge: rgba(0, 0, 0, 0.4); }
+.party-fresh { --cta-ink: #e2541f; --cta-edge: rgba(0, 0, 0, 0.55); }
+@keyframes cta-shine { 0%, 55% { left: -40%; } 85%, 100% { left: 120%; } }
+@keyframes cta-breathe { 0%, 100% { scale: 1; } 50% { scale: 1.035; } }
+@media (prefers-reduced-motion: reduce) { .party .btn.cta, .party .btn.cta::after { animation: none; } }
 .evolve-kicker { margin: 0; font-weight: 900; letter-spacing: 0.02em; opacity: 0.85; }
 .evolve-stage { position: relative; width: 220px; height: 220px; display: grid; place-items: center; }
 .evolve-flash { position: fixed; inset: 0; background: #fff; pointer-events: none; }

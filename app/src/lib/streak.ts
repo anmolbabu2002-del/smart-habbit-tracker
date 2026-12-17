@@ -236,6 +236,10 @@ export function perfectRun(s: State, now = today()) {
   return out.reverse();
 }
 
+/** What the perfect week is called while it runs: it has to be earned, so until all seven are done it's on the way */
+export const perfectLine = (n: number) => n > PERFECT_WEEK ? `Perfect streak: ${n} days`
+  : n === PERFECT_WEEK - 1 ? 'One day to a perfect week' : 'On the way to a perfect week';
+
 /** n: perfect days so far. The seven days of the perfect week they're in: those done, then those to come. */
 export function perfectOf(s: State, now = today()) {
   const run = perfectRun(s, now), n = run.length, inWeek = n ? ((n - 1) % PERFECT_WEEK) + 1 : 0;

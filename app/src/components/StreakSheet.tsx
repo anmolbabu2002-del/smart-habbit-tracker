@@ -5,7 +5,7 @@ import { CryoFlame } from './Cryo';
 import { EvoRing } from './EvoRing';
 import { PerfectWeekBadge } from './PerfectWeekBadge';
 import { WeekTrack } from './WeekTrack';
-import { DAYS_PER_FREEZE, MAX_FREEZES, PERFECT_START, PERFECT_WEEK, STAGES, dayMark, freezesOf, inCryo, nextStage, perfectOf, stageIndex, stageProgress, streakOf, weekDays } from '../lib/streak';
+import { DAYS_PER_FREEZE, MAX_FREEZES, PERFECT_START, PERFECT_WEEK, STAGES, dayMark, freezesOf, inCryo, nextStage, perfectOf, stageIndex, stageProgress, streakOf, weekDays, perfectLine } from '../lib/streak';
 import { pendingHabits, requiredHabits } from '../lib/lock';
 import { useApp } from '../lib/store';
 import { parseYmd, today } from '../lib/dates';
@@ -52,7 +52,7 @@ export function StreakSheet({ open, onClose }: { open: boolean; onClose: () => v
       )}
       <div className={'pw-card card' + (pw.started ? ' on' : '')}>
         <div className="pw-head">
-          <b>{pw.gold ? 'Perfect streak' : pw.started ? 'Perfect week' : 'This week'}</b>
+          <b>{pw.gold ? 'Perfect streak' : pw.started ? perfectLine(pw.n) : 'This week'}</b>
           {pw.started && <span>{pw.gold ? `${pw.n} days, no misses` : `${pw.inWeek} of ${PERFECT_WEEK}`}</span>}
         </div>
         <WeekTrack days={pw.started ? pw.days : week} gold={pw.started} />
