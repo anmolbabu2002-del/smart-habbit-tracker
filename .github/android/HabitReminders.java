@@ -9,9 +9,6 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.graphics.RectF;
 import android.media.AudioAttributes;
 import android.media.RingtoneManager;
 import android.net.Uri;
@@ -285,7 +282,7 @@ final class HabitReminders {
             .putExtra("id", hs.get(0).id).putExtra("title", title).putExtra("text", text).putExtra("time", time)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION);
         PendingIntent screen = PendingIntent.getActivity(c, 7341, full, flags);
-        Notification.Builder b = animated(c, builder(c, ALARM_CHANNEL), title + " · " + time, text, "alarm", null, habitIcon(c, hs.get(0)))
+        Notification.Builder b = animated(c, builder(c, ALARM_CHANNEL), title + " · " + time, text, "alarm", MOVING, null, habitIcon(c, hs.get(0)))
             .setCategory(Notification.CATEGORY_ALARM)
             .setOngoing(true).setAutoCancel(false)
             .setContentIntent(screen).setFullScreenIntent(screen, true)
@@ -326,7 +323,7 @@ final class HabitReminders {
     private static void missed(Context c, NotificationManager nm, List<NotoWidget.Habit> hs) {
         String title = "You missed your " + names(hs) + " alarm";
         String text = "It's still not done. Do it now and the day is back on track.";
-        post(c, nm, MISSED_ID, animated(c, builder(c, CHANNEL), title, text, "sad", null, habitIcon(c, hs.get(0))));
+        post(c, nm, MISSED_ID, animated(c, builder(c, CHANNEL), title, text, "sad", 0, null, habitIcon(c, hs.get(0))));
     }
 
     // ── notifications ──
@@ -335,7 +332,7 @@ final class HabitReminders {
         String title = names(hs) + " · " + clock(hs.get(0).at);
         String text = hs.size() == 1 && !hs.get(0).nudge.isEmpty() ? hs.get(0).nudge
             : (hs.size() == 2 ? "Both" : "All " + hs.size()) + " are due now. Start with the quicker one.";
-        post(c, nm, HABIT_ID, animated(c, builder(c, CHANNEL), title, text, "tick", hop(c, hs.get(0)), null));
+        post(c, nm, HABIT_ID, animated(c, builder(c, CHANNEL), title, text, "tick", 3, still(habitIcon(c, hs.get(0))), null));
     }
 
     /** What's still left without its own time to come (those get their own reminder) */
@@ -362,8 +359,9 @@ final class HabitReminders {
         int n = left.size(), day = Calendar.getInstance().get(Calendar.DAY_OF_YEAR);
         if (lockSlot && lock) { lockNote(c, nm, names, n); return; }
         String title, text, scene;
+        int frame;
         if (slot == 0) {
-            scene = "sunrise";
+            scene = "sunrise"; frame = 3;
             title = n + (n == 1 ? " habit" : " habits") + " today";
             String[] t = {
                 names + ". Knock out the easiest one first and the day gets lighter.",
@@ -371,16 +369,16 @@ final class HabitReminders {
                 names + ". Two minutes is enough to get started."};
             text = t[day % t.length];
         } else if (!lockSlot) {
-            scene = "tick";
+            scene = "tick"; frame = 3;
             String[] tt = {"Halfway through the day", "Still time for a quick win", "Perfect moment for one"};
             title = tt[day % tt.length];
             text = names + (n == 1 ? " is" : " are") + " still waiting. Do one now and the evening stays free.";
         } else {
-            scene = "hourglass";
+            scene = "hourglass"; frame = 1;
             title = "The day is slipping away";
             text = names + " left. Do " + (n == 1 ? "it" : "one") + " now, while there's time.";
         }
-        post(c, nm, ID, animated(c, builder(c, CHANNEL), title, text, scene, null, null));
+        post(c, nm, ID, animated(c, builder(c, CHANNEL), title, text, scene, frame, null, null));
     }
 
     /** 30 minutes before the lock: a big red countdown to it */
@@ -421,7 +419,7 @@ final class HabitReminders {
         String title = "Last call for today";
         String text = join(left) + (left.size() == 1 ? " is" : " are") + " still not done. "
             + (streak.isEmpty() ? "Midnight ends the day. There's still time." : streak);
-        post(c, nm, LAST_ID, animated(c, builder(c, CHANNEL), title, text, "flame", null, null));
+        post(c, nm, LAST_ID, animated(c, builder(c, CHANNEL), title, text, "flame", MOVING, null, null));
     }
 
     private static Notification.Builder builder(Context c, String channel) {
@@ -452,16 +450,19 @@ final class HabitReminders {
 
     private static final int[] FRAMES = {R.id.anim_0, R.id.anim_1, R.id.anim_2, R.id.anim_3};
 
-    /** The notification with its little moving scene (4 frames flipped natively): anim_<scene>_<n>, or the frames given.
+    static final int MOVING = -1;
+
+    /** The notification with its picture: anim_<scene>_<frame>, or the frames given. Only the urgent ones move
+     *  (frame MOVING: the 4 frames flipped natively); the rest stay still, so the moving ones stand out.
      *  side: a picture at the right (the habit's icon) */
     private static Notification.Builder animated(Context c, Notification.Builder b, String title, String text,
-                                                 String scene, Bitmap[] frames, Bitmap side) {
+                                                 String scene, int frame, Bitmap[] frames, Bitmap side) {
         RemoteViews small = new RemoteViews(c.getPackageName(), R.layout.notif_anim);
         RemoteViews big = new RemoteViews(c.getPackageName(), R.layout.notif_anim_big);
         for (RemoteViews v : new RemoteViews[] {small, big}) {
             for (int i = 0; i < FRAMES.length; i++) {
                 if (frames != null) v.setImageViewBitmap(FRAMES[i], frames[i]);
-                else v.setImageViewResource(FRAMES[i], c.getResources().getIdentifier("anim_" + scene + "_" + i, "drawable", c.getPackageName()));
+                else v.setImageViewResource(FRAMES[i], c.getResources().getIdentifier("anim_" + scene + "_" + (frame == MOVING ? i : frame), "drawable", c.getPackageName()));
             }
             v.setTextViewText(R.id.anim_title, title);
             v.setTextViewText(R.id.anim_text, text);
@@ -477,27 +478,9 @@ final class HabitReminders {
         return b;
     }
 
-    /** The habit's own icon (drawn by the app) hopping: 4 frames, or null when it has none */
-    private static Bitmap[] hop(Context c, NotoWidget.Habit h) {
-        Bitmap icon = habitIcon(c, h);
-        if (icon == null) return null;
-        // up, rotate, squash x, squash y
-        float[][] mv = {{0, 0, 1.06f, .94f}, {-14, -7, .96f, 1.05f}, {-18, 0, 1f, 1f}, {-8, 7, .98f, 1.02f}};
-        Paint pt = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG), shadow = new Paint(Paint.ANTI_ALIAS_FLAG);
-        Bitmap[] out = new Bitmap[mv.length];
-        for (int i = 0; i < mv.length; i++) {
-            Bitmap f = Bitmap.createBitmap(144, 144, Bitmap.Config.ARGB_8888);
-            Canvas cv = new Canvas(f);
-            float up = -mv[i][0], w = 44 - up;
-            shadow.setColor(0x262F3542);
-            cv.drawOval(new RectF(72 - w, 132, 72 + w, 140), shadow);
-            cv.translate(72, 134 + mv[i][0]);
-            cv.rotate(mv[i][1]);
-            cv.scale(mv[i][2], mv[i][3]);
-            cv.drawBitmap(icon, null, new RectF(-54, -108, 54, 0), pt);
-            out[i] = f;
-        }
-        return out;
+    /** The habit's own icon, still (the same picture in every frame); null when it has none */
+    private static Bitmap[] still(Bitmap icon) {
+        return icon == null ? null : new Bitmap[] {icon, icon, icon, icon};
     }
 
     /** The habit's own icon (drawn by the app), or null */

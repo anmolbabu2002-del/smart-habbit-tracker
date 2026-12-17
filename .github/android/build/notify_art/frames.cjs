@@ -1,4 +1,4 @@
-// Noto's frames for the missed-alarm note (the other notifications have their own scenes: scenes.cjs), flipped
+// Noto's frames for the missed-alarm note (it uses frame 0 only, still) (the other notifications have their own scenes: scenes.cjs), flipped
 // through natively (a ViewFlipper in the notification). node frames.cjs (needs Playwright);
 // writes res/drawable-nodpi/anim_<mood>_<n>.png at 144x148.
 const fs = require('fs'), path = require('path');
