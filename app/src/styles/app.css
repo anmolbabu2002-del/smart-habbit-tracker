@@ -1966,7 +1966,6 @@ button.bubble:active { transform: scale(0.985); }
 .sr-svg path { fill: none; stroke-linecap: round; }
 .sr-track { stroke: color-mix(in srgb, var(--hc) 26%, transparent); stroke-width: 4; }
 .sr-arc { stroke: var(--hc); stroke-width: 4; filter: drop-shadow(0 1px 1.5px color-mix(in srgb, var(--hc) 45%, transparent)); }
-.sr-bead { fill: #fff; stroke: var(--hc); stroke-width: 2; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .18)); }
 .sr.s7 .sr-track { stroke: none; }
 .sr-gold { stroke-width: 4; filter: drop-shadow(0 1px 1.5px rgba(184, 134, 11, .4)); }
 .sr-svg .sr-crown path { fill: var(--hc); stroke: none; }
