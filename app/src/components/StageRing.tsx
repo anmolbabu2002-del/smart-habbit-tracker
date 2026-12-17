@@ -95,10 +95,10 @@ export function StageRing({ votes, children }: { votes: number; children: ReactN
         <path className="sr-track" d={PATH} />
         {gold ? <path className="sr-gold" d={PATH} stroke={`url(#${id}au)`} /> : i >= 0 && <>
           {p > 0.002 && <path className="sr-arc" d={PATH} pathLength={100} strokeDasharray={`${p * 100} 100`} />}
-          <circle className="sr-bead" cx={bx} cy={by} r={2.2} />
+          <circle className="sr-bead" cx={bx} cy={by} r={3.1} />
         </>}
         {c && (
-          <g transform={`translate(${CX} ${IN - 0.9}) rotate(${c.r}) scale(${c.k})`}>
+          <g transform={`translate(${CX} ${IN - 2.2}) rotate(${c.r}) scale(${c.k})`}>
             <g className={'sr-crown' + (burst ? ' new' : '')}>
               <path d={c.d} style={gold ? { fill: `url(#${id}au)` } : undefined} />
               {c.band > 0 && <path className="sr-band" d={`M${-c.band} 0H${c.band}V-1.5H${-c.band}Z`} />}
