@@ -109,8 +109,9 @@ export class NotoBrain {
   get talking() { return !!this.talk; }
 
   // ── touch ──
-  /** A tap on Noto: giggles, then gets flustered, then cross if you keep at it. */
-  poke(): 'giggle' | 'flustered' | 'cross' | 'woke' {
+  /** A tap on Noto: giggles, then gets flustered, then cross if you keep at it. Where it lands
+   *  matters: a tap on its rings makes it jump, on its face it squints and winks. */
+  poke(zone: 'head' | 'face' | 'body' = 'body'): 'giggle' | 'flustered' | 'cross' | 'woke' {
     const was = this.sleepy;
     this.wake();
     if (was === 2) { this.feel('surprised', 1300); this.gesture('jump'); return 'woke'; }
@@ -118,8 +119,9 @@ export class NotoBrain {
     this.lastPoke = this.t;
     if (this.pokes >= 7) { this.feel('angry', 2200); this.gesture('shake'); return 'cross'; }
     if (this.pokes >= 4) { this.feel('embarrassed', 1800); this.gesture('shiver'); return 'flustered'; }
-    this.feel(this.pokes === 1 ? 'joy' : 'laugh', 900);
-    this.gesture('bounce');
+    if (zone === 'head') { this.feel('surprised', 800); this.gesture('jump'); }
+    else if (zone === 'face') { this.feel(this.pokes === 1 ? 'wink' : 'joy', 900); this.gesture('shiver'); }
+    else { this.feel(this.pokes === 1 ? 'joy' : 'laugh', 900); this.gesture('bounce'); }
     return 'giggle';
   }
   hug() { this.wake(); this.feel('love', 2400); this.gesture('shiver'); }

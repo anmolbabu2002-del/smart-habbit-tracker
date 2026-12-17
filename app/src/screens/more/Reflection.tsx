@@ -3,7 +3,8 @@
 // small step for a habit that's been steady for a week. Below it, the record of steps taken so far.
 // Older notes from the nightly questions stay readable. Everything stays on the phone.
 import { useMemo, useState } from 'react';
-import { Check, Trash, CaretRight, Alarm as AlarmIcon } from '@phosphor-icons/react';
+import { Check, Trash, CaretRight, Alarm as AlarmIcon, TrendUp, TrendDown, Trophy, Plant, CalendarCheck } from '@phosphor-icons/react';
+import { insightsOf, type Insights } from '../../lib/insights';
 import { AnimatePresence } from 'motion/react';
 import { getState, useApp } from '../../lib/store';
 import { classify } from '../../lib/proofDictionary';
@@ -69,6 +70,7 @@ export function Reflection({ onBack }: { onBack: () => void }) {
   const notes = entries.filter(e => e.template !== 'week').sort((a, b) => b.date - a.date);
   const [showNotes, setShowNotes] = useState(false);
   const [reading, setReading] = useState<Entry | null>(null);
+  const ins = useMemo(() => insightsOf(s, t), [s, t]);
 
   let card;
   if (!clean && !evening) card = <TodaySoFar s={s} req={req} open={open} />;
@@ -78,8 +80,11 @@ export function Reflection({ onBack }: { onBack: () => void }) {
 
   return (
     <Page title="Reflection" onBack={onBack}>
-      <p className="rf-lede">Get 1% better every day. Small steps, kept, compound.</p>
+      {ins && <OnePercent i={ins} />}
+      {ins && <WeekTiles i={ins} />}
+      <h2 className="section-title">{evening || clean ? 'Tonight' : 'Today'}</h2>
       {card}
+      {ins && <Patterns i={ins} />}
 
       {(steps.length > 0 || kept.of > 0) && <>
         <h2 className="section-title">Your 1% steps</h2>
@@ -109,6 +114,71 @@ export function Reflection({ onBack }: { onBack: () => void }) {
       <AnimatePresence>{reading && <Note key="note" entry={reading} onClose={() => setReading(null)} />}</AnimatePresence>
     </Page>
   );
+}
+
+const pct = (r: number) => `${Math.round(r * 100)}%`;
+
+/** The headline: how much better you are than day one, if every kept day is 1% and every miss costs 1% */
+function OnePercent({ i }: { i: Insights }) {
+  const W = 300, H = 86, pts = i.curve.length > 60 ? i.curve.filter((_, n) => n % Math.ceil(i.curve.length / 60) === 0 || n === i.curve.length - 1) : i.curve;
+  const lo = Math.min(1, ...pts) - 0.005, hi = Math.max(1.02, ...pts) + 0.005;
+  const x = (n: number) => (pts.length < 2 ? W : (n / (pts.length - 1)) * W), y = (v: number) => H - 6 - ((v - lo) / (hi - lo)) * (H - 14);
+  const line = pts.map((v, n) => `${n ? 'L' : 'M'}${x(n).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');
+  const up = i.factor >= 1, gain = Math.round((i.factor - 1) * 100);
+  return (
+    <section className={'rf-hero' + (up ? '' : ' down')}>
+      <span className="rf-hero-k">Your 1% curve</span>
+      <div className="rf-hero-n"><b>{i.factor.toFixed(2)}×</b><span>{gain > 0 ? `${gain}% better than day one` : gain < 0 ? 'a dip. One kept day turns it' : 'where every journey starts'}</span></div>
+      <svg className="rf-curve" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id="rfFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity="0.35" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient></defs>
+        <line x1="0" x2={W} y1={y(1)} y2={y(1)} className="rf-base" />
+        <path d={`${line} L${W} ${H} L0 ${H} Z`} fill="url(#rfFill)" />
+        <path d={line} className="rf-line" />
+        <circle cx={x(pts.length - 1)} cy={y(pts[pts.length - 1])} r="5" className="rf-dot" />
+      </svg>
+      <div className="rf-hero-f"><span><b>{i.kept}</b> {i.kept === 1 ? 'day' : 'days'} kept</span><span><b>{i.missed}</b> missed</span><span>Keep a day: +1%. Miss one: −1%.</span></div>
+    </section>
+  );
+}
+
+/** This week against last, and every tick counted as a vote */
+function WeekTiles({ i }: { i: Insights }) {
+  const diff = Math.round((i.week.rate - i.last.rate) * 100), cmp = i.week.due > 0 && i.last.due > 0;
+  return (
+    <div className="rf-tiles">
+      <div className="card rf-tile">
+        <small>This week</small>
+        <b>{i.week.due ? pct(i.week.rate) : '—'}</b>
+        {cmp ? <span className={'rf-trend' + (diff < 0 ? ' down' : '')}>{diff < 0 ? <TrendDown size={14} weight="bold" /> : <TrendUp size={14} weight="bold" />}{diff === 0 ? 'Same as last week' : `${Math.abs(diff)}% ${diff > 0 ? 'up' : 'down'} on last week`}</span>
+          : <span className="rf-trend flat">of what was due</span>}
+      </div>
+      <div className="card rf-tile">
+        <small>Votes cast</small>
+        <b>{i.votes}</b>
+        <span className="rf-trend flat">each one for who you’re becoming</span>
+      </div>
+    </div>
+  );
+}
+
+/** What your record says: the habit you never drop, the one that needs care, your best day */
+function Patterns({ i }: { i: Insights }) {
+  const rows: { ico: React.ReactNode; tone: string; title: React.ReactNode; sub: string }[] = [];
+  if (i.strong) rows.push({ ico: <Trophy size={18} weight="fill" />, tone: 'gold', title: <><b>{i.strong.h.name.trim()}</b> is your rock</>, sub: `${pct(i.strong.rate)} of its days in the last 4 weeks` });
+  if (i.care) rows.push({ ico: <Plant size={18} weight="fill" />, tone: 'care', title: <><b>{i.care.h.name.trim()}</b> needs care</>, sub: `${pct(i.care.rate)} lately. A smaller version beats skipping it` });
+  if (i.bestDay) rows.push({ ico: <CalendarCheck size={18} weight="fill" />, tone: 'blue', title: <>You show up best on <b>{i.bestDay}</b></>, sub: 'Put anything new or hard on that day' });
+  if (!rows.length) return null;
+  return <>
+    <h2 className="section-title">What your record says</h2>
+    <section className="card rf-list">
+      {rows.map((r, n) => (
+        <div key={n} className="rf-item rf-insight">
+          <span className={'rf-ico ' + r.tone}>{r.ico}</span>
+          <span className="rf-item-t"><span className="rf-it-t">{r.title}</span><small>{r.sub}</small></span>
+        </div>
+      ))}
+    </section>
+  </>;
 }
 
 /** Before the evening: how today is going, and any plan made for it last night */

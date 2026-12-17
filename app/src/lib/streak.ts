@@ -58,6 +58,8 @@ function marks(s: State, now: string) {
   };
 }
 export const dayMark = (s: State, d: string, now = today()) => marks(s, now)(d);
+/** The same, for many days at once */
+export const markOf = (s: State, now = today()) => marks(s, now);
 
 // ── A new habit can start a streak, but never grow one ──
 // Otherwise a habit made up and ticked in five seconds would add a day: on a day off, or in place

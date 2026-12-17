@@ -103,6 +103,8 @@ export function NotoTalk({ onBack }: { onBack: () => void }) {
   const [picked, setPicked] = useState<string[]>(saved?.picked ?? []);
   const [lit, setLit] = useState<string[]>([]), [view, setView] = useState<number | null>(null), [text, setText] = useState(''), [busy, setBusy] = useState(false), [talking, setTalking] = useState(false);
   const [info, setInfo] = useState(false), [hears, setHears] = useState(false), [listening, setListening] = useState(false);
+  const [touchSaid, setTouchSaid] = useState<string | null>(null), touchOff = useRef(0); // what Noto said when touched, for a moment
+  const onTouchLine = (t: string) => { clearTimeout(touchOff.current); setTouchSaid(t); touchOff.current = window.setTimeout(() => setTouchSaid(null), 3400); };
   const log = useRef<LiveTurn[]>(saved?.log ?? []), run = useRef(0), alive = useRef(true), end = useRef<HTMLDivElement>(null);
   const report = useRef(''), after = useRef('');
 
@@ -254,7 +256,7 @@ export function NotoTalk({ onBack }: { onBack: () => void }) {
   // every visual of this conversation, newest last: the dots step back through them
   const visuals = items.filter((i): i is Extract<Item, { k: 'visual' }> => i.k === 'visual');
   const at = view == null || view >= visuals.length ? visuals.length - 1 : view;
-  const bubble = busy ? null : said.length ? said.map(x => x.text) : items.length ? [] : [`What do you need${firstName() ? `, ${firstName()}` : ''}?`];
+  const bubble = busy ? null : touchSaid && !talking ? [touchSaid] : said.length ? said.map(x => x.text) : items.length ? [] : [`What do you need${firstName() ? `, ${firstName()}` : ''}?`];
   const status = listening ? 'Listening…' : busy ? 'Thinking…' : talking ? 'Speaking' : STATUS[mode];
   return (
     <Page title="Noto" onBack={onBack} className="noto-page nt"
@@ -267,7 +269,7 @@ export function NotoTalk({ onBack }: { onBack: () => void }) {
           {bubble ? <motion.div key={bubble.join('|')} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>{bubble.map((t, n) => <p key={n}>{t}</p>)}</motion.div>
             : <div className="nt-dots" role="status" aria-label="Thinking"><i /><i /><i /></div>}
         </div>
-        <div className="nt-noto"><NotoLive brain={brain} size={118} /></div>
+        <div className="nt-noto"><NotoLive brain={brain} size={118} talkBack={!busy && !listening} onLine={onTouchLine} /></div>
         <small className="nt-status">{status}</small>
       </div>
 
