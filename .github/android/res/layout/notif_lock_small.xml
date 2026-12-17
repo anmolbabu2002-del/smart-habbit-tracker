@@ -1,17 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 30 minutes before the lock: a padlock snapping shut, a red countdown, and what's left -->
+<!-- 30 minutes before the lock: a red countdown (it moves on its own) and what's left -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:orientation="horizontal" android:gravity="center_vertical">
-    <ViewFlipper android:id="@+id/anim" android:layout_width="40dp" android:layout_height="40dp"
-        android:autoStart="true" android:flipInterval="320">
-        <ImageView android:id="@+id/anim_0" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/anim_padlock_0" />
-        <ImageView android:id="@+id/anim_1" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/anim_padlock_1" />
-        <ImageView android:id="@+id/anim_2" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/anim_padlock_2" />
-        <ImageView android:id="@+id/anim_3" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/anim_padlock_3" />
-    </ViewFlipper>
     <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-        android:layout_marginStart="12dp" android:orientation="vertical">
+        android:orientation="vertical">
         <TextView android:id="@+id/lock_title" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" android:textStyle="bold"
             android:maxLines="1" android:ellipsize="end" />

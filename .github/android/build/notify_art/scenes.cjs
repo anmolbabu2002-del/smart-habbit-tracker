@@ -51,17 +51,6 @@ const SCENES = {
       <path d="M40 30 h40 q0 22 -16 30 q16 8 16 30 h-40 q0 -22 16 -30 q-16 -8 -16 -30z" fill="none" ${W}/>
       <rect x="32" y="22" width="56" height="9" rx="4.5" fill="#A0522D" ${W}/><rect x="32" y="89" width="56" height="9" rx="4.5" fill="#A0522D" ${W}/></g>`;
   },
-  // the lock warning: a padlock snapping shut
-  padlock: i => {
-    const lift = [16, 9, 0, 0][i], shake = [0, 0, 0, i === 3 ? -6 : 0][i];
-    const snap = i === 2 ? [[-1, 1], [1, 1]].map(([sx]) => `<path d="M${60 + sx * 40} 46 l${sx * 8} -6 M${60 + sx * 42} 58 h${sx * 9}" ${W} stroke="#FF4B4B" stroke-width="3.5"/>`).join('') : '';
-    return disc('#FFE0E0') + snap + `<g transform="rotate(${shake} 60 100)">
-      <path d="M42 ${58 - lift} V44 a18 18 0 0 1 36 0 V${58 - (i < 2 ? lift - 10 : 0)}" fill="none" ${W} stroke-width="9" stroke="${INK}"/>
-      <path d="M42 ${58 - lift} V44 a18 18 0 0 1 36 0 V${58 - (i < 2 ? lift - 10 : 0)}" fill="none" stroke="#B8C2CC" stroke-width="3"/>
-      <rect x="30" y="56" width="60" height="46" rx="12" fill="#FF4B4B" ${W}/>
-      <circle cx="60" cy="74" r="6" fill="${INK}"/><path d="M60 76 v10" ${W} stroke-width="5"/>
-      <path d="M36 64 v20" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".5"/></g>`;
-  },
   // last call: the streak flame flickering under the moon
   flame: i => {
     const sy = [1, .9, 1.05, .94][i], sk = [0, 5, -4, 3][i];
