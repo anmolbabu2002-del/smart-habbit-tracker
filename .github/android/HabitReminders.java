@@ -9,6 +9,8 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.media.AudioAttributes;
 import android.media.RingtoneManager;
 import android.net.Uri;
@@ -358,10 +360,8 @@ final class HabitReminders {
         String names = join(left);
         int n = left.size(), day = Calendar.getInstance().get(Calendar.DAY_OF_YEAR);
         if (lockSlot && lock) { lockNote(c, nm, names, n); return; }
-        String title, text, scene;
-        int frame;
+        String title, text;
         if (slot == 0) {
-            scene = "sunrise"; frame = 3;
             title = n + (n == 1 ? " habit" : " habits") + " today";
             String[] t = {
                 names + ". Knock out the easiest one first and the day gets lighter.",
@@ -369,16 +369,14 @@ final class HabitReminders {
                 names + ". Two minutes is enough to get started."};
             text = t[day % t.length];
         } else if (!lockSlot) {
-            scene = "tick"; frame = 3;
             String[] tt = {"Halfway through the day", "Still time for a quick win", "Perfect moment for one"};
             title = tt[day % tt.length];
             text = names + (n == 1 ? " is" : " are") + " still waiting. Do one now and the evening stays free.";
         } else {
-            scene = "hourglass"; frame = 1;
             title = "The day is slipping away";
             text = names + " left. Do " + (n == 1 ? "it" : "one") + " now, while there's time.";
         }
-        post(c, nm, ID, animated(c, builder(c, CHANNEL), title, text, scene, frame, null, null));
+        post(c, nm, ID, animated(c, builder(c, CHANNEL), title, text, null, 0, still(streakArt(c)), null));
     }
 
     /** 30 minutes before the lock: a big red countdown to it */
@@ -419,7 +417,7 @@ final class HabitReminders {
         String title = "Last call for today";
         String text = join(left) + (left.size() == 1 ? " is" : " are") + " still not done. "
             + (streak.isEmpty() ? "Midnight ends the day. There's still time." : streak);
-        post(c, nm, LAST_ID, animated(c, builder(c, CHANNEL), title, text, "flame", MOVING, null, null));
+        post(c, nm, LAST_ID, animated(c, builder(c, CHANNEL), title, text, null, MOVING, flicker(streakArt(c)), null));
     }
 
     private static Notification.Builder builder(Context c, String channel) {
@@ -478,7 +476,31 @@ final class HabitReminders {
         return b;
     }
 
-    /** The habit's own icon, still (the same picture in every frame); null when it has none */
+    /** The streak in its current form (lib/streak.ts STAGES, the widget's pictures): Ember ... Eternal */
+    private static Bitmap streakArt(Context c) {
+        int id = c.getResources().getIdentifier("widget_flame_" + NotoWidget.stageOf(HabitLock.streak(c)), "drawable", c.getPackageName());
+        return id == 0 ? null : BitmapFactory.decodeResource(c.getResources(), id);
+    }
+
+    /** A picture flickering like a flame (4 frames: it stretches and sways from its base) */
+    private static Bitmap[] flicker(Bitmap art) {
+        if (art == null) return null;
+        float[][] mv = {{1f, 1f, 0}, {1.03f, .95f, -2}, {.98f, 1.04f, 1.5f}, {1.01f, .97f, -1}}; // scale x, scale y, sway
+        Paint pt = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+        Bitmap[] out = new Bitmap[mv.length];
+        for (int i = 0; i < mv.length; i++) {
+            Bitmap f = Bitmap.createBitmap(144, 144, Bitmap.Config.ARGB_8888);
+            Canvas cv = new Canvas(f);
+            cv.translate(72, 136);
+            cv.rotate(mv[i][2]);
+            cv.scale(mv[i][0], mv[i][1]);
+            cv.drawBitmap(art, null, new android.graphics.RectF(-72, -136, 72, 8), pt);
+            out[i] = f;
+        }
+        return out;
+    }
+
+    /** The same picture in every frame (still); null when there's none */
     private static Bitmap[] still(Bitmap icon) {
         return icon == null ? null : new Bitmap[] {icon, icon, icon, icon};
     }

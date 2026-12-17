@@ -1,7 +1,8 @@
 // Animation frames for the notifications, one little scene per situation, flipped through natively
 // (a ViewFlipper in the notification). node scenes.cjs (needs Playwright);
-// writes res/drawable-nodpi/anim_<scene>_<n>.png at 144x144. Only alarm and flame move in the app; the others
-// use one still frame (sunrise 3, tick 3, hourglass 1): the rest can be deleted after running this.
+// writes res/drawable-nodpi/anim_<scene>_<n>.png at 144x144. The app uses: alarm (all 4, moving) and tick
+// (frame 3, still, for a habit with no icon of its own); the nudges and the last call show the streak's own
+// form instead (widget_flame_<stage>). Delete the rest after running this.
 const fs = require('fs'), path = require('path');
 const { chromium } = require(process.env.PW || 'playwright');
 const out = path.join(__dirname, '../../res/drawable-nodpi');
