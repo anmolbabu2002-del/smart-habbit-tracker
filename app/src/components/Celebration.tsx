@@ -1,7 +1,7 @@
 // Full-screen celebrations, one at a time from the queue in lib/celebrate.ts.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { nextParty, rain, burst, useParty, requestProof, type Party } from '../lib/celebrate';
+import { nextParty, rain, burst, useParty, requestProof, centerOf, type Party } from '../lib/celebrate';
 import { play } from '../lib/sound';
 import { haptic } from '../lib/native';
 import { DAYS_PER_FREEZE, PERFECT_START, PERFECT_WEEK, STAGES, perfectOf, stageIndex, lastWeek, nextStage, stageProgress, streakOf } from '../lib/streak';
@@ -57,11 +57,27 @@ function useCountUp(from: number, to: number, start: number, ms = 700) {
   return n;
 }
 
-/** Every habit done. Calm on an ordinary day: the flame catches (or breaks out of the ice). Confetti is for evolutions and perfect weeks. */
+/** The streak number rolling over to the next one, like a counter: the old one slides up, the new one bounces in */
+function Roll({ from, to, go }: { from: number; to: number; go: boolean }) {
+  const n = go ? to : from;
+  return (
+    <span className="roll">
+      <AnimatePresence initial={false} mode="popLayout">
+        <motion.b key={n} initial={{ y: '85%', opacity: 0, scale: 0.6 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: '-85%', opacity: 0, scale: 0.8 }}
+          transition={{ type: 'spring', stiffness: 420, damping: 17 }}>{n}</motion.b>
+      </AnimatePresence>
+    </span>
+  );
+}
+
+/** Every habit done, told in beats (like Duolingo), each with its own sound and buzz: confetti cannons and a
+ *  fanfare, the flame catches, the streak number rolls over, today's circle fills in. */
 function AllDone({ p }: { p: Extract<Party, { kind: 'allDone' }> }) {
   const [phase, setPhase] = useState<'count' | 'evolve'>('count');
   const [lit, setLit] = useState(false); // the flame starts grey, as it's been all day, then catches fire
-  const n = useCountUp(p.prev, p.streak, 700);
+  const [rolled, setRolled] = useState(p.prev === p.streak);
+  const [filled, setFilled] = useState(false);
+  const todayDot = useRef<HTMLElement>(null);
   const stage = stageIndex(p.streak);
   const week = lastWeek(getState());
   const nxt = nextStage(p.streak);
@@ -71,8 +87,18 @@ function AllDone({ p }: { p: Extract<Party, { kind: 'allDone' }> }) {
   useEffect(() => {
     play('allDone');
     haptic.success();
-    const t = setTimeout(() => { setLit(true); play('streak'); haptic.heavy(); }, p.thaw ? 1200 : 900);
-    return () => clearTimeout(t);
+    const lightAt = p.thaw ? 1200 : 900;
+    const ts = [
+      setTimeout(() => rain(650), 250), // the confetti cannons, with the fanfare's big chord
+      setTimeout(() => { setLit(true); play('streak'); haptic.heavy(); }, lightAt),
+      setTimeout(() => { if (p.prev !== p.streak) { setRolled(true); play('count'); haptic.medium(); } }, lightAt + 450),
+      setTimeout(() => {
+        setFilled(true); play('fill'); haptic.medium();
+        const at = centerOf(todayDot.current);
+        burst({ ...at, count: 22, power: 0.55, colors: ['#ffffff', '#ffe27a', '#ffb36b'], shapes: ['circle', 'star'] });
+      }, lightAt + 1000)
+    ];
+    return () => ts.forEach(clearTimeout);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (phase === 'evolve' && p.evolvedTo !== undefined) return <Evolve from={stageIndex(p.prev)} to={p.evolvedTo} onDone={nextParty} />;
@@ -85,7 +111,7 @@ function AllDone({ p }: { p: Extract<Party, { kind: 'allDone' }> }) {
         <EvoRing days={p.streak} prev={p.prev} size={190} delay={1.1} gold={pw.n > PERFECT_WEEK}>{p.thaw ? <CryoFlame stage={from} size={150} cracks={1} broken={lit} /> : <span className={'flame-catch' + (lit ? ' lit' : '')}><StreakFlame stage={from} size={122} progress={p.evolvedTo !== undefined ? 1 : stageProgress(p.streak)} still={!lit} gold={pw.n > PERFECT_WEEK} /></span>}</EvoRing>
       </motion.div>
       <motion.div className="party-count" {...rise(0.6)}>
-        <b>{n}</b><span>day streak</span>
+        <Roll from={p.prev} to={p.streak} go={rolled} /><span>day streak</span>
       </motion.div>
       {p.best && <motion.div className="party-badge" {...pop} transition={{ ...pop.transition, delay: 1.5 }}>New best streak!</motion.div>}
       {p.freeze && <motion.div className="party-badge ice-badge" {...pop} transition={{ ...pop.transition, delay: 1.6 }}><Snowflake size={18} weight="bold" /> You earned a cryo</motion.div>}
@@ -95,7 +121,11 @@ function AllDone({ p }: { p: Extract<Party, { kind: 'allDone' }> }) {
           <WeekTrack days={pw.days} gold />
         </motion.div>
       ) : <motion.div className="party-week" {...rise(1.1)}>
-        {week.map(d => <span key={d.day} className={'wd' + (d.done ? ' done' : '') + (d.rest ? ' rest' : '') + (d.frozen ? ' frozen' : '') + (d.isToday ? ' today' : '')}>{['S', 'M', 'T', 'W', 'T', 'F', 'S'][new Date(d.day + 'T12:00').getDay()]}<i>{d.frozen && <Snowflake size={15} weight="bold" />}</i></span>)}
+        {week.map(d => {
+          const done = d.isToday ? filled : d.done; // today fills in as the last beat
+          return <span key={d.day} className={'wd' + (done ? ' done' : '') + (d.rest ? ' rest' : '') + (d.frozen ? ' frozen' : '') + (d.isToday ? ' today' : '') + (d.isToday && filled ? ' pop' : '')}>
+            {['S', 'M', 'T', 'W', 'T', 'F', 'S'][new Date(d.day + 'T12:00').getDay()]}<i ref={d.isToday ? todayDot : undefined}>{d.frozen && <Snowflake size={15} weight="bold" />}</i></span>;
+        })}
       </motion.div>}
       <motion.p className="party-sub" {...rise(1.25)}>
         {lockOn && p.due !== false ? 'Your apps are unlocked. ' : ''}{p.evolvedTo !== undefined ? 'Wait… something is happening to your flame!' : nxt ? `${nxt.min - p.streak} more ${nxt.min - p.streak === 1 ? 'day' : 'days'} until ${nxt.name}.` : 'You reached the final form.'}
