@@ -65,6 +65,7 @@ export interface StreakLog {
   toward: number;          // days done toward earning the next one
   before?: { day: string; freezes: number; toward: number }; // how it was before today counted, for undo
   news?: { frozen: string[]; lost?: number; lostOn?: string }; // to tell the user: days a freeze saved, the streak that ended
+  unlocked?: string[];     // days a Cryo was spent on the Habit Lock screen to open the apps (the day stays frozen)
 }
 
 export interface State {

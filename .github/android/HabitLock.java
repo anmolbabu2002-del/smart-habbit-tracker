@@ -115,10 +115,30 @@ final class HabitLock {
         return blocked(c).contains(pkg);
     }
 
+    /** Cryos in hand: the app's count, less one spent on the lock screen that the app hasn't taken yet */
+    static int cryosLeft(Context c) {
+        SharedPreferences p = prefs(c);
+        String pending = p.getString("cryoPending", "");
+        boolean untaken = !pending.isEmpty() && !pending.equals(p.getString("cryoDayApp", ""));
+        return Math.max(0, p.getInt("cryos", 0) - (untaken ? 1 : 0));
+    }
+
+    /** Hold "Use a Cryo" on the lock screen: the apps open for the rest of today's lock, today is a
+     *  Cryo day (the app counts it next time it opens: lib/streak.ts spendCryoUnlock) */
+    static boolean spendCryo(Context c) {
+        if (cryosLeft(c) <= 0) return false;
+        String d = today();
+        prefs(c).edit().putString("cryoDay", d).putString("cryoPending", d).apply();
+        Diag.log(c, "a Cryo opened Habit Lock for today");
+        refresh(c);
+        return true;
+    }
+
     /** Habit lock = switched on, has habits, past the lock time, and today's habits aren't all done. */
     static boolean habitLockActive(Context c) {
         SharedPreferences p = prefs(c);
         if (!p.getBoolean("enabled", false)) return false;
+        if (today().equals(p.getString("cryoDay", ""))) return false; // a Cryo opened it for today
         boolean fresh = today().equals(p.getString("day", ""));
         if (fresh && p.getInt("habitCount", 0) <= 0) return false; // nothing due today
         int m = minutesNow();

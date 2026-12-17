@@ -3,7 +3,7 @@
 // locked until the timer ends. The blocking itself is native (.github/android/HabitLock*.java).
 import { whyAhead, whyText } from './why';
 import { nudgeFor } from './nudge';
-import { streakEnds, streakOf } from './streak';
+import { cryoUnlocked, freezesOf, spendCryoUnlock, streakEnds, streakOf } from './streak';
 import { syncHabitArt } from './habitArt';
 import { needsPhoto } from './proof';
 import { livePlans, planOf } from './improve';
@@ -104,6 +104,8 @@ export function syncLock() {
       streak: streakOf(s),
       streakIfDone: streakOf({ ...s, perfectDays: s.perfectDays.includes(today()) ? s.perfectDays : [...s.perfectDays, today()] }), // for the widget, when its tick finishes the day
       streakEnds: streakEnds(s), // so reminders know whether missing today really ends it
+      cryos: freezesOf(s), // the lock screen's "Use a Cryo" (hold to open the apps)
+      cryoDay: cryoUnlocked(s) ? today() : '',
       lockApps: lockedAppNames(s),
       focusCalls: !!s.focus.silence && !!s.focus.blockCalls,
       focusAlarms: !!s.focus.silence && !!s.focus.blockCalls && !!s.focus.blockAlarms,
@@ -116,6 +118,15 @@ export function syncLock() {
     }).catch(e => console.warn('Habit Lock: update failed', e));
     syncHabitArt(s.habits).catch(() => {});
   }, 250);
+}
+
+/** A Cryo spent on the Habit Lock screen while the app was closed: count it here too (once) */
+export async function takeCryoUnlock() {
+  if (!isNative) return;
+  const r = await native<{ day?: string }>(PLUGIN, 'takeCryo').catch(() => null);
+  if (!r?.day) return;
+  update(s => { spendCryoUnlock(s, r.day!); });
+  syncLock();
 }
 
 /** Follow the lock's trusted time (on start and whenever the app comes back) */

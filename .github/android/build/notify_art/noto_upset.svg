@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 180 180">
+<defs>
+  <radialGradient id="flush" cx=".5" cy=".72" r=".62"><stop offset="0" stop-color="#ff4d6d" stop-opacity=".5"/><stop offset=".6" stop-color="#ff6b81" stop-opacity=".2"/><stop offset="1" stop-color="#ff6b81" stop-opacity="0"/></radialGradient>
+  <clipPath id="page"><rect x="38" y="36" width="104" height="112" rx="20"/></clipPath>
+</defs>
+<!-- a soft shadow on the ground -->
+<ellipse cx="92" cy="168" rx="52" ry="7" fill="#000" opacity=".16"/>
+<g transform="rotate(-5 90 92)">
+  <!-- body -->
+  <rect x="43" y="41" width="104" height="112" rx="20" fill="#1899d6"/>
+  <rect x="38" y="36" width="104" height="112" rx="20" fill="#fff" stroke="#d4d9e3" stroke-width="3.5"/>
+  <path d="M38 56 a20 20 0 0 1 20 -20 h64 a20 20 0 0 1 20 20 v8 h-104z" fill="#1cb0f6"/>
+  <!-- the red flush, over the face -->
+  <rect x="38" y="64" width="104" height="84" fill="url(#flush)" clip-path="url(#page)"/>
+  <!-- rings -->
+  <g fill="#fff" stroke="#7a8294" stroke-width="3">
+    <rect x="51" y="26" width="9" height="22" rx="4.5"/><rect x="71" y="26" width="9" height="22" rx="4.5"/>
+    <rect x="91" y="26" width="9" height="22" rx="4.5"/><rect x="111" y="26" width="9" height="22" rx="4.5"/>
+  </g>
+  <!-- cheeks, puffed and red -->
+  <ellipse cx="59" cy="114" rx="11" ry="7" fill="#ff4d6d" opacity=".75"/>
+  <ellipse cx="121" cy="114" rx="11" ry="7" fill="#ff4d6d" opacity=".75"/>
+  <!-- cross brows -->
+  <path d="M55 74 l19 8" stroke="#2f3542" stroke-width="5" stroke-linecap="round"/>
+  <path d="M125 74 l-19 8" stroke="#2f3542" stroke-width="5" stroke-linecap="round"/>
+  <!-- glossy eyes, half covered by the cross lids -->
+  <ellipse cx="66" cy="96" rx="9" ry="11" fill="#2f3542"/>
+  <ellipse cx="114" cy="96" rx="9" ry="11" fill="#2f3542"/>
+  <path d="M54 82 L80 92 L80 84 L54 80z" fill="#fff"/>
+  <path d="M126 82 L100 92 L100 84 L126 80z" fill="#fff"/>
+  <circle cx="69" cy="95" r="3.4" fill="#fff"/><circle cx="117" cy="95" r="3.4" fill="#fff"/>
+  <circle cx="63" cy="101" r="1.6" fill="#fff"/><circle cx="111" cy="101" r="1.6" fill="#fff"/>
+  <!-- a tear welling up -->
+  <path d="M128 104 q6 9 0 13 q-6 -4 0 -13z" fill="#7fd3ff" stroke="#1899d6" stroke-width="2"/>
+  <!-- the pout -->
+  <path d="M80 126 q10 -9 20 0" stroke="#2f3542" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+  <path d="M84 125.5 q6 -4 12 0 q-6 3 -12 0z" fill="#e8467c"/>
+</g>
+<!-- a cross mark: four red curls, like a little vein popping -->
+<g transform="translate(150 34) rotate(12)" stroke="#ff3b5c" stroke-width="4.2" fill="none" stroke-linecap="round">
+  <path d="M-11 -4 q7 0 7 -7"/><path d="M4 -11 q0 7 7 7"/><path d="M11 4 q-7 0 -7 7"/><path d="M-4 11 q0 -7 -7 -7"/>
+</g>
+<!-- a puff of steam -->
+<g fill="#fff" opacity=".9"><circle cx="28" cy="44" r="7"/><circle cx="20" cy="37" r="5"/><circle cx="15" cy="29" r="3.2"/></g>
+</svg>

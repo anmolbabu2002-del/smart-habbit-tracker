@@ -60,7 +60,7 @@ public class AlarmActivity extends Activity {
         ImageView icon = findViewById(R.id.alarm_icon);
         Bitmap art = null;
         String id = in.getStringExtra("id");
-        if (id != null) for (NotoWidget.Habit h : NotoWidget.habits(this)) if (id.equals(h.id)) art = HabitReminders.habitArt(this, h, null);
+        if (id != null) for (NotoWidget.Habit h : NotoWidget.habits(this)) if (id.equals(h.id)) art = HabitReminders.habitIcon(this, h);
         if (art != null) icon.setImageBitmap(art);
         else icon.setVisibility(android.view.View.GONE);
     }
