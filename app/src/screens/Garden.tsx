@@ -11,7 +11,7 @@ import { giftWords, plantOf, settlePlants, stageOf, stageWords, votesNow, markSe
 import { giftsAt, toNextGift } from '../lib/gifts';
 import type { Species } from '../lib/garden';
 import { identityOf } from '../lib/identity';
-import { addDays, parseYmd, today } from '../lib/dates';
+import { addDays, daysBetween, parseYmd, today } from '../lib/dates';
 import { play } from '../lib/sound';
 import { haptic } from '../lib/native';
 import { Sheet } from '../components/Sheet';
@@ -21,8 +21,9 @@ import { completeHabit, doneToday } from '../lib/actions';
 import { centerOf } from '../lib/celebrate';
 import { proofOf } from '../lib/proof';
 import { isRequired, isShown } from '../lib/schedule';
-import { Check, Plant as Sprout } from '@phosphor-icons/react';
+import { Check } from '@phosphor-icons/react';
 import type { Habit } from '../lib/types';
+import { chooseNote } from '../lib/gardenTalk';
 import { MarkArt, VisitorArt, VISITOR_SIZE, marksFor, visitorFor, MARKS, type Mark } from '../components/GardenExtras';
 
 type Period = 'dawn' | 'day' | 'golden' | 'dusk' | 'night';
@@ -409,10 +410,9 @@ export function Garden() {
   const [rustle, setRustle] = useState<string | null>(null);
   const [burst, setBurst] = useState<{ id: string; n: number } | null>(null);
   const timers = useRef<number[]>([]);
-  // the "since your last visit" note says its piece, then fades away to leave the view clear
-  const [storyGone, setStoryGone] = useState(false);
-  const [storyOff, setStoryOff] = useState(false);
-  useEffect(() => { const a = setTimeout(() => setStoryGone(true), 7000), b = setTimeout(() => setStoryOff(true), 7700); return () => { clearTimeout(a); clearTimeout(b); }; }, []);
+  // Noto's line for this visit goes away for good once you start walking the path
+  const [walked, setWalked] = useState(false);
+  const [kiteAt, setKiteAt] = useState<{ x: number; y: number } | null>(null);
   // hints show until you've done the thing once, then never again
   const tips = s.gardenTips || {};
   const learn = (k: 'walked' | 'tapped') => { if (!tips[k]) update(st => { st.gardenTips = { ...st.gardenTips, [k]: true }; }); };
@@ -530,6 +530,7 @@ export function Garden() {
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
   const onScroll = (e: React.UIEvent<HTMLDivElement>) => {
     if (e.currentTarget.scrollTop > 24) learn('walked');
+    if (e.currentTarget.scrollTop > 6 && !walked) setWalked(true);
     cam.current = Math.max(0, Math.min(places.end, e.currentTarget.scrollTop / PX));
     cancelAnimationFrame(frame.current);
     frame.current = requestAnimationFrame(paint);
@@ -599,13 +600,52 @@ export function Garden() {
 
   const total = habits.reduce((a, h) => a + target[h.id], 0);
   const due = habits.filter(h => dayOf(h) !== 'rest'), bloomed = due.filter(h => doneToday(h)).length;
-  const summary = !habits.length ? 'Nothing planted yet' : !due.length ? `${habits.length} ${habits.length === 1 ? 'plant' : 'plants'} · ${total} ${total === 1 ? 'vote' : 'votes'}`
-    : bloomed === due.length ? 'All done. See you tomorrow.' : bloomed ? `${bloomed} of ${due.length} in bloom today`
-    : !total ? 'Finish a habit today to plant your first seed' : `${due.length} ${due.length === 1 ? 'plant' : 'plants'} ready to bloom today`;
   // the first weeks: how close the next change is
   const soonest = habits.filter(h => target[h.id] > 0).sort((a, b) => stageOf(target[a.id]).toNext - stageOf(target[b.id]).toNext)[0];
   const soon = soonest && stageOf(target[soonest.id]);
   const starter = soon && habits.every(h => target[h.id] < 21) ? `${soon.next} ${soon.toNext === 1 ? 'with your next vote' : `in ${soon.toNext} more votes`}` : '';
+  // what Noto says this visit (chosen once), and how: a sign, a chalkboard or a kite
+  const note = useMemo(() => {
+    if (!habits.length) return null;
+    const from = start.current!, seen = seenDay.current, sp = (h: Habit) => SPECIES_NAME[plantOf(h)].toLowerCase();
+    const lv = seen ? habits.find(h => stageOf(target[h.id]).index > stageOf(from[h.id]).index && target[h.id] > 0) : undefined;
+    const gift = seen ? habits.find(h => giftsAt(target[h.id]) > giftsAt(from[h.id])) : undefined;
+    const ranked = [...habits].sort((a, b) => target[b.id] - target[a.id]);
+    const oldest = [...habits].sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+    return chooseNote({
+      first: !seen, total, grown: seen ? habits.reduce((a, h) => a + Math.max(0, target[h.id] - from[h.id]), 0) : 0,
+      since: seen ? sinceWords(seen).toLowerCase() : '',
+      level: lv ? (stageOf(target[lv.id]).index ? `Your ${sp(lv)} is ${stageWords(stageOf(target[lv.id]).index)} now!` : `${lv.name}: a seed is planted!`) : undefined,
+      gift: gift ? `Your ${sp(gift)} grew ${giftWords(plantOf(gift), giftsAt(target[gift.id]))}!` : undefined,
+      mark: newMark ? newMark.line + '!' : undefined,
+      tipWalk: places.end > 0 && !tips.walked, tipTap: !tips.tapped,
+      due: due.length, bloomed, starter: starter && soonest ? `${soonest.name} ${starter}` : undefined,
+      visitor, season, period, marks: marks.map(m => m.id),
+      tallest: habits.length > 2 && target[ranked[0].id] > target[ranked[1].id] ? ranked[0].name : undefined,
+      oldest: oldest ? { name: oldest.name, days: daysBetween(oldest.createdAt, today()) } : undefined
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const talking = !!note && !walked;
+  // the chalkboard stands on whichever side of Noto has room, and never runs off the screen
+  const [chalkFit, setChalkFit] = useState<{ side: 'l' | 'r'; max: number } | null>(null);
+  useLayoutEffect(() => {
+    if (note?.style !== 'chalk' || !buddy.current || !box.current) return;
+    const id = requestAnimationFrame(() => {
+      const b = buddy.current!.getBoundingClientRect(), o = box.current!.getBoundingClientRect(), k = b.width / (world?.sw ? world.sw * 0.17 : b.width);
+      const right = o.right - b.right - 10, left = b.left - o.left - 10, side = right >= Math.min(150, left) ? 'r' : 'l';
+      setChalkFit({ side, max: Math.max(96, Math.min(150, (side === 'r' ? right : left) / k - 8)) });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [world]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the kite's string ends in Noto's raised hand
+  useLayoutEffect(() => {
+    if (note?.style !== 'kite' || !buddy.current || !box.current) return;
+    const id = requestAnimationFrame(() => {
+      const b = buddy.current!.getBoundingClientRect(), o = box.current!.getBoundingClientRect();
+      setKiteAt({ x: b.left - o.left + b.width * 0.97, y: b.top - o.top + b.height * 0.36 });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [world]); // eslint-disable-line react-hooks/exhaustive-deps
   // a touch: the plant moves in its own way and something flies off it, then its card opens
   const tap = (h: Habit) => {
     learn('tapped');
@@ -667,22 +707,27 @@ export function Garden() {
             </div>
             {has('windmill') && <div className="gx-windmill" style={{ left: world.ox + world.sw * 0.8, top: world.hz - 30 }} aria-hidden="true"><MarkArt id="windmill" season={season} /></div>}
             {habits.length === 0 && <EmptyBeds w={world} season={season} onPlant={() => { play('tap'); setAdding(true); }} />}
-            <button ref={buddy} type="button" className="g-buddy" aria-label="Your buddy" style={{ width: world.sw * 0.17 }}
+            <button ref={buddy} type="button" className={'g-buddy' + (note ? ' talk-' + note.style : '')} aria-label={talking ? `Noto: ${note!.text}` : 'Your buddy'}
+              style={{ width: world.sw * 0.17, ['--bw' as string]: `${world.sw * 0.17}px` }}
               onClick={() => { haptic.tap(); play('pop'); setBuddyJoy(j => j + 1); }}>
               <span className="g-buddy-shadow" />
-              <Mascot size={120} mood={buddyJoy || ups.length ? 'cheer' : 'happy'} className={buddyJoy || ups.length ? 'jump' : 'bob'} key={buddyJoy + (ups.length ? 1000 : 0)} />
+              <Mascot size={120} mood={buddyJoy || ups.length ? 'cheer' : 'happy'} className={buddyJoy || ups.length ? 'jump' : 'bob'} key={buddyJoy + (ups.length ? 1000 : 0)}
+                arms={note ? (talking ? (note.style === 'chalk' ? 'point' : 'up') : 'rest') : undefined} />
+              {note?.style === 'sign' && <span className={'gn gn-sign' + (talking ? '' : ' gone')} aria-hidden="true">
+                <span className="gn-board">{note.text}</span><span className="gn-posts"><i /><i /></span>
+              </span>}
+              {note?.style === 'chalk' && chalkFit && <span className={'gn gn-chalk ' + chalkFit.side + (talking ? '' : ' gone')} aria-hidden="true">
+                <span className="gn-slate" style={{ maxWidth: chalkFit.max }}><span className="gn-words">{note.text}</span></span><span className="gn-legs"><i /><i /></span>
+              </span>}
             </button>
+            {note?.style === 'kite' && kiteAt && <Kite text={note.text} at={kiteAt} W={world.W} top={Math.max(96, world.hz * 0.3)} gone={!talking} />}
             <div className={'g-light ' + period} style={{ top: lit ? world.hz : world.hz - 30 }} aria-hidden="true" />
             {period === 'night' && <div className="g-moonlight" style={{ top: world.hz - 30 }} aria-hidden="true" />}
             {lit && <canvas ref={lampsC} className="g-ground" style={{ width: world.W, height: world.H }} aria-hidden="true" />}
             {lit && <div className="g-flies" style={{ top: world.hz }} aria-hidden="true">{Array.from({ length: 4 }, (_, i) => <i key={i} style={{ left: `${14 + i * 22}%`, top: `${25 + ((i * 29) % 50)}%`, animationDelay: `${-i * 3.1}s`, animationDuration: `${13 + i * 2}s` }} />)}</div>}
           </>}
-          <header className="g-head">
+          <header className={'g-head' + (walked ? ' quiet' : '')}>
             <h1>Garden</h1>
-            <p>{summary}</p>
-            {story.title && !storyOff && <div className={'g-story' + (story.line ? ' two' : '') + (storyGone ? ' gone' : '')}><i aria-hidden="true"><Sprout size={14} weight="fill" /></i><span className="g-story-t">{story.big ? <><b>{story.big}</b>{story.title.slice(story.big.length)}</> : story.title}</span>{story.line && <span className="g-story-l">{story.line}</span>}</div>}
-            {habits.length > 0 && (!story.title || storyOff) && (places.end > 0 && !tips.walked ? <p className="g-hint">Scroll to walk along the path</p>
-              : !tips.tapped ? <p className="g-hint">Tap a plant to see how it’s growing</p> : starter ? <p className="g-hint"><i aria-hidden="true"><Sprout size={12} weight="fill" /></i><span><b>{soonest.name}</b> {starter}</span></p> : null)}
           </header>
           {habits.length === 0 && (
             <div className="g-welcome">
@@ -755,5 +800,26 @@ function PlantDetails({ habit, period, season }: { habit: Habit; period: Period;
       {canTick && <button type="button" className="btn block big g-tick" onClick={e => completeHabit(habit.id, centerOf(e.currentTarget))}><Check size={22} weight="bold" />{v ? 'Done today, let it bloom' : 'Done today, plant it'}</button>}
       {done && <p className="g-done"><Check size={18} weight="bold" />In bloom today</p>}
     </div>
+  );
+}
+
+/** Noto's kite: its ribbon tail carries the words across the sky; the string runs down to Noto */
+function Kite({ text, at, W, top, gone }: { text: string; at: { x: number; y: number }; W: number; top: number; gone: boolean }) {
+  const kx = Math.round(W * 0.6), ky = Math.round(top), L = Math.min(kx - 14, Math.max(150, text.length * 7.9 + 48));
+  const ribbon = `M ${kx - L} ${ky + 60} C ${kx - L * 0.62} ${ky + 28}, ${kx - L * 0.3} ${ky + 80}, ${kx} ${ky + 30}`;
+  const string = `M ${kx} ${ky + 4} Q ${(kx + at.x) / 2 + 34} ${(ky + at.y) / 2 + 26}, ${at.x} ${at.y}`;
+  return (
+    <svg className={'gn gn-kite' + (gone ? ' gone' : '')} width={W} height={at.y + 6} viewBox={`0 0 ${W} ${at.y + 6}`} aria-hidden="true">
+      <path d={string} className="gn-string" />
+      <g className="gn-fly" style={{ transformOrigin: `${kx}px ${ky}px` }}>
+        <path id="gn-ribbon" d={ribbon} fill="none" />
+        <path d={ribbon} className="gn-ribbon-edge" pathLength={1} />
+        <path d={ribbon} className="gn-ribbon" pathLength={1} />
+        <text className="gn-kite-text" dy="5"><textPath href="#gn-ribbon" startOffset="50%" textAnchor="middle">{text}</textPath></text>
+        <path d={`M ${kx} ${ky - 30} L ${kx + 23} ${ky - 4} L ${kx} ${ky + 30} L ${kx - 23} ${ky - 4} Z`} fill="#ffd36e" stroke="#c9683f" strokeWidth="1.2" strokeLinejoin="round" />
+        <path d={`M ${kx} ${ky - 30} L ${kx + 23} ${ky - 4} L ${kx} ${ky - 4} Z M ${kx} ${ky - 4} L ${kx - 23} ${ky - 4} L ${kx} ${ky + 30} Z`} fill="#ff8f6b" />
+        <path d={`M ${kx} ${ky - 30} L ${kx} ${ky + 30} M ${kx - 23} ${ky - 4} L ${kx + 23} ${ky - 4}`} stroke="#8a6447" strokeWidth="1" />
+      </g>
+    </svg>
   );
 }
