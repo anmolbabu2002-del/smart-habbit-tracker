@@ -1,5 +1,6 @@
 // Noto pays a habit a visit: it hops off the Today card, lands on the next thing to do, waves or points at
-// it and says one short line, then hops home. Tap the line to do the habit, tap Noto to send it home.
+// its button and says one short line, then hops home after a few seconds. Tapping Noto or its line sends
+// it home; only the habit's own button does the habit.
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Mascot, type Arms } from './Mascot';
@@ -10,7 +11,7 @@ import type { Habit } from '../lib/types';
 
 type Pt = { x: number; y: number };
 type Phase = 'out' | 'talk' | 'cheer' | 'back';
-const SIZE = 50, TALK_MS = 5600;
+const SIZE = 50, TALK_MS = 6500;
 const still = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 
@@ -83,7 +84,7 @@ export function NotoVisit({ targets, ctx, home, onAway, doneCount }: { targets: 
     const btn = el.querySelector('.habit-go, .check-done')?.getBoundingClientRect();
     const a = { x: H.left - L.left + (H.width - SIZE) / 2, y: H.top - L.top + (H.height - SIZE) / 2 };
     // sits on the row's top edge just left of its button, so it can point down at it
-    const b = { x: (btn ? btn.left : R.right - 64) - L.left - SIZE - 2, y: R.top - L.top - SIZE * 0.8 };
+    const b = { x: (btn ? btn.left : R.right - 64) - L.left - SIZE + 2, y: R.top - L.top - SIZE * 0.78 };
     row.current = el;
     setFrom(a); setTo(b); perch.current = b; setCheer('');
     setVisit(planVisit(h, latest.current.ctx(h)));
@@ -116,18 +117,11 @@ export function NotoVisit({ targets, ctx, home, onAway, doneCount }: { targets: 
     seenDone.current = doneCount;
   }, [doneCount]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const doIt = () => {
-    const go = row.current?.querySelector<HTMLElement>('.habit-go');
-    if (!go) { goHome(); return; }
-    go.click();
-    later(() => { if (phase === 'talk') goHome(); }, 400); // a photo habit opens the camera: head home meanwhile
-  };
-
   const homeward = phase === 'back', trip = visit?.trip || 'hop';
   const f = useMemo(() => flight(homeward ? 'home' : trip, from, to), [homeward, trip, from, to]);
   const talking = phase === 'talk' || phase === 'cheer';
-  const arms: Arms = phase === 'cheer' || phase === 'out' || phase === 'back' ? 'up'
-    : visit?.pose === 'lean' || visit?.pose === 'knock' ? 'point' : 'wave';
+  // while it talks it always points at the habit's button: the only thing to press
+  const arms: Arms = phase === 'talk' ? 'point' : 'up';
   const mood = phase === 'talk' ? visit?.mood || 'happy' : 'cheer';
   const quick = still();
 
@@ -154,8 +148,8 @@ export function NotoVisit({ targets, ctx, home, onAway, doneCount }: { targets: 
             style={{ right: (layer.current?.clientWidth || 0) - to.x + 2, bottom: (layer.current?.clientHeight || 0) - to.y - SIZE * 0.8 + 6 }}
             initial={{ opacity: 0, scale: 0.4, x: 14 }} animate={{ opacity: 1, scale: 1, x: 0 }} exit={{ opacity: 0, scale: 0.6, transition: { duration: 0.15 } }}
             transition={{ type: 'spring', stiffness: 520, damping: 24, delay: phase === 'talk' ? 0.12 : 0 }}
-            onClick={() => { if (phase === 'talk') doIt(); }}>
-            {phase === 'cheer' ? <b>{cheer}</b> : <><b>{visit.title}</b><span>{visit.line}</span></>}
+            onClick={() => { play('tap'); goHome(); }}>
+            <b>{phase === 'cheer' ? cheer : visit.title}</b>
           </motion.button>
         )}
       </AnimatePresence>

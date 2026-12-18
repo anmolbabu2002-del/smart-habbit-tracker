@@ -5,8 +5,8 @@ export type Arms = 'wave' | 'point' | 'up' | 'rest';
 
 const Arm = ({ x, side, cls }: { x: number; side: 'l' | 'r'; cls: string }) => (
   <g transform={`translate(${x} 66)`}><g className={`m-arm m-arm-${side} ${cls}`}>
-    <rect x="-6" y="-24" width="12" height="26" rx="6" fill="#1cb0f6" stroke="#1899d6" strokeWidth="2.5" />
-    <circle cx="0" cy="-22" r="6.5" fill="#ffffff" stroke="#1899d6" strokeWidth="2.5" />
+    <rect x="-7" y="-32" width="14" height="34" rx="7" fill="#1cb0f6" stroke="#1899d6" strokeWidth="2.5" />
+    <circle cx="0" cy="-30" r="8" fill="#ffffff" stroke="#1899d6" strokeWidth="2.5" />
   </g></g>
 );
 

@@ -2248,9 +2248,9 @@ button.bubble:active { transform: scale(0.985); }
 .m-arm-r.rest { transform: rotate(160deg); }
 .m-arm-r.up { transform: rotate(35deg); }
 .m-arm-r.wave { animation: m-wave 0.9s ease-in-out infinite; }
-.m-arm-r.point { transform: rotate(118deg); animation: m-point 1.6s ease-in-out infinite; }
+.m-arm-r.point { transform: rotate(120deg); animation: m-point 0.75s ease-in-out infinite; }
 @keyframes m-wave { 0%, 100% { transform: rotate(20deg); } 50% { transform: rotate(55deg); } }
-@keyframes m-point { 0%, 100% { transform: rotate(118deg); } 50% { transform: rotate(128deg) translateY(-2px); } }
+@keyframes m-point { 0%, 100% { transform: rotate(112deg); } 50% { transform: rotate(132deg) translateY(-5px); } }
 
 /* landing fx: a dust puff and a few sparkles; a little dust when it jumps off */
 .nv-fx { position: absolute; inset: 0; pointer-events: none; }
@@ -2275,17 +2275,24 @@ button.bubble:active { transform: scale(0.985); }
   content: ''; position: absolute; right: -8px; bottom: 12px; width: 12px; height: 12px; background: var(--card);
   border-right: 2px solid var(--line); border-top: 2px solid var(--line); transform: rotate(45deg);
 }
-.nv-bubble b { display: block; font-weight: 900; font-size: 0.95rem; line-height: 1.2; }
+.nv-bubble b { display: block; font-weight: 900; font-size: 1rem; line-height: 1.25; }
 .nv-bubble span { display: block; color: var(--ink-soft); font-size: 0.8rem; line-height: 1.3; margin-top: 2px; }
 .nv-bubble.cheer { border-color: var(--mint); box-shadow: 0 3px 0 var(--mint-edge); }
 .nv-bubble.cheer::after { border-color: var(--mint); }
 .nv-bubble.cheer b { color: var(--mint-edge); }
 .nv-bubble:active { transform: scale(0.97); }
 
-/* the habit Noto is visiting: a soft orange glow, and its button gives a little hop now and then */
+/* the habit Noto is visiting: a soft orange glow, and its button (the only thing to press) calls out:
+   it hops and sends out orange rings, in time with Noto's pointing */
 .card.habit.nudged { box-shadow: 0 3px 0 var(--ce), 0 0 0 3px color-mix(in srgb, var(--orange) 40%, transparent); transition: box-shadow 0.3s; }
-.card.habit.nudged .habit-go { animation: go-nudge 1.6s ease-in-out 0.4s infinite; }
-@keyframes go-nudge { 0%, 60%, 100% { transform: none; } 70% { transform: translateY(-4px) scale(1.06); } 80% { transform: none; } 88% { transform: translateY(-2px); } }
+.card.habit.nudged .habit-go { position: relative; animation: go-nudge 1.5s ease-in-out 0.3s infinite; }
+.card.habit.nudged .habit-go::before, .card.habit.nudged .habit-go::after {
+  content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 3px solid var(--orange); pointer-events: none;
+  opacity: 0; animation: go-ring 1.5s ease-out 0.3s infinite;
+}
+.card.habit.nudged .habit-go::after { animation-delay: 0.65s; }
+@keyframes go-nudge { 0%, 50%, 100% { transform: none; } 60% { transform: translateY(-6px) scale(1.1); } 70% { transform: translateY(0) scale(0.96, 1.04); } 80% { transform: translateY(-3px); } 90% { transform: none; } }
+@keyframes go-ring { 0% { transform: scale(0.85); opacity: 0.9; } 100% { transform: scale(1.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .nv-body.landed, .nv-body .mascot, .m-arm, .card.habit.nudged .habit-go, .noto-home.away::after { animation: none !important; }
+  .nv-body.landed, .nv-body .mascot, .m-arm, .card.habit.nudged .habit-go, .card.habit.nudged .habit-go::before, .card.habit.nudged .habit-go::after, .noto-home.away::after { animation: none !important; }
 }
