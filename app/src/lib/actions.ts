@@ -35,6 +35,7 @@ export function completeHabit(id: string, at?: At, quiet = false) {
     const x = s.habits.find(y => y.id === id)!;
     x.history.push(day);
     x.doneAt = Date.now();
+    const n = new Date(); x.times = [...(x.times || []), n.getHours() * 60 + n.getMinutes()].slice(-30);
   });
   if (!quiet) play('habit');
   haptic.success();

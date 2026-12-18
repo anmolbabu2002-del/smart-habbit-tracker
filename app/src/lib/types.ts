@@ -13,6 +13,7 @@ export interface Habit {
   history: string[];      // days it was done (ymd)
   passDays?: string[];    // days a free pass covered it (older versions)
   doneAt?: number;        // when it was last ticked off (undo only shortly after)
+  times?: number[];       // what time of day it was ticked (minutes after midnight), the last 30, for "usually around"
   identity?: string;      // who it makes you, in the user's words (else from the icon, lib/identity.ts)
   plant?: string;         // its plant in the garden, chosen once and kept for life (lib/garden.ts)
   schedules?: { from: string; s: Schedule }[]; // schedule changes, each from a day on (none = every day)

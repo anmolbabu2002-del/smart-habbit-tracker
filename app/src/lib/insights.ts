@@ -164,3 +164,47 @@ export function insightsOf(s: State, t = today()): Insights | null {
   return { factor: f, best, points, forecast, dips, week: { rate: week.rate, due: week.due }, last: { rate: last.rate, due: last.due },
     strong, care, bestDays, weakDays, habits: rates.length, line };
 }
+
+/** One habit's own record, for its plant: the last 30 days (by the week for times-a-week habits)
+ *  against the 30 before, the current and best runs, when it's usually done, and the last 4 weeks
+ *  day by day. `health` is only judged once there's enough to go on (10 due days or 2 weeks). */
+export type HabitStats = {
+  rate: number; was?: number; enough: boolean;
+  health: 'new' | 'thriving' | 'steady' | 'thirsty';
+  run: number; best: number; unit: 'day' | 'week';
+  usual?: number; // minutes after midnight
+  days: { day: string; kind: 'done' | 'miss' | 'off' | 'cryo' | 'today' | 'before' }[];
+};
+export function habitStats(s: State, h: Habit, t = today()): HabitStats {
+  const cryo = frozenDays(s), wk = scheduleOn(h, t).kind === 'weekly';
+  const from = addDays(t, -29), prevFrom = addDays(t, -59), prevTo = addDays(t, -30);
+  const judge = (r: { due: number; rate: number; weeks?: number }) => ({ rate: r.rate, ok: r.weeks != null ? r.weeks >= 2 : r.due >= 10 });
+  const cur = judge(wk ? weeksOf(h, addDays(t, -34), addDays(t, -1), cryo) : tally([h], from, t, t, cryo));
+  const old = judge(wk ? weeksOf(h, addDays(t, -69), addDays(t, -35), cryo) : tally([h], prevFrom, prevTo, t, cryo));
+  const now = { rate: cur.rate }, enough = cur.ok, prevEnough = old.ok, prev = { rate: old.rate };
+  const health = !enough ? 'new' : now.rate >= 0.8 ? 'thriving' : now.rate >= 0.5 ? 'steady' : 'thirsty';
+  // runs: due days done in a row (rest days and Cryo days don't break it; today only once done)
+  let run = 0, best = 0;
+  if (wk) {
+    for (let w = weekOf(h.createdAt); w <= weekOf(t); w = addDays(w, 7)) {
+      const end = addDays(w, 6), need = weekNeed(h, w);
+      if (!need) continue;
+      let got = h.history.filter(d => d >= w && d <= end).length;
+      for (let d = w; d <= end; d = addDays(d, 1)) if (cryo(d) && !h.history.includes(d) && isRequired(h, d)) got++;
+      if (got >= need) { run++; best = Math.max(best, run); } else if (end < t) run = 0;
+    }
+  } else {
+    for (let d = h.createdAt; d <= t; d = addDays(d, 1)) {
+      if (!counts(h, d)) continue;
+      if (h.history.includes(d)) { run++; best = Math.max(best, run); } else if (d !== t && !cryo(d)) run = 0;
+    }
+  }
+  const times = (h.times || []).slice(-30);
+  const usual = times.length >= 5 ? [...times].sort((a, b) => a - b)[Math.floor(times.length / 2)] : undefined;
+  const days = Array.from({ length: 28 }, (_, i) => {
+    const d = addDays(t, i - 27);
+    const kind = d < h.createdAt ? 'before' : h.history.includes(d) ? 'done' : d === t ? 'today' : cryo(d) && isRequired(h, d) ? 'cryo' : counts(h, d) ? 'miss' : 'off';
+    return { day: d, kind } as HabitStats['days'][number];
+  });
+  return { rate: now.rate, was: prevEnough ? prev.rate : undefined, enough, health, run, best, unit: wk ? 'week' : 'day', usual, days };
+}
