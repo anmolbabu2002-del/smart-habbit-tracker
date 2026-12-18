@@ -2137,3 +2137,6 @@ button.bubble:active { transform: scale(0.985); }
 .cal-lock { position: absolute; right: -3px; top: -3px; width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center;
   background: var(--blue); color: #fff; box-shadow: 0 0 0 2px var(--card, #fff); }
 .cal-score.met svg { flex: none; }
+
+/* a day missed with no Cryo: a clear cross */
+.cal-day.missed { background: var(--red-soft); border: none; color: var(--red); }

@@ -136,7 +136,7 @@ export function HabitCalendar({ habit, onClose }: { habit: Habit | null; onClose
         {wk && <span className="cal-wd">Week</span>}
         {(wk ? withWeekScores(cells, habit) : cells).map((c, i) => c && 'score' in c ? <WeekScore key={'s' + c.start} {...c} /> : !c ? <span key={'e' + i} /> : (
           <span key={c.day} className={'cal-day ' + c.kind + (c.now ? ' now' : '')} style={c.kind === 'done' ? { ['--hc' as string]: `var(--${habit.color})` } : undefined}>
-            {c.kind === 'done' ? <Check size={16} weight="bold" /> : c.kind === 'pass' ? <Snowflake size={16} weight="bold" /> : <i>{parseYmd(c.day).getDate()}</i>}
+            {c.kind === 'done' ? <Check size={16} weight="bold" /> : c.kind === 'pass' ? <Snowflake size={16} weight="bold" /> : c.kind === 'missed' ? <X size={16} weight="bold" /> : <i>{parseYmd(c.day).getDate()}</i>}
             {c.unlock && <em className="cal-lock"><LockSimpleOpen size={9} weight="bold" /></em>}
           </span>
         ))}
