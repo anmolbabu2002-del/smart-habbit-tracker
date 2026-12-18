@@ -54,7 +54,7 @@ function marks(s: State, now: string) {
     if (d === now) return m === 'skip' || m === 'frozen' ? m : idle(s, d) || 'open'; // frozen today: a Cryo opened Habit Lock
     if (m) return m;
     if (!log || d <= log.upTo) return 'missed';
-    return isRestDay(s.habits, d) ? 'rest' : 'frozen'; // over but not judged yet (the first moment after opening)
+    return isRestDay(s.habits, d, frozenDays(s)) ? 'rest' : 'frozen'; // over but not judged yet (the first moment after opening)
   };
 }
 export const dayMark = (s: State, d: string, now = today()) => marks(s, now)(d);
@@ -81,7 +81,7 @@ export function streakBefore(s: State, day: string) {
  *  that day ('skip': starting over with a streak in hand, which waits a day) */
 function idle(s: State, d: string): 'rest' | 'skip' | '' {
   const had = streakBefore(s, d) > 0, list = had ? s.habits.filter(h => h.createdAt < d) : s.habits;
-  if (isRestDay(list, d)) return 'rest';
+  if (isRestDay(list, d, frozenDays(s))) return 'rest';
   return had && !list.length && s.habits.some(h => h.createdAt === d) ? 'skip' : '';
 }
 
@@ -118,7 +118,7 @@ export function earnFreeze(log: StreakLog) {
 
 /** The flame is frozen: a cryo saved the last day that counted, and nothing's been finished since */
 export function inCryo(s: State, now = today()) {
-  if (cryoUnlocked(s, now)) return true;
+  if (cryoUnlocked(s, now) && s.streakLog?.days[now] === 'frozen') return true;
   if (dayMark(s, now, now) === 'done') return false;
   for (let d = addDays(now, -1), i = 0; i < 60; i++, d = addDays(d, -1)) {
     const m = s.streakLog?.days[d];
@@ -138,17 +138,19 @@ export const cryoUnlocked = (s: State, d = today()) => !!s.streakLog?.unlocked?.
 export function spendCryoUnlock(s: State, day: string) {
   const log = startLog(s, day);
   if (log.unlocked?.includes(day)) return true; // already done (the lock screen and the app both report it)
-  if (log.freezes <= 0 || s.perfectDays.includes(day)) return false;
-  log.freezes--;
-  log.days[day] = 'frozen';
+  if (s.perfectDays.includes(day)) return false;
+  // the lock screen already opened the apps. With no Cryo left (a missed day took the last one
+  // first), the day still can't be won by doing the habits after the apps: it's simply missed.
+  const had = log.freezes > 0;
+  if (had) { log.freezes--; log.days[day] = 'frozen'; }
   log.unlocked = [...(log.unlocked || []).filter(d => d >= addDays(day, -60)), day];
   if (log.before?.day === day) delete log.before;
-  return true;
+  return had;
 }
 
 /** Everything due that day was done (with nothing due, anything done counts) */
 export function dayDone(s: State, d: string) {
-  const req = s.habits.filter(h => isRequired(h, d));
+  const req = s.habits.filter(h => isRequired(h, d, frozenDays(s)));
   return req.length ? req.every(h => h.history.includes(d)) : s.habits.some(h => h.history.includes(d));
 }
 
@@ -191,24 +193,29 @@ export function startLog(s: State, now = today()): StreakLog {
     const w = weekOf(d);
     if (w !== week) { const p = s.passes?.[w]; week = w; left = 2 - (!p ? 0 : Array.isArray(p) ? p.length : 1); }
     if (done.has(d)) continue;
-    if (isRestDay(s.habits, d)) { if (s.habits.some(h => h.history.includes(d))) s.perfectDays.push(d); else log.days[d] = 'rest'; }
+    if (isRestDay(s.habits, d, x => log.days[x] === 'frozen')) { if (s.habits.some(h => h.history.includes(d))) s.perfectDays.push(d); else log.days[d] = 'rest'; }
     else if (left > 0 && s.habits.some(h => h.createdAt <= d)) { log.days[d] = 'frozen'; left--; }
   }
   s.perfectDays.sort();
   return (s.streakLog = log);
 }
 
-/** If nothing more gets done: the day whose midnight ends the streak, after rest days and freezes
- *  ('' = no streak). For the phone's reminders, which run while the app is closed. */
-export function streakEnds(s: State, now = today()) {
-  if (!streakOf(s, now)) return '';
+/** If nothing more gets done: the days a Cryo would save, in order, and the day whose midnight
+ *  ends the streak after them ('' = no streak). For the phone, which runs while the app is closed:
+ *  the lock screen mustn't offer a Cryo that a missed day has already taken. */
+export function cryoAhead(s: State, now = today()) {
+  const saves: string[] = [];
+  if (!streakOf(s, now)) return { saves, ends: '' };
+  const was = frozenDays(s), covered = (d: string) => was(d) || saves.includes(d); // a Cryo covers a weekly habit's time too
   let f = freezesOf(s), d = now;
   for (let i = 0; i < 400; i++, d = addDays(d, 1)) {
-    if (d === now ? dayMark(s, now, now) !== 'open' : isRestDay(s.habits, d)) continue;
-    if (f-- <= 0) return d;
+    if (d === now ? dayMark(s, now, now) !== 'open' : isRestDay(s.habits, d, covered)) continue;
+    if (f-- <= 0) return { saves, ends: d };
+    saves.push(d);
   }
-  return d;
+  return { saves, ends: d };
 }
+export const streakEnds = (s: State, now = today()) => cryoAhead(s, now).ends;
 
 /** Was this day saved by a freeze? (a habit's own streak is saved with it) */
 export const frozenDays = (s: State) => (d: string) => s.streakLog?.days[d] === 'frozen';
@@ -248,7 +255,7 @@ export function perfectOf(s: State, now = today()) {
   const days = run.slice(n - inWeek).map(day => ({ day, done: true, rest: false, frozen: false, isToday: day === now, future: false, missed: false }));
   let d = dayMark(s, now, now) === 'open' ? now : addDays(now, 1);
   for (let i = 0; days.length < PERFECT_WEEK && i < 60; i++, d = addDays(d, 1)) {
-    if (d > now && isRestDay(s.habits, d)) continue;
+    if (d > now && isRestDay(s.habits, d, frozenDays(s))) continue;
     days.push({ day: d, done: false, rest: false, frozen: false, isToday: d === now, future: d > now, missed: false });
   }
   return { n, started: n >= PERFECT_START, gold: n >= PERFECT_WEEK, inWeek, days };

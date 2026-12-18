@@ -7,7 +7,7 @@ import { proofOf } from './proof';
 import { play } from './sound';
 import { haptic } from './native';
 import { party, toast } from './celebrate';
-import { PERFECT_START, PERFECT_WEEK, dayDone, dayEarned, dayMark, earnFreeze, habitStreak as habitStreakIn, inCryo, perfectRun, settleDays, stageIndex, startLog, streakOf } from './streak';
+import { PERFECT_START, PERFECT_WEEK, cryoUnlocked, dayDone, dayEarned, dayMark, earnFreeze, habitStreak as habitStreakIn, inCryo, perfectRun, settleDays, stageIndex, startLog, streakOf } from './streak';
 import { syncLock, habitLocked, requiredHabits } from './lock';
 import { identityOf } from './identity';
 import { DAILY, isRequired, isShown, normalise, sameSchedule, upcomingSchedule } from './schedule';
@@ -122,6 +122,10 @@ export function afterHabitsChanged(undo = false) {
         if (due && streak >= PERFECT_START && h >= 4 && h < 12) feat('early-bird', 'sun', 'Early bird', 'Every habit done before noon.'); // queued after the party
       }, 650);
     }
+  } else if (!had && !undo && cryoUnlocked(s, day) && dayDone(s, day) && s.celebratedDay !== day) {
+    // a Cryo opened the apps today: finishing still counts for each habit, the day stays a Cryo day
+    update(d => { d.celebratedDay = day; });
+    toast(s.streakLog?.days[day] === 'frozen' ? 'All done. Today stays a Cryo day, your streak is safe.' : 'All done. Every habit got its vote.', 'good');
   } else if (!perfect && !had && !undo && dayDone(s, day) && s.habits.some(h => h.createdAt === day && doneToday(h) && Date.now() - (h.doneAt || 0) < 2000)) {
     // done, but only with habits made today, and there's a streak: it waits for tomorrow
     if (!fresh) toast('New habits count toward your streak from tomorrow.');

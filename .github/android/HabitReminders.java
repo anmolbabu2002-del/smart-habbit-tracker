@@ -410,7 +410,7 @@ final class HabitReminders {
         String streak = HabitLock.streakLine(c, true);
         int days = HabitLock.streak(c);
         String title = "Last call";
-        String text = few(left) + " left" + (days > 0 && !streak.isEmpty() ? " · " + days + "-day streak" : "");
+        String text = few(left) + " left" + (days > 0 && !streak.isEmpty() ? " · " + days + "-day streak" : HabitLock.cryoToday(c) ? " · Cryo day" : "");
         post(c, nm, LAST_ID, animated(c, builder(c, CHANNEL), title, text, null, MOVING, flicker(streakArt(c)), null));
     }
 
