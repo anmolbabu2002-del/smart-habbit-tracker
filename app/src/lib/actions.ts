@@ -25,7 +25,8 @@ export const VOTE_MS = 4200;
 /** Days in a row this one habit was done (ending today, or yesterday if not done yet) */
 export const habitStreak = (h: Habit, day = today()) => habitStreakIn(getState(), h, day).n;
 
-export function completeHabit(id: string, at?: At) {
+/** `quiet`: the sound already played (the camera's own "looks like it!"), so just the buzz here */
+export function completeHabit(id: string, at?: At, quiet = false) {
   const day = today();
   const h = getState().habits.find(x => x.id === id);
   if (!h || doneToday(h) || !isShown(h, day)) return; // not on today's list (e.g. a Mon/Wed/Fri habit on Tuesday)
@@ -35,7 +36,7 @@ export function completeHabit(id: string, at?: At) {
     x.history.push(day);
     x.doneAt = Date.now();
   });
-  play('habit');
+  if (!quiet) play('habit');
   haptic.success();
   void at; // one tick, one calm moment: the ring fills, a sound and a buzz
   // every tick is a vote for who you're becoming: said in the habit's own row when it's on screen

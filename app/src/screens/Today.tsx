@@ -33,13 +33,8 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
   const day = today();
   const required = requiredHabits(s);
   const done = required.filter(h => doneToday(h)).length;
-  // the character jumps and cheers each time one more habit gets done
-  const [joy, setJoy] = useState(0);
-  const lastDone = useRef(done);
-  useEffect(() => {
-    if (done > lastDone.current) { setJoy(j => j + 1); const t = setTimeout(() => setJoy(0), 1600); lastDone.current = done; return () => clearTimeout(t); }
-    lastDone.current = done;
-  }, [done]);
+  // a single tick stays calm: the tick, the row's vote and the bar fill. Noto keeps still up here (the
+  // big party is for finishing the day)
   const left = required.length - done;
   const allDone = required.length > 0 && (left === 0 || s.perfectDays.includes(day));
   const streak = streakOf(s);
@@ -110,7 +105,7 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
       <section className={'card hero' + (allDone ? ' won' : '') + (away ? ' away' : '')}>
         <div className="hero-top">
           <span className={'noto-home' + (away ? ' away' : '')} ref={notoHome}>
-            <Mascot size={58} mood={joy ? 'cheer' : bubble?.mood || 'happy'} className={joy ? 'jump' : ''} key={joy} />
+            <Mascot size={58} mood={bubble?.mood || 'happy'} />
           </span>
           {bubble?.reflect
             ? <button type="button" className="bubble tap" onClick={() => { play('tap'); openReflection(true); }}><b>{bubble.title}</b><span>{bubble.line}</span></button>

@@ -211,7 +211,7 @@ export function ProofCamera({ habit, onClose }: { habit: Habit; onClose: () => v
       clearNearMiss(habit.id);
       setPhase('pass');
       play('habit');
-      setTimeout(() => { onClose(); completeHabit(habit.id, { x: innerWidth / 2, y: innerHeight / 2 }); c.getContext('2d')!.clearRect(0, 0, c.width, c.height); }, 750);
+      setTimeout(() => { onClose(); completeHabit(habit.id, { x: innerWidth / 2, y: innerHeight / 2 }, true); c.getContext('2d')!.clearRect(0, 0, c.width, c.height); }, 750);
     } else {
       setPhase('fail'); play('error'); haptic.error();
       setTimeout(() => c.getContext('2d')!.clearRect(0, 0, c.width, c.height), 4000);
@@ -302,7 +302,7 @@ export function ProofCamera({ habit, onClose }: { habit: Habit; onClose: () => v
     if (passed) {
       clearNearMiss(habit.id);
       setPhase('pass'); play('habit');
-      setTimeout(() => { onClose(); completeHabit(habit.id, { x: innerWidth / 2, y: innerHeight / 2 }); }, 750);
+      setTimeout(() => { onClose(); completeHabit(habit.id, { x: innerWidth / 2, y: innerHeight / 2 }, true); }, 750);
     } else fail(why);
   }
 

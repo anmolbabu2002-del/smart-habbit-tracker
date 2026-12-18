@@ -56,17 +56,18 @@ export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen
     <motion.div layout data-habit={off ? undefined : h.id} className={'card habit' + (done ? ' done' : '') + (off ? ' off' : '')} style={{ ['--hc' as string]: `var(--${h.color})`, ['--hs' as string]: `var(--${h.color}-soft)`, ['--he' as string]: `var(--${h.color}-edge)` }}>
       <div className="habit-main" role="button" tabIndex={0} onClick={() => { if (onView) { play('tap'); onView(); } }}>
         <StageRing votes={votes}><span className="habit-tile" style={{ background: `var(--${h.color}-soft)` }}><HabitIcon icon={h.icon} color={h.color} size={30} /></span></StageRing>
-        <span className="habit-text">
+        {/* just ticked: for a few seconds the vote takes the name's place, then the name comes back */}
+        {voted ? <motion.span key="voted" className="habit-text row-voted" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: 'easeOut' }}>
+          <b>+1 vote</b><small>for being {identityOf(h)}</small>
+        </motion.span> : <span className="habit-text">
           <b>{h.name}</b>
-          {voted ? <motion.small key="voted" className="row-vote" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: 'easeOut' }}>
-            <b>+1 vote</b><span>for being {identityOf(h)}</span>
-          </motion.small> : hasLine && <small>
+          {hasLine && <small>
             {strip && <WeekStrip h={h} />}{week}{offText}{votesText}
             {(strip || week) && (timed || planText) && <span className="row-dot">·</span>}
             {planText && <span className="row-plan">{plan?.alarm ? <Alarm size={13} weight="bold" /> : <Bell size={13} weight="bold" />}{planText}</span>}
             {timed && <>{h.alarm ? <Alarm size={13} weight="bold" /> : <Bell size={13} weight="bold" />}{clockText(h.at as number)}</>}
           </small>}
-        </span>
+        </span>}
       </div>
       {off ? null : done ? (
         <motion.button key="done" type="button" className="check-done" aria-label={`Undo ${h.name}`}

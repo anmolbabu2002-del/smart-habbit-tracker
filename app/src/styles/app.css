@@ -1494,9 +1494,9 @@ button.bubble:active { transform: scale(0.985); }
 .habit.done .habit-text b { color: var(--ink-soft); }
 .habit-text small svg { flex-shrink: 0; }
 /* just ticked: '+1 vote for being a runner', readable at a glance, then back to the usual line */
-.habit .habit-text small.row-vote { display: flex; flex-wrap: nowrap; gap: 5px; min-width: 0; color: var(--he, var(--mint-edge)); font-size: 0.84rem; font-weight: 700; }
-.habit .habit-text .row-vote b { flex-shrink: 0; font-size: inherit; font-weight: 900; color: var(--he, var(--mint-edge)); }
-.row-vote span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.habit .row-voted b { color: var(--he, var(--mint-edge)); }
+.habit .row-voted small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  color: var(--he, var(--mint-edge)); font-size: 0.8rem; line-height: 1.25; font-weight: 700; }
 
 /* habit calendar: the month first, three numbers, one tip */
 .cal-head { margin-bottom: 4px; }
@@ -2275,7 +2275,9 @@ button.bubble:active { transform: scale(0.985); }
   content: ''; position: absolute; right: -8px; bottom: 12px; width: 12px; height: 12px; background: var(--card);
   border-right: 2px solid var(--line); border-top: 2px solid var(--line); transform: rotate(45deg);
 }
-.nv-bubble b { display: block; font-weight: 900; font-size: 1rem; line-height: 1.25; }
+.nv-bubble b { display: block; font-weight: 900; font-size: 1rem; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nv-measure { visibility: hidden; left: 0; top: 0; max-width: none !important; pointer-events: none; }
+.nv-measure b { overflow: visible; }
 .nv-bubble span { display: block; color: var(--ink-soft); font-size: 0.8rem; line-height: 1.3; margin-top: 2px; }
 .nv-bubble.cheer { border-color: var(--mint); box-shadow: 0 3px 0 var(--mint-edge); }
 .nv-bubble.cheer::after { border-color: var(--mint); }

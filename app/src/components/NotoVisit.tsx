@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Mascot, type Arms } from './Mascot';
-import { planVisit, visitDue, cheerLine, type Visit, type Trip } from '../lib/visit';
+import { planVisit, visitDue, visitEnded, type Visit, type Trip, type Outcome } from '../lib/visit';
 import { play } from '../lib/sound';
 import { haptic } from '../lib/native';
 import type { Habit } from '../lib/types';
@@ -25,9 +25,29 @@ function flight(trip: Trip | 'home', a: Pt, b: Pt) {
       return { a: { x: [a.x, a.x + (b.x - a.x) * 0.25, mx, a.x + (b.x - a.x) * 0.75, b.x], y: [a.y, Math.min(a.y, my) - 46, my, Math.min(my, b.y) - 46, b.y], rotate: [0, -8, 0, 8, 0], scale: [1.16, 1.05, 1.02, 1, 1] }, t: { duration: 1.15, times: [0, 0.25, 0.5, 0.75, 1], ease: 'easeInOut' as const } };
     }
     case 'glide': return { a: { x: [a.x, a.x + (b.x - a.x) * 0.35, b.x], y: [a.y, a.y - 46, b.y], rotate: [0, 16, 0], scale: [1.16, 0.92, 1] }, t: { duration: 1.2, times: [0, 0.4, 1], ease: 'easeInOut' as const } };
+    case 'peek': return { a: { x: [a.x, b.x - 10, b.x], y: [b.y, b.y - 12, b.y], rotate: [-25, 10, 0], scale: [1, 1, 1] }, t: { duration: 0.9, times: [0, 0.7, 1], ease: 'easeOut' as const } };
     case 'home': return { a: { x: [a.x, mx, b.x], y: [a.y, top, b.y], rotate: [0, 10, 0], scale: [1, 1.05, 1.16] }, t: { duration: 0.7, times: [0, 0.45, 1], ease: 'easeInOut' as const } };
     default: return { a: { x: [a.x, mx, b.x], y: [a.y, top, b.y], rotate: [0, -12, 0], scale: [1.16, 1, 1] }, t: { duration: 0.8, times: [0, 0.45, 1], ease: 'easeInOut' as const } };
   }
+}
+
+/** The first line that fits on one line in `room` px; failing that, the habit's name cut to fit */
+function fit(lines: string[], room: number, host: HTMLElement) {
+  const m = document.createElement('span');
+  m.className = 'nv-bubble nv-measure';
+  const b = document.createElement('b'); m.appendChild(b); host.appendChild(m);
+  const pad = 30; // the bubble's padding and border
+  const w = (t: string) => { b.textContent = t; return b.getBoundingClientRect().width + pad; };
+  let out = lines.find(t => w(t) <= room);
+  if (!out) {
+    // whole words only: "Drink two full litres…", never "Drink two full litres of wate…"
+    const words = lines[lines.length - 1].replace(/\?$/, '').split(/\s+/);
+    while (words.length > 1 && w(`${words.join(' ')}…`) > room) words.pop();
+    out = `${words.join(' ').replace(/[,.:;!-]+$/, '')}…`;
+    if (w(out) > room) { let cut = out.slice(0, -1); while (cut.length > 4 && w(`${cut}…`) > room) cut = cut.slice(0, -1); out = `${cut.trimEnd()}…`; }
+  }
+  m.remove();
+  return out;
 }
 
 export type VisitCtx = (h: Habit) => { left: number; streak: number; lit: boolean; plan?: { at?: number } };
@@ -38,7 +58,7 @@ export function NotoVisit({ targets, ctx, home, onAway, doneCount }: { targets: 
   const [phase, setPhase] = useState<Phase>('out');
   const [from, setFrom] = useState<Pt>({ x: 0, y: 0 });
   const [to, setTo] = useState<Pt>({ x: 0, y: 0 });
-  const [cheer, setCheer] = useState('');
+  const [title, setTitle] = useState('');
   const row = useRef<HTMLElement | null>(null);
   const timers = useRef<number[]>([]);
   const busy = useRef(false);
@@ -53,13 +73,14 @@ export function NotoVisit({ targets, ctx, home, onAway, doneCount }: { targets: 
     clear();
     row.current?.classList.remove('nudged');
     row.current = null; busy.current = false;
-    setVisit(null); setCheer(''); onAway(false);
+    setVisit(null); onAway(false);
   }, [onAway]);
 
-  /** Hop back onto the card */
-  const goHome = useCallback(() => {
+  /** Hop back onto the card, noting how the visit went */
+  const goHome = useCallback((how: Outcome) => {
     if (!busy.current) return;
     clear();
+    visitEnded(how);
     const L = layer.current?.getBoundingClientRect(), H = home.current?.getBoundingClientRect();
     row.current?.classList.remove('nudged');
     if (!L || !H) { end(); return; }
@@ -85,15 +106,17 @@ export function NotoVisit({ targets, ctx, home, onAway, doneCount }: { targets: 
     const a = { x: H.left - L.left + (H.width - SIZE) / 2, y: H.top - L.top + (H.height - SIZE) / 2 };
     // sits on the row's top edge just left of its button, so it can point down at it
     const b = { x: (btn ? btn.left : R.right - 64) - L.left - SIZE + 2, y: R.top - L.top - SIZE * 0.78 };
+    const v = planVisit(h, latest.current.ctx(h));
     row.current = el;
-    setFrom(a); setTo(b); perch.current = b; setCheer('');
-    setVisit(planVisit(h, latest.current.ctx(h)));
+    setFrom(v.trip === 'peek' ? { x: L.width + 6, y: b.y } : a); setTo(b); perch.current = b;
+    setTitle(fit(v.lines, b.x - 10, layer.current));
+    setVisit(v);
     setPhase('out');
     onAway(true);
     play('whoosh');
     const trip = still() ? 0 : 1250;
     later(() => { setPhase('talk'); play('pop'); haptic.tap(); el.classList.add('nudged'); }, trip);
-    later(() => goHome(), trip + TALK_MS);
+    later(() => goHome('ignored'), trip + TALK_MS);
   }, [goHome, home, onAway]);
 
   // on open, and each time you come back to the app
@@ -106,13 +129,13 @@ export function NotoVisit({ targets, ctx, home, onAway, doneCount }: { targets: 
     return () => { clearTimeout(t); document.removeEventListener('visibilitychange', v); window.removeEventListener('noto-visit', f); clear(); };
   }, [start]);
 
-  // you did it while Noto was standing there: a little party, then home
+  // you did it while Noto was standing there: a quick hooray, no words (the row says the rest), then home
   const seenDone = useRef(doneCount);
   useEffect(() => {
     if (doneCount > seenDone.current && visit && (phase === 'talk' || phase === 'out')) {
       clear(); row.current?.classList.remove('nudged');
-      setCheer(cheerLine()); setPhase('cheer');
-      later(() => goHome(), 1700);
+      setPhase('cheer');
+      later(() => goHome('done'), 1200);
     }
     seenDone.current = doneCount;
   }, [doneCount]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -130,10 +153,10 @@ export function NotoVisit({ targets, ctx, home, onAway, doneCount }: { targets: 
       {visit && (
         <motion.div key={phase === 'back' ? 'back' : 'out'} className="nv" style={{ width: SIZE, height: SIZE }}
           initial={quick ? false : { x: from.x, y: from.y, rotate: 0, scale: homeward ? 1 : 1.16 }} animate={quick ? { x: to.x, y: to.y, rotate: 0, scale: 1 } : f.a} transition={quick ? { duration: 0 } : f.t}>
-          <button type="button" className={'nv-body' + (talking ? ' landed pose-' + (phase === 'cheer' ? 'cheer' : visit.pose) : '')} onClick={() => { play('tap'); goHome(); }} aria-label="Send Noto home">
+          <button type="button" className={'nv-body' + (talking ? ' landed pose-' + (phase === 'cheer' ? 'cheer' : visit.pose) : '')} onClick={() => { play('tap'); goHome('shooed'); }} aria-label="Send Noto home">
             <Mascot size={SIZE} mood={mood} arms={arms} />
           </button>
-          {talking && !quick && <span className="nv-fx" key={phase}>
+          {phase === 'talk' && !quick && <span className="nv-fx">
             <i className="nv-puff p1" /><i className="nv-puff p2" /><i className="nv-puff p3" />
             <svg className="nv-spark s1" viewBox="0 0 24 24"><path d="M12 2c.7 5.3 2.7 7.3 8 8-5.3.7-7.3 2.7-8 8-.7-5.3-2.7-7.3-8-8 5.3-.7 7.3-2.7 8-8z" /></svg>
             <svg className="nv-spark s2" viewBox="0 0 24 24"><path d="M12 2c.7 5.3 2.7 7.3 8 8-5.3.7-7.3 2.7-8 8-.7-5.3-2.7-7.3-8-8 5.3-.7 7.3-2.7 8-8z" /></svg>
@@ -141,15 +164,15 @@ export function NotoVisit({ targets, ctx, home, onAway, doneCount }: { targets: 
           </span>}
         </motion.div>
       )}
-      {visit && phase === 'out' && !quick && <span className="nv-dust" style={{ left: from.x + SIZE / 2, top: from.y + SIZE - 4 }}><i /><i /><i /></span>}
+      {visit && phase === 'out' && !quick && visit.trip !== 'peek' && <span className="nv-dust" style={{ left: from.x + SIZE / 2, top: from.y + SIZE - 4 }}><i /><i /><i /></span>}
       <AnimatePresence>
-        {visit && talking && (
-          <motion.button key={phase} type="button" className={'nv-bubble' + (phase === 'cheer' ? ' cheer' : '')}
-            style={{ right: (layer.current?.clientWidth || 0) - to.x + 2, bottom: (layer.current?.clientHeight || 0) - to.y - SIZE * 0.8 + 6 }}
+        {visit && phase === 'talk' && (
+          <motion.button key="say" type="button" className="nv-bubble"
+            style={{ right: (layer.current?.clientWidth || 0) - to.x + 2, bottom: (layer.current?.clientHeight || 0) - to.y - SIZE * 0.8 + 6, maxWidth: Math.max(80, to.x - 10) }}
             initial={{ opacity: 0, scale: 0.4, x: 14 }} animate={{ opacity: 1, scale: 1, x: 0 }} exit={{ opacity: 0, scale: 0.6, transition: { duration: 0.15 } }}
-            transition={{ type: 'spring', stiffness: 520, damping: 24, delay: phase === 'talk' ? 0.12 : 0 }}
-            onClick={() => { play('tap'); goHome(); }}>
-            <b>{phase === 'cheer' ? cheer : visit.title}</b>
+            transition={{ type: 'spring', stiffness: 520, damping: 24, delay: 0.12 }}
+            onClick={() => { play('tap'); goHome('shooed'); }}>
+            <b>{title}</b>
           </motion.button>
         )}
       </AnimatePresence>
