@@ -5,7 +5,7 @@
 import { useMemo, useState } from 'react';
 import { Check, Trash, CaretRight, Alarm as AlarmIcon, TrendUp, TrendDown, Trophy, Plant, CalendarCheck } from '@phosphor-icons/react';
 import { insightsOf, type Insights } from '../../lib/insights';
-import { AnimatePresence } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { getState, useApp } from '../../lib/store';
 import { classify } from '../../lib/proofDictionary';
 import { journal, type Entry } from '../../lib/reflect';
@@ -117,14 +117,22 @@ export function Reflection({ onBack }: { onBack: () => void }) {
 
 const pct = (r: number) => `${Math.round(r * 100)}%`;
 
-/** The headline: one number (kept days +1%, missed −1%) on its curve, and this week's trend */
+const shortDate = (d: string) => parseYmd(d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+
+/** The headline: the number, one smart line, and the graph: where it's been (tap a dip to see what was
+ *  missed) and, dashed, where your recent pace leads */
 function OnePercent({ i }: { i: Insights }) {
-  const W = 300, H = 70, pts = i.curve.length > 60 ? i.curve.filter((_, n) => n % Math.ceil(i.curve.length / 60) === 0 || n === i.curve.length - 1) : i.curve;
-  const lo = Math.min(1, ...pts) - 0.005, hi = Math.max(1.02, ...pts) + 0.005;
-  const x = (n: number) => (pts.length < 2 ? W - 26 : (n / (pts.length - 1)) * (W - 26)), y = (v: number) => H - 6 - ((v - lo) / (hi - lo)) * (H - 14);
-  const line = pts.map((v, n) => `${n ? 'L' : 'M'}${x(n).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');
+  const [dip, setDip] = useState<number | null>(null);
+  const W = 300, H = 74, P = i.points, fc = i.forecast;
+  const HX = fc ? W * 0.74 : W - 18; // the past takes this much; the forecast the rest
+  const vals = [...P.map(p => p.f), fc?.f ?? P[P.length - 1].f];
+  const lo = Math.min(...vals) - 0.004, hi = Math.max(...vals, lo + 0.03) + 0.004;
+  const x = (n: number) => (P.length < 2 ? HX : (n / (P.length - 1)) * HX), y = (v: number) => H - 6 - ((v - lo) / (hi - lo)) * (H - 16);
+  const line = P.map((p, n) => `${n ? 'L' : 'M'}${x(n).toFixed(1)} ${y(p.f).toFixed(1)}`).join(' ');
+  const end = { x: x(P.length - 1), y: y(P[P.length - 1].f) }, fEnd = fc && { x: W - 14, y: y(fc.f) };
   const diff = Math.round((i.week.rate - i.last.rate) * 100), trend = i.week.due > 0 && i.last.due > 0 && diff !== 0;
-  const end = { x: x(pts.length - 1), y: y(pts[pts.length - 1]) }, up = i.factor >= 1;
+  const up = i.factor >= 1, at = (px: number, py: number) => ({ left: `${(px / W) * 100}%`, top: `${(py / H) * 100}%` });
+  const d = dip !== null ? P[dip] : null;
   return (
     <Blob shape={0} fill={up ? 'url(#rfHeroFill)' : '#8d95a8'} edge={up ? 'var(--orange-edge)' : '#565d6e'} depth={8} className={'rf-hero' + (up ? '' : ' down')}>
       <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true"><defs>
@@ -132,35 +140,49 @@ function OnePercent({ i }: { i: Insights }) {
       </defs></svg>
       <div className="rf-hero-top">
         <span className="rf-hero-k">1% better a day</span>
-        {i.week.due > 0 && <span className="rf-hero-chip">{trend && (diff > 0 ? <TrendUp size={14} weight="bold" /> : <TrendDown size={14} weight="bold" />)}{pct(i.week.rate)} this week</span>}
+        {i.week.due > 0 && <span className="rf-hero-chip" title="Against the same days last week">{trend && (diff > 0 ? <TrendUp size={14} weight="bold" /> : <TrendDown size={14} weight="bold" />)}{pct(i.week.rate)} this week</span>}
       </div>
       <b className="rf-hero-n">{i.factor.toFixed(2)}<i>×</i>
-        {/* a hand-drawn underline */}
         <svg className="rf-squiggle" viewBox="0 0 120 12" preserveAspectRatio="none" aria-hidden="true"><path d="M2 8 C18 2 30 11 46 6 C62 1 74 10 90 5 C100 2 110 6 118 4" /></svg>
       </b>
+      <p className="rf-hero-line">{i.line}</p>
       <div className="rf-curve-w">
         <svg className="rf-curve" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
           <path d={line} className="rf-line" />
+          {fEnd && <path d={`M${end.x} ${end.y} Q${(end.x + fEnd.x) / 2} ${(end.y + fEnd.y) / 2 + 4} ${fEnd.x} ${fEnd.y}`} className="rf-fore" />}
         </svg>
-        <span className="rf-star" style={{ left: `${(end.x / W) * 100}%`, top: `${(end.y / H) * 100}%` }}><Sparkle size={26} /></span>
+        {i.dips.map(n => (
+          <button key={n} type="button" className={'rf-dip' + (dip === n ? ' on' : '')} style={at(x(n), y(P[n].f))} aria-label={'What happened on ' + shortDate(P[n].day)}
+            onClick={() => { play('tap'); setDip(dip === n ? null : n); }} />
+        ))}
+        <span className="rf-star" style={at(end.x, end.y)}><Sparkle size={24} /></span>
+        {fc && fEnd && <span className="rf-fore-tag" style={at(fEnd.x, fEnd.y)}>{fc.f.toFixed(2)}×<small>{fc.label}</small></span>}
       </div>
+      <AnimatePresence>{d && (
+        <motion.p key={d.day} className="rf-dip-note" initial={{ opacity: 0, y: -6, rotate: -2 }} animate={{ opacity: 1, y: 0, rotate: -1 }} exit={{ opacity: 0, y: -6 }}>
+          <b>{shortDate(d.day)}</b> · {pct(d.share ?? 0)} done{d.missed.length ? <> · missed {d.missed.join(', ')}</> : null}
+        </motion.p>
+      )}</AnimatePresence>
     </Blob>
   );
 }
 
 const DAY_SHORT: Record<string, string> = { Mondays: 'Mon', Tuesdays: 'Tue', Wednesdays: 'Wed', Thursdays: 'Thu', Fridays: 'Fri', Saturdays: 'Sat', Sundays: 'Sun' };
-type Tile = { tone: 'gold' | 'care' | 'mint'; ico: React.ReactNode; k: string; names: string[]; all?: string; list?: { h: Habit; rate: number }[]; days?: string[] };
+type Tile = { tone: 'gold' | 'care' | 'mint'; ico: React.ReactNode; k: string; names: string[]; all?: string; list?: { h: Habit; rate: number; was?: number; slipping?: boolean }[]; days?: string[]; weak?: string[] };
 
-/** Three tiles: the habits you never drop, the ones to nurse, your best days. Two fit by name ("A & B");
- *  more show the first and "+2", stacked like a pile of stickers, and a tap opens them all. */
+/** Three tiles: the habits you never drop, the ones to nurse (low, or slipping), your best and weak days.
+ *  Two fit by name ("A & B"); more show the first and "+2", stacked like a pile of stickers, and a tap opens them all. */
 function Patterns({ i }: { i: Insights }) {
   const [open, setOpen] = useState<Tile | null>(null);
   const tiles: Tile[] = [];
   if (i.strong.length) tiles.push({ tone: 'gold', ico: <Trophy size={20} weight="fill" />, k: i.strong.length > 1 ? 'Your rocks' : 'Your rock', names: i.strong.map(x => x.h.name.trim()), list: i.strong,
     all: i.strong.length > 2 && i.strong.length === i.habits ? `All ${i.habits} habits` : undefined });
-  if (i.care.length) tiles.push({ tone: 'care', ico: <Plant size={20} weight="fill" />, k: 'Needs care', names: i.care.map(x => x.h.name.trim()), list: i.care });
-  if (i.bestDays.length) tiles.push({ tone: 'mint', ico: <CalendarCheck size={20} weight="fill" />, k: i.bestDays.length > 1 ? 'Best days' : 'Best day',
-    names: i.bestDays.length === 1 ? [i.bestDays[0].replace(/s$/, '')] : i.bestDays.map(d => DAY_SHORT[d]), days: i.bestDays });
+  if (i.care.length) tiles.push({ tone: 'care', ico: <Plant size={20} weight="fill" />, k: i.care.every(c => c.slipping) ? 'Slipping' : 'Needs care', names: i.care.map(x => x.h.name.trim()), list: i.care });
+  if (i.bestDays.length || i.weakDays.length) {
+    const b = i.bestDays;
+    tiles.push({ tone: 'mint', ico: <CalendarCheck size={20} weight="fill" />, k: b.length ? (b.length > 1 ? 'Best days' : 'Best day') : 'Weak day',
+      names: b.length ? (b.length === 1 ? [b[0].replace(/s$/, '')] : b.map(x => DAY_SHORT[x])) : [i.weakDays[0].replace(/s$/, '')], days: b, weak: i.weakDays });
+  }
   if (!tiles.length) return null;
   const TINT: Record<Tile['tone'], [string, string]> = {
     gold: ['color-mix(in srgb, var(--yellow) 20%, var(--card))', 'color-mix(in srgb, var(--yellow) 55%, var(--card))'],
@@ -171,14 +193,15 @@ function Patterns({ i }: { i: Insights }) {
     <div className="rf-tiles">
       {tiles.map((t, n) => {
         const many = t.names.length > 1, both = t.names.length === 2 && t.names.join(' & ').length <= 15;
-        const more = t.all || both ? 0 : t.names.length - 1;
+        const more = t.all || both ? 0 : t.names.length - 1, tap = many || !!t.weak?.length;
         return (
-          <button key={t.k} type="button" className={'rf-tile-btn' + (many ? ' many' : '')} disabled={!many} onClick={() => { play('tap'); setOpen(t); }}>
+          <button key={t.k} type="button" className={'rf-tile-btn' + (tap ? ' many' : '')} disabled={!tap} onClick={() => { play('tap'); setOpen(t); }}>
             <Blob shape={n + 1} fill={TINT[t.tone][0]} edge={TINT[t.tone][1]} depth={5} stack={many} className={'rf-tile ' + t.tone}>
               {more > 0 && <em className="rf-more">+{more}</em>}
               <span className="rf-tile-ico">{t.ico}</span>
               <b>{t.all || (both ? t.names.join(' & ') : t.names[0])}</b>
               <small>{t.k}</small>
+              {t.days?.length && t.weak?.length ? <span className="rf-weak"><TrendDown size={12} weight="bold" />{t.weak.map(w => DAY_SHORT[w]).join(' ')}</span> : null}
             </Blob>
           </button>
         );
@@ -189,17 +212,18 @@ function Patterns({ i }: { i: Insights }) {
         {open.list.map((x, n) => (
           <Blob key={x.h.id} shape={n} fill={TINT[open.tone][0]} edge={TINT[open.tone][1]} depth={4} className={'rf-pile-row ' + open.tone}>
             <span className="rf-ico" style={{ background: `var(--${x.h.color}-soft)` }}><HabitIcon icon={x.h.icon} color={x.h.color} size={20} /></span>
-            <b>{x.h.name.trim()}</b>
+            <span className="rf-pile-t"><b>{x.h.name.trim()}</b>{x.slipping && x.was !== undefined && <small><TrendDown size={12} weight="bold" /> from {pct(x.was)}</small>}</span>
             <span className="rf-pct">{pct(x.rate)}</span>
           </Blob>
         ))}
-        <p className="rf-pile-note">{open.tone === 'gold' ? 'Done on most of their days in the last 4 weeks.' : 'Under 80% lately. A smaller version beats skipping.'}</p>
+        <p className="rf-pile-note">{open.tone === 'gold' ? 'Done on most of their days in the last 4 weeks.' : 'Low or slipping lately. A smaller version beats skipping.'}</p>
       </div>}
-      {open?.days && <div className="rf-week">
-        {['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'].map(d => (
-          <span key={d} className={'rf-wday' + (open.days!.includes(d) ? ' on' : '')}>{open.days!.includes(d) && <Sparkle size={16} color="#fff" />}<b>{DAY_SHORT[d]}</b></span>
-        ))}
-        <p className="rf-pile-note">You show up best on these days. Put anything new or hard there.</p>
+      {(open?.days || open?.weak) && <div className="rf-week">
+        {['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'].map(d => {
+          const on = open.days?.includes(d), weak = open.weak?.includes(d);
+          return <span key={d} className={'rf-wday' + (on ? ' on' : weak ? ' weak' : '')}>{on && <Sparkle size={16} color="#fff" />}{weak && <TrendDown size={15} weight="bold" />}<b>{DAY_SHORT[d]}</b></span>;
+        })}
+        <p className="rf-pile-note">{open.days?.length ? 'Your best days: put anything new or hard there. ' : ''}{open.weak?.length ? `You miss most on ${open.weak.map(w => w.replace(/s$/, '')).join(' and ')}. Do those habits early that day.` : ''}</p>
       </div>}
     </Sheet>
   </>;

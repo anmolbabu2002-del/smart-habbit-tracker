@@ -2112,3 +2112,20 @@ button.bubble:active { transform: scale(0.985); }
 .rf-tile small { font-size: 0.74rem; font-weight: 800; color: var(--ink-faint); }
 .rf-tonight { margin: 0 -2px 6px; }
 .rf-tonight > .blob-in > .rf-card { background: none; border: 0; box-shadow: none; padding: 24px 22px 24px; }
+
+/* the smart line, the forecast and the dips */
+.rf-hero-line { margin: 16px 0 0; font-weight: 800; font-size: 0.95rem; opacity: 0.95; }
+.rf-fore { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 2 7; opacity: 0.85; vector-effect: non-scaling-stroke; }
+.rf-fore-tag { position: absolute; transform: translate(-70%, -135%) rotate(-3deg); display: grid; justify-items: center; line-height: 1.05; font-weight: 900; font-size: 0.92rem;
+  padding: 3px 8px; border-radius: 12px 14px 10px 13px; background: rgba(255, 255, 255, 0.22); white-space: nowrap; }
+.rf-fore-tag small { font-size: 0.68rem; font-weight: 800; opacity: 0.9; }
+.rf-dip { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.rf-dip::after { content: ''; position: absolute; inset: 7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgba(160, 60, 0, 0.35); transition: transform 0.15s; }
+.rf-dip.on::after { transform: scale(1.4); background: #ffe27a; }
+.rf-dip-note { margin: 10px 0 0; padding: 8px 12px; border-radius: 14px 18px 12px 16px; background: rgba(255, 255, 255, 0.95); color: var(--ink); font-size: 0.82rem; font-weight: 700; box-shadow: 0 3px 0 rgba(160, 60, 0, 0.3); }
+.rf-dip-note b { font-weight: 900; }
+.rf-weak { display: inline-flex; align-items: center; gap: 3px; margin-top: 4px; padding: 1px 7px; border-radius: 8px 10px 7px 9px; background: color-mix(in srgb, var(--orange) 18%, transparent); color: var(--orange-edge); font-weight: 900; font-size: 0.72rem; transform: rotate(-2deg); }
+.rf-wday.weak { background: color-mix(in srgb, var(--orange) 20%, var(--card)); color: var(--orange-edge); box-shadow: 0 3px 0 color-mix(in srgb, var(--orange) 40%, transparent); transform: rotate(3deg); }
+.rf-pile-t { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.rf-pile-t b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 900; }
+.rf-pile-t small { display: inline-flex; align-items: center; gap: 3px; color: var(--orange-edge); font-weight: 800; font-size: 0.76rem; }
