@@ -23,6 +23,7 @@ import { proofOf } from '../lib/proof';
 import { isRequired, isShown } from '../lib/schedule';
 import { Check, Plant as Sprout } from '@phosphor-icons/react';
 import type { Habit } from '../lib/types';
+import { MarkArt, VisitorArt, VISITOR_SIZE, marksFor, visitorFor, MARKS, type Mark } from '../components/GardenExtras';
 
 type Period = 'dawn' | 'day' | 'golden' | 'dusk' | 'night';
 const periodOf = (h: number): Period => h < 5 || h >= 21 ? 'night' : h < 8 ? 'dawn' : h < 17 ? 'day' : h < 19 ? 'golden' : 'dusk';
@@ -125,6 +126,8 @@ function spotAt(w: World, cam: number, i: number, z: number) {
   x = Math.max(w.ox + pw * 0.42, Math.min(w.ox + w.sw - pw * 0.42, x));
   return { t, s, x, y: yAt(w, t), side };
 }
+/** each landmark picture's height over its width */
+const MARK_RATIO: Record<string, number> = { bench: 62 / 100, birdhouse: 112 / 40, pond: 40 / 120, arch: 122 / 100, windmill: 60 / 40 };
 const LANTERN_GAP = 0.36, lanternZ = (k: number) => 0.2 + k * LANTERN_GAP;
 const lanternAt = (w: World, cam: number, k: number) => {
   const t = lanternZ(k) - cam, sc = sAt(t), side = k % 2 ? -1 : 1;
@@ -428,6 +431,13 @@ export function Garden() {
   const [adding, setAdding] = useState(false); // the empty garden's "Plant your first habit"
   useEffect(() => { if (!buddyJoy) return; const t = setTimeout(() => setBuddyJoy(0), 1100); return () => clearTimeout(t); }, [buddyJoy]);
   const [size, setSize] = useState<{ W: number; H: number } | null>(null);
+  // landmarks earned by the garden's votes, and today's visitor (if any): quiet, no sound
+  const marks = useMemo(() => marksFor(habits.reduce((a, h) => a + target[h.id], 0)), [habits, target]);
+  const has = (id: Mark['id']) => marks.some(m => m.id === id);
+  const visitor = useMemo(() => habits.length ? visitorFor(today(), period, season) : null, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [visitorGone, setVisitorGone] = useState<'' | 'leaving' | 'gone'>('');
+  const markEls = useRef(new Map<string, HTMLDivElement>());
+  const visitorEl = useRef<HTMLButtonElement>(null);
 
   useEffect(() => { settlePlants(habits); }, [habits]);
   useLayoutEffect(() => {
@@ -468,6 +478,40 @@ export function Garden() {
       buddy.current.style.transform = `translate3d(${(pathX(world, z, bt) + pathHalf(world, bt) * 0.15).toFixed(1)}px, ${yAt(world, bt).toFixed(1)}px, 0) scale(${bs.toFixed(3)}) translate(-50%, -92%)`;
       buddy.current.style.zIndex = String(Math.round((1.5 - bt) * 1000));
     }
+    // landmarks: beside the path (the arch over it), sized and placed like the plants
+    const placeMark = (m: Mark) => {
+      const mz = m.id === 'arch' ? Math.max(0.5, places.z(Math.max(0, habits.length - 1)) + 0.13) : m.z; // the arch: where the path ends
+      const t = mz - z, sc = sAt(t), ar = MARK_RATIO[m.id], w0 = world.sw * m.w;
+      let k = sc, x = pathX(world, z, t) + m.side * (pathHalf(world, t) + world.sw * m.off * sc + (w0 * sc) / 2);
+      if (m.id === 'arch') { x = pathX(world, z, t); k = (pathHalf(world, t) * 2 * 1.3) / 0.74 / w0; }
+      return { t, k, x, y: yAt(world, t), top: yAt(world, t) - w0 * k * ar * m.base, wpx: w0 * k, hpx: w0 * k * ar };
+    };
+    const show = (el: HTMLElement, t: number, x: number, y: number, k: number, base: number, lift = 0) => {
+      if (t < NEAR || t > FAR) { el.style.visibility = 'hidden'; return; }
+      el.style.visibility = 'visible';
+      el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${k.toFixed(4)}) translate(-50%, -${(base * 100).toFixed(1)}%)`;
+      el.style.zIndex = String(Math.round((1.5 - t) * 1000) + lift);
+      el.style.opacity = String(Math.max(0, Math.min(1, (FAR - t) / 0.12)));
+    };
+    for (const m of marks) {
+      const el = markEls.current.get(m.id);
+      if (!el || m.id === 'windmill') continue;
+      const p = placeMark(m);
+      show(el, p.t, p.x, p.y, p.k, m.base);
+    }
+    if (visitorEl.current && visitor) {
+      const vs = VISITOR_SIZE[visitor], el = visitorEl.current;
+      const perch = (id: 'birdhouse' | 'bench', fx: number, fy: number) => { const m = MARKS.find(q => q.id === id)!, p = placeMark(m); return { t: p.t, x: p.x + (fx - 0.5) * p.wpx, y: p.top + fy * p.hpx, k: p.k * (id === 'bench' ? 1 : 1.5) }; };
+      const lamp = () => { const l = lanternAt(world, z, 0); return { t: lanternZ(0) - z, x: l.x, y: l.y - 46 * l.sc - 9 * l.sc * 2 + 1, k: l.sc }; };
+      const ground = (zz: number, side: number, off: number) => { const t = zz - z, sc = sAt(t); return { t, x: pathX(world, z, t) + side * (pathHalf(world, t) + world.sw * off * sc), y: yAt(world, t), k: sc }; };
+      const at = visitor === 'robin' ? (has('birdhouse') ? perch('birdhouse', 0.62, 0.17) : has('bench') ? perch('bench', 0.72, 0.13) : lamp())
+        : visitor === 'owl' ? lamp()
+        : visitor === 'rabbit' ? ground(0.35, 1, 0.05)
+        : visitor === 'snail' ? { ...ground(0.2, -1, 0), x: pathX(world, z, 0.2 - z) - pathHalf(world, 0.2 - z) * 0.3 }
+        : { t: 0.86, x: pathX(world, z, 0.86) - world.sw * 0.36, y: yAt(world, 0.86), k: sAt(0.86) }; // the deer, far out in the field
+      el.style.width = `${world.sw * vs.w}px`;
+      show(el, at.t, at.x, at.y, at.k, vs.base, 3);
+    }
     habits.forEach((h, i) => {
       const el = spotEls.current.get(h.id);
       if (!el) return;
@@ -491,7 +535,15 @@ export function Garden() {
     frame.current = requestAnimationFrame(paint);
   };
 
+  // a landmark that's new since last time gets one quiet line (never on the very first visit)
+  const newMark = useMemo(() => { const had = s.gardenMarks ?? 0; return seenDay.current && marks.length > had ? marks[marks.length - 1] : null; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if ((s.gardenMarks ?? -1) !== marks.length) update(st => { st.gardenMarks = marks.length; }); }, [marks.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const story = useMemo(() => {
+    const told = storyOf();
+    if (!newMark) return told;
+    return told.title ? (told.line ? told : { ...told, line: newMark.line }) : { title: newMark.line, big: '', line: '', leveled: told.leveled };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  function storyOf() {
     const from = start.current!, total = habits.reduce((a, h) => a + target[h.id], 0);
     const grown = habits.reduce((a, h) => a + Math.max(0, target[h.id] - from[h.id]), 0);
     const leveled = habits.filter(h => stageOf(target[h.id]).index > stageOf(from[h.id]).index && target[h.id] > 0);
@@ -500,7 +552,7 @@ export function Garden() {
     const h = leveled[0], g = habits.find(x => giftsAt(target[x.id]) > giftsAt(from[x.id]));
     const line = !h && g ? `${g.name}: your ${SPECIES_NAME[plantOf(g)].toLowerCase()} grew ${giftWords(plantOf(g), giftsAt(target[g.id]))}` : h ? `${h.name}: ${stageOf(target[h.id]).index ? `your ${SPECIES_NAME[plantOf(h)].toLowerCase()} is now ${stageWords(stageOf(target[h.id]).index)}` : 'its seed is planted'}${leveled.length > 1 ? ` (and ${leveled.length - 1} more)` : ''}` : '';
     return { title: `+${grown} ${grown === 1 ? 'vote' : 'votes'} · ${sinceWords(seenDay.current).toLowerCase()}`, big: `+${grown}`, line, leveled };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }
 
   // the catch-up: each plant grows from where it was to where it is, front to back
   useEffect(() => {
@@ -600,7 +652,20 @@ export function Garden() {
                   </button>
                 );
               })}
+              {marks.filter(m => m.id !== 'windmill').map(m => (
+                <div key={m.id} className={'gx-mark gx-' + m.id} aria-hidden="true" style={{ width: world.sw * m.w, visibility: 'hidden' }}
+                  ref={el => { if (el) markEls.current.set(m.id, el); else markEls.current.delete(m.id); }}>
+                  <MarkArt id={m.id} season={season} />
+                </div>
+              ))}
+              {visitor && visitorGone !== 'gone' && (
+                <button ref={visitorEl} type="button" className={'gx-visitor gx-v-' + visitor + (visitorGone ? ' leaving' : '')} aria-label={`A ${visitor} is visiting`} style={{ visibility: 'hidden' }}
+                  onClick={() => { if (visitorGone) return; haptic.tap(); setVisitorGone('leaving'); window.setTimeout(() => setVisitorGone('gone'), 2200); }}>
+                  <VisitorArt who={visitor} season={season} />
+                </button>
+              )}
             </div>
+            {has('windmill') && <div className="gx-windmill" style={{ left: world.ox + world.sw * 0.8, top: world.hz - 30 }} aria-hidden="true"><MarkArt id="windmill" season={season} /></div>}
             {habits.length === 0 && <EmptyBeds w={world} season={season} onPlant={() => { play('tap'); setAdding(true); }} />}
             <button ref={buddy} type="button" className="g-buddy" aria-label="Your buddy" style={{ width: world.sw * 0.17 }}
               onClick={() => { haptic.tap(); play('pop'); setBuddyJoy(j => j + 1); }}>

@@ -2319,3 +2319,43 @@ button.bubble:active { transform: scale(0.985); }
 .fbar.today small { color: var(--orange-edge); }
 .fweek { padding-top: 14px; overflow: visible; }
 .fweek .fbars { padding-top: 22px; }
+
+/* Garden extras: landmarks and the day's visitor. Slow, small movements only. */
+.gx-mark, .gx-visitor { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; pointer-events: none; }
+.gx-visitor { appearance: none; border: 0; background: none; padding: 0; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
+.gx-art { display: block; width: 100%; height: auto; overflow: visible; }
+.gx-windmill { position: absolute; width: 22px; z-index: 1; transform: translateX(-50%); opacity: 0.92; pointer-events: none; }
+.gx-sails { transform-origin: 20px 20px; transform-box: view-box; animation: gx-spin 48s linear infinite; }
+@keyframes gx-spin { to { transform: rotate(360deg); } }
+.gx-shimmer { animation: gx-shimmer 6s ease-in-out infinite; }
+@keyframes gx-shimmer { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.85; } }
+.garden.night .gx-mark, .garden.night .gx-visitor, .garden.night .gx-windmill { filter: brightness(0.62) saturate(0.7); }
+.garden.dusk .gx-mark, .garden.dusk .gx-visitor { filter: brightness(0.85); }
+/* the robin looks about now and then */
+.gx-robin-head { transform-origin: 20px 11px; transform-box: view-box; animation: gx-look 7s ease-in-out infinite; }
+@keyframes gx-look { 0%, 62%, 100% { transform: rotate(0); } 66%, 78% { transform: rotate(-14deg); } 82%, 92% { transform: rotate(8deg); } }
+/* the rabbit's ears twitch */
+.gx-ears { transform-origin: 26px 14px; transform-box: view-box; animation: gx-ears 5.5s ease-in-out infinite; }
+@keyframes gx-ears { 0%, 80%, 100% { transform: rotate(0); } 84% { transform: rotate(-9deg); } 88% { transform: rotate(4deg); } 92% { transform: rotate(-4deg); } }
+/* the snail creeps along, very slowly */
+.gx-v-snail .gx-art { animation: gx-creep 90s linear infinite alternate; }
+@keyframes gx-creep { to { transform: translateX(60%); } }
+/* the deer grazes */
+.gx-deer-head { transform-origin: 35px 19px; transform-box: view-box; animation: gx-graze 11s ease-in-out infinite; }
+@keyframes gx-graze { 0%, 40%, 100% { transform: rotate(0); } 50%, 85% { transform: rotate(62deg); } }
+/* the owl blinks */
+.gx-owl-eyes { transform-origin: 13px 12.4px; transform-box: view-box; animation: gx-blink 6s ease-in-out infinite; }
+@keyframes gx-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+/* touched: it slips away quietly */
+.gx-visitor.leaving { pointer-events: none; }
+.gx-v-robin.leaving .gx-art, .gx-v-owl.leaving .gx-art { animation: gx-fly 1.8s cubic-bezier(.4, 0, .6, 1) forwards; }
+@keyframes gx-fly { 15% { transform: translate(0, -20%) rotate(-8deg); } to { transform: translate(420%, -520%) rotate(-12deg) scale(0.6); opacity: 0; } }
+.gx-v-rabbit.leaving .gx-art { animation: gx-hop 1.6s ease-in forwards; }
+@keyframes gx-hop { 20% { transform: translate(40%, -30%); } 33% { transform: translate(80%, 0); } 53% { transform: translate(130%, -30%); } 66% { transform: translate(180%, 0); } to { transform: translate(300%, -10%); opacity: 0; } }
+.gx-v-deer.leaving .gx-art { animation: gx-trot 2s ease-in forwards; }
+@keyframes gx-trot { to { transform: translateX(-260%); opacity: 0; } }
+.gx-v-snail.leaving .gx-snail-body { transition: opacity .6s; opacity: 0; }
+.gx-v-snail.leaving .gx-art { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .gx-sails, .gx-shimmer, .gx-robin-head, .gx-ears, .gx-v-snail .gx-art, .gx-deer-head, .gx-owl-eyes { animation: none; }
+}
