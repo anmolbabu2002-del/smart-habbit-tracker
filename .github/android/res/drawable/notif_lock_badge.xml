@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The padlock's badge: a soft warm cream square on a peach lip -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape android:shape="rectangle"><corners android:radius="13dp" /><solid android:color="#FFCFA8" /></shape></item>
+    <item android:bottom="3dp"><shape android:shape="rectangle"><corners android:radius="13dp" />
+        <gradient android:angle="270" android:startColor="#FFF6EE" android:endColor="#FFE6D2" /></shape></item>
+</layer-list>

@@ -277,14 +277,14 @@ final class HabitReminders {
             ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             nm.createNotificationChannel(ch);
         }
-        String title = names(hs), time = clock(hs.get(0).at);
-        String text = hs.size() == 1 && !hs.get(0).nudge.isEmpty() ? hs.get(0).nudge : "It's " + time + ". Start with the quicker one.";
+        String title = short_(hs), time = clock(hs.get(0).at);
+        String text = time + nudgeOf(hs);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
         Intent full = new Intent(c, AlarmActivity.class)
             .putExtra("id", hs.get(0).id).putExtra("title", title).putExtra("text", text).putExtra("time", time)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION);
         PendingIntent screen = PendingIntent.getActivity(c, 7341, full, flags);
-        Notification.Builder b = animated(c, builder(c, ALARM_CHANNEL), title + " · " + time, text, "alarm", MOVING, null, habitIcon(c, hs.get(0)))
+        Notification.Builder b = animated(c, builder(c, ALARM_CHANNEL), title, text, "alarm", MOVING, null, habitIcon(c, hs.get(0)))
             .setCategory(Notification.CATEGORY_ALARM)
             .setOngoing(true).setAutoCancel(false)
             .setContentIntent(screen).setFullScreenIntent(screen, true)
@@ -323,17 +323,16 @@ final class HabitReminders {
     }
 
     private static void missed(Context c, NotificationManager nm, List<NotoWidget.Habit> hs) {
-        String title = "You missed your " + names(hs) + " alarm";
-        String text = "It's still not done. Do it now and the day is back on track.";
+        String title = "Missed: " + short_(hs);
+        String text = "Still time to do it.";
         post(c, nm, MISSED_ID, animated(c, builder(c, CHANNEL), title, text, "sad", 0, null, habitIcon(c, hs.get(0))));
     }
 
     // ── notifications ──
 
     private static void habitNote(Context c, NotificationManager nm, List<NotoWidget.Habit> hs) {
-        String title = names(hs) + " · " + clock(hs.get(0).at);
-        String text = hs.size() == 1 && !hs.get(0).nudge.isEmpty() ? hs.get(0).nudge
-            : (hs.size() == 2 ? "Both" : "All " + hs.size()) + " are due now. Start with the quicker one.";
+        String title = short_(hs);
+        String text = clock(hs.get(0).at) + (hs.size() > 1 ? " · " + hs.size() + " due" : nudgeOf(hs));
         post(c, nm, HABIT_ID, animated(c, builder(c, CHANNEL), title, text, "tick", 3, still(habitIcon(c, hs.get(0))), null));
     }
 
@@ -360,21 +359,18 @@ final class HabitReminders {
         String names = join(left);
         int n = left.size(), day = Calendar.getInstance().get(Calendar.DAY_OF_YEAR);
         if (lockSlot && lock) { lockNote(c, nm, names, n); return; }
+        // short, like a friend's text: a few words, then what's left
         String title, text;
         if (slot == 0) {
             title = n + (n == 1 ? " habit" : " habits") + " today";
-            String[] t = {
-                names + ". Knock out the easiest one first and the day gets lighter.",
-                names + ". Do one before the day gets busy.",
-                names + ". Two minutes is enough to get started."};
-            text = t[day % t.length];
+            text = "Start with " + left.get(0);
         } else if (!lockSlot) {
-            String[] tt = {"Halfway through the day", "Still time for a quick win", "Perfect moment for one"};
+            String[] tt = {"Quick win?", "Got 2 minutes?", "One now?"};
             title = tt[day % tt.length];
-            text = names + (n == 1 ? " is" : " are") + " still waiting. Do one now and the evening stays free.";
+            text = few(left) + " waiting";
         } else {
-            title = "The day is slipping away";
-            text = names + " left. Do " + (n == 1 ? "it" : "one") + " now, while there's time.";
+            title = "Day's slipping";
+            text = few(left) + " left";
         }
         post(c, nm, ID, animated(c, builder(c, CHANNEL), title, text, null, 0, still(streakArt(c)), null));
     }
@@ -384,17 +380,15 @@ final class HabitReminders {
         SharedPreferences p = HabitLock.prefs(c);
         int from = p.getInt("lockFrom", 16 * 60);
         long now = System.currentTimeMillis(), lockAt = todayAt(from, now) - 5000;
-        String title = apps(p) + " lock at " + clock(from);
-        String streak = HabitLock.streakLine(c, false);
-        String text = names + " left. Finish " + (n == 1 ? "it" : "them") + " now and keep your apps tonight."
-            + (streak.isEmpty() ? "" : " " + streak);
+        String title = "Apps lock in", text = few(HabitLock.pending(c)) + " left";
+        String bigTitle = apps(p) + " lock in";
         RemoteViews small = new RemoteViews(c.getPackageName(), R.layout.notif_lock_small);
         RemoteViews big = new RemoteViews(c.getPackageName(), R.layout.notif_lock_big);
         long base = SystemClock.elapsedRealtime() + Math.max(0, lockAt - now);
         for (RemoteViews v : new RemoteViews[] {small, big}) {
             v.setChronometer(R.id.lock_timer, base, null, true);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) v.setChronometerCountDown(R.id.lock_timer, true);
-            v.setTextViewText(R.id.lock_title, title);
+            v.setTextViewText(R.id.lock_title, v == big ? bigTitle : title);
             v.setTextViewText(R.id.lock_text, text);
         }
         Notification.Builder b = builder(c, CHANNEL).setContentTitle(title).setContentText(text)
@@ -414,9 +408,9 @@ final class HabitReminders {
         List<String> left = HabitLock.pending(c);
         if (left.isEmpty()) return;
         String streak = HabitLock.streakLine(c, true);
-        String title = "Last call for today";
-        String text = join(left) + (left.size() == 1 ? " is" : " are") + " still not done. "
-            + (streak.isEmpty() ? "Midnight ends the day. There's still time." : streak);
+        int days = HabitLock.streak(c);
+        String title = "Last call";
+        String text = few(left) + " left" + (days > 0 && !streak.isEmpty() ? " · " + days + "-day streak" : HabitLock.cryoToday(c) ? " · Cryo day" : "");
         post(c, nm, LAST_ID, animated(c, builder(c, CHANNEL), title, text, null, MOVING, flicker(streakArt(c)), null));
     }
 
@@ -531,6 +525,24 @@ final class HabitReminders {
         List<String> l = new ArrayList<>();
         for (NotoWidget.Habit h : hs) l.add(h.name);
         return join(l);
+    }
+
+    /** Names, kept short: "Read", "Read · Gym", "Read +2" */
+    private static String few(List<String> l) {
+        if (l.isEmpty()) return "Habits";
+        if (l.size() == 1) return l.get(0);
+        if (l.size() == 2 && (l.get(0) + l.get(1)).length() <= 24) return l.get(0) + " · " + l.get(1);
+        return l.get(0) + " +" + (l.size() - 1);
+    }
+    private static String short_(List<NotoWidget.Habit> hs) {
+        List<String> l = new ArrayList<>();
+        for (NotoWidget.Habit h : hs) l.add(h.name);
+        return few(l);
+    }
+    /** A habit's own nudge line, only when it's short enough to read at a glance */
+    private static String nudgeOf(List<NotoWidget.Habit> hs) {
+        String n = hs.size() == 1 ? hs.get(0).nudge.trim() : "";
+        return !n.isEmpty() && n.length() <= 32 ? " · " + n : "";
     }
 
     static String clock(int min) {

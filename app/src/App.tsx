@@ -53,8 +53,8 @@ export function App() {
     window.addEventListener('ultradian:page', openPage);
     // A new day: refresh everything and tell Habit Lock
     let last = today();
-    // yesterday is judged only after the widget's ticks are in
-    const settle = () => takeCryoUnlock().catch(() => {}).then(takeWidgetTicks).catch(() => {}).then(() => { settleStreak(); streakNews(); });
+    // in order: the widget's ticks, then the days that are over (a missed day takes its Cryo first), then a Cryo spent on the lock screen today
+    const settle = () => takeWidgetTicks().catch(() => {}).then(() => settleStreak()).then(takeCryoUnlock).catch(() => {}).then(() => streakNews());
     const tick = () => { const d = today(); if (d !== last) { last = d; setDay(d); settle().then(() => afterHabitsChanged()); } else { syncLock(); streakNews(); } };
     const iv = setInterval(tick, 30000);
     const vis = () => { if (!document.hidden) { settle().then(tick); } };

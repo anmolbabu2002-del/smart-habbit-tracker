@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { LockSimple, Plus, ArrowRight, CaretDown } from '@phosphor-icons/react';
 import { Mascot } from '../components/Mascot';
+import { NotoVisit, type VisitCtx } from '../components/NotoVisit';
 import { HabitRow } from '../components/Rows';
 import { StreakFlame } from '../components/StreakFlame';
 import { CryoFlame } from '../components/Cryo';
@@ -13,11 +14,11 @@ import { useApp } from '../lib/store';
 import { doneToday } from '../lib/actions';
 import { requiredHabits, pendingHabits, shownHabits, lockHours, lockedAppNames, lockStatus, openUsageAccess, openOverlay, type LockStatus } from '../lib/lock';
 import { isNative } from '../lib/native';
-import { inCryo, litToday, perfectOf, stageIndex, streakOf, stageProgress } from '../lib/streak';
+import { inCryo, litToday, perfectOf, stageIndex, streakOf, stageProgress , cryoUnlocked } from '../lib/streak';
 import { nowDate, today } from '../lib/dates';
 import { isRequired } from '../lib/schedule';
 import { openReflection } from '../lib/reflect';
-import { improveOf, offerFor } from '../lib/improve';
+import { improveOf, offerFor, planOf } from '../lib/improve';
 import { play } from '../lib/sound';
 import { readUsage, type Usage } from '../lib/usage';
 import { bubbleFor } from '../lib/bubble';
@@ -32,20 +33,15 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
   const day = today();
   const required = requiredHabits(s);
   const done = required.filter(h => doneToday(h)).length;
-  // the character jumps and cheers each time one more habit gets done
-  const [joy, setJoy] = useState(0);
-  const lastDone = useRef(done);
-  useEffect(() => {
-    if (done > lastDone.current) { setJoy(j => j + 1); const t = setTimeout(() => setJoy(0), 1600); lastDone.current = done; return () => clearTimeout(t); }
-    lastDone.current = done;
-  }, [done]);
+  // a single tick stays calm: the tick, the row's vote and the bar fill. Noto keeps still up here (the
+  // big party is for finishing the day)
   const left = required.length - done;
   const allDone = required.length > 0 && (left === 0 || s.perfectDays.includes(day));
   const streak = streakOf(s);
   // the flame is grey until today counts, then it lights up
   const lit = litToday(s);
   // frozen after a missed day: every habit finished cracks the ice, the last one breaks it
-  const cryo = inCryo(s), cracks = required.length ? done / required.length : 0;
+  const cryo = inCryo(s), cracks = required.length && !cryoUnlocked(s) ? done / required.length : 0; // a Cryo-unlock day doesn't thaw
   const gold = perfectOf(s).gold;
   const wasLit = useRef(lit);
   const [ignite, setIgnite] = useState(false);
@@ -79,8 +75,16 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
     lockApps: lockedAppNames(s).length, now, streak, focusMinutes: s.focus.lastPlanned || 50, usage, reflected: nowDate().getHours() >= 18 && improveOf(s).checked !== today() && (pendingHabits(s).length > 0 || !!offerFor(s)) ? false : undefined, name: s.name
   });
 
+  // Noto's visits: the next habit to do (in the order they're shown), and whether it's away right now
+  const [away, setAway] = useState(false);
+  const notoHome = useRef<HTMLSpanElement>(null);
+  const todo = [...dueList.filter(h => !doneToday(h)), ...(dueList.some(h => !doneToday(h)) ? [] : weekList.filter(h => !doneToday(h)))];
+  const visitCtx: VisitCtx = h => ({ left: Math.max(left, 1), streak, lit, plan: planOf(s, h.id) });
+
   return (
-    <main className="screen">
+    <main className="screen today-screen">
+      <div className="today-wash" aria-hidden="true" />
+      <TodayDoodles />
       <header className="today-head">
         {s.whyOff ? <div><h1 className="today-title">Today</h1></div> : (
           <div className="today-why">
@@ -98,11 +102,13 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
       {s.lock.enabled && <PermCard />}
 
 
-      <section className={'card hero' + (allDone ? ' won' : '')}>
+      <section className={'card hero' + (allDone ? ' won' : '') + (away ? ' away' : '')}>
         <div className="hero-top">
-          <Mascot size={58} mood={joy ? 'cheer' : bubble?.mood || 'happy'} className={joy ? 'jump' : ''} key={joy} />
+          <span className={'noto-home' + (away ? ' away' : '')} ref={notoHome}>
+            <Mascot size={58} mood={bubble?.mood || 'happy'} />
+          </span>
           {bubble?.reflect
-            ? <button type="button" className="bubble tap" onClick={() => { play('tap'); openReflection(); }}><b>{bubble.title}</b><span>{bubble.line}</span></button>
+            ? <button type="button" className="bubble tap" onClick={() => { play('tap'); openReflection(true); }}><b>{bubble.title}</b><span>{bubble.line}</span></button>
             : <div className="bubble"><b>{bubble?.title}</b><span>{bubble?.line}</span></div>}
         </div>
         {required.length > 0 && (
@@ -144,10 +150,30 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
         <EmptyHabits onCustom={() => setEditHabit(null)} />
       )}
 
+      <NotoVisit targets={todo} ctx={visitCtx} home={notoHome} onAway={setAway} doneCount={shown.filter(h => doneToday(h)).length} />
       <HabitEditor open={editHabit !== undefined} habit={editHabit} onClose={() => setEditHabit(undefined)} />
       <StreakSheet open={streakOpen} onClose={() => setStreakOpen(false)} />
       <HabitCalendar habit={calHabit} onClose={() => setCalHabit(null)} />
     </main>
+  );
+}
+
+/** A few faint pen doodles in the empty space under the list: texture, not a picture */
+const DOODLES: [string, number, number, number][] = [
+  ['M13.5 3L6 13.5h5.2L10 21l8-11h-5.4z', 330, 22, 12], ['M4 12.5l5 5L20 6.5', 46, 34, -8],
+  ['M12 3.5a8.5 8.5 0 1 0 .01 0M12 7.5a4.5 4.5 0 1 0 .01 0M12 11.2a.8.8 0 1 0 .01 0', 190, 62, 0],
+  ['M3.5 17c4-1 6-3 7-6s3.2-5 9-5.5M15.5 3.8l4 1.7-2 3.6', 104, 122, -10], ['M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4M8 14l1.6 1.6L12.5 13', 292, 104, 8],
+  ['M4 20l1.2-4.6L16 4.6a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8zM14.2 6.4l3.4 3.4', 30, 170, 14],
+  ['M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z', 232, 160, 0],
+  ['M4 5.5c3-1.2 5.6-1 8 .8 2.4-1.8 5-2 8-.8v13c-3-1.2-5.6-1-8 .8-2.4-1.8-5-2-8-.8zM12 6.3v13', 340, 176, -6]
+];
+function TodayDoodles() {
+  return (
+    <svg className="today-doodles" viewBox="0 0 390 210" aria-hidden="true">
+      {DOODLES.map(([d, x, y, r], i) => (
+        <g key={i} transform={`translate(${x - 14} ${y - 14}) rotate(${r} 14 14) scale(1.15)`}><path d={d} /></g>
+      ))}
+    </svg>
   );
 }
 

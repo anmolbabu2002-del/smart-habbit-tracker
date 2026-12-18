@@ -1,16 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 30 minutes before the lock: a red countdown (it moves on its own) and what's left -->
+<!-- 30 minutes before the lock, opened up: the padlock and which apps, a big chunky countdown, what's left -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="wrap_content"
-    android:orientation="horizontal" android:gravity="center_vertical">
-    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-        android:orientation="vertical">
-        <TextView android:id="@+id/lock_title" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" android:textStyle="bold"
-            android:maxLines="2" android:ellipsize="end" />
-        <Chronometer android:id="@+id/lock_timer" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:textSize="30sp" android:textStyle="bold" android:textColor="#E53935" />
-        <TextView android:id="@+id/lock_text" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:textAppearance="@android:style/TextAppearance.Material.Notification" android:maxLines="3" android:ellipsize="end" />
+    android:orientation="vertical" android:gravity="center_horizontal" android:paddingTop="4dp" android:paddingBottom="6dp">
+    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+        <FrameLayout android:layout_width="30dp" android:layout_height="32dp" android:background="@drawable/notif_lock_badge">
+            <ImageView android:layout_width="19dp" android:layout_height="19dp" android:layout_gravity="center"
+                android:layout_marginBottom="2dp" android:src="@drawable/notif_padlock" />
+        </FrameLayout>
+        <TextView android:id="@+id/lock_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginStart="8dp" android:textAppearance="@android:style/TextAppearance.Material.Notification.Title"
+            android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
     </LinearLayout>
+    <Chronometer android:id="@+id/lock_timer" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginTop="10dp" android:background="@drawable/notif_timer_pill"
+        android:paddingStart="26dp" android:paddingEnd="26dp" android:paddingTop="4dp" android:paddingBottom="10dp"
+        android:fontFamily="sans-serif-black" android:textSize="40sp" android:textColor="#FFFFFF" android:letterSpacing="0.05"
+        android:shadowColor="#66000000" android:shadowDy="3" android:shadowRadius="1" />
+    <TextView android:id="@+id/lock_text" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:textAppearance="@android:style/TextAppearance.Material.Notification"
+        android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
 </LinearLayout>

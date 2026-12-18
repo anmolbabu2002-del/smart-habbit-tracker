@@ -3,11 +3,11 @@
 // locked until the timer ends. The blocking itself is native (.github/android/HabitLock*.java).
 import { whyAhead, whyText } from './why';
 import { nudgeFor } from './nudge';
-import { cryoUnlocked, freezesOf, spendCryoUnlock, streakEnds, streakOf } from './streak';
+import { cryoAhead, cryoUnlocked, freezesOf, spendCryoUnlock, streakOf } from './streak';
 import { syncHabitArt } from './habitArt';
 import { needsPhoto } from './proof';
 import { livePlans, planOf } from './improve';
-import { doneThisWeek, isRequired, isShown, scheduleOn, upcomingSchedule, weekTarget } from './schedule';
+import { doneThisWeek, isRequired, isShown, scheduleOn, setCoverage, upcomingSchedule, weekTarget } from './schedule';
 /** "1/3" for times-a-week habits (shown on the widget), else empty */
 /** A habit's time for the phone: today's (a plan made last night replaces its own time), its own
  *  time for later days ('own'), and any plans for later days ('plans', by day) */
@@ -21,6 +21,9 @@ import { native, isNative, listenNative } from './native';
 import { getState, update } from './store';
 import { nowDate, setClockShift, today } from './dates';
 import type { State } from './types';
+
+// Days a Cryo saved count for the schedules (a times-a-week habit's missed time): see lib/schedule.ts
+setCoverage(d => getState().streakLog?.days[d] === 'frozen');
 
 export const LOCK_FROM = 16 * 60; // 4:00 PM
 export const LOCK_UNTIL = 21 * 60; // 9:00 PM
@@ -66,7 +69,7 @@ const label = (h: { name: string }) => h.name.trim();
 /** Habits are holding the apps locked right now */
 export function habitLocked(s: State = getState()) {
   const h = lockHours(), m = minutesNow();
-  return isNative && s.lock.enabled && requiredHabits(s).length > 0 && m >= h.start && m < h.end && !dayWon(s);
+  return isNative && s.lock.enabled && requiredHabits(s).length > 0 && m >= h.start && m < h.end && !dayWon(s) && !cryoUnlocked(s); // a Cryo opened it today
 }
 
 /** The end of a focus session that locks apps (epoch ms), or 0 */
@@ -83,7 +86,7 @@ export function syncLock() {
   if (!isNative) return;
   clearTimeout(timer);
   timer = window.setTimeout(() => {
-    const s = getState(), left = pendingHabits(s), a = s.focus.active;
+    const s = getState(), left = pendingHabits(s), a = s.focus.active, ahead = cryoAhead(s);
     native(PLUGIN, 'update', {
       enabled: s.lock.enabled,
       lockFrom: lockHours().start,
@@ -103,7 +106,8 @@ export function syncLock() {
       reminders: s.remind !== false,
       streak: streakOf(s),
       streakIfDone: streakOf({ ...s, perfectDays: s.perfectDays.includes(today()) ? s.perfectDays : [...s.perfectDays, today()] }), // for the widget, when its tick finishes the day
-      streakEnds: streakEnds(s), // so reminders know whether missing today really ends it
+      streakEnds: ahead.ends, // so reminders know whether missing today really ends it
+      cryoSaves: JSON.stringify(ahead.saves), // days a Cryo will save if missed: the lock screen counts those before today as spent
       cryos: freezesOf(s), // the lock screen's "Use a Cryo" (hold to open the apps)
       cryoDay: cryoUnlocked(s) ? today() : '',
       lockApps: lockedAppNames(s),

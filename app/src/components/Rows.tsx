@@ -6,7 +6,8 @@ import { motion } from 'motion/react';
 import { centerOf } from '../lib/celebrate';
 import { completeHabit, requestDeleteHabit, doneToday, undoHabit, rowsOnScreen, VOTE_MS } from '../lib/actions';
 import { inCryo } from '../lib/streak';
-import { describe, doneThisWeek, scheduleOn, upcomingSchedule, weekTarget } from '../lib/schedule';
+import { describe, doneThisWeek, isRequired, scheduleOn, upcomingSchedule, weekTarget } from '../lib/schedule';
+import { addDays, daysBetween, today, weekOf } from '../lib/dates';
 import { clockText } from '../lib/nudge';
 import { WeekStrip } from './WeekStrip';
 import { StageRing } from './StageRing';
@@ -26,19 +27,29 @@ export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen
   const votes = votesOf(h);
   const sch = scheduleOn(h);
   const target = sch.kind === 'weekly' ? weekTarget(h) : 0;
-  // One quiet line at most. The schedule's own view comes first (the week's days for certain-days
-  // habits, this week's count for times-a-week ones, kept after the tick so you see it fill in),
-  // with the reminder time beside it while it's still to do; otherwise the votes.
+  // One quiet line, the most useful thing for this habit right now:
+  // - certain days: the week's days while the habit is new, once ticked (to see it fill in) or when a
+  //   day was missed this week; otherwise its votes
+  // - times a week: how many are left when the week is getting tight (or while it's new, or once
+  //   ticked: "2 of 3 this week"); otherwise its votes
+  // - every day: its votes
+  // The reminder time (or last night's plan) sits beside it while it's still to do.
   // a schedule change starts tomorrow, but show it now so the edit doesn't look unsaved
   const next = upcomingSchedule(h);
-  const strip = !off && (sch.kind === 'days' || next.kind === 'days');
-  const week = off ? '' : sch.kind === 'weekly' ? `${doneThisWeek(h)} of ${target} this week`
+  const td = today(), mon = weekOf(td), daysLeft = 7 - daysBetween(mon, td); // today included
+  const young = daysBetween(h.createdAt, td) < 14;
+  const missed = sch.kind === 'days' && Array.from({ length: 7 - daysLeft }, (_, i) => addDays(mon, i)).some(d => isRequired(h, d) && !h.history.includes(d));
+  const strip = !off && (next.kind === 'days' && sch.kind !== 'days' || sch.kind === 'days' && (young || done || missed));
+  const doneWk = sch.kind === 'weekly' ? doneThisWeek(h) : 0, need = Math.max(0, target - doneWk);
+  const tight = !done && need > 0 && need >= daysLeft - 1;
+  const week = off ? '' : sch.kind === 'weekly'
+      ? done || young ? `${doneWk} of ${target} this week` : tight ? (daysLeft === 1 ? 'Last day this week' : `${need} more by Sunday`) : ''
     : next.kind === 'weekly' ? `${describe(next)} from tomorrow` : '';
   // last night's plan for today (after a slip) comes first, in its place of the reminder time
   const plan = !off && !done ? planOf(s, h.id) : undefined;
   const planText = plan ? [plan.at != null ? clockText(plan.at) : '', plan.place || ''].filter(Boolean).join(' · ') : '';
   const timed = !off && !done && !plan && h.at != null;
-  const votesText = !off && !done && !strip && !week && !timed && !plan && votes > 0 ? `${votes} ${votes === 1 ? 'vote' : 'votes'}` : '';
+  const votesText = !off && !strip && !week && !timed && !plan && votes > 0 ? `${votes} ${votes === 1 ? 'vote' : 'votes'}` : '';
   const offText = off ? describe(upcomingSchedule(h)) : '';
   // just ticked: the line says what the tick meant for a few seconds, then goes back to normal
   const [, rerender] = useState(0);
@@ -53,20 +64,21 @@ export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen
       { label: 'Edit', icon: <PencilSimple size={20} weight="bold" />, tone: 'blue', run: onOpen },
       { label: 'Delete', icon: <Trash size={20} weight="bold" />, tone: 'red', run: () => requestDeleteHabit(h.id) }
     ]}>
-    <motion.div layout className={'card habit' + (done ? ' done' : '') + (off ? ' off' : '')} style={{ ['--hc' as string]: `var(--${h.color})`, ['--hs' as string]: `var(--${h.color}-soft)`, ['--he' as string]: `var(--${h.color}-edge)` }}>
+    <motion.div layout data-habit={off ? undefined : h.id} className={'card habit' + (done ? ' done' : '') + (off ? ' off' : '')} style={{ ['--hc' as string]: `var(--${h.color})`, ['--hs' as string]: `var(--${h.color}-soft)`, ['--he' as string]: `var(--${h.color}-edge)` }}>
       <div className="habit-main" role="button" tabIndex={0} onClick={() => { if (onView) { play('tap'); onView(); } }}>
         <StageRing votes={votes}><span className="habit-tile" style={{ background: `var(--${h.color}-soft)` }}><HabitIcon icon={h.icon} color={h.color} size={30} /></span></StageRing>
-        <span className="habit-text">
+        {/* just ticked: for a few seconds the vote takes the name's place, then the name comes back */}
+        {voted ? <motion.span key="voted" className="habit-text row-voted" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: 'easeOut' }}>
+          <b>+1 vote</b><small>for being {identityOf(h)}</small>
+        </motion.span> : <span className="habit-text">
           <b>{h.name}</b>
-          {voted ? <motion.small key="voted" className="row-vote" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: 'easeOut' }}>
-            <b>+1 vote</b><span>for being {identityOf(h)}</span>
-          </motion.small> : hasLine && <small>
-            {strip && <WeekStrip h={h} />}{week}{offText}{votesText}
+          {hasLine && <small>
+            {strip && <WeekStrip h={h} />}{week && <span className={tight ? 'row-tight' : undefined}>{week}</span>}{offText}{votesText}
             {(strip || week) && (timed || planText) && <span className="row-dot">·</span>}
             {planText && <span className="row-plan">{plan?.alarm ? <Alarm size={13} weight="bold" /> : <Bell size={13} weight="bold" />}{planText}</span>}
             {timed && <>{h.alarm ? <Alarm size={13} weight="bold" /> : <Bell size={13} weight="bold" />}{clockText(h.at as number)}</>}
           </small>}
-        </span>
+        </span>}
       </div>
       {off ? null : done ? (
         <motion.button key="done" type="button" className="check-done" aria-label={`Undo ${h.name}`}

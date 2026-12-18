@@ -65,7 +65,7 @@ final class HabitLock {
     /** What missing today does to the streak, in a line ("" = no streak). last: the last call of the day */
     static String streakLine(Context c, boolean last) {
         int n = streak(c);
-        if (n <= 0) return "";
+        if (n <= 0 || cryoToday(c)) return "";
         String ends = prefs(c).getString("streakEnds", ""), it = "your " + n + "-day streak";
         if (streakUnsure(c)) return "Keep " + it + " going.";
         if (!ends.isEmpty() && today().compareTo(ends) < 0)
@@ -115,12 +115,22 @@ final class HabitLock {
         return blocked(c).contains(pkg);
     }
 
-    /** Cryos in hand: the app's count, less one spent on the lock screen that the app hasn't taken yet */
+    /** Cryos in hand: the app's count, less one spent on the lock screen that the app hasn't taken
+     *  yet, and less one for each day since the app last looked that was missed (that day took its
+     *  Cryo first, at midnight, so it can't be offered again here) */
     static int cryosLeft(Context c) {
         SharedPreferences p = prefs(c);
         String pending = p.getString("cryoPending", "");
         boolean untaken = !pending.isEmpty() && !pending.equals(p.getString("cryoDayApp", ""));
-        return Math.max(0, p.getInt("cryos", 0) - (untaken ? 1 : 0));
+        int n = p.getInt("cryos", 0) - (untaken ? 1 : 0);
+        String t = today(), doneDay = p.getString("doneDay", "");
+        for (String d : list(p.getString("cryoSaves", "[]"))) if (d.compareTo(t) < 0 && !d.equals(doneDay)) n--;
+        return Math.max(0, n);
+    }
+
+    /** A Cryo opened Habit Lock today: the day is already saved, nothing is at stake */
+    static boolean cryoToday(Context c) {
+        return today().equals(prefs(c).getString("cryoDay", ""));
     }
 
     /** Hold "Use a Cryo" on the lock screen: the apps open for the rest of today's lock, today is a

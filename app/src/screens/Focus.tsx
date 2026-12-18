@@ -9,7 +9,7 @@ import { FocusSettings } from '../components/FocusSettings';
 import { useApp } from '../lib/store';
 import { doneToday } from '../lib/actions';
 import { fmtMinutes, today } from '../lib/dates';
-import { endFocus, remainingMs, startFocus, weekMinutes, elapsedMs, weekGiveUps, bestWeekMinutes } from '../lib/focus';
+import { endFocus, remainingMs, startFocus, weekMinutes, elapsedMs, bestWeekMinutes } from '../lib/focus';
 import { needsPhoto } from '../lib/proof';
 import { isNative, haptic } from '../lib/native';
 import { onBack } from '../lib/back';
@@ -41,6 +41,10 @@ export function FocusSetup() {
   const weekTotal = week.reduce((n, d) => n + d.minutes, 0), best = bestWeekMinutes(s);
   const max = Math.max(60, ...week.map(d => d.minutes));
   const todayIdx = week.findIndex(d => d.day === today());
+  const [pickDay, setPickDay] = useState<number | undefined>(undefined);
+  const gaveUp = new Set((s.focus.giveUps || []).map(g => g.day));
+  // "Best" only means something once there's an earlier week to beat
+  const topWeek = weekTotal > 0 && weekTotal >= best && s.focus.sessions.some(x => x.day < week[0].day);
 
   const start = () => {
     if (chosen) startFocus({ planned: mins, label: chosen.label, icon: chosen.icon, ref: chosen.ref, lock: true });
@@ -73,19 +77,25 @@ export function FocusSetup() {
         <p className="fh-note"><LockSimple size={14} weight="fill" /> {!isNative ? 'In the Android app, your whole phone locks until the timer ends.' : `${whole ? 'Your whole phone locks' : 'Social apps lock'} until the timer ends.${whole && s.focus.fullLock ? ' To leave early, press Back 10 times.' : silent ? '' : ' Calls still work.'}`}</p>
       </section>
 
-      <section className="card week">
-        <div className="week-head"><b>This week</b>{weekTotal > 0 && <span>{fmtMinutes(weekTotal)} deep work</span>}</div>
-        {best > 0 && <p className={'best-week' + (weekTotal > 0 && weekTotal >= best ? ' top' : '')}>{weekTotal > 0 && weekTotal >= best ? 'Your best week yet' : `Best week: ${fmtMinutes(best)}`}</p>}
-        {weekGiveUps(s) > 0 && <p className="giveups">Gave up {weekGiveUps(s)} {weekGiveUps(s) === 1 ? 'time' : 'times'} this week</p>}
-        {weekTotal === 0 ? <p className="week-none">No focus sessions yet this week.</p> : <div className="bars">
-          {week.map((d, i) => (
-            <div key={d.day} className={'bar' + (i === todayIdx ? ' today' : '')}>
-              {d.minutes > 0 && <em>{d.minutes >= 60 ? fmtMinutes(d.minutes) : d.minutes}</em>}
-              <i style={{ height: `${Math.max(6, (d.minutes / max) * 100)}%` }} />
-              <small>{DAYS[i]}</small>
-            </div>
-          ))}
-        </div>}
+      {/* the week at a glance: one number and the bars, nothing to read. Tap a day for its minutes. */}
+      <section className="card week fweek">
+        <div className="week-head"><b>This week</b>{weekTotal > 0 && <span>{topWeek && <em className="fweek-best">Best</em>}{fmtMinutes(weekTotal)}</span>}</div>
+        <div className="fbars">
+          {week.map((d, i) => {
+            const quit = gaveUp.has(d.day), on = (pickDay ?? (week[todayIdx]?.minutes ? todayIdx : -1)) === i;
+            return (
+              <button key={d.day} type="button" className={'fbar' + (i === todayIdx ? ' today' : '') + (i > todayIdx ? ' later' : '') + (on ? ' on' : '')}
+                aria-label={`${DAYS[i]}: ${d.minutes} minutes`} onClick={() => { if (d.minutes || quit) { play('tap'); setPickDay(on ? -1 : i); } }}>
+                <span className="fbar-track">
+                  {on && <em className="fbar-tip">{d.minutes ? fmtMinutes(d.minutes) : 'Gave up'}</em>}
+                  {d.minutes > 0 && <i style={{ height: `${Math.max(12, (d.minutes / max) * 100)}%` }} />}
+                  {quit && <b className="fbar-quit" />}
+                </span>
+                <small>{DAYS[i]}</small>
+              </button>
+            );
+          })}
+        </div>
       </section>
 
       <FocusSettings open={settings} onClose={() => setSettings(false)} />

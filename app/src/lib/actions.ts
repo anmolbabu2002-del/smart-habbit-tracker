@@ -7,7 +7,7 @@ import { proofOf } from './proof';
 import { play } from './sound';
 import { haptic } from './native';
 import { party, toast } from './celebrate';
-import { PERFECT_START, PERFECT_WEEK, dayDone, dayEarned, dayMark, earnFreeze, habitStreak as habitStreakIn, inCryo, perfectRun, settleDays, stageIndex, startLog, streakOf } from './streak';
+import { PERFECT_START, PERFECT_WEEK, cryoUnlocked, dayDone, dayEarned, dayMark, earnFreeze, habitStreak as habitStreakIn, inCryo, perfectRun, settleDays, stageIndex, startLog, streakOf } from './streak';
 import { syncLock, habitLocked, requiredHabits } from './lock';
 import { identityOf } from './identity';
 import { DAILY, isRequired, isShown, normalise, sameSchedule, upcomingSchedule } from './schedule';
@@ -25,7 +25,8 @@ export const VOTE_MS = 4200;
 /** Days in a row this one habit was done (ending today, or yesterday if not done yet) */
 export const habitStreak = (h: Habit, day = today()) => habitStreakIn(getState(), h, day).n;
 
-export function completeHabit(id: string, at?: At) {
+/** `quiet`: the sound already played (the camera's own "looks like it!"), so just the buzz here */
+export function completeHabit(id: string, at?: At, quiet = false) {
   const day = today();
   const h = getState().habits.find(x => x.id === id);
   if (!h || doneToday(h) || !isShown(h, day)) return; // not on today's list (e.g. a Mon/Wed/Fri habit on Tuesday)
@@ -35,7 +36,7 @@ export function completeHabit(id: string, at?: At) {
     x.history.push(day);
     x.doneAt = Date.now();
   });
-  play('habit');
+  if (!quiet) play('habit');
   haptic.success();
   void at; // one tick, one calm moment: the ring fills, a sound and a buzz
   // every tick is a vote for who you're becoming: said in the habit's own row when it's on screen
@@ -122,6 +123,10 @@ export function afterHabitsChanged(undo = false) {
         if (due && streak >= PERFECT_START && h >= 4 && h < 12) feat('early-bird', 'sun', 'Early bird', 'Every habit done before noon.'); // queued after the party
       }, 650);
     }
+  } else if (!had && !undo && cryoUnlocked(s, day) && dayDone(s, day) && s.celebratedDay !== day) {
+    // a Cryo opened the apps today: finishing still counts for each habit, the day stays a Cryo day
+    update(d => { d.celebratedDay = day; });
+    toast(s.streakLog?.days[day] === 'frozen' ? 'All done. Today stays a Cryo day, your streak is safe.' : 'All done. Every habit got its vote.', 'good');
   } else if (!perfect && !had && !undo && dayDone(s, day) && s.habits.some(h => h.createdAt === day && doneToday(h) && Date.now() - (h.doneAt || 0) < 2000)) {
     // done, but only with habits made today, and there's a streak: it waits for tomorrow
     if (!fresh) toast('New habits count toward your streak from tomorrow.');
@@ -200,13 +205,11 @@ export function setIdentity(id: string, text: string) {
 export function deleteHabit(id: string) {
   if (habitLocked()) { lockedToast('Deleting habits'); return false; }
   const day = today(), was = getState(), h = was.habits.find(x => x.id === id);
-  const next = { ...was, habits: was.habits.filter(x => x.id !== id) };
-  // deleting the last unfinished habit isn't finishing the day: today doesn't add to the streak or
-  // break it (unless the habit was only added today, e.g. by mistake). Same when none are left from
-  // before today: new ones can't stand in for it, only start a new streak if there isn't one.
-  const left = next.habits.filter(x => x.createdAt < day && isRequired(x, day));
-  const dodge = !!h && h.createdAt < day && isRequired(h, day) && !doneToday(h, day) && !was.perfectDays.includes(day)
-    && left.every(x => doneToday(x, day)) && (left.length > 0 || streakOf(was) > 0);
+  // Today's list is set when the day starts, like a schedule change (which waits for tomorrow).
+  // Deleting a habit that was due today and isn't done, in any order (first or last), means today
+  // can't add to the streak: it doesn't break it either. From tomorrow the habits left are the list.
+  // Not for a habit only added today (a mistake), and only with a streak to protect.
+  const dodge = !!h && h.createdAt < day && isRequired(h, day) && !doneToday(h, day) && !was.perfectDays.includes(day) && streakOf(was) > 0;
   update(s => { s.habits = s.habits.filter(x => x.id !== id); if (dodge) startLog(s, day).days[day] = 'skip'; });
   if (dodge) toast('Deleted. Today won’t add to your streak, or break it.');
   play('whoosh');

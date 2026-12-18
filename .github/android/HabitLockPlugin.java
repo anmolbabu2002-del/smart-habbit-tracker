@@ -108,6 +108,7 @@ public class HabitLockPlugin extends Plugin {
         e.putInt("streakIfDone", call.getInt("streakIfDone", call.getInt("streak", 0)));
         e.putString("streakEnds", call.getString("streakEnds", ""));
         e.putInt("cryos", call.getInt("cryos", 0));
+        e.putString("cryoSaves", call.getString("cryoSaves", "[]")); // days a Cryo saves if missed (lib/streak.ts cryoAhead)
         String cryoApp = call.getString("cryoDay", "");
         e.putString("cryoDayApp", cryoApp); // the app counted today's Cryo unlock
         if (!cryoApp.isEmpty()) e.putString("cryoDay", cryoApp);
