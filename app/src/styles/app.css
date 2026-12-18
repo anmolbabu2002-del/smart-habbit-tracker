@@ -1494,7 +1494,7 @@ button.bubble:active { transform: scale(0.985); }
 .habit.done .habit-text b { color: var(--ink-soft); }
 .habit-text small svg { flex-shrink: 0; }
 /* just ticked: '+1 vote for being a runner', readable at a glance, then back to the usual line */
-.habit .row-voted b { color: var(--he, var(--mint-edge)); }
+.habit .habit-text.row-voted b { color: var(--he, var(--mint-edge)); }
 .habit .row-voted small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
   color: var(--he, var(--mint-edge)); font-size: 0.8rem; line-height: 1.25; font-weight: 700; }
 
@@ -2298,3 +2298,24 @@ button.bubble:active { transform: scale(0.985); }
 @media (prefers-reduced-motion: reduce) {
   .nv-body.landed, .nv-body .mascot, .m-arm, .card.habit.nudged .habit-go, .card.habit.nudged .habit-go::before, .card.habit.nudged .habit-go::after, .noto-home.away::after { animation: none !important; }
 }
+/* a times-a-week habit running out of week */
+.habit .habit-text small .row-tight { color: var(--orange-edge); font-weight: 900; }
+/* Focus: the week as clean bars in soft tracks; the selected day shows its minutes */
+.fweek .week-head span { display: inline-flex; align-items: center; gap: 8px; }
+.fweek-best { font-style: normal; font-size: 0.7rem; font-weight: 900; letter-spacing: .02em; color: #fff; background: var(--orange); border-radius: 99px; padding: 2px 8px; }
+.fbars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-top: 14px; }
+.fbar { all: unset; display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.fbar-track { position: relative; width: 22px; height: 84px; border-radius: 99px; background: color-mix(in srgb, var(--orange) 9%, transparent); display: flex; align-items: flex-end; }
+.fbar.later .fbar-track { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.fbar-track i { width: 100%; border-radius: 99px; background: color-mix(in srgb, var(--orange) 55%, #fff); transition: height .5s cubic-bezier(.2,.8,.2,1); }
+.fbar.today .fbar-track i { background: var(--orange); box-shadow: 0 4px 10px -4px var(--orange-edge); }
+.fbar.on .fbar-track i { background: var(--orange); }
+.fbar-quit { position: absolute; left: 50%; bottom: -3px; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 2px var(--card); }
+.fbar-tip { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); white-space: nowrap; font-style: normal;
+  font-size: 0.72rem; font-weight: 900; color: #fff; background: var(--ink); border-radius: 8px; padding: 3px 7px; animation: fbar-tip .22s ease-out; }
+.fbar-tip::after { content: ''; position: absolute; top: 100%; left: 50%; margin-left: -4px; border: 4px solid transparent; border-top-color: var(--ink); }
+@keyframes fbar-tip { from { opacity: 0; transform: translate(-50%, 4px); } }
+.fbar small { color: var(--ink-faint); font-weight: 900; font-size: 0.78rem; }
+.fbar.today small { color: var(--orange-edge); }
+.fweek { padding-top: 14px; overflow: visible; }
+.fweek .fbars { padding-top: 22px; }
