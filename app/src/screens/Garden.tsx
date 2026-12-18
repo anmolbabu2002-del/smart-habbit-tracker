@@ -127,7 +127,7 @@ function spotAt(w: World, cam: number, i: number, z: number) {
   return { t, s, x, y: yAt(w, t), side };
 }
 /** each landmark picture's height over its width */
-const MARK_RATIO: Record<string, number> = { bench: 62 / 100, birdhouse: 112 / 40, pond: 40 / 120, arch: 122 / 100, windmill: 60 / 40 };
+const MARK_RATIO: Record<string, number> = { bench: 62 / 100, birdhouse: 112 / 40, pond: 40 / 120, arch: 96 / 100, windmill: 60 / 40 };
 const LANTERN_GAP = 0.36, lanternZ = (k: number) => 0.2 + k * LANTERN_GAP;
 const lanternAt = (w: World, cam: number, k: number) => {
   const t = lanternZ(k) - cam, sc = sAt(t), side = k % 2 ? -1 : 1;
@@ -483,7 +483,7 @@ export function Garden() {
       const mz = m.id === 'arch' ? Math.max(0.5, places.z(Math.max(0, habits.length - 1)) + 0.13) : m.z; // the arch: where the path ends
       const t = mz - z, sc = sAt(t), ar = MARK_RATIO[m.id], w0 = world.sw * m.w;
       let k = sc, x = pathX(world, z, t) + m.side * (pathHalf(world, t) + world.sw * m.off * sc + (w0 * sc) / 2);
-      if (m.id === 'arch') { x = pathX(world, z, t); k = (pathHalf(world, t) * 2 * 1.3) / 0.74 / w0; }
+      if (m.id === 'arch') { x = pathX(world, z, t); k = (pathHalf(world, t) * 2 * 1.04) / 0.74 / w0; } // just wide enough for the path
       return { t, k, x, y: yAt(world, t), top: yAt(world, t) - w0 * k * ar * m.base, wpx: w0 * k, hpx: w0 * k * ar };
     };
     const show = (el: HTMLElement, t: number, x: number, y: number, k: number, base: number, lift = 0) => {

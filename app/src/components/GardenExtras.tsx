@@ -14,7 +14,7 @@ export const MARKS: Mark[] = [
   { id: 'bench', min: 40, z: 0.44, side: 1, off: 0.2, w: 0.17, base: 0.93, line: 'A bench appeared by the path' },
   { id: 'birdhouse', min: 120, z: 0.64, side: 1, off: 0.56, w: 0.075, base: 0.98, line: 'Someone put up a birdhouse' },
   { id: 'pond', min: 250, z: -0.02, side: 1, off: 0.03, w: 0.25, base: 0.6, line: 'A little pond filled up' },
-  { id: 'arch', min: 450, z: 0.66, side: 1, off: 0, w: 0.4, base: 0.985, line: 'Roses climbed an arch over the path' },
+  { id: 'arch', min: 450, z: 0.66, side: 1, off: 0, w: 0.4, base: 0.97, line: 'Roses climbed an arch over the path' },
   { id: 'windmill', min: 800, z: 0, side: 1, off: 0, w: 0, base: 1, line: 'A windmill turns on the far hills' }
 ];
 
@@ -88,16 +88,16 @@ export function MarkArt({ id, season }: { id: MarkId; season: Season }) {
     const leaf = season === 'autumn' ? '#c9933f' : season === 'winter' ? '#7d8f7f' : '#5aa05f';
     const along = Array.from({ length: 15 }, (_, i) => { const a = Math.PI * (i / 14); return [50 - Math.cos(a) * 40, 34 - Math.sin(a) * 27] as const; });
     return (
-      <svg viewBox="0 0 100 122" className="gx-art">
-        <ellipse cx="10" cy="119" rx="6" ry="2" fill="rgba(20, 40, 25, 0.18)" /><ellipse cx="90" cy="119" rx="6" ry="2" fill="rgba(20, 40, 25, 0.18)" />
-        <path d="M7 119 L7 34 Q7 4 50 4 Q93 4 93 34 L93 119 M13 119 L13 35 Q13 11 50 11 Q87 11 87 35 L87 119" stroke={WOOD} strokeWidth="2.4" fill="none" strokeLinecap="round" />
-        <path d="M7 119 L7 34 Q7 4 50 4 Q93 4 93 34 L93 119" stroke="#c99a6a" strokeWidth="1" fill="none" />
-        {[50, 70, 90, 110].map(y => <path key={y} d={`M7 ${y} L13 ${y - 8} M87 ${y} L93 ${y - 8}`} stroke={WOOD} strokeWidth="1.4" />)}
-        <path d="M10 118 Q14 100 9 86 Q5 70 11 56 Q15 42 12 30 M90 118 Q86 100 91 86 Q95 70 89 56 Q85 42 88 30" stroke={season === 'winter' ? '#7b6a5a' : '#4f8a4c'} strokeWidth="1.3" fill="none" />
+      <svg viewBox="0 0 100 96" className="gx-art">
+        <ellipse cx="10" cy="93" rx="6" ry="2" fill="rgba(20, 40, 25, 0.18)" /><ellipse cx="90" cy="93" rx="6" ry="2" fill="rgba(20, 40, 25, 0.18)" />
+        <path d="M7 93 L7 34 Q7 4 50 4 Q93 4 93 34 L93 93 M13 93 L13 35 Q13 11 50 11 Q87 11 87 35 L87 93" stroke={WOOD} strokeWidth="2.4" fill="none" strokeLinecap="round" />
+        <path d="M7 93 L7 34 Q7 4 50 4 Q93 4 93 34 L93 93" stroke="#c99a6a" strokeWidth="1" fill="none" />
+        {[48, 64, 80].map(y => <path key={y} d={`M7 ${y} L13 ${y - 8} M87 ${y} L93 ${y - 8}`} stroke={WOOD} strokeWidth="1.4" />)}
+        <path d="M10 92 Q14 80 9 70 Q5 58 11 48 Q15 40 12 30 M90 92 Q86 80 91 70 Q95 58 89 48 Q85 40 88 30" stroke={season === 'winter' ? '#7b6a5a' : '#4f8a4c'} strokeWidth="1.3" fill="none" />
         {along.map(([x, y], i) => <ellipse key={i} cx={x + (i % 2 ? 2 : -2)} cy={y + (i % 3) - 1} rx="3.2" ry="2" transform={`rotate(${i * 23} ${x} ${y})`} fill={leaf} opacity={season === 'winter' ? 0.5 : 1} />)}
-        {[96, 78, 62, 46].map((y, i) => <g key={y}><ellipse cx={i % 2 ? 7 : 12} cy={y} rx="3" ry="1.8" fill={leaf} /><ellipse cx={i % 2 ? 92 : 88} cy={y + 6} rx="3" ry="1.8" fill={leaf} /></g>)}
+        {[82, 68, 54, 42].map((y, i) => <g key={y}><ellipse cx={i % 2 ? 7 : 12} cy={y} rx="3" ry="1.8" fill={leaf} /><ellipse cx={i % 2 ? 92 : 88} cy={y + 6} rx="3" ry="1.8" fill={leaf} /></g>)}
         {flower && along.filter((_, i) => i % 3 === 1).map(([x, y], i) => <g key={i}><circle cx={x} cy={y + 1} r="2.6" fill={flower} /><circle cx={x} cy={y + 1} r="1" fill="#fff3c4" opacity="0.8" /></g>)}
-        {flower && [[11, 70], [89, 84], [9, 98]].map(([x, y], i) => <circle key={'f' + i} cx={x} cy={y} r="2.4" fill={flower} />)}
+        {flower && [[11, 58], [89, 70], [9, 80]].map(([x, y], i) => <circle key={'f' + i} cx={x} cy={y} r="2.4" fill={flower} />)}
         {season === 'winter' && <path d="M8 33 Q8 3 50 3 Q92 3 92 33 Q90 9 50 8 Q10 9 8 33 Z" fill={SNOW} />}
       </svg>
     );
