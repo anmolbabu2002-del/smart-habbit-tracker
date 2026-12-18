@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The notification icon: Noto's silhouette, a notebook with spiral rings and a smiling face cut out.
+     Android draws it in one colour (tinted orange by setColor), so it's a shape, not a picture. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M7.5,5.2h9a3,3 0,0 1,3 3v10.3a3,3 0,0 1,-3 3h-9a3,3 0,0 1,-3 -3V8.2a3,3 0,0 1,3 -3z
+            M9.6,11.1a1.45,1.45 0,1 0,0.01 0z M14.4,11.1a1.45,1.45 0,1 0,0.01 0z
+            M8.9,15.2Q12,19.2 15.1,15.2Q12,17.4 8.9,15.2z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M7.8,3.3a0.9,0.9 0,0 1,1.8 0v3.9h-1.8z M11.1,3.3a0.9,0.9 0,0 1,1.8 0v3.9h-1.8z M14.4,3.3a0.9,0.9 0,0 1,1.8 0v3.9h-1.8z" />
+</vector>
