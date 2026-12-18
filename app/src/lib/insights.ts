@@ -26,8 +26,12 @@ export type Insights = {
   /** the factor day by day, for the curve */
   curve: number[];
   week: { rate: number; due: number }; last: { rate: number; due: number };
-  strong?: { h: Habit; rate: number }; care?: { h: Habit; rate: number };
-  bestDay?: string; votes: number;
+  /** every habit tied at the top (all of them, when all are equally steady) */
+  strong: { h: Habit; rate: number }[];
+  /** every habit under 80%, worst first */
+  care: { h: Habit; rate: number }[];
+  /** every weekday tied for best (none when all days are the same) */
+  bestDays: string[]; votes: number; habits: number;
 };
 
 export function insightsOf(s: State, t = today()): Insights | null {
@@ -46,20 +50,24 @@ export function insightsOf(s: State, t = today()): Insights | null {
   // each habit over the last four weeks
   const from = addDays(t, -27);
   const rates = s.habits.map(h => ({ h, ...tally([h], from, t, t) })).filter(x => x.due >= 5).sort((a, b) => b.rate - a.rate);
-  const strong = rates[0], care = rates.length > 1 ? rates[rates.length - 1] : undefined;
+  const pctOf = (r: number) => Math.round(r * 100); // ties are judged in whole percents, as shown
+  const top = rates.length ? pctOf(rates[0].rate) : 0;
+  const strong = rates.filter(x => pctOf(x.rate) === top && top > 0).map(x => ({ h: x.h, rate: x.rate }));
+  const care = rates.filter(x => x.rate < 0.8 && !strong.some(t => t.h.id === x.h.id)).reverse().map(x => ({ h: x.h, rate: x.rate }));
   // the weekday you show up best, over eight weeks
   const byDay = Array.from({ length: 7 }, () => ({ due: 0, done: 0 }));
   for (let d = addDays(t, -55); d <= t; d = addDays(d, 1)) {
     const r = tally(s.habits, d, d, t), w = parseYmd(d).getDay();
     byDay[w].due += r.due; byDay[w].done += r.done;
   }
-  const ranked = byDay.map((x, w) => ({ w, rate: x.due >= 3 ? x.done / x.due : -1 })).filter(x => x.rate >= 0).sort((a, b) => b.rate - a.rate);
+  const ranked = byDay.map((x, w) => ({ w, rate: x.due >= 3 ? pctOf(x.done / x.due) : -1 })).filter(x => x.rate >= 0);
+  const best = Math.max(...ranked.map(x => x.rate)), worst = Math.min(...ranked.map(x => x.rate));
+  // Monday first, the way a week reads
+  const bestDays = ranked.length >= 3 && best > worst ? ranked.filter(x => x.rate === best).sort((a, b) => ((a.w + 6) % 7) - ((b.w + 6) % 7)).map(x => WEEKDAYS[x.w]) : [];
   return {
     factor: f, kept, missed, days: span + 1, curve,
     week: { rate: week.rate, due: week.due }, last: { rate: last.rate, due: last.due },
-    strong: strong && { h: strong.h, rate: strong.rate },
-    care: care && care.rate < 0.8 && care.h.id !== strong?.h.id ? { h: care.h, rate: care.rate } : undefined,
-    bestDay: ranked.length >= 3 && ranked[0].rate > ranked[ranked.length - 1].rate ? WEEKDAYS[ranked[0].w] : undefined,
+    strong, care, bestDays, habits: rates.length,
     votes: s.habits.reduce((n, h) => n + h.history.length, 0)
   };
 }

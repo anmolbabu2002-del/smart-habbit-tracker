@@ -10,10 +10,12 @@ const SHAPES = [
   'M4 20 C8 4 30 3 56 5 C80 7 96 1 98 22 C100 42 94 62 97 80 C99 96 80 98 56 96 C32 94 10 100 4 86 C-1 70 2 40 4 20 Z'
 ];
 
-export function Blob({ shape = 0, fill, edge, depth = 6, className = '', children }: { shape?: number; fill: string; edge?: string; depth?: number; className?: string; children: ReactNode }) {
+/** `stack`: another sheet peeks out from behind, like a little pile of stickers (there's more than one) */
+export function Blob({ shape = 0, fill, edge, depth = 6, stack = false, className = '', children }: { shape?: number; fill: string; edge?: string; depth?: number; stack?: boolean; className?: string; children: ReactNode }) {
   const d = SHAPES[shape % SHAPES.length];
   return (
     <div className={'blob ' + className} style={{ paddingBottom: depth }}>
+      {stack && <svg className="blob-bg blob-stack" style={{ top: 0, height: `calc(100% - ${depth}px)` }} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d={SHAPES[(shape + 2) % SHAPES.length]} style={{ fill: edge || fill }} /></svg>}
       {edge && <svg className="blob-bg" style={{ top: depth, height: `calc(100% - ${depth}px)` }} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d={d} style={{ fill: edge }} /></svg>}
       <svg className="blob-bg" style={{ top: 0, height: `calc(100% - ${depth}px)` }} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d={d} style={{ fill }} /></svg>
       <div className="blob-in">{children}</div>

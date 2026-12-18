@@ -20,6 +20,7 @@ import { toast } from '../../lib/celebrate';
 import { haptic } from '../../lib/native';
 import { HabitIcon } from '../../components/HabitIcon';
 import { Blob, Sparkle } from '../../components/Blob';
+import { Sheet } from '../../components/Sheet';
 import { askToNotify } from '../../components/Reminder';
 import { Page } from './Page';
 import type { Habit, State } from '../../lib/types';
@@ -147,29 +148,61 @@ function OnePercent({ i }: { i: Insights }) {
   );
 }
 
-/** Three tiles, a word and a name each: the habit you never drop, the one to nurse, your best day */
+const DAY_SHORT: Record<string, string> = { Mondays: 'Mon', Tuesdays: 'Tue', Wednesdays: 'Wed', Thursdays: 'Thu', Fridays: 'Fri', Saturdays: 'Sat', Sundays: 'Sun' };
+type Tile = { tone: 'gold' | 'care' | 'mint'; ico: React.ReactNode; k: string; names: string[]; all?: string; list?: { h: Habit; rate: number }[]; days?: string[] };
+
+/** Three tiles: the habits you never drop, the ones to nurse, your best days. Two fit by name ("A & B");
+ *  more show the first and "+2", stacked like a pile of stickers, and a tap opens them all. */
 function Patterns({ i }: { i: Insights }) {
-  const tiles: { ico: React.ReactNode; tone: string; k: string; v: string }[] = [];
-  if (i.strong) tiles.push({ ico: <Trophy size={20} weight="fill" />, tone: 'gold', k: 'Your rock', v: i.strong.h.name.trim() });
-  if (i.care) tiles.push({ ico: <Plant size={20} weight="fill" />, tone: 'care', k: 'Needs care', v: i.care.h.name.trim() });
-  if (i.bestDay) tiles.push({ ico: <CalendarCheck size={20} weight="fill" />, tone: 'mint', k: 'Best day', v: i.bestDay.replace(/s$/, '') });
+  const [open, setOpen] = useState<Tile | null>(null);
+  const tiles: Tile[] = [];
+  if (i.strong.length) tiles.push({ tone: 'gold', ico: <Trophy size={20} weight="fill" />, k: i.strong.length > 1 ? 'Your rocks' : 'Your rock', names: i.strong.map(x => x.h.name.trim()), list: i.strong,
+    all: i.strong.length > 2 && i.strong.length === i.habits ? `All ${i.habits} habits` : undefined });
+  if (i.care.length) tiles.push({ tone: 'care', ico: <Plant size={20} weight="fill" />, k: 'Needs care', names: i.care.map(x => x.h.name.trim()), list: i.care });
+  if (i.bestDays.length) tiles.push({ tone: 'mint', ico: <CalendarCheck size={20} weight="fill" />, k: i.bestDays.length > 1 ? 'Best days' : 'Best day',
+    names: i.bestDays.length === 1 ? [i.bestDays[0].replace(/s$/, '')] : i.bestDays.map(d => DAY_SHORT[d]), days: i.bestDays });
   if (!tiles.length) return null;
-  const TINT: Record<string, [string, string]> = {
+  const TINT: Record<Tile['tone'], [string, string]> = {
     gold: ['color-mix(in srgb, var(--yellow) 20%, var(--card))', 'color-mix(in srgb, var(--yellow) 55%, var(--card))'],
     care: ['color-mix(in srgb, var(--orange) 16%, var(--card))', 'color-mix(in srgb, var(--orange) 45%, var(--card))'],
     mint: ['color-mix(in srgb, var(--mint) 18%, var(--card))', 'color-mix(in srgb, var(--mint) 50%, var(--card))']
   };
-  return (
+  return <>
     <div className="rf-tiles">
-      {tiles.map((t, n) => (
-        <Blob key={t.k} shape={n + 1} fill={TINT[t.tone][0]} edge={TINT[t.tone][1]} depth={5} className={'rf-tile ' + t.tone}>
-          <span className="rf-tile-ico">{t.ico}</span>
-          <b>{t.v}</b>
-          <small>{t.k}</small>
-        </Blob>
-      ))}
+      {tiles.map((t, n) => {
+        const many = t.names.length > 1, both = t.names.length === 2 && t.names.join(' & ').length <= 15;
+        const more = t.all || both ? 0 : t.names.length - 1;
+        return (
+          <button key={t.k} type="button" className={'rf-tile-btn' + (many ? ' many' : '')} disabled={!many} onClick={() => { play('tap'); setOpen(t); }}>
+            <Blob shape={n + 1} fill={TINT[t.tone][0]} edge={TINT[t.tone][1]} depth={5} stack={many} className={'rf-tile ' + t.tone}>
+              {more > 0 && <em className="rf-more">+{more}</em>}
+              <span className="rf-tile-ico">{t.ico}</span>
+              <b>{t.all || (both ? t.names.join(' & ') : t.names[0])}</b>
+              <small>{t.k}</small>
+            </Blob>
+          </button>
+        );
+      })}
     </div>
-  );
+    <Sheet open={!!open} onClose={() => setOpen(null)} title={open?.k} className="rf-sheet">
+      {open?.list && <div className="rf-pile">
+        {open.list.map((x, n) => (
+          <Blob key={x.h.id} shape={n} fill={TINT[open.tone][0]} edge={TINT[open.tone][1]} depth={4} className={'rf-pile-row ' + open.tone}>
+            <span className="rf-ico" style={{ background: `var(--${x.h.color}-soft)` }}><HabitIcon icon={x.h.icon} color={x.h.color} size={20} /></span>
+            <b>{x.h.name.trim()}</b>
+            <span className="rf-pct">{pct(x.rate)}</span>
+          </Blob>
+        ))}
+        <p className="rf-pile-note">{open.tone === 'gold' ? 'Done on most of their days in the last 4 weeks.' : 'Under 80% lately. A smaller version beats skipping.'}</p>
+      </div>}
+      {open?.days && <div className="rf-week">
+        {['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'].map(d => (
+          <span key={d} className={'rf-wday' + (open.days!.includes(d) ? ' on' : '')}>{open.days!.includes(d) && <Sparkle size={16} color="#fff" />}<b>{DAY_SHORT[d]}</b></span>
+        ))}
+        <p className="rf-pile-note">You show up best on these days. Put anything new or hard there.</p>
+      </div>}
+    </Sheet>
+  </>;
 }
 
 /** Before the evening: how today is going, and any plan made for it last night */
