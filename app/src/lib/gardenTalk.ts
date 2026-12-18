@@ -80,7 +80,8 @@ export function chooseNote(c: TalkCtx): Note {
   let style = forced || (!lastRare && Math.random() < 0.125 ? pick(rare) : pick(usual.filter(w => w !== memo.style)));
 
   // news first, said every time it's new
-  const news = c.level || c.mark || c.gift || (c.grown > 0 ? `+${c.grown} ${c.grown === 1 ? 'vote' : 'votes'} ${c.since}!` : '')
+  // (only what's truly new jumps the queue: the votes since last time are just one of the usual lines)
+  const news = c.level || c.mark || c.gift
     || (c.first ? (c.total ? `${c.total} ${c.total === 1 ? 'vote' : 'votes'} grew all this!` : 'Finish a habit to plant a seed.') : '');
   let line = news ? { id: 'news', text: news } : null;
   if (!line && c.tipWalk) line = { id: 'tip-walk', text: 'Scroll down to walk the path.' };
@@ -95,6 +96,7 @@ export function chooseNote(c: TalkCtx): Note {
       else if (c.bloomed) pool.push({ id: `some-${c.bloomed}-${c.due}`, text: `${c.bloomed} of ${c.due} in bloom today.`, w: 1.5 });
       else if (c.period === 'dawn' || c.period === 'day') add('fresh', ['A fresh day to bloom.'], 1);
     }
+    if (c.grown > 0) pool.push({ id: 'grown', text: `+${c.grown} ${c.grown === 1 ? 'vote' : 'votes'} ${c.since}!`, w: 1.5 });
     if (c.starter) pool.push({ id: 'starter:' + c.starter, text: c.starter, w: 2 });
     add('s-' + c.season, SEASON[c.season]);
     add('p-' + c.period, PERIOD[c.period]);
