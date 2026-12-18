@@ -1,7 +1,7 @@
 // A habit's calendar: done days filled in its colour, missed days quietly marked,
 // and insights read from its real history.
 import { useMemo, useState } from 'react';
-import { CaretLeft, CaretRight, Check, X, Snowflake, TrendUp, TrendDown, Warning, Trophy, PencilSimple } from '@phosphor-icons/react';
+import { CaretLeft, CaretRight, Check, X, Snowflake, TrendUp, TrendDown, Warning, Trophy, PencilSimple, LockSimpleOpen } from '@phosphor-icons/react';
 import { Sheet } from './Sheet';
 import { ReminderChip, ReminderSheet } from './Reminder';
 import { HabitIcon } from './HabitIcon';
@@ -9,13 +9,21 @@ import { addDays, parseYmd, today, weekOf, ymd } from '../lib/dates';
 import { identityOf, autoIdentity, votesOf } from '../lib/identity';
 import { setIdentity } from '../lib/actions';
 import { getState, useApp } from '../lib/store';
-import { frozenDays, habitStreak } from '../lib/streak';
-import { describe, doneThisWeek, isRequired, scheduleOn, upcomingSchedule, weekNeed, weekTarget } from '../lib/schedule';
+import { cryoUnlocked, frozenDays, habitStreak } from '../lib/streak';
+import { describe, doneThisWeek, isRequired, isShown, scheduleOn, upcomingSchedule, weekNeed, weekTarget } from '../lib/schedule';
 import { play } from '../lib/sound';
 import type { Habit } from '../lib/types';
 
 const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-type Cell = { day: string; kind: 'done' | 'pass' | 'missed' | 'off' | 'today' | 'future' | 'before' };
+type Cell = { day: string; kind: 'done' | 'pass' | 'missed' | 'off' | 'today' | 'future' | 'before'; now?: boolean; unlock?: boolean };
+
+/** Times a Cryo covered for the habit between two days: due, not done, and the day saved by a Cryo */
+function covered(h: Habit, from: string, to: string) {
+  const free = frozenDays(getState()), t = today();
+  let n = 0;
+  for (let d = from; d <= to && d <= t; d = addDays(d, 1)) if (free(d) && !h.history.includes(d) && isRequired(h, d)) n++;
+  return n;
+}
 
 function analyse(h: Habit) {
   const t = today(), done = new Set(h.history), pass = new Set(h.passDays || []), free = frozenDays(getState());
@@ -30,17 +38,17 @@ function analyse(h: Habit) {
   for (const d of [...days, t]) { if (did(d)) { run++; best = Math.max(best, run); } else if (d !== t && isRequired(h, d) && !free(d)) run = 0; }
   // weekdays
   const byWd = Array.from({ length: 7 }, () => ({ n: 0, ok: 0 }));
-  days.forEach(d => { const w = parseYmd(d).getDay(); byWd[w].n++; if (did(d)) byWd[w].ok++; });
+  days.forEach(d => { const w = parseYmd(d).getDay(); byWd[w].n++; if (kept(d)) byWd[w].ok++; });
   const rated = byWd.map((x, i) => ({ i, rate: x.n >= 2 ? x.ok / x.n : null })).filter(x => x.rate !== null) as { i: number; rate: number }[];
   const worst = rated.length ? rated.reduce((a, b) => (b.rate < a.rate ? b : a)) : null;
   const bestWd = rated.length ? rated.reduce((a, b) => (b.rate > a.rate ? b : a)) : null;
   // this week vs last week
   const last7 = Array.from({ length: 7 }, (_, i) => addDays(t, -1 - i)).filter(d => days.includes(d));
   const prev7 = Array.from({ length: 7 }, (_, i) => addDays(t, -8 - i)).filter(d => days.includes(d));
-  const pct = (list: string[]) => (list.length ? list.filter(did).length / list.length : 0);
+  const pct = (list: string[]) => (list.length ? list.filter(kept).length / list.length : 0); // a Cryo day isn't a slip
   // two misses in a row
   let doubleMiss = 0;
-  for (let i = 1; i < days.length; i++) if (!did(days[i]) && !did(days[i - 1])) doubleMiss++;
+  for (let i = 1; i < days.length; i++) if (!kept(days[i]) && !kept(days[i - 1])) doubleMiss++;
   const missed = days.filter(d => !kept(d)).length;
   return { total: h.history.length, rate: days.length ? (days.length - missed) / days.length : did(t) ? 1 : 0, missed, best, current: run, worst, bestWd, week: pct(last7), prevWeek: pct(prev7), hasPrev: prev7.length >= 3, doubleMiss, pass: pass.size, days: days.length };
 }
@@ -51,14 +59,14 @@ function analyseWeeks(h: Habit) {
   const weeks: { start: string; count: number; target: number; met: boolean }[] = [];
   for (let w = weekOf(h.createdAt); w < thisWeek; w = addDays(w, 7)) {
     const end = addDays(w, 6), target = weekNeed(h, w);
-    const count = h.history.filter(d => d >= w && d <= end).length;
+    const count = h.history.filter(d => d >= w && d <= end).length + covered(h, w, end); // a Cryo covers a time
     weeks.push({ start: w, count, target, met: count >= target });
   }
   let best = 0, run = 0;
   for (const w of weeks) { if (w.met) { run++; best = Math.max(best, run); } else run = 0; }
   const st = habitStreak(getState(), h);
   const target = weekTarget(h) || 7;
-  const now = doneThisWeek(h);
+  const now = doneThisWeek(h) + covered(h, thisWeek, t);
   return { current: st.n, best: Math.max(best, st.n), rate: weeks.length ? weeks.filter(w => w.met).length / weeks.length : now >= target ? 1 : 0,
     missedWeeks: weeks.filter(w => !w.met).length, target, now, last: weeks.at(-1) };
 }
@@ -74,10 +82,15 @@ export function HabitCalendar({ habit, onClose }: { habit: Habit | null; onClose
   const t = today(), done = new Set(habit.history), pass = new Set(habit.passDays || []), free = frozenDays(getState());
   const first = ymd(month), lead = (month.getDay() + 6) % 7, daysIn = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const cells: (Cell | null)[] = [...Array(lead).fill(null)];
+  const st = getState();
   for (let i = 0; i < daysIn; i++) {
     const d = addDays(first, i);
-    const kind: Cell['kind'] = d > t ? 'future' : d < habit.createdAt ? 'before' : pass.has(d) ? 'pass' : done.has(d) ? 'done' : d === t ? 'today' : !wk && isRequired(habit, d) ? (free(d) ? 'pass' : 'missed') : 'off';
-    cells.push({ day: d, kind });
+    const due = d <= t && d >= habit.createdAt && isRequired(habit, d);
+    const kind: Cell['kind'] = d > t ? 'future' : d < habit.createdAt ? 'before' : pass.has(d) ? 'pass' : done.has(d) ? 'done'
+      : due && free(d) ? 'pass' // a Cryo saved it (a missed day, or one a Cryo opened Habit Lock on)
+      : d === t ? (due || (wk && isShown(habit, d)) ? 'today' : 'off') // a day off stays a day off, even today
+      : due && !wk ? 'missed' : 'off'; // a times-a-week habit is judged by its week (the score on the right)
+    cells.push({ day: d, kind, now: d === t, unlock: kind === 'pass' && cryoUnlocked(st, d) });
   }
   const canNext = new Date(month.getFullYear(), month.getMonth() + 1, 1) <= new Date();
   const go = (n: number) => { play('tap'); setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1)); };
@@ -122,8 +135,9 @@ export function HabitCalendar({ habit, onClose }: { habit: Habit | null; onClose
         {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <span key={'h' + i} className="cal-wd">{d}</span>)}
         {wk && <span className="cal-wd">Week</span>}
         {(wk ? withWeekScores(cells, habit) : cells).map((c, i) => c && 'score' in c ? <WeekScore key={'s' + c.start} {...c} /> : !c ? <span key={'e' + i} /> : (
-          <span key={c.day} className={'cal-day ' + c.kind} style={c.kind === 'done' ? { ['--hc' as string]: `var(--${habit.color})` } : undefined}>
+          <span key={c.day} className={'cal-day ' + c.kind + (c.now ? ' now' : '')} style={c.kind === 'done' ? { ['--hc' as string]: `var(--${habit.color})` } : undefined}>
             {c.kind === 'done' ? <Check size={16} weight="bold" /> : c.kind === 'pass' ? <Snowflake size={16} weight="bold" /> : <i>{parseYmd(c.day).getDate()}</i>}
+            {c.unlock && <em className="cal-lock"><LockSimpleOpen size={9} weight="bold" /></em>}
           </span>
         ))}
       </div>
@@ -146,7 +160,7 @@ export function HabitCalendar({ habit, onClose }: { habit: Habit | null; onClose
   );
 }
 
-type Score = { score: true; start: string; count: number; target: number; state: 'met' | 'missed' | 'now' | 'future' };
+type Score = { score: true; start: string; count: number; target: number; state: 'met' | 'missed' | 'now' | 'future'; cryo: boolean }; // cryo: a Cryo covered a time
 /** After every 7 cells, the week's score: 2/3 (missed), 3/3 (met), or this week's progress */
 function withWeekScores(cells: (Cell | null)[], h: Habit): (Cell | Score | null)[] {
   const out: (Cell | Score | null)[] = [];
@@ -160,16 +174,16 @@ function withWeekScores(cells: (Cell | null)[], h: Habit): (Cell | Score | null)
     if (!real) { out.push(null); continue; }
     const start = weekOf(real.day), end = addDays(start, 6);
     const target = weekNeed(h, start);
-    const count = h.history.filter(d => d >= start && d <= end).length;
+    const done = h.history.filter(d => d >= start && d <= end).length, cryo = covered(h, start, end), count = done + cryo;
     const state = start > thisWeek || end < h.createdAt ? 'future' : count >= target ? 'met' : start === thisWeek ? 'now' : 'missed';
-    out.push({ score: true, start, count, target, state });
+    out.push({ score: true, start, count, target, state, cryo: cryo > 0 });
   }
   return out;
 }
 
-function WeekScore({ count, target, state }: Score) {
+function WeekScore({ count, target, state, cryo }: Score) {
   if (state === 'future') return <span />;
-  return <span className={'cal-score ' + state}>{state === 'met' ? <Check size={13} weight="bold" /> : null}{count}/{target}</span>;
+  return <span className={'cal-score ' + state}>{cryo ? <Snowflake size={12} weight="bold" /> : state === 'met' ? <Check size={13} weight="bold" /> : null}{count}/{target}</span>;
 }
 
 /** "47 votes for being a reader": tap to say it in your own words */
