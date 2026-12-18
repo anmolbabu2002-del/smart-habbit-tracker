@@ -107,6 +107,10 @@ public class HabitLockPlugin extends Plugin {
         e.putInt("streak", call.getInt("streak", 0));
         e.putInt("streakIfDone", call.getInt("streakIfDone", call.getInt("streak", 0)));
         e.putString("streakEnds", call.getString("streakEnds", ""));
+        e.putInt("cryos", call.getInt("cryos", 0));
+        String cryoApp = call.getString("cryoDay", "");
+        e.putString("cryoDayApp", cryoApp); // the app counted today's Cryo unlock
+        if (!cryoApp.isEmpty()) e.putString("cryoDay", cryoApp);
         e.putString("lockApps", call.getArray("lockApps", new JSArray()).toString());
         e.putString("why", call.getString("why", ""));
         e.putString("whyDays", call.getString("whyDays", "{}")); // a new line every day
@@ -213,6 +217,17 @@ public class HabitLockPlugin extends Plugin {
     }
 
     /** Ticks made on the home-screen widget since the app last looked (then forgets them). */
+    /** A Cryo spent on the lock screen while the app was closed: handed to the app once */
+    @PluginMethod
+    public void takeCryo(PluginCall call) {
+        SharedPreferences p = HabitLock.prefs(getContext());
+        String d = p.getString("cryoPending", "");
+        p.edit().putString("cryoPending", "").putString("cryoDayApp", d.isEmpty() ? p.getString("cryoDayApp", "") : d).apply();
+        JSObject r = new JSObject();
+        if (!d.isEmpty()) r.put("day", d);
+        call.resolve(r);
+    }
+
     @PluginMethod
     public void takeWidgetTicks(PluginCall call) {
         SharedPreferences p = HabitLock.prefs(getContext());

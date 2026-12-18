@@ -255,27 +255,6 @@ public class HabitLockService extends Service {
     // ── lock screen pieces ──
 
     /** Why the lock is on your side: a different line each time (no lecture, no guilt trip) */
-    private static final String[] REASONS = {
-        "Ten minutes on a habit beats an hour of scrolling you won't remember.",
-        "You set this lock to protect your day. Future you says thanks.",
-        "Every habit you finish is a vote for who you're becoming.",
-        "The feed will still be there later. Today's chance won't.",
-        "Small things done every day turn into who you are.",
-        "Do the hard part first. The rest of the evening is yours."
-    };
-    // One line per locked app, kept while the lock screen holds it: redrawing the screen (after a
-    // gesture) must never change what it says.
-    private String reasonFor = null, reasonText = "";
-
-    private String reason(String pkg, int left) {
-        if (!pkg.equals(reasonFor)) {
-            reasonFor = pkg;
-            int at = (int) (System.currentTimeMillis() / 60000L);
-            reasonText = left == 1 && at % 3 == 0 ? "Just one habit left. It's closer than it looks." : REASONS[Math.abs(at) % REASONS.length];
-        }
-        return reasonText;
-    }
-
     private String countdown() {
         long ms = Math.max(0, HabitLock.focusUntil(this) - System.currentTimeMillis());
         long sec = ms / 1000, h = sec / 3600, mm = (sec % 3600) / 60, ss = sec % 60;
@@ -314,6 +293,79 @@ public class HabitLockService extends Service {
 
     private int dp(float v) {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics());
+    }
+
+    /** "Read left" / "Read and Gym left" / "Read, Gym and 2 more left" */
+    private static String leftLine(List<String> pending) {
+        int n = pending.size();
+        if (n == 0) return "Your habits come first";
+        if (n == 1) return pending.get(0) + " left";
+        if (n == 2) return pending.get(0) + " and " + pending.get(1) + " left";
+        return pending.get(0) + ", " + pending.get(1) + " and " + (n - 2) + " more left";
+    }
+
+    /** Hold for 3 seconds to spend a Cryo: an icy fill grows under your thumb, with a tick each
+     *  second. Let go early and nothing happens. Done: the apps open for the rest of the lock. */
+    private View cryoButton() {
+        final android.widget.FrameLayout f = new android.widget.FrameLayout(this);
+        GradientDrawable base = round("#24FFFFFF", 27);
+        base.setStroke(dp(2), Color.parseColor("#8CFFFFFF"));
+        f.setBackground(base);
+        final android.graphics.drawable.ClipDrawable fill = new android.graphics.drawable.ClipDrawable(round("#9BE7FF", 27), Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL);
+        fill.setLevel(0);
+        View fv = new View(this);
+        fv.setBackground(fill);
+        f.addView(fv, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        final int left = HabitLock.cryosLeft(this);
+        final String label = "Hold to use a Cryo  \u00B7  " + left + " left";
+        final TextView t = text(label, 15, "#FFFFFF", true, 0, 0);
+        f.addView(t, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        final android.animation.ValueAnimator grow = android.animation.ValueAnimator.ofInt(0, 10000);
+        grow.setDuration(3000);
+        grow.setInterpolator(new android.view.animation.LinearInterpolator());
+        final boolean[] held = {false};
+        final int[] beat = {0};
+        grow.addUpdateListener(a -> {
+            int v = (int) a.getAnimatedValue();
+            fill.setLevel(v);
+            int b = v / 3334; // a tick at each second
+            if (b > beat[0]) { beat[0] = b; f.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); }
+        });
+        grow.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator a) {
+                if (!held[0]) return;
+                held[0] = false;
+                f.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+                int until = HabitLock.prefs(HabitLockService.this).getInt("lockUntil", 21 * 60);
+                if (!HabitLock.spendCryo(HabitLockService.this)) { t.setText("No Cryo left"); return; }
+                t.setTextColor(Color.parseColor("#3A2A8C"));
+                t.setText("Cryo used. Apps open until " + clockText(until));
+                sentAwayAt = System.currentTimeMillis();
+                handler.postDelayed(() -> letGo(0), 1100);
+            }
+        });
+        f.setOnTouchListener((v, e) -> {
+            int act = e.getActionMasked();
+            if (act == android.view.MotionEvent.ACTION_DOWN) {
+                held[0] = true; beat[0] = 0;
+                t.setText("Keep holding\u2026");
+                f.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+                grow.start();
+            } else if ((act == android.view.MotionEvent.ACTION_UP || act == android.view.MotionEvent.ACTION_CANCEL) && held[0]) {
+                held[0] = false;
+                grow.cancel();
+                fill.setLevel(0);
+                t.setText(label);
+            }
+            return true;
+        });
+        return f;
+    }
+
+    /** 21 * 60 → "9 PM", 21 * 60 + 30 → "9:30 PM" */
+    private static String clockText(int min) {
+        int h = (min / 60) % 24, m = min % 60, h12 = h % 12 == 0 ? 12 : h % 12;
+        return h12 + (m > 0 ? String.format(java.util.Locale.US, ":%02d", m) : "") + (h < 12 ? " AM" : " PM");
     }
 
     private void showOverlay(String pkg) {
@@ -438,60 +490,25 @@ public class HabitLockService extends Service {
             box.addView(chip, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
             box.addView(space(1f));
         } else {
-            int m = HabitLock.minutesNow(), until = prefs.getInt("lockUntil", 21 * 60);
-            // Noto on a soft white halo
-            android.widget.FrameLayout halo = new android.widget.FrameLayout(this);
-            GradientDrawable hd = new GradientDrawable();
-            hd.setShape(GradientDrawable.OVAL);
-            hd.setColor(Color.parseColor("#2EFFFFFF"));
-            halo.setBackground(hd);
+            // Simple on purpose: Noto (upset, a little red in the face), one line, one button.
+            box.addView(space(1f));
             ImageView noto = new ImageView(this);
-            noto.setImageResource(until - m <= 60 ? R.drawable.noto_worried : R.drawable.noto_determined);
-            android.widget.FrameLayout.LayoutParams nfp = new android.widget.FrameLayout.LayoutParams(dp(118), dp(118));
-            nfp.gravity = Gravity.CENTER;
-            halo.addView(noto, nfp);
-            LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(dp(150), dp(150));
-            np.topMargin = dp(6);
-            np.bottomMargin = dp(10);
-            box.addView(halo, np);
-            TextView title = text(name + " can wait", 30, "#FFFFFF", true, 0, dp(8));
+            noto.setImageResource(R.drawable.noto_upset);
+            LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(dp(184), dp(184));
+            np.bottomMargin = dp(4);
+            box.addView(noto, np);
+            // a sulky little rock from side to side
+            android.view.animation.RotateAnimation sulk = new android.view.animation.RotateAnimation(-4f, 4f,
+                    android.view.animation.Animation.RELATIVE_TO_SELF, 0.5f, android.view.animation.Animation.RELATIVE_TO_SELF, 0.92f);
+            sulk.setDuration(1100);
+            sulk.setRepeatMode(android.view.animation.Animation.REVERSE);
+            sulk.setRepeatCount(android.view.animation.Animation.INFINITE);
+            sulk.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+            noto.startAnimation(sulk);
+            TextView title = text(name + " can wait", 30, "#FFFFFF", true, 0, dp(6));
             title.setShadowLayer(0.01f, 0, dp(3), shade);
             box.addView(title);
-            box.addView(text(reason(pkg, pending.size()), 16, "#F2FFFFFF", true, 0, 0));
-
-            if (!pending.isEmpty()) {
-                TextView lab = text("LEFT TODAY", 12, "#CCFFFFFF", true, dp(20), dp(8));
-                lab.setGravity(Gravity.START);
-                box.addView(lab, wide(LinearLayout.LayoutParams.WRAP_CONTENT));
-                int shown = 0;
-                for (String h : pending) {
-                    if (shown == 4) { box.addView(text("and " + (pending.size() - 4) + " more", 14, "#E6FFFFFF", true, dp(2), 0)); break; }
-                    TextView row = text(h, 16, "#FFFFFF", true, 0, 0);
-                    row.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-                    row.setPadding(dp(16), dp(13), dp(16), dp(13));
-                    row.setBackground(round("#30FFFFFF", 16));
-                    GradientDrawable dot = new GradientDrawable();
-                    dot.setShape(GradientDrawable.OVAL);
-                    dot.setStroke(dp(2.5f), Color.WHITE);
-                    dot.setSize(dp(16), dp(16));
-                    row.setCompoundDrawablesRelativeWithIntrinsicBounds(dot, null, null, null);
-                    row.setCompoundDrawablePadding(dp(12));
-                    LinearLayout.LayoutParams lp2 = wide(LinearLayout.LayoutParams.WRAP_CONTENT);
-                    lp2.bottomMargin = dp(8);
-                    box.addView(row, lp2);
-                    shown++;
-                }
-            }
-            String streak = HabitLock.streakLine(this, false);
-            if (!streak.isEmpty()) {
-                TextView st = text(streak.replace(".", ""), 14, "#FFFFFF", true, 0, 0);
-                st.setPadding(dp(14), dp(8), dp(14), dp(8));
-                st.setBackground(round("#FF8C42", 99));
-                LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-                sp.topMargin = dp(10);
-                box.addView(st, sp);
-            }
-            box.addView(text("Finish " + (pending.size() == 1 ? "it" : "them") + " and " + name + " opens right back up.", 14, "#E6FFFFFF", false, dp(10), 0));
+            box.addView(text(leftLine(pending), 16, "#EBFFFFFF", true, 0, 0));
             box.addView(space(1f));
         }
 
@@ -526,6 +543,12 @@ public class HabitLockService extends Service {
         LinearLayout.LayoutParams pp = wide(dp(60));
         pp.topMargin = dp(22);
         box.addView(prove, pp);
+
+        if (!focus && HabitLock.cryosLeft(this) > 0) {
+            LinearLayout.LayoutParams cp = wide(dp(54));
+            cp.topMargin = dp(12);
+            box.addView(cryoButton(), cp);
+        }
 
         Button home = new Button(this);
         home.setText(focus ? "Go to home screen" : "Not now");

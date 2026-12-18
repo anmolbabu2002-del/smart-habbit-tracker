@@ -7,7 +7,7 @@ import { feel, type Feel } from './native';
 
 export type Sfx =
   | 'tap' | 'toggle' | 'add' | 'pop' | 'check' | 'habit' | 'combo' | 'allDone' | 'streak' | 'evolve'
-  | 'focusStart' | 'focusEnd' | 'feat' | 'locked' | 'error' | 'giveUp' | 'shutter' | 'whoosh' | 'pass' | 'tick' | 'bowl' | 'breath' | 'chimeIn' | 'chimeOut' | 'chimeHold' | 'rustle' | 'knock';
+  | 'focusStart' | 'focusEnd' | 'feat' | 'locked' | 'error' | 'giveUp' | 'shutter' | 'whoosh' | 'pass' | 'tick' | 'bowl' | 'breath' | 'chimeIn' | 'chimeOut' | 'chimeHold' | 'rustle' | 'knock' | 'count' | 'fill';
 
 let ctx: AudioContext | null = null;
 let dryBus: GainNode | null = null;
@@ -123,12 +123,13 @@ function mallet(c: AudioContext, f: number, at: number, vol = 0.2, o: { dur?: nu
   src.connect(bp).connect(g).connect(bus); src.start(at);
 }
 
-/** Glockenspiel: a bright metal bar, a little shimmer on top */
+/** A warm chime, like a kalimba or a soft electric piano: in-tune overtones only, a gentle touch, and
+ *  never too high (anything above E6 drops an octave). Not a metal bar: those clanging, out-of-tune
+ *  overtones were what made celebrations sound like steel. */
 function glock(c: AudioContext, f: number, at: number, vol = 0.1, o: { dur?: number; send?: number; pan?: number } = {}) {
+  while (f > NOTE(88)) f /= 2;
   const dur = o.dur ?? 1.1, bus = c.createGain(); out(c, bus, o.send ?? 0.3, o.pan ?? 0);
-  [[1, 1, 1], [2.76, 0.32, 0.45], [5.4, 0.13, 0.25], [8.93, 0.05, 0.14]].forEach(([k, v, d]) => {
-    if (f * k < 15000) sine(c, f * k, at, dur * d, vol * v, bus, 0.001);
-  });
+  [[1, 1, 1], [2, 0.22, 0.45], [3, 0.06, 0.25]].forEach(([k, v, d]) => sine(c, f * k, at, dur * d, vol * v * 1.2, bus, 0.006));
 }
 
 /** A plucked string (Karplus-Strong), made once per pitch and kept */
@@ -178,9 +179,9 @@ function thump(c: AudioContext, at: number, vol = 0.3) {
   o.connect(g); out(c, g, 0.05); o.start(at); o.stop(at + 0.2);
 }
 
-/** A quick shower of high glockenspiel notes from the pentatonic scale, spread left to right */
+/** A quick shower of soft chime notes from the pentatonic scale, spread left to right */
 function sparkle(c: AudioContext, at: number, count = 8, spread = 0.6, vol = 0.035) {
-  const scale = [84, 86, 88, 91, 93, 96, 98, 100];
+  const scale = [72, 74, 76, 79, 81, 84, 86, 88];
   for (let i = 0; i < count; i++) {
     const n = scale[Math.floor(Math.random() * scale.length)];
     glock(c, NOTE(n), at + (i / count) * spread + Math.random() * 0.03, vol, { dur: 0.5, send: 0.45, pan: Math.random() * 1.4 - 0.7 });
@@ -206,7 +207,7 @@ const SILENT: Sfx[] = ['tap', 'toggle'];
 // that repeat (timers, meditation bells) don't vibrate
 const FEEL: Partial<Record<Sfx, Feel>> = {
   toggle: 'toggle', add: 'pop', pop: 'click', check: 'success', habit: 'rise', combo: 'success', allDone: 'party',
-  streak: 'party', evolve: 'party', feat: 'party', focusStart: 'rise', focusEnd: 'success', pass: 'success',
+  streak: 'party', evolve: 'party', feat: 'party', count: 'success', fill: 'pop', focusStart: 'rise', focusEnd: 'success', pass: 'success',
   locked: 'heavy', error: 'error', giveUp: 'warning', shutter: 'click', whoosh: 'tick', knock: 'click'
 };
 
@@ -259,16 +260,25 @@ export function play(name: Sfx) {
     case 'combo':
       [79, 83, 86, 91, 95].forEach((n, i) => glock(c, NOTE(n), t + i * 0.045, 0.06, { dur: 0.6, pan: -0.4 + i * 0.2 }));
       break;
-    case 'allDone': { // every habit done: arpeggio, a warm held chord, a shower of sparkles
-      [60, 64, 67, 72].forEach((n, i) => mallet(c, NOTE(n + 12), t + i * 0.09, 0.2, { send: 0.3, pan: -0.3 + i * 0.2 }));
-      pad(c, [60, 64, 67, 72], t + 0.36, 1.9, 0.06);
-      pluck(c, NOTE(48), t + 0.36, 0.22, { dur: 1.4, send: 0.2 });
-      glock(c, NOTE(84), t + 0.36, 0.09, { dur: 1.6 });
-      glock(c, NOTE(88), t + 0.42, 0.06, { dur: 1.5 });
-      glock(c, NOTE(91), t + 0.48, 0.05, { dur: 1.4 });
-      sparkle(c, t + 0.55, 12, 1.0, 0.03);
+    case 'allDone': { // every habit done: a bouncy little fanfare up to a big warm chord, a soft pop of confetti
+      [60, 64, 67, 72, 76].forEach((n, i) => mallet(c, NOTE(n + 12), t + i * 0.075, 0.2, { send: 0.28, pan: -0.4 + i * 0.2 }));
+      [72, 76, 79, 84].forEach(n => mallet(c, NOTE(n), t + 0.42, 0.13, { send: 0.35, dur: 0.9 }));
+      pad(c, [60, 64, 67, 72], t + 0.42, 1.9, 0.065);
+      pluck(c, NOTE(48), t + 0.42, 0.24, { dur: 1.4, send: 0.2 });
+      glock(c, NOTE(84), t + 0.42, 0.07, { dur: 1.4 });
+      noise(c, t + 0.4, 0.18, { vol: 0.05, from: 900, to: 2600, q: 0.8, send: 0.2 }); // the confetti cannons
+      sparkle(c, t + 0.6, 8, 0.8, 0.03);
       break;
     }
+    case 'count': // the streak number rolls over: a round, bouncy double note
+      mallet(c, NOTE(79), t, 0.2, { send: 0.2 });
+      mallet(c, NOTE(84), t + 0.07, 0.22, { send: 0.25, dur: 0.6 });
+      glock(c, NOTE(84), t + 0.07, 0.05, { dur: 0.8 });
+      break;
+    case 'fill': // today's circle fills in: a bubble, then a warm chord
+      bubble(c, t, 380, 980, 0.18, 0.1);
+      [72, 76, 79].forEach((n, i) => mallet(c, NOTE(n), t + 0.05 + i * 0.03, 0.12, { send: 0.3 }));
+      break;
     case 'streak': // the flame grows: a rising rush, a few crackles, a warm chord
       noise(c, t, 0.5, { vol: 0.09, from: 300, to: 3200, q: 0.6, send: 0.25 });
       for (let i = 0; i < 6; i++) noise(c, t + 0.08 + Math.random() * 0.4, 0.025, { vol: 0.06, from: 2500 + Math.random() * 2500, q: 3, send: 0.1, pan: Math.random() - 0.5 });

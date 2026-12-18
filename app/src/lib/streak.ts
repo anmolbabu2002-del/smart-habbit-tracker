@@ -51,13 +51,15 @@ function marks(s: State, now: string) {
     if (done.has(d)) return 'done';
     if (d > now) return 'open';
     const m = log?.days[d];
-    if (d === now) return m === 'skip' ? 'skip' : idle(s, d) || 'open';
+    if (d === now) return m === 'skip' || m === 'frozen' ? m : idle(s, d) || 'open'; // frozen today: a Cryo opened Habit Lock
     if (m) return m;
     if (!log || d <= log.upTo) return 'missed';
     return isRestDay(s.habits, d) ? 'rest' : 'frozen'; // over but not judged yet (the first moment after opening)
   };
 }
 export const dayMark = (s: State, d: string, now = today()) => marks(s, now)(d);
+/** The same, for many days at once */
+export const markOf = (s: State, now = today()) => marks(s, now);
 
 // ── A new habit can start a streak, but never grow one ──
 // Otherwise a habit made up and ticked in five seconds would add a day: on a day off, or in place
@@ -83,9 +85,10 @@ function idle(s: State, d: string): 'rest' | 'skip' | '' {
   return had && !list.length && s.habits.some(h => h.createdAt === d) ? 'skip' : '';
 }
 
-/** The day adds to the streak: everything due is done, and not only with habits made that day */
+/** The day adds to the streak: everything due is done, and not only with habits made that day.
+ *  Never a day a Cryo opened Habit Lock: doing the habits after the apps doesn't count. */
 export const dayEarned = (s: State, d: string) =>
-  dayDone(s, d) && (s.habits.some(h => h.createdAt < d && h.history.includes(d)) || !streakBefore(s, d));
+  !cryoUnlocked(s, d) && dayDone(s, d) && (s.habits.some(h => h.createdAt < d && h.history.includes(d)) || !streakBefore(s, d));
 
 /** Days done in a row, ending today (or yesterday while today is still open). Rest days and
  *  frozen days don't break it, and don't add to it. */
@@ -115,6 +118,7 @@ export function earnFreeze(log: StreakLog) {
 
 /** The flame is frozen: a cryo saved the last day that counted, and nothing's been finished since */
 export function inCryo(s: State, now = today()) {
+  if (cryoUnlocked(s, now)) return true;
   if (dayMark(s, now, now) === 'done') return false;
   for (let d = addDays(now, -1), i = 0; i < 60; i++, d = addDays(d, -1)) {
     const m = s.streakLog?.days[d];
@@ -122,6 +126,24 @@ export function inCryo(s: State, now = today()) {
     if (m !== 'rest' && m !== 'skip') return false;
   }
   return false;
+}
+
+// ── Cryo unlock: on the Habit Lock screen, hold to spend a Cryo and open the apps for the rest of
+// the lock. The day becomes a Cryo day at once, exactly like a missed one saved by a freeze: the
+// streak is kept but doesn't grow, and finishing the habits later doesn't earn it back (or that
+// would just be "apps first, habits whenever"). Ticks still count as votes for each habit.
+export const cryoUnlocked = (s: State, d = today()) => !!s.streakLog?.unlocked?.includes(d);
+
+/** Spend a Cryo on this day (changes the draft). False if there was none to spend. */
+export function spendCryoUnlock(s: State, day: string) {
+  const log = startLog(s, day);
+  if (log.unlocked?.includes(day)) return true; // already done (the lock screen and the app both report it)
+  if (log.freezes <= 0 || s.perfectDays.includes(day)) return false;
+  log.freezes--;
+  log.days[day] = 'frozen';
+  log.unlocked = [...(log.unlocked || []).filter(d => d >= addDays(day, -60)), day];
+  if (log.before?.day === day) delete log.before;
+  return true;
 }
 
 /** Everything due that day was done (with nothing due, anything done counts) */
@@ -215,6 +237,10 @@ export function perfectRun(s: State, now = today()) {
   }
   return out.reverse();
 }
+
+/** What the perfect week is called while it runs: it has to be earned, so until all seven are done it's on the way */
+export const perfectLine = (n: number) => n > PERFECT_WEEK ? `Perfect streak: ${n} days`
+  : n === PERFECT_WEEK - 1 ? 'One day to a perfect week' : 'On the way to a perfect week';
 
 /** n: perfect days so far. The seven days of the perfect week they're in: those done, then those to come. */
 export function perfectOf(s: State, now = today()) {

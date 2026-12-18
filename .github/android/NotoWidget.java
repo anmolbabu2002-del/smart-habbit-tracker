@@ -202,7 +202,13 @@ public class NotoWidget extends AppWidgetProvider {
     /** Open habits first, then done ones, each in the app's order */
     static List<Habit> ordered(Context c) {
         List<Habit> all = habits(c), order = new ArrayList<>();
-        for (Habit h : all) if (!h.done && h.req) order.add(h);   // due today
+        int now = HabitLock.minutesNow();
+        List<Habit> later = new ArrayList<>();
+        for (Habit h : all) if (!h.done && h.req && h.at >= 0 && h.at <= now) order.add(h); // its time has come
+        for (Habit h : all) if (!h.done && h.req && h.at < 0) order.add(h);                 // any time today
+        for (Habit h : all) if (!h.done && h.req && h.at > now) later.add(h);               // later today, soonest first
+        java.util.Collections.sort(later, (a, b) -> a.at - b.at);
+        order.addAll(later);
         for (Habit h : all) if (!h.done && !h.req) order.add(h);  // this week, any day
         for (Habit h : all) if (h.done) order.add(h);
         return order;
@@ -223,9 +229,10 @@ public class NotoWidget extends AppWidgetProvider {
             s.setSpan(new StrikethroughSpan(), 0, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             v.setTextViewText(R.id.w_name, s);
             v.setTextColor(R.id.w_name, c.getResources().getColor(R.color.widget_done_ink));
-        } else if (!h.week.isEmpty()) {
-            // "Run  1/3" with the count in a lighter colour
-            SpannableString s = new SpannableString(h.name + "  " + h.week);
+        } else if (!h.week.isEmpty() || h.at >= 0) {
+            // "Run  1/3 · 6:00 PM" with the count and time in a lighter colour
+            String more = h.week + (h.at >= 0 ? (h.week.isEmpty() ? "" : " \u00B7 ") + clock(h.at) : "");
+            SpannableString s = new SpannableString(h.name + "  " + more);
             s.setSpan(new android.text.style.ForegroundColorSpan(c.getResources().getColor(R.color.widget_soft)), h.name.length(), s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             v.setTextViewText(R.id.w_name, s);
             v.setTextColor(R.id.w_name, c.getResources().getColor(R.color.widget_ink));
@@ -259,26 +266,20 @@ public class NotoWidget extends AppWidgetProvider {
         boolean evening = HabitLock.minutesNow() >= lockFrom;
         int lockUntil = p.getInt("lockUntil", 21 * 60);
         boolean locked = lockOn && left > 0 && evening && HabitLock.minutesNow() < lockUntil;
-        String mood = allDone ? "done" : (left > 0 && evening) ? "risk" : "normal";
+        boolean cryoDay = HabitLock.today().equals(p.getString("cryoDay", ""));
+        String mood = allDone ? "done" : (left > 0 && evening && !cryoDay) ? "risk" : "normal";
 
         // banner
         v.setImageViewResource(R.id.w_art, "done".equals(mood) ? R.drawable.widget_banner_done : "risk".equals(mood) ? R.drawable.widget_banner_risk : R.drawable.widget_banner_normal);
         v.setImageViewResource(R.id.w_noto, "done".equals(mood) ? R.drawable.widget_sticker_done : "risk".equals(mood) ? R.drawable.widget_sticker_risk : R.drawable.widget_sticker_normal);
         String why = p.getString("why", "").trim();
         try { why = new JSONObject(p.getString("whyDays", "{}")).optString(HabitLock.today(), why); } catch (Exception ignored) { /* keep the last one */ }
-        v.setTextViewText(R.id.w_why, "“" + (why.isEmpty() ? "Start before the mood arrives." : why) + "”");
+        if (why.isEmpty()) why = "done".equals(mood) ? "Done is better than perfect." : "risk".equals(mood) ? "Two minutes. Just start." : "Start before the mood arrives.";
+        v.setTextViewText(R.id.w_why, "“" + why + "”");
         v.setViewVisibility(R.id.w_why, p.getBoolean("whyOff", false) ? View.GONE : View.VISIBLE); // note to self turned off
-        String status;
-        if (rest) status = "Rest day \u00B7 nothing due";
-        else if (!fresh && total == 0 && !all.isEmpty()) status = "Tap to see today";
-        else if (total == 0) status = "Add your first habit";
-        else if (allDone) status = "All done";
-        else if (locked) status = "Apps locked · " + left + " left";
-        else if (lockOn && !evening) status = done + " of " + total + " · locks " + clock(lockFrom);
-        else status = done + " of " + total + " done";
-        v.setTextViewText(R.id.w_status, status);
         // the streak: its flame form and days; faded until today is done (it isn't extended yet)
         int streak = fresh && allDone ? p.getInt("streakIfDone", p.getInt("streak", 0)) : HabitLock.streak(c);
+        v.setTextViewText(R.id.w_status, status(c, all, total, done, rest, fresh, allDone, cryoDay, locked, lockOn, lockFrom, lockUntil, streak));
         if (streak > 0) {
             v.setViewVisibility(R.id.w_streak_pill, View.VISIBLE);
             v.setImageViewResource(R.id.w_flame, FLAMES[stageOf(streak)]);
@@ -300,6 +301,33 @@ public class NotoWidget extends AppWidgetProvider {
         v.setPendingIntentTemplate(R.id.w_list, PendingIntent.getActivity(c, 7320, tap, PendingIntent.FLAG_UPDATE_CURRENT | mutable));
         v.setOnClickPendingIntent(R.id.w_empty, openIntent(c, null, 7311));
         return v;
+    }
+
+    /** One short line that says what matters most right now */
+    private static String status(Context c, List<Habit> all, int total, int done, boolean rest, boolean fresh, boolean allDone,
+                                 boolean cryoDay, boolean locked, boolean lockOn, int lockFrom, int lockUntil, int streak) {
+        int now = HabitLock.minutesNow(), left = total - done;
+        if (rest) return "Rest day \u00B7 nothing due";
+        if (!fresh && total == 0 && !all.isEmpty()) return "Tap to see today";
+        if (total == 0) return "Add your first habit";
+        if (cryoDay) return "Cryo day \u00B7 streak kept";
+        if (allDone) return now < lockUntil && lockOn ? "All done \u00B7 apps stay open" : "All done \u00B7 see you tomorrow";
+        if (locked) return "Apps locked \u00B7 " + left + " left";
+        if (now >= lockUntil || (!lockOn && now >= 21 * 60)) { // late: the day ends at midnight
+            if (streak <= 0) return left + " left before midnight";
+            return HabitLock.cryosLeft(c) > 0 ? "Before midnight, or a Cryo covers it" : "Before midnight, or the streak ends";
+        }
+        Habit due = null, next = null; // a habit whose own time has come, and the next one still to come
+        for (Habit h : all) {
+            if (h.done || !h.req || h.at < 0) continue;
+            if (h.at <= now) { if (due == null || h.at > due.at) due = h; }
+            else if (next == null || h.at < next.at) next = h;
+        }
+        if (due != null) return (now - due.at < 60 ? "Now: " : "Still waiting: ") + due.name;
+        if (lockOn && now < lockFrom && lockFrom - now <= 90) return "Locks " + clock(lockFrom) + " \u00B7 " + left + " left";
+        if (next != null) return "Next: " + next.name + " at " + clock(next.at);
+        if (lockOn && now < lockFrom) return done + " of " + total + " \u00B7 locks " + clock(lockFrom);
+        return done + " of " + total + " done";
     }
 
     // the streak's forms (lib/streak.ts STAGES): from these many days on

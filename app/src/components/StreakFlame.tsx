@@ -1,13 +1,15 @@
 // The streak flame: ten forms, one per milestone (see lib/streak.ts). Each is a small 2.5D
 // scene: a flame with thickness (a darker back face), a lit and a shaded side, a glowing core,
-// sitting on its own base that grows with it: coals, kindling, a campfire, a ring of stones,
-// crystals, wings, a sun, orbits, a galaxy. No face: it's a badge, not a second mascot.
+// sitting on its own base that grows with it: a lone coal (no flame yet), a spark off a coal, a
+// teepee of sticks, logs in a ring of stones, glowing cracked ground, crystals, wings, a sun,
+// orbits, a galaxy. Every form changes the shape, the colour or the base, so each one reads as new. No face: it's a badge, not a second mascot.
 import type { ReactNode } from 'react';
 import { useId } from 'react';
 import { STAGES } from '../lib/streak';
 
 // flame outlines: bottom centre at (60, 110), about 64 wide and 100 tall
 const F1 = 'M60 10 C66 30 92 44 92 74 C92 96 78 110 60 110 C42 110 28 96 28 74 C28 50 54 34 60 10 Z';
+const F2 = 'M46 2 C54 22 64 32 64 46 C69 36 74 26 82 14 C94 34 96 56 93 74 C91 96 78 110 60 110 C42 110 27 96 27 74 C27 48 42 30 46 2 Z';
 const F3 = 'M60 6 C64 22 72 30 78 38 C80 30 82 24 82 16 C94 32 98 52 96 72 C94 96 80 110 60 110 C40 110 26 96 24 72 C22 52 26 32 38 16 C38 24 40 30 42 38 C48 30 56 22 60 6 Z';
 const FW = 'M66 2 C58 18 70 28 76 38 C81 30 81 21 78 13 C93 30 99 50 97 72 C95 96 80 110 60 110 C40 110 25 96 23 72 C22 58 27 45 35 35 C35 43 38 49 43 54 C40 36 48 16 66 2 Z';
 const F5 = 'M60 2 C64 16 70 24 74 32 C77 24 79 17 79 10 C88 20 92 30 93 40 C97 36 100 31 102 25 C108 42 107 58 103 72 C99 95 82 110 60 110 C38 110 21 95 17 72 C13 58 12 42 18 25 C20 31 23 36 27 40 C28 30 32 20 41 10 C41 17 43 24 46 32 C50 24 56 16 60 2 Z';
@@ -17,10 +19,10 @@ const SHADE = 'M60 -4 C74 24 50 60 64 112 L130 112 L130 -4 Z';
 type Pal = { hi: string; lo: string; deep: string; mid: string; core: string; glow: string };
 const PAL: Pal[] = [
   { hi: '#ffb36b', lo: '#ff7a2e', deep: '#c24a16', mid: '#ffd36b', core: '#fff3c4', glow: '#ff8a3c' },  // ember
-  { hi: '#ffbe6e', lo: '#ff8432', deep: '#c9561c', mid: '#ffd45a', core: '#fff6c8', glow: '#ff9a3c' },  // spark
+  { hi: '#ffe27a', lo: '#ffa31f', deep: '#d9700a', mid: '#fff2a8', core: '#ffffff', glow: '#ffc23c' },  // spark
   { hi: '#ffb052', lo: '#ff6a1f', deep: '#c44612', mid: '#ffc93a', core: '#fff4b8', glow: '#ff8c42' },  // flame
-  { hi: '#ff9c4f', lo: '#ff4f26', deep: '#b8300f', mid: '#ffb21f', core: '#fff09a', glow: '#ff6a2e' },  // blaze
-  { hi: '#ff7d6b', lo: '#ff2e4d', deep: '#a8122e', mid: '#ff9a2e', core: '#ffe680', glow: '#ff3d5c' },  // wildfire
+  { hi: '#ff9c4f', lo: '#ff4f26', deep: '#b8300f', mid: '#ffe066', core: '#ffffff', glow: '#ff6a2e' },  // blaze
+  { hi: '#ff5f8f', lo: '#d90f4a', deep: '#7a0628', mid: '#ff8a3c', core: '#ffe680', glow: '#ff2e6a' },  // wildfire
   { hi: '#6fd4ff', lo: '#1676f0', deep: '#0c47a8', mid: '#9be8ff', core: '#f2fdff', glow: '#1cb0f6' },  // azure
   { hi: '#ff8fd0', lo: '#b04ae8', deep: '#6a1fa8', mid: '#ffb36b', core: '#fff1e0', glow: '#c060f0' },  // phoenix
   { hi: '#fff6c8', lo: '#ffd23a', deep: '#d97a00', mid: '#ffffff', core: '#ffffff', glow: '#ffc800' },  // solar
@@ -30,11 +32,11 @@ const PAL: Pal[] = [
 
 // where each form's flame sits: outline, size, how far its bottom is lifted off the ground
 const BODY: { d: string; s: number; lift: number }[] = [
-  { d: F1, s: 0.3, lift: 20 },
-  { d: F1, s: 0.52, lift: 14 },
-  { d: F1, s: 0.66, lift: 16 },
-  { d: F3, s: 0.74, lift: 16 },
-  { d: FW, s: 0.8, lift: 16 },
+  { d: F1, s: 0, lift: 0 },       // ember: no flame yet
+  { d: F1, s: 0.4, lift: 22 },    // spark: a small bright drop
+  { d: F2, s: 0.72, lift: 16 },   // flame: two tongues
+  { d: F3, s: 0.76, lift: 16 },   // blaze: three, white-hot inside
+  { d: FW, s: 0.86, lift: 12 },
   { d: F5, s: 0.7, lift: 22 },
   { d: F5, s: 0.62, lift: 22 },
   { d: F5, s: 0.6, lift: 22 },
@@ -47,6 +49,7 @@ const GOLD: Pal = { hi: '#ffd93b', lo: '#f0a000', deep: '#b87300', mid: '#ffe98a
 
 /** Each form's own colour, for things drawn around it (the evolution ring) */
 export const STAGE_GLOW = PAL.map(p => p.glow);
+
 /** A four-pointed twinkle */
 const twinkle = (x: number, y: number, r: number) => `M${x} ${y - r} Q${x} ${y} ${x + r} ${y} Q${x} ${y} ${x} ${y + r} Q${x} ${y} ${x - r} ${y} Q${x} ${y} ${x} ${y - r} Z`;
 
@@ -131,7 +134,7 @@ export function StreakFlame({ stage, size = 40, still = false, locked = false, p
             <path d={B.d} fill={url('m')} />
             <g clipPath={url('clip')}><path d={SHADE} fill={P.lo} opacity=".3" /></g>
           </g>
-          <g className="f-core"><path d={F1} transform="translate(60 112) scale(.38) translate(-60 -110)" fill={P.core} /></g>
+          <g className="f-core"><path d={F1} transform={`translate(60 112) scale(${k === 3 || k === 4 ? 0.52 : 0.38}) translate(-60 -110)`} fill={P.core} /></g>
           <path d="M44 66 C40 76 41 88 47 96" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" opacity=".5" />
         </>}
       </g>
@@ -141,59 +144,67 @@ export function StreakFlame({ stage, size = 40, still = false, locked = false, p
   // ── what sits behind and under each form ──
   let behind: ReactNode = null, under: ReactNode = null, front: ReactNode = null;
   switch (k) {
-    case 0: // ember: a heap of coals with glowing cracks
+    case 0: // ember: no flame yet, one big coal glowing in its cracks, a curl of smoke
+      behind = !lk && <g fill="none" strokeLinecap="round">
+        <path d="M62 70 C54 60 68 52 60 42 C54 34 64 28 58 18" stroke="#7d8697" strokeWidth="5.5" opacity=".6" className="f-smoke" />
+        <path d="M66 74 C62 66 72 60 68 52" stroke="#9aa3b2" strokeWidth="4" opacity=".5" className="f-smoke" />
+      </g>;
       under = <>
-        {[[44, 96, 26, 16], [72, 94, 30, 18], [58, 88, 26, 16]].map(([x, y, w, h], i) => (
-          <g key={i}>
-            <path d={`M${x - w / 2} ${y} L${x - w / 3} ${y - h * 0.8} L${x + w / 5} ${y - h} L${x + w / 2} ${y - h * 0.35} L${x + w / 2.4} ${y + 2} Z`} fill={ink('#4b4f5c')} />
-            <path d={`M${x - w / 3} ${y - h * 0.8} L${x + w / 5} ${y - h} L${x + w / 8} ${y - h * 0.4} Z`} fill={ink('#737a8a')} />
-            <path d={`M${x + w / 5} ${y - h} L${x + w / 2} ${y - h * 0.35} L${x + w / 8} ${y - h * 0.4} Z`} fill={back('#2c2f38')} />
-            {!lk && <path d={`M${x - w / 4} ${y - h * 0.3} L${x - 2} ${y - h * 0.55} L${x + 3} ${y - h * 0.2}`} fill="none" stroke="#ff8a3c" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="f-crack" />}
-          </g>
-        ))}
-        {[[50, 104, 30, 14], [76, 104, 28, 12]].map(([x, y, w, h], i) => (
-          <g key={'f' + i}>
-            <path d={`M${x - w / 2} ${y} L${x - w / 3} ${y - h * 0.8} L${x + w / 6} ${y - h} L${x + w / 2} ${y - h * 0.4} L${x + w / 2.3} ${y + 3} Z`} fill={ink('#565b69')} />
-            <path d={`M${x - w / 3} ${y - h * 0.8} L${x + w / 6} ${y - h} L${x} ${y - h * 0.35} Z`} fill={ink('#868d9c')} />
-            {!lk && <path d={`M${x - w / 5} ${y - 2} L${x + 2} ${y - h * 0.45}`} stroke="#ffb066" strokeWidth="1.5" strokeLinecap="round" className="f-crack" />}
-          </g>
-        ))}
+        <path d="M30 104 L34 86 L48 76 L68 74 L86 82 L92 98 L84 108 L40 110 Z" fill={back('#2a2d36')} transform="translate(3 3)" />
+        <path d="M30 104 L34 86 L48 76 L68 74 L86 82 L92 98 L84 108 L40 110 Z" fill={ink('#4b4f5c')} />
+        <path d="M34 86 L48 76 L68 74 L60 90 L40 94 Z" fill={ink('#737a8a')} />
+        <path d="M68 74 L86 82 L92 98 L74 96 L60 90 Z" fill={back('#353944')} />
+        {!lk && <>
+          <ellipse cx="60" cy="96" rx="22" ry="9" fill="#ff5a1f" opacity=".35" className="f-glow" />
+          <path d="M40 98 L50 92 L56 98 L66 90 L74 96 M50 92 L48 84 M66 90 L70 82 M56 98 L58 106" fill="none" stroke="#ff8a3c" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="f-crack" />
+          <path d="M40 98 L50 92 L56 98 L66 90 L74 96" fill="none" stroke="#ffd36b" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" />
+        </>}
       </>;
       break;
-    case 1: // spark: newborn, floating over one glowing coal, with twinkles around it
+    case 1: // spark: a small bright drop jumping off one coal, sparks flying out
       under = <>
-        <ellipse cx="60" cy="104" rx="17" ry="7" fill={ink('#3f434e')} />
+        <ellipse cx="60" cy="104" rx="18" ry="7.5" fill={ink('#3f434e')} />
         <ellipse cx="57" cy="101.5" rx="10" ry="3.4" fill={ink('#6b7180')} />
         {!lk && <path d="M50 104 L56 101 L61 105 L67 102" fill="none" stroke="#ff9a3c" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="f-crack" />}
       </>;
-      front = !lk && <g fill={P.mid}>
-        <path d={twinkle(28, 46, 7)} className="f-twinkle" />
-        <path d={twinkle(94, 38, 5.5)} className="f-twinkle t1" />
-        <path d={twinkle(88, 78, 4.5)} className="f-twinkle t2" />
+      front = !lk && <g>
+        {[[30, 40, 40, 52], [92, 32, 82, 46], [96, 74, 84, 72], [24, 76, 36, 74]].map(([x, y, tx, ty], i) => (
+          <g key={i}>
+            <path d={`M${tx} ${ty} L${x} ${y}`} stroke={P.lo} strokeWidth="2" strokeLinecap="round" opacity=".55" />
+            <path d={twinkle(x, y, i % 2 ? 4.5 : 6)} fill={P.mid} className={'f-twinkle' + (i ? ' t' + (i % 3) : '')} />
+          </g>
+        ))}
       </g>;
       break;
-    case 2: // flame: a campfire of crossed logs, with a ring of warmth turning around it
-      behind = !lk && <circle cx="60" cy="66" r="47" fill="none" stroke={P.mid} strokeWidth="2.4" strokeDasharray="2 9" strokeLinecap="round" opacity=".8" className="f-spin" />;
-      under = <>{log(62, 98, 62, 7, -18, -1, 'a')}{log(58, 100, 62, 7, 16, 1, 'b')}</>;
+    case 2: // flame: two tongues on a little teepee of sticks
+      under = <>{log(46, 98, 46, 4.6, -52, 1, 'a')}{log(74, 98, 46, 4.6, 52, -1, 'b')}{log(60, 106, 58, 5, 0, 1, 'c')}</>;
       break;
-    case 3: // blaze: logs in a ring of stones, and a crown of embers floating over it
+    case 3: // blaze: three tongues, white-hot inside, logs in a ring of stones, embers rising
       under = <>{log(62, 96, 64, 7.5, -18, -1, 'a')}{log(58, 98, 64, 7.5, 16, 1, 'b')}</>;
       front = <>
         {[[24, 106, 18, 11], [44, 110, 20, 11], [66, 111, 20, 11], [88, 109, 20, 11], [104, 104, 15, 10]].map(([x, y, w, h], i) => stone(x, y, w, h, 's' + i))}
-        {!lk && <g className="f-crown">{[[30, 26], [44, 14], [60, 9], [76, 14], [90, 26]].map(([x, y], i) => <path key={i} d={`M${x} ${y - 5} L${x + 3.4} ${y} L${x} ${y + 5} L${x - 3.4} ${y} Z`} fill={i === 2 ? P.core : P.mid} />)}</g>}
+        {!lk && <g>{[[34, 30, 2.6], [50, 14, 2], [72, 10, 2.4], [88, 24, 2], [96, 44, 1.6], [26, 50, 1.6]].map(([x, y, r], i) => <g key={i}><circle cx={x} cy={y} r={r * 2.2} fill={P.glow} opacity=".25" /><circle cx={x} cy={y} r={r} fill={P.mid} /></g>)}</g>}
       </>;
       break;
-    case 4: // wildfire: a bigger fire, side flames, stones, heat rising off it
+    case 4: // wildfire: a big crimson fire bursting out of glowing cracked ground, sparks everywhere, heat above
       behind = !lk && <>
-        <path d={F1} transform={place(0.42, 20) + ' translate(-58 6)'} fill={P.lo} opacity=".85" />
-        <path d={F1} transform={place(0.36, 20) + ' translate(64 14)'} fill={P.lo} opacity=".85" />
+        <path d={F1} transform={place(0.46, 14) + ' translate(-60 6)'} fill={P.lo} opacity=".9" />
+        <path d={F1} transform={place(0.4, 14) + ' translate(66 12)'} fill={P.lo} opacity=".9" />
         <g fill="none" stroke={P.hi} strokeWidth="2.6" strokeLinecap="round">
-          <path d="M40 14 Q50 6 60 14 T80 14" className="f-heat" />
-          <path d="M44 14 Q52 7 60 14 T76 14" className="f-heat h1" />
+          <path d="M38 10 Q49 2 60 10 T82 10" className="f-heat" />
+          <path d="M42 10 Q51 3 60 10 T78 10" className="f-heat h1" />
         </g>
       </>;
-      under = <>{log(60, 98, 70, 8, -14, -1, 'a')}{log(60, 100, 70, 8, 14, 1, 'b')}</>;
-      front = <>{[[20, 106, 18, 11], [40, 111, 20, 12], [64, 112, 22, 12], [88, 110, 20, 12], [106, 104, 16, 10]].map(([x, y, w, h], i) => stone(x, y, w, h, 's' + i))}</>;
+      under = <>
+        <ellipse cx="60" cy="106" rx="50" ry="11" fill={ink('#3a1f2a')} />
+        <ellipse cx="60" cy="104" rx="46" ry="8.5" fill={ink('#55303d')} />
+        {!lk && <path d="M18 106 L32 102 L40 108 L54 101 L64 107 L76 100 L88 106 L102 103" fill="none" stroke="#ff7a2e" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="f-crack" />}
+      </>;
+      front = !lk && <g fill={P.mid}>
+        <path d={twinkle(16, 44, 6)} className="f-twinkle" /><path d={twinkle(104, 36, 7)} className="f-twinkle t1" />
+        <path d={twinkle(108, 76, 5)} className="f-twinkle t2" /><path d={twinkle(12, 80, 4.5)} className="f-twinkle t1" />
+        <path d={twinkle(30, 22, 4)} className="f-twinkle t2" /><path d={twinkle(92, 14, 4)} className="f-twinkle" />
+      </g>;
       break;
     case 5: // azure: a blue flame grown out of crystals
       under = <>
@@ -291,7 +302,7 @@ export function StreakFlame({ stage, size = 40, still = false, locked = false, p
 
       {behind}
       {under}
-      {body}
+      {k > 0 && body}
       {stars}
       {front}
 

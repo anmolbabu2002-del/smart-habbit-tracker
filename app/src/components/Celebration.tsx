@@ -1,10 +1,10 @@
 // Full-screen celebrations, one at a time from the queue in lib/celebrate.ts.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { nextParty, rain, burst, useParty, requestProof, type Party } from '../lib/celebrate';
+import { nextParty, rain, burst, useParty, requestProof, centerOf, type Party } from '../lib/celebrate';
 import { play } from '../lib/sound';
 import { haptic } from '../lib/native';
-import { DAYS_PER_FREEZE, PERFECT_START, PERFECT_WEEK, STAGES, perfectOf, stageIndex, lastWeek, nextStage, stageProgress, streakOf } from '../lib/streak';
+import { DAYS_PER_FREEZE, PERFECT_WEEK, perfectLine, STAGES, perfectOf, stageIndex, lastWeek, nextStage, stageProgress, streakOf } from '../lib/streak';
 import { getState } from '../lib/store';
 import { fmtMinutes } from '../lib/dates';
 import { Snowflake } from '@phosphor-icons/react';
@@ -38,6 +38,14 @@ export function CelebrationHost() {
   );
 }
 
+/** One line, picked once when the screen opens, for the button that closes it: something you'd say, not "Continue" */
+function useLine(lines: string[]) { return useState(() => lines[Math.floor(Math.random() * lines.length)])[0]; }
+const DONE_LINES = ['Let’s go!', 'Cheers to me', 'I’ll be back tomorrow', 'Too easy', 'Who’s on fire? Me', 'See you tomorrow', 'Another one'];
+const FEAT_LINES = ['Cheers to me', 'Heck yes', 'Let’s go!', 'I earned that'];
+const FOCUS_LINES = ['Let’s go!', 'I earned that', 'Locked in', 'Cheers to me'];
+const GOLD_LINES = ['Gold looks good on me', 'Cheers to me', 'Let’s go!', 'Keep it shining'];
+const EVOLVE_LINES = ['Whoa, let’s go!', 'Look at it!', 'That’s my flame'];
+
 const pop = { initial: { scale: 0.4, opacity: 0 }, animate: { scale: 1, opacity: 1 }, transition: { type: 'spring' as const, stiffness: 320, damping: 16 } };
 const rise = (delay: number) => ({ initial: { y: 24, opacity: 0 }, animate: { y: 0, opacity: 1 }, transition: { delay, type: 'spring' as const, stiffness: 260, damping: 22 } });
 
@@ -57,22 +65,49 @@ function useCountUp(from: number, to: number, start: number, ms = 700) {
   return n;
 }
 
-/** Every habit done. Calm on an ordinary day: the flame catches (or breaks out of the ice). Confetti is for evolutions and perfect weeks. */
+/** The streak number rolling over to the next one, like a counter: the old one slides up, the new one bounces in */
+function Roll({ from, to, go }: { from: number; to: number; go: boolean }) {
+  const n = go ? to : from;
+  return (
+    <span className="roll">
+      <AnimatePresence initial={false} mode="popLayout">
+        <motion.b key={n} initial={{ y: '85%', opacity: 0, scale: 0.6 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: '-85%', opacity: 0, scale: 0.8 }}
+          transition={{ type: 'spring', stiffness: 420, damping: 17 }}>{n}</motion.b>
+      </AnimatePresence>
+    </span>
+  );
+}
+
+/** Every habit done, told in beats (like Duolingo), each with its own sound and buzz: confetti cannons and a
+ *  fanfare, the flame catches, the streak number rolls over, today's circle fills in. */
 function AllDone({ p }: { p: Extract<Party, { kind: 'allDone' }> }) {
   const [phase, setPhase] = useState<'count' | 'evolve'>('count');
   const [lit, setLit] = useState(false); // the flame starts grey, as it's been all day, then catches fire
-  const n = useCountUp(p.prev, p.streak, 700);
+  const [rolled, setRolled] = useState(p.prev === p.streak);
+  const [filled, setFilled] = useState(false);
+  const todayDot = useRef<HTMLElement>(null);
   const stage = stageIndex(p.streak);
   const week = lastWeek(getState());
   const nxt = nextStage(p.streak);
   const lockOn = getState().lock.enabled;
   const pw = perfectOf(getState()), from = p.evolvedTo !== undefined ? stageIndex(p.prev) : stage; // the old form, until it evolves
+  const line = useLine(DONE_LINES);
 
   useEffect(() => {
     play('allDone');
     haptic.success();
-    const t = setTimeout(() => { setLit(true); play('streak'); haptic.heavy(); }, p.thaw ? 1200 : 900);
-    return () => clearTimeout(t);
+    const lightAt = p.thaw ? 1200 : 900;
+    const ts = [
+      setTimeout(() => rain(650), 250), // the confetti cannons, with the fanfare's big chord
+      setTimeout(() => { setLit(true); play('streak'); haptic.heavy(); }, lightAt),
+      setTimeout(() => { if (p.prev !== p.streak) { setRolled(true); play('count'); haptic.medium(); } }, lightAt + 450),
+      setTimeout(() => {
+        setFilled(true); play('fill'); haptic.medium();
+        const at = centerOf(todayDot.current);
+        burst({ ...at, count: 22, power: 0.55, colors: ['#ffffff', '#ffe27a', '#ffb36b'], shapes: ['circle', 'star'] });
+      }, lightAt + 1000)
+    ];
+    return () => ts.forEach(clearTimeout);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (phase === 'evolve' && p.evolvedTo !== undefined) return <Evolve from={stageIndex(p.prev)} to={p.evolvedTo} onDone={nextParty} />;
@@ -85,24 +120,28 @@ function AllDone({ p }: { p: Extract<Party, { kind: 'allDone' }> }) {
         <EvoRing days={p.streak} prev={p.prev} size={190} delay={1.1} gold={pw.n > PERFECT_WEEK}>{p.thaw ? <CryoFlame stage={from} size={150} cracks={1} broken={lit} /> : <span className={'flame-catch' + (lit ? ' lit' : '')}><StreakFlame stage={from} size={122} progress={p.evolvedTo !== undefined ? 1 : stageProgress(p.streak)} still={!lit} gold={pw.n > PERFECT_WEEK} /></span>}</EvoRing>
       </motion.div>
       <motion.div className="party-count" {...rise(0.6)}>
-        <b>{n}</b><span>day streak</span>
+        <Roll from={p.prev} to={p.streak} go={rolled} /><span>day streak</span>
       </motion.div>
       {p.best && <motion.div className="party-badge" {...pop} transition={{ ...pop.transition, delay: 1.5 }}>New best streak!</motion.div>}
       {p.freeze && <motion.div className="party-badge ice-badge" {...pop} transition={{ ...pop.transition, delay: 1.6 }}><Snowflake size={18} weight="bold" /> You earned a cryo</motion.div>}
       {pw.started ? (
         <motion.div className="party-perfect" {...rise(1.1)}>
-          <div><b>{pw.n === PERFECT_START ? 'Your perfect week has started' : pw.n > PERFECT_WEEK ? `Perfect streak: ${pw.n} days` : 'Perfect week'}</b><span>{pw.inWeek} of {PERFECT_WEEK}</span></div>
+          <div><b>{perfectLine(pw.n)}</b><span>{pw.inWeek} of {PERFECT_WEEK}</span></div>
           <WeekTrack days={pw.days} gold />
         </motion.div>
       ) : <motion.div className="party-week" {...rise(1.1)}>
-        {week.map(d => <span key={d.day} className={'wd' + (d.done ? ' done' : '') + (d.rest ? ' rest' : '') + (d.frozen ? ' frozen' : '') + (d.isToday ? ' today' : '')}>{['S', 'M', 'T', 'W', 'T', 'F', 'S'][new Date(d.day + 'T12:00').getDay()]}<i>{d.frozen && <Snowflake size={15} weight="bold" />}</i></span>)}
+        {week.map(d => {
+          const done = d.isToday ? filled : d.done; // today fills in as the last beat
+          return <span key={d.day} className={'wd' + (done ? ' done' : '') + (d.rest ? ' rest' : '') + (d.frozen ? ' frozen' : '') + (d.isToday ? ' today' : '') + (d.isToday && filled ? ' pop' : '')}>
+            {['S', 'M', 'T', 'W', 'T', 'F', 'S'][new Date(d.day + 'T12:00').getDay()]}<i ref={d.isToday ? todayDot : undefined}>{d.frozen && <Snowflake size={15} weight="bold" />}</i></span>;
+        })}
       </motion.div>}
       <motion.p className="party-sub" {...rise(1.25)}>
         {lockOn && p.due !== false ? 'Your apps are unlocked. ' : ''}{p.evolvedTo !== undefined ? 'Wait… something is happening to your flame!' : nxt ? `${nxt.min - p.streak} more ${nxt.min - p.streak === 1 ? 'day' : 'days'} until ${nxt.name}.` : 'You reached the final form.'}
       </motion.p>
-      <motion.button type="button" className="btn big block white" {...rise(1.4)}
+      <motion.button type="button" className="btn big block cta" {...rise(1.4)}
         onClick={() => { play('tap'); if (p.evolvedTo !== undefined) setPhase('evolve'); else nextParty(); }}>
-        {p.evolvedTo !== undefined ? 'See what happens' : 'Continue'}
+        {p.evolvedTo !== undefined ? 'See what happens' : line}
       </motion.button>
     </div>
   );
@@ -123,7 +162,7 @@ function Evolve({ from, to, onDone }: { from: number; to: number; onDone: () => 
     }, 1450);
     return () => [a, b, c].forEach(clearTimeout);
   }, []);
-  const st = STAGES[to];
+  const st = STAGES[to], line = useLine(EVOLVE_LINES);
   return (
     <div className="party-body evolve">
       <motion.p className="evolve-kicker" {...rise(0)}>{shown ? 'Your flame evolved into' : 'Your flame is evolving…'}</motion.p>
@@ -143,14 +182,14 @@ function Evolve({ from, to, onDone }: { from: number; to: number; onDone: () => 
       {shown && <>
         <motion.h1 {...pop}>{st.name}!</motion.h1>
         <motion.p className="party-sub" {...rise(0.2)}>{st.blurb}</motion.p>
-        <motion.button type="button" className="btn big block white" {...rise(0.4)} onClick={() => { play('tap'); onDone(); }}>Awesome</motion.button>
+        <motion.button type="button" className="btn big block cta" {...rise(0.4)} onClick={() => { play('tap'); onDone(); }}>{line}</motion.button>
       </>}
     </div>
   );
 }
 
 function FocusDone({ p }: { p: Extract<Party, { kind: 'focus' }> }) {
-  const n = useCountUp(0, p.minutes, 450, 900);
+  const n = useCountUp(0, p.minutes, 450, 900), line = useLine(p.finished ? FOCUS_LINES : ['Next time, all of it', 'I’ll go longer']);
   useEffect(() => {
     play('focusEnd');
     haptic.party();
@@ -165,9 +204,9 @@ function FocusDone({ p }: { p: Extract<Party, { kind: 'focus' }> }) {
       <motion.div className="party-badge" {...rise(0.6)}>{fmtMinutes(p.weekMinutes)} this week</motion.div>
       {p.proveHabitId ? <>
         <motion.p className="party-sub" {...rise(0.75)}>Now show it with a quick photo to tick the habit off.</motion.p>
-        <motion.button type="button" className="btn big block white" {...rise(0.8)} onClick={() => { play('tap'); nextParty(); requestProof(p.proveHabitId!); }}>Prove it now</motion.button>
+        <motion.button type="button" className="btn big block cta" {...rise(0.8)} onClick={() => { play('tap'); nextParty(); requestProof(p.proveHabitId!); }}>Prove it now</motion.button>
         <motion.button type="button" className="btn block ghost-white" {...rise(0.9)} onClick={() => { play('tap'); nextParty(); }}>Later</motion.button>
-      </> : <motion.button type="button" className="btn big block white" {...rise(0.8)} onClick={() => { play('tap'); nextParty(); }}>Continue</motion.button>}
+      </> : <motion.button type="button" className="btn big block cta" {...rise(0.8)} onClick={() => { play('tap'); nextParty(); }}>{line}</motion.button>}
     </div>
   );
 }
@@ -182,12 +221,13 @@ function GaveUp({ p }: { p: Extract<Party, { kind: 'gaveup' }> }) {
       <motion.p className="party-sub" {...rise(0.2)}>After {fmtMinutes(p.minutes)} of {p.planned} minutes.</motion.p>
       <motion.div className="party-count" {...rise(0.3)}><b>{p.week}</b><span>{p.week === 1 ? 'give-up' : 'give-ups'} this week</span></motion.div>
       <motion.p className="party-sub" {...rise(0.4)}>{p.week === 1 ? 'Everyone slips once. Next session, go the distance.' : `That’s your ${nth(p.week)} this week. Your future self is watching.`}</motion.p>
-      <motion.button type="button" className="btn big block white" {...rise(0.5)} onClick={() => { play('tap'); nextParty(); }}>I’ll do better</motion.button>
+      <motion.button type="button" className="btn big block cta" {...rise(0.5)} onClick={() => { play('tap'); nextParty(); }}>I’ll do better</motion.button>
     </div>
   );
 }
 
 function Feat({ p }: { p: Extract<Party, { kind: 'feat' }> }) {
+  const line = useLine(FEAT_LINES);
   useEffect(() => {
     play('feat');
     haptic.success();
@@ -203,7 +243,7 @@ function Feat({ p }: { p: Extract<Party, { kind: 'feat' }> }) {
       </motion.div>
       <motion.h1 {...rise(0.3)}>{p.title}</motion.h1>
       <motion.p className="party-sub" {...rise(0.4)}>{p.text}</motion.p>
-      <motion.button type="button" className="btn big block white" {...rise(0.55)} onClick={() => { play('tap'); nextParty(); }}>Continue</motion.button>
+      <motion.button type="button" className="btn big block cta" {...rise(0.55)} onClick={() => { play('tap'); nextParty(); }}>{line}</motion.button>
     </div>
   );
 }
@@ -225,7 +265,7 @@ function FreezeUsed({ p }: { p: Extract<Party, { kind: 'freezeUsed' }> }) {
       <motion.p className="party-sub" {...rise(0.8)}>You missed {dayNames(p.days)}, but your {p.streak}-day streak is safe inside. Finish everything due in a day and it breaks out.</motion.p>
       <motion.div className="party-badge ice-badge" {...rise(0.95)}><Snowflake size={18} weight="bold" /> {p.left ? `${p.left} ${p.left === 1 ? 'cryo' : 'cryos'} left` : 'No cryos left'}</motion.div>
       <motion.p className="party-sub" {...rise(1.05)}>{p.left ? 'Every' : 'Miss another day and it ends. Every'} {DAYS_PER_FREEZE} days done earns one back.</motion.p>
-      <motion.button type="button" className="btn big block white" {...rise(1.2)} onClick={() => { play('tap'); nextParty(); }}>Break it out</motion.button>
+      <motion.button type="button" className="btn big block cta" {...rise(1.2)} onClick={() => { play('tap'); nextParty(); }}>Break it out</motion.button>
     </div>
   );
 }
@@ -248,7 +288,7 @@ function StreakLost({ p }: { p: Extract<Party, { kind: 'streakLost' }> }) {
       <motion.p className="party-sub" {...rise(1.1)}>{p.frozen.length ? `Cryo covered ${dayNames(p.frozen)}, but you missed ${dayName(p.on)} too.` : `You missed ${dayName(p.on)}, with no cryo left to save it.`}</motion.p>
       {p.best > 1 && <motion.div className="party-badge" {...rise(1.2)}>{p.best > p.was ? `Best so far: ${p.best} days` : 'Your best streak so far'}</motion.div>}
       <motion.p className="party-sub" {...rise(1.3)}>You did it once. Finish today’s habits and the flame is back.</motion.p>
-      <motion.button type="button" className="btn big block white" {...rise(1.4)} onClick={() => { play('tap'); nextParty(); }}>Start again</motion.button>
+      <motion.button type="button" className="btn big block cta" {...rise(1.4)} onClick={() => { play('tap'); nextParty(); }}>Start again</motion.button>
     </div>
   );
 }
@@ -272,7 +312,7 @@ function Fresh({ p }: { p: Extract<Party, { kind: 'fresh' }> }) {
         {more > 0 && <motion.small {...rise(2.9)}>and {more} more</motion.small>}
       </div>
       <motion.p className="party-sub" {...rise(3)}>{p.days > 0 && `${p.days} finished ${p.days === 1 ? 'day' : 'days'} behind you. `}{p.counted ? (first ? 'Come back tomorrow for day two.' : 'Today is day one of a new streak.') : `Your ${p.streak}-day streak is safe, and grows again tomorrow.`}</motion.p>
-      <motion.button type="button" className="btn big block white" {...rise(3.2)} onClick={() => { play('tap'); nextParty(); }}>{first ? 'I’ll be back' : 'Continue'}</motion.button>
+      <motion.button type="button" className="btn big block cta" {...rise(3.2)} onClick={() => { play('tap'); nextParty(); }}>{first ? 'I’ll be back tomorrow' : 'Let’s do this'}</motion.button>
     </div>
   );
 }
@@ -282,6 +322,7 @@ function PerfectWeek({ p }: { p: Extract<Party, { kind: 'perfectWeek' }> }) {
   const s = getState(), streak = streakOf(s), pw = perfectOf(s);
   const days = pw.days.map(d => ({ ...d, isToday: false }));
   const [gold, setGold] = useState(pw.n > PERFECT_WEEK); // already gold from the weeks before
+  const line = useLine(GOLD_LINES);
   useEffect(() => {
     play('allDone');
     haptic.party();
@@ -297,7 +338,7 @@ function PerfectWeek({ p }: { p: Extract<Party, { kind: 'perfectWeek' }> }) {
       <WeekTrack days={days} gold pop />
       <motion.p className="party-sub" {...rise(1.6)}>{pw.n > PERFECT_WEEK ? 'Another one. Your flame stays gold.' : 'Your flame turned gold. It stays gold until you miss a day.'}</motion.p>
       {p.weeks > 1 && <motion.div className="party-badge" {...pop} transition={{ ...pop.transition, delay: 1.8 }}>{p.weeks} perfect weeks</motion.div>}
-      <motion.button type="button" className="btn big block white" {...rise(1.9)} onClick={() => { play('tap'); nextParty(); }}>Continue</motion.button>
+      <motion.button type="button" className="btn big block cta gold" {...rise(1.9)} onClick={() => { play('tap'); nextParty(); }}>{line}</motion.button>
     </div>
   );
 }

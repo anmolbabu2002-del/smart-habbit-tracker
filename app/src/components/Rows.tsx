@@ -1,4 +1,5 @@
-import { Camera, Check, Trash, PencilSimple, Alarm, Bell } from '@phosphor-icons/react';
+import { Trash, PencilSimple, Alarm, Bell } from '@phosphor-icons/react';
+import { Camera3D, Tick3D } from './PressIcons';
 import { Swipe } from './Swipe';
 import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
@@ -71,12 +72,12 @@ export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen
         <motion.button key="done" type="button" className="check-done" aria-label={`Undo ${h.name}`}
           initial={{ scale: 0.6 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 480, damping: 22 }}
           onClick={() => undoHabit(h.id)}>
-          <Check size={22} weight="bold" />
+          <Tick3D done />
         </motion.button>
       ) : photo ? (
-        <button type="button" className="habit-go" aria-label={`Prove ${h.name}`} onClick={() => { play('tap'); onProve(); }}><Camera size={21} weight="bold" /></button>
+        <button type="button" className="habit-go" aria-label={`Prove ${h.name}`} onClick={() => { play('tap'); onProve(); }}><Camera3D /></button>
       ) : (
-        <button type="button" className="habit-go" aria-label={`Mark ${h.name} done`} onClick={e => completeHabit(h.id, centerOf(e.currentTarget))}><Check size={21} weight="bold" /></button>
+        <button type="button" className="habit-go" aria-label={`Mark ${h.name} done`} onClick={e => completeHabit(h.id, centerOf(e.currentTarget))}><Tick3D /></button>
       )}
     </motion.div>
     </Swipe>
