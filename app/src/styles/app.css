@@ -2172,3 +2172,26 @@ button.bubble:active { transform: scale(0.985); }
 .rf-tiles > .rf-tile-btn:only-child b { align-self: end; }
 .rf-tiles > .rf-tile-btn:only-child small { align-self: start; }
 .rf-tiles > .rf-tile-btn:only-child .rf-more { right: 10px; }
+
+/* Reflection: tonight's check-in, first on the page: icons, what's waiting, why, one button */
+.rf-ci { margin: 0 -2px 16px; }
+.rf-ci > .blob-in { display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; align-items: center; padding: 18px 18px 18px; }
+.rf-ci-icons { display: flex; align-self: start; }
+.rf-ci-icons .rf-ico { width: 42px; height: 42px; border-radius: 14px; box-shadow: 0 0 0 3px var(--card); }
+.rf-ci-icons .rf-ico + .rf-ico { margin-left: -16px; }
+.rf-ci-t { display: grid; gap: 2px; min-width: 0; }
+.rf-ci-t small { font-size: 0.72rem; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; color: var(--orange-edge); }
+.rf-ci-t b { font-size: 1.08rem; font-weight: 900; line-height: 1.25; }
+.rf-ci-t > span { font-size: 0.85rem; font-weight: 700; color: var(--ink-soft); }
+.rf-ci-go { grid-column: 1 / -1; width: 100%; }
+/* nothing waiting: one quiet line */
+.rf-line { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin: 0 4px 14px; font-size: 0.86rem; color: var(--ink-soft); font-weight: 700; }
+.rf-line > b { color: var(--ink); font-weight: 900; }
+.rf-line-ok { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--mint); color: #fff; box-shadow: 0 2px 0 var(--mint-edge); }
+.rf-line-t { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; }
+.rf-line-t > span { display: inline-flex; align-items: center; gap: 4px; }
+.rf-line .link { margin-left: auto; font-size: 0.82rem; }
+/* the plan sheet */
+.rf-check-sheet .rf-card { padding: 4px 2px 8px; background: none; box-shadow: none; border: 0; }
+.rf-where { appearance: none; justify-self: start; display: inline-flex; align-items: center; gap: 4px; padding: 7px 12px; border-radius: 999px; border: 1.5px dashed var(--line-strong);
+  background: none; font: inherit; font-size: 0.84rem; font-weight: 800; color: var(--ink-soft); }

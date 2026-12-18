@@ -102,7 +102,7 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
         <div className="hero-top">
           <Mascot size={58} mood={joy ? 'cheer' : bubble?.mood || 'happy'} className={joy ? 'jump' : ''} key={joy} />
           {bubble?.reflect
-            ? <button type="button" className="bubble tap" onClick={() => { play('tap'); openReflection(); }}><b>{bubble.title}</b><span>{bubble.line}</span></button>
+            ? <button type="button" className="bubble tap" onClick={() => { play('tap'); openReflection(true); }}><b>{bubble.title}</b><span>{bubble.line}</span></button>
             : <div className="bubble"><b>{bubble?.title}</b><span>{bubble?.line}</span></div>}
         </div>
         {required.length > 0 && (

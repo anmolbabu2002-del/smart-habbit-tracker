@@ -1,18 +1,20 @@
-// Reflection: getting 1% better every day (Atomic Habits). One card each evening (see lib/improve.ts):
-// a habit still open gets a time and place for tomorrow (never miss twice); a clean day offers one
-// small step for a habit that's been steady for a week. Below it, the record of steps taken so far.
+// Reflection: getting 1% better every day (Atomic Habits). Tonight's check-in comes first, as one
+// line with one button (what's waiting, why it's worth 10 seconds); the work itself opens in a short
+// sheet (see lib/improve.ts): a habit still open gets a time for tomorrow (never miss twice); a clean
+// day offers one small step for a habit steady for a week. Once done it shrinks to a single line.
+// Then the record: the 1% graph, patterns, steps taken.
 // Older notes from the nightly questions stay readable. Everything stays on the phone.
-import { useMemo, useState } from 'react';
-import { Check, Trash, CaretRight, Alarm as AlarmIcon, TrendUp, TrendDown, Trophy, Plant, CalendarCheck } from '@phosphor-icons/react';
+import { useEffect, useMemo, useState } from 'react';
+import { Check, Trash, CaretRight, Plus, MapPin, Bell, Alarm as AlarmIcon, TrendUp, TrendDown, Trophy, Plant, CalendarCheck } from '@phosphor-icons/react';
 import { insightsOf, type Insights } from '../../lib/insights';
 import { AnimatePresence, motion } from 'motion/react';
 import { getState, useApp } from '../../lib/store';
 import { classify } from '../../lib/proofDictionary';
-import { journal, type Entry } from '../../lib/reflect';
+import { journal, takeCheckIn, type Entry } from '../../lib/reflect';
 import { pendingHabits, requiredHabits } from '../../lib/lock';
 const clockText = (m: number) => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}${mm ? ':' + String(mm).padStart(2, '0') : ''} ${h < 12 ? 'AM' : 'PM'}`; };
 import { addDays, nowDate, parseYmd, today } from '../../lib/dates';
-import { MAX_SAME_ALARM, NAME_MAX, alarmsOn, daysToSteady, improveOf, journeys, nextAsked, notNow, offerFor, planOf, planTomorrow, plansKept, raiseHabit, slipped, stepBack, stepBackOf, steady, type Offer } from '../../lib/improve';
+import { MAX_SAME_ALARM, NAME_MAX, alarmsOn, improveOf, journeys, nextAsked, notNow, offerFor, planOf, planTomorrow, plansKept, raiseHabit, slipped, stepBack, stepBackOf, type Offer } from '../../lib/improve';
 import { suggest } from '../../lib/noto/ask';
 import { HabitEditor } from '../../components/HabitEditor';
 import { play } from '../../lib/sound';
@@ -43,7 +45,6 @@ const PLACES: Record<string, string> = {
 };
 const placeFor = (name: string) => PLACES[classify(name).category || ''] || 'at home';
 const planText = (p: { at?: number; place?: string }) => [p.at != null ? clockText(p.at) : '', p.place || ''].filter(Boolean).join(' · ');
-const names = (hs: Habit[]) => hs.length === 1 ? hs[0].name.trim() : `${hs.slice(0, -1).map(h => h.name.trim()).join(', ')} and ${hs[hs.length - 1].name.trim()}`;
 
 /** Pick a time: a few common ones, or your own */
 function When({ at, onPick }: { at?: number; onPick: (m: number) => void }) {
@@ -73,17 +74,22 @@ export function Reflection({ onBack }: { onBack: () => void }) {
   const [reading, setReading] = useState<Entry | null>(null);
   const ins = useMemo(() => insightsOf(s, t), [s, t]);
 
-  let card;
-  if (!clean && !evening) card = <TodaySoFar s={s} req={req} open={open} />;
-  else if (!clean && (!checked || again)) card = <Slips s={s} open={open} onDone={() => setAgain(false)} />;
-  else if (clean && offer && !checked) card = offer.kind === 'raise' ? <Raise key={offer.h.id} s={s} o={offer} /> : <NextHabit s={s} o={offer} />;
-  else card = <Settled s={s} clean={clean} onChange={!clean ? () => { play('tap'); setAgain(true); } : undefined} />;
-
+  // tonight's one job: plan what's still open, or take a step on a clean day
+  const job: 'plan' | 'offer' | null = !clean && evening && (!checked || again) ? 'plan' : clean && offer && !checked ? 'offer' : null;
+  const [sheet, setSheet] = useState(() => takeCheckIn());
+  const close = () => { setSheet(false); setAgain(false); };
+  useEffect(() => { if (!job) setSheet(false); }, [job]);
+  void req;
   return (
     <Page title="Reflection" onBack={onBack}>
+      {job ? <CheckIn s={s} job={job} open={open} offer={offer} kept={kept} onGo={() => { play('tap'); setSheet(true); }} />
+        : <Tonight s={s} clean={clean} evening={evening} onChange={!clean && evening ? () => { play('tap'); setAgain(true); setSheet(true); } : undefined} />}
       {ins && <OnePercent i={ins} />}
       {ins && <Patterns i={ins} />}
-      <Blob shape={2} fill="var(--card)" edge="var(--line-strong)" depth={5} className="rf-tonight">{card}</Blob>
+      <Sheet open={sheet && !!job} onClose={close} className="rf-check-sheet">
+        {job === 'plan' && <Slips s={s} open={open} onDone={close} />}
+        {job === 'offer' && offer && (offer.kind === 'raise' ? <Raise key={offer.h.id} s={s} o={offer} /> : <NextHabit s={s} o={offer} />)}
+      </Sheet>
 
       {(steps.length > 0 || kept.of > 0) && <>
         <h2 className="section-title">Your 1% steps</h2>
@@ -235,20 +241,28 @@ function Patterns({ i }: { i: Insights }) {
   </>;
 }
 
-/** Before the evening: how today is going, and any plan made for it last night */
-function TodaySoFar({ s, req, open }: { s: State; req: Habit[]; open: Habit[] }) {
-  const planned = req.map(h => ({ h, p: planOf(s, h.id) })).filter(x => x.p);
+/** Tonight's check-in, at the top: what's waiting, why it's worth 10 seconds, one button */
+function CheckIn({ s, job, open, offer, kept, onGo }: { s: State; job: 'plan' | 'offer'; open: Habit[]; offer: Offer | null; kept: { kept: number; of: number }; onGo: () => void }) {
+  const t = today();
+  let icons: Habit[] = [], k = '', title = '', why = '', go = '';
+  if (job === 'plan') {
+    const twice = open.some(h => slipped(h, addDays(t, -1)));
+    icons = open; k = twice ? 'Never miss twice' : 'Tonight · 10 sec';
+    title = open.length === 1 ? `${open[0].name.trim()} is still open` : `${open.length} habits still open`;
+    // the reason to act: your own record once there is one, else what planning does
+    why = kept.of >= 2 ? `You kept ${kept.kept} of ${kept.of} plans so far` : 'A set time makes tomorrow 2× likelier';
+    go = 'Plan tomorrow';
+  } else if (offer?.kind === 'raise') {
+    icons = [offer.h]; k = 'Clean day'; title = `${offer.h.name.trim()}: steady for a week`; why = 'Make it a bit harder. Its streak stays.'; go = 'Raise it';
+  } else {
+    icons = s.habits; k = 'Clean day'; title = 'Your habits run themselves'; why = 'Ready for one more?'; go = 'See ideas';
+  }
   return (
-    <section className="card rf-card">
-      <span className="rf-eyebrow">Today</span>
-      <h2 className="rf-title">{req.length - open.length} of {req.length} done</h2>
-      <p className="rf-sub">Check in tonight.</p>
-      {planned.map(({ h, p }) => (
-        <div key={h.id} className={'rf-plan' + (h.history.includes(today()) ? ' done' : '')}>
-          {h.history.includes(today()) ? <Check size={14} weight="bold" /> : <i />}<b>{h.name.trim()}</b><small>{planText(p!)}</small>
-        </div>
-      ))}
-    </section>
+    <Blob shape={2} fill="var(--card)" edge="var(--line-strong)" depth={5} className="rf-ci">
+      <span className="rf-ci-icons">{icons.slice(0, 3).map(h => <span key={h.id} className="rf-ico" style={{ background: `var(--${h.color}-soft)` }}><HabitIcon icon={h.icon} color={h.color} size={22} /></span>)}</span>
+      <span className="rf-ci-t"><small>{k}</small><b>{title}</b><span>{why}</span></span>
+      <button type="button" className="btn cta rf-ci-go" onClick={onGo}>{go}</button>
+    </Blob>
   );
 }
 
@@ -263,6 +277,7 @@ function Slips({ s, open, onDone }: { s: State; open: Habit[]; onDone: () => voi
     return [h.id, { at: p?.at, place: p?.place || '', alarm: !!p?.alarm }];
   })));
   const rows = pick === 'all' ? open : open.filter(h => h.id === pick);
+  const [where, setWhere] = useState<Record<string, boolean>>({});
   // Save only once every habit here has its time
   const ready = rows.length > 0 && rows.every(h => f[h.id].at != null);
   const left = rows.filter(h => f[h.id].at == null).length;
@@ -282,9 +297,7 @@ function Slips({ s, open, onDone }: { s: State; open: Habit[]; onDone: () => voi
   };
   return (
     <section className="card rf-card">
-      <span className="rf-eyebrow">Never miss twice</span>
-      <h2 className="rf-title">{many ? 'Tough day.' : `${names(open)} ${open.length === 1 ? 'is' : 'are'} still open.`}</h2>
-      <p className="rf-sub">{many ? 'Pick one for tomorrow.' : 'If not tonight, when tomorrow?'}</p>
+      <h2 className="rf-title">{many ? 'Tough day. Pick one for tomorrow.' : 'If not tonight, when tomorrow?'}</h2>
       {many && (
         <div className="rf-chips">
           {open.map(h => <button key={h.id} type="button" className={'rf-chip' + (pick === h.id ? ' on' : '')} onClick={() => { play('tap'); setPick(h.id); }}>{h.name.trim()}</button>)}
@@ -305,12 +318,14 @@ function Slips({ s, open, onDone }: { s: State; open: Habit[]; onDone: () => voi
               return (
                 <button type="button" className={'rf-alarm' + (on ? ' on' : '')} disabled={full} onClick={() => { play('toggle'); set(h.id, { alarm: !on }); }}>
                   <AlarmIcon size={18} weight={on ? 'fill' : 'bold'} />
-                  <span><b>Alarm at {clockText(at)}</b><small>{full ? `Two habits already ring at ${clockText(at)}. Pick another time for an alarm.` : on ? 'A real alarm rings, only if it isn’t done yet.' : 'Off: a notification at that time instead.'}</small></span>
+                  <span><b>{on ? 'Alarm' : 'Reminder'} at {clockText(at)}</b>{full && <small>Two alarms already at {clockText(at)}</small>}</span>
                   <span className={'switch' + (on ? ' on' : '')}><i /></span>
                 </button>
               );
             })()}
-            <input className="field rf-place" placeholder={`Where? e.g. ${placeFor(h.name)}`} maxLength={40} value={f[h.id].place} onChange={e => set(h.id, { place: e.target.value })} />
+            {f[h.id].at != null && (where[h.id] || f[h.id].place
+              ? <input className="field rf-place" autoFocus={!f[h.id].place} placeholder={`Where? e.g. ${placeFor(h.name)}`} maxLength={40} value={f[h.id].place} onChange={e => set(h.id, { place: e.target.value })} />
+              : <button type="button" className="rf-where" onClick={() => { play('tap'); setWhere(w => ({ ...w, [h.id]: true })); }}><Plus size={13} weight="bold" /><MapPin size={14} weight="bold" />Where</button>)}
             {back && (
               <button type="button" className="link rf-back" onClick={() => { play('tap'); stepBack(back); toast(`Back to ${back.to}. Easier is fine; showing up is what counts.`, 'good'); }}>Too much lately? Go back to “{back.to}”</button>
             )}
@@ -397,22 +412,28 @@ function NextHabit({ s, o }: { s: State; o: Extract<Offer, { kind: 'next' }> }) 
   );
 }
 
-/** After the check-in, or a clean day with nothing to raise yet */
-function Settled({ s, clean, onChange }: { s: State; clean: boolean; onChange?: () => void }) {
-  const t = today(), tmr = addDays(t, 1), imp = improveOf(s);
-  const plans = s.habits.map(h => ({ h, p: planOf(s, h.id, tmr) })).filter(x => x.p);
+/** Nothing waiting: one quiet line. Tomorrow's plans once made (with Change), the step taken today,
+ *  or this morning, today's own plan from last night. Nothing at all when there's nothing to say. */
+function Tonight({ s, clean, evening, onChange }: { s: State; clean: boolean; evening: boolean; onChange?: () => void }) {
+  const t = today(), day = evening ? addDays(t, 1) : t, imp = improveOf(s);
+  const plans = s.habits.map(h => ({ h, p: planOf(s, h.id, day) })).filter(x => x.p && !(day === t && x.h.history.includes(t)));
   const step = [...imp.steps].reverse().find(x => x.day === t && (x.kind === 'raise' || x.kind === 'back'));
   const stepH = step && s.habits.find(h => h.id === step.habit);
-  const next = s.habits.filter(h => !steady(h, t)).map(h => ({ h, n: daysToSteady(h, t) })).filter(x => x.n > 0).sort((a, b) => a.n - b.n)[0];
+  let lead = '';
+  if (plans.length) lead = evening ? 'Tomorrow' : 'Today';
+  else if (step && stepH) lead = step.kind === 'raise' ? 'Bar raised' : 'Stepped back';
+  else if (clean && evening) lead = 'Clean day';
+  if (!lead) return null;
   return (
-    <section className="card rf-card">
-      <span className="rf-eyebrow">{clean ? 'Clean day' : 'Tomorrow'}</span>
-      <h2 className="rf-title">{clean ? (step ? (step.kind === 'raise' ? 'Bar raised.' : 'Stepped back.') : 'Keep the chain.') : 'Planned. Never miss twice.'}</h2>
-      {step && stepH && <p className="rf-sub">{step.kind === 'raise' ? <>Now: <b>{stepH.name.trim()}</b>.</> : <>Back to <b>{stepH.name.trim()}</b>.</>}</p>}
-      {clean && !step && <p className="rf-sub">{next ? `${next.h.name.trim()} is ${next.n} ${next.n === 1 ? 'day' : 'days'} from raising its bar.` : 'Every habit got its vote today.'}</p>}
-      {plans.map(({ h, p }) => <div key={h.id} className="rf-plan">{p!.alarm ? <AlarmIcon size={13} weight="bold" /> : <i />}<b>{h.name.trim()}</b><small>{planText(p!)}</small></div>)}
-      {onChange && <button type="button" className="link rf-change" onClick={onChange}>Change</button>}
-    </section>
+    <div className="rf-line">
+      <span className="rf-line-ok"><Check size={14} weight="bold" /></span>
+      <b>{lead}</b>
+      <span className="rf-line-t">
+        {plans.length ? plans.map(({ h, p }) => <span key={h.id}>{p!.alarm ? <AlarmIcon size={12} weight="bold" /> : <Bell size={12} weight="bold" />}{h.name.trim()} · {planText(p!)}</span>)
+          : step && stepH ? <span>{stepH.name.trim()}</span> : <span>Every habit got its vote</span>}
+      </span>
+      {onChange && plans.length > 0 && <button type="button" className="link" onClick={onChange}>Change</button>}
+    </div>
   );
 }
 
