@@ -136,7 +136,7 @@ export function HabitCalendar({ habit, onClose }: { habit: Habit | null; onClose
         {wk && <span className="cal-wd">Week</span>}
         {(wk ? withWeekScores(cells, habit) : cells).map((c, i) => c && 'score' in c ? <WeekScore key={'s' + c.start} {...c} /> : !c ? <span key={'e' + i} /> : (
           <span key={c.day} className={'cal-day ' + c.kind + (c.now ? ' now' : '')} style={c.kind === 'done' ? { ['--hc' as string]: `var(--${habit.color})` } : undefined}>
-            {c.kind === 'done' ? <Check size={16} weight="bold" /> : c.kind === 'pass' ? <Snowflake size={16} weight="bold" /> : c.kind === 'missed' ? <X size={16} weight="bold" /> : <i>{parseYmd(c.day).getDate()}</i>}
+            {c.kind === 'done' ? <Check size={16} weight="bold" /> : c.kind === 'pass' ? <Snowflake size={16} weight="bold" /> : c.kind === 'missed' ? <Scribble /> : <i>{parseYmd(c.day).getDate()}</i>}
             {c.unlock && <em className="cal-lock"><LockSimpleOpen size={9} weight="bold" /></em>}
           </span>
         ))}
@@ -157,6 +157,17 @@ export function HabitCalendar({ habit, onClose }: { habit: Habit | null; onClose
       )}
       {tip && <p className={'ins ' + tip.tone}>{tip.icon}{tip.text}</p>}
     </Sheet>
+  );
+}
+
+/** A missed day, crossed out by hand like in a notebook: two rough ink strokes */
+function Scribble() {
+  return (
+    <svg className="cal-x" viewBox="0 0 24 24" aria-label="Missed" fill="none" stroke="currentColor" strokeLinecap="round">
+      <path d="M5 5.2c4.6 4 9.2 8.7 14 14" strokeWidth="3.6" />
+      <path d="M19.2 4.6C14.6 9 10 13.8 5.2 19" strokeWidth="3.6" />
+      <path d="M6.6 4.2c4.4 3.6 8.3 7.6 12.4 12.3" strokeWidth="1.2" opacity=".55" />
+    </svg>
   );
 }
 

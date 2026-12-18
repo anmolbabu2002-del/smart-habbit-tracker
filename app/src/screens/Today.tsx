@@ -13,7 +13,7 @@ import { useApp } from '../lib/store';
 import { doneToday } from '../lib/actions';
 import { requiredHabits, pendingHabits, shownHabits, lockHours, lockedAppNames, lockStatus, openUsageAccess, openOverlay, type LockStatus } from '../lib/lock';
 import { isNative } from '../lib/native';
-import { inCryo, litToday, perfectOf, stageIndex, streakOf, stageProgress } from '../lib/streak';
+import { inCryo, litToday, perfectOf, stageIndex, streakOf, stageProgress , cryoUnlocked } from '../lib/streak';
 import { nowDate, today } from '../lib/dates';
 import { isRequired } from '../lib/schedule';
 import { openReflection } from '../lib/reflect';
@@ -45,7 +45,7 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
   // the flame is grey until today counts, then it lights up
   const lit = litToday(s);
   // frozen after a missed day: every habit finished cracks the ice, the last one breaks it
-  const cryo = inCryo(s), cracks = required.length ? done / required.length : 0;
+  const cryo = inCryo(s), cracks = required.length && !cryoUnlocked(s) ? done / required.length : 0; // a Cryo-unlock day doesn't thaw
   const gold = perfectOf(s).gold;
   const wasLit = useRef(lit);
   const [ignite, setIgnite] = useState(false);
