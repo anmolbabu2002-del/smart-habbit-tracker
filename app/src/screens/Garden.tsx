@@ -480,8 +480,8 @@ export function Garden() {
     }
     // landmarks: beside the path (the arch over it), sized and placed like the plants
     const placeMark = (m: Mark) => {
-      const mz = m.id === 'arch' ? Math.max(0.5, places.z(Math.max(0, habits.length - 1)) + 0.13) : m.z; // the arch: where the path ends
-      const t = mz - z, sc = sAt(t), ar = MARK_RATIO[m.id], w0 = world.sw * m.w;
+      // the arch stays small in the distance, where the path fades out, so it never crowds a plant
+      const t = m.id === 'arch' ? 0.9 : m.z - z, sc = sAt(t), ar = MARK_RATIO[m.id], w0 = world.sw * m.w;
       let k = sc, x = pathX(world, z, t) + m.side * (pathHalf(world, t) + world.sw * m.off * sc + (w0 * sc) / 2);
       if (m.id === 'arch') { x = pathX(world, z, t); k = (pathHalf(world, t) * 2 * 1.04) / 0.74 / w0; } // just wide enough for the path
       return { t, k, x, y: yAt(world, t), top: yAt(world, t) - w0 * k * ar * m.base, wpx: w0 * k, hpx: w0 * k * ar };
@@ -497,7 +497,7 @@ export function Garden() {
       const el = markEls.current.get(m.id);
       if (!el || m.id === 'windmill') continue;
       const p = placeMark(m);
-      show(el, p.t, p.x, p.y, p.k, m.base);
+      show(el, p.t, p.x, p.y, p.k, m.base, m.id === 'arch' ? -600 : 0); // anything nearby stands in front of the arch
     }
     if (visitorEl.current && visitor) {
       const vs = VISITOR_SIZE[visitor], el = visitorEl.current;

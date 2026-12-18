@@ -14,7 +14,7 @@ export const MARKS: Mark[] = [
   { id: 'bench', min: 40, z: 0.44, side: 1, off: 0.2, w: 0.17, base: 0.93, line: 'A bench appeared by the path' },
   { id: 'birdhouse', min: 120, z: 0.64, side: 1, off: 0.56, w: 0.075, base: 0.98, line: 'Someone put up a birdhouse' },
   { id: 'pond', min: 250, z: -0.02, side: 1, off: 0.03, w: 0.25, base: 0.6, line: 'A little pond filled up' },
-  { id: 'arch', min: 450, z: 0.66, side: 1, off: 0, w: 0.4, base: 0.97, line: 'Roses climbed an arch over the path' },
+  { id: 'arch', min: 450, z: 0.66, side: 1, off: 0, w: 0.4, base: 0.97, line: 'Roses climbed an arch far down the path' },
   { id: 'windmill', min: 800, z: 0, side: 1, off: 0, w: 0, base: 1, line: 'A windmill turns on the far hills' }
 ];
 
