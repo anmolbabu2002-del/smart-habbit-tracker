@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 30 minutes before the lock: a red countdown (it moves on its own) and what's left -->
+<!-- 30 minutes before the lock: a padlock badge, a few words, and a chunky red countdown pill (it moves on its own) -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:orientation="horizontal" android:gravity="center_vertical">
+    <FrameLayout android:layout_width="38dp" android:layout_height="40dp" android:background="@drawable/notif_lock_badge">
+        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_gravity="center"
+            android:layout_marginBottom="2dp" android:src="@drawable/notif_padlock" />
+    </FrameLayout>
     <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-        android:orientation="vertical">
+        android:layout_marginStart="10dp" android:orientation="vertical">
         <TextView android:id="@+id/lock_title" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" android:textStyle="bold"
             android:maxLines="1" android:ellipsize="end" />
@@ -12,5 +16,8 @@
             android:textAppearance="@android:style/TextAppearance.Material.Notification" android:maxLines="1" android:ellipsize="end" />
     </LinearLayout>
     <Chronometer android:id="@+id/lock_timer" android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:layout_marginStart="8dp" android:textSize="22sp" android:textStyle="bold" android:textColor="#E53935" />
+        android:layout_marginStart="8dp" android:background="@drawable/notif_timer_pill"
+        android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="3dp" android:paddingBottom="7dp"
+        android:fontFamily="sans-serif-black" android:textSize="20sp" android:textColor="#FFFFFF" android:letterSpacing="0.04"
+        android:shadowColor="#66000000" android:shadowDy="2" android:shadowRadius="1" />
 </LinearLayout>
