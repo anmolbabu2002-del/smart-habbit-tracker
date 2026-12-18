@@ -1,12 +1,25 @@
 // "Noto", the smiling notebook from the app icon, as a vector character so it can animate.
 type Mood = 'happy' | 'cheer' | 'focus' | 'sleepy';
+/** Little arms, only when Noto is out and about: waving, pointing at something below-right, or both up */
+export type Arms = 'wave' | 'point' | 'up' | 'rest';
 
-export function Mascot({ size = 72, mood = 'happy', className }: { size?: number; mood?: Mood; className?: string }) {
+const Arm = ({ x, side, cls }: { x: number; side: 'l' | 'r'; cls: string }) => (
+  <g transform={`translate(${x} 66)`}><g className={`m-arm m-arm-${side} ${cls}`}>
+    <rect x="-6" y="-24" width="12" height="26" rx="6" fill="#1cb0f6" stroke="#1899d6" strokeWidth="2.5" />
+    <circle cx="0" cy="-22" r="6.5" fill="#ffffff" stroke="#1899d6" strokeWidth="2.5" />
+  </g></g>
+);
+
+export function Mascot({ size = 72, mood = 'happy', className, arms }: { size?: number; mood?: Mood; className?: string; arms?: Arms }) {
   const eyesClosed = mood === 'sleepy' || mood === 'focus';
   return (
     <svg className={'mascot' + (className ? ' ' + className : '')} width={size} height={size} viewBox="0 0 120 120" aria-hidden="true">
       {/* shadow */}
       <ellipse cx="60" cy="112" rx="34" ry="5" fill="rgba(0,0,0,0.10)" />
+      {arms && <>
+        <Arm x={18} side="l" cls={arms === 'up' ? 'up' : 'rest'} />
+        <Arm x={98} side="r" cls={arms} />
+      </>}
       {/* back cover */}
       <rect x="20" y="20" width="82" height="88" rx="16" fill="#1899d6" />
       {/* pages */}

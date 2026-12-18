@@ -6,7 +6,7 @@
   margin: 0 auto;
   padding: calc(var(--safe-top) + 12px) 16px calc(var(--tabbar-h) + var(--safe-bottom) + 20px);
 }
-.stack { display: grid; gap: 8px; }
+.stack { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
 h1 { margin: 2px 0 0; font-size: 1.75rem; font-weight: 900; letter-spacing: -0.01em; }
 .eyebrow { color: var(--ink-faint); font-weight: 800; font-size: 0.92rem; }
 .sub { margin: 6px 0 0; color: var(--ink-soft); font-size: 1rem; }
@@ -2197,3 +2197,95 @@ button.bubble:active { transform: scale(0.985); }
 .rf-check-sheet .rf-card { padding: 4px 2px 8px; background: none; box-shadow: none; border: 0; }
 .rf-where { appearance: none; justify-self: start; display: inline-flex; align-items: center; gap: 4px; padding: 7px 12px; border-radius: 999px; border: 1.5px dashed var(--line-strong);
   background: none; font: inherit; font-size: 0.84rem; font-weight: 800; color: var(--ink-soft); }
+
+/* ── Today: a warm brand wash behind the header and faint pen doodles under the list ── */
+.app { overflow-x: clip; }
+.today-screen { position: relative; isolation: isolate; min-height: 100dvh; }
+.today-wash {
+  position: absolute; z-index: -1; top: 0; left: 50%; width: 100vw; height: 340px; transform: translateX(-50%); pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 217, 176, 0.85) 0%, rgba(255, 217, 176, 0.45) 45%, rgba(255, 217, 176, 0) 100%);
+}
+:root[data-theme='dark'] .today-wash { background: linear-gradient(180deg, rgba(255, 140, 66, 0.16) 0%, rgba(255, 140, 66, 0.06) 50%, rgba(255, 140, 66, 0) 100%); }
+.today-doodles {
+  position: absolute; z-index: -1; left: 50%; transform: translateX(-50%); width: min(100%, 420px); height: auto;
+  bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 6px); pointer-events: none;
+  fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: 0.1;
+}
+
+/* ── Noto's visit ── */
+.noto-home { position: relative; display: inline-flex; flex-shrink: 0; }
+.noto-home .mascot { transition: opacity 0.18s, transform 0.25s; }
+.noto-home.away .mascot { opacity: 0; transform: scale(0.5) translateY(-10px); }
+.noto-home.away::after {
+  content: ''; position: absolute; left: 10px; right: 10px; bottom: 3px; height: 7px; border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 9%, transparent); animation: nv-seat 1.6s ease-in-out infinite;
+}
+@keyframes nv-seat { 50% { transform: scaleX(0.8); opacity: 0.6; } }
+.hero .bubble > * { transition: opacity 0.25s; }
+.hero.away .bubble > * { opacity: 0; }
+
+.nv-layer { position: absolute; inset: 0; pointer-events: none; z-index: 30; }
+.nv { position: absolute; left: 0; top: 0; pointer-events: auto; will-change: transform; }
+.nv-body { appearance: none; border: 0; padding: 0; background: none; display: block; cursor: pointer; -webkit-tap-highlight-color: transparent; transform-origin: 50% 100%; }
+.nv-body .mascot { display: block; overflow: visible; }
+.nv-body.landed { animation: nv-land 0.5s cubic-bezier(0.3, 0.7, 0.4, 1.5); }
+.nv-body.landed.pose-bob .mascot { animation: nv-bob 1s ease-in-out 0.5s infinite; }
+.nv-body.landed.pose-lean .mascot { transform-origin: 50% 100%; animation: nv-lean 1.8s ease-in-out 0.5s infinite; }
+.nv-body.landed.pose-knock .mascot { transform-origin: 50% 100%; animation: nv-knock 1.6s ease-in-out 0.5s infinite; }
+.nv-body.landed.pose-wiggle .mascot { transform-origin: 50% 100%; animation: nv-wiggle 1.3s ease-in-out 0.5s infinite; }
+.nv-body.landed.pose-cheer .mascot { animation: nv-hooray 0.55s cubic-bezier(0.3, 0.7, 0.4, 1.4) 2; }
+@keyframes nv-land { 0% { transform: scale(1.18, 0.78); } 45% { transform: scale(0.9, 1.12) translateY(-4px); } 75% { transform: scale(1.04, 0.97); } 100% { transform: none; } }
+@keyframes nv-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes nv-lean { 0%, 100% { transform: rotate(0); } 40%, 60% { transform: rotate(9deg) translateX(2px); } }
+@keyframes nv-knock { 0%, 55%, 100% { transform: rotate(0); } 62% { transform: rotate(7deg); } 70% { transform: rotate(-2deg); } 78% { transform: rotate(7deg); } 86% { transform: rotate(0); } }
+@keyframes nv-wiggle { 0%, 100% { transform: rotate(0) scale(1); } 25% { transform: rotate(-6deg) scale(1.03, 0.97); } 75% { transform: rotate(6deg) scale(1.03, 0.97); } }
+@keyframes nv-hooray { 0%, 100% { transform: translateY(0) scale(1); } 40% { transform: translateY(-12px) scale(0.96, 1.06); } }
+
+/* little arms: hanging, waving, pointing at the button, or both up */
+.m-arm { transform-box: view-box; transition: transform 0.3s cubic-bezier(0.3, 0.7, 0.4, 1.4); }
+.m-arm-l.rest { transform: rotate(-160deg); }
+.m-arm-l.up { transform: rotate(-35deg); }
+.m-arm-r.rest { transform: rotate(160deg); }
+.m-arm-r.up { transform: rotate(35deg); }
+.m-arm-r.wave { animation: m-wave 0.9s ease-in-out infinite; }
+.m-arm-r.point { transform: rotate(118deg); animation: m-point 1.6s ease-in-out infinite; }
+@keyframes m-wave { 0%, 100% { transform: rotate(20deg); } 50% { transform: rotate(55deg); } }
+@keyframes m-point { 0%, 100% { transform: rotate(118deg); } 50% { transform: rotate(128deg) translateY(-2px); } }
+
+/* landing fx: a dust puff and a few sparkles; a little dust when it jumps off */
+.nv-fx { position: absolute; inset: 0; pointer-events: none; }
+.nv-puff { position: absolute; bottom: -2px; width: 10px; height: 10px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 14%, var(--card)); animation: nv-puff 0.55s ease-out forwards; }
+.nv-puff.p1 { left: 4px; --dx: -14px; } .nv-puff.p2 { left: 20px; --dx: 0px; animation-delay: 0.03s; } .nv-puff.p3 { right: 4px; --dx: 14px; }
+@keyframes nv-puff { from { transform: translate(0, 0) scale(0.6); opacity: 0.9; } to { transform: translate(var(--dx), -8px) scale(1.4); opacity: 0; } }
+.nv-spark { position: absolute; width: 12px; height: 12px; fill: var(--yellow); opacity: 0; animation: nv-spark 0.9s ease-out forwards; }
+.nv-spark.s1 { left: -10px; top: 2px; animation-delay: 0.05s; } .nv-spark.s2 { right: -12px; top: -6px; width: 15px; height: 15px; animation-delay: 0.12s; } .nv-spark.s3 { right: 2px; top: -16px; width: 9px; height: 9px; fill: var(--orange); animation-delay: 0.2s; }
+@keyframes nv-spark { 0% { opacity: 0; transform: scale(0.2) rotate(0); } 35% { opacity: 1; transform: scale(1.15) rotate(25deg); } 100% { opacity: 0; transform: scale(0.8) rotate(60deg) translateY(-6px); } }
+.nv-dust { position: absolute; pointer-events: none; }
+.nv-dust i { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 12%, var(--card)); animation: nv-puff 0.5s ease-out forwards; }
+.nv-dust i:nth-child(1) { --dx: -16px; left: -6px; } .nv-dust i:nth-child(2) { --dx: 0; left: -4px; } .nv-dust i:nth-child(3) { --dx: 16px; left: -2px; }
+
+/* what Noto says, beside it; tap to do the habit */
+.nv-bubble {
+  position: absolute; pointer-events: auto; max-width: min(230px, 62vw); text-align: left; font: inherit; color: var(--ink);
+  appearance: none; cursor: pointer; -webkit-tap-highlight-color: transparent; transform-origin: 100% 85%;
+  padding: 8px 12px; border-radius: 16px; background: var(--card); border: 2px solid var(--line);
+  box-shadow: 0 3px 0 var(--line-strong), 0 12px 24px -12px rgba(47, 53, 66, 0.35);
+}
+.nv-bubble::after {
+  content: ''; position: absolute; right: -8px; bottom: 12px; width: 12px; height: 12px; background: var(--card);
+  border-right: 2px solid var(--line); border-top: 2px solid var(--line); transform: rotate(45deg);
+}
+.nv-bubble b { display: block; font-weight: 900; font-size: 0.95rem; line-height: 1.2; }
+.nv-bubble span { display: block; color: var(--ink-soft); font-size: 0.8rem; line-height: 1.3; margin-top: 2px; }
+.nv-bubble.cheer { border-color: var(--mint); box-shadow: 0 3px 0 var(--mint-edge); }
+.nv-bubble.cheer::after { border-color: var(--mint); }
+.nv-bubble.cheer b { color: var(--mint-edge); }
+.nv-bubble:active { transform: scale(0.97); }
+
+/* the habit Noto is visiting: a soft orange glow, and its button gives a little hop now and then */
+.card.habit.nudged { box-shadow: 0 3px 0 var(--ce), 0 0 0 3px color-mix(in srgb, var(--orange) 40%, transparent); transition: box-shadow 0.3s; }
+.card.habit.nudged .habit-go { animation: go-nudge 1.6s ease-in-out 0.4s infinite; }
+@keyframes go-nudge { 0%, 60%, 100% { transform: none; } 70% { transform: translateY(-4px) scale(1.06); } 80% { transform: none; } 88% { transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) {
+  .nv-body.landed, .nv-body .mascot, .m-arm, .card.habit.nudged .habit-go, .noto-home.away::after { animation: none !important; }
+}

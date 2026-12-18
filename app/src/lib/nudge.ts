@@ -5,7 +5,7 @@ import { identityOf, votesOf } from './identity';
 import { today } from './dates';
 import type { Habit } from './types';
 
-const START: Record<string, string[]> = {
+export const START: Record<string, string[]> = {
   reading: ['Open the book. One page in and you’ll keep going.', 'Just the first page. That’s all it asks.', 'Book in hand, phone face down. Go.'],
   study: ['Books open, phone face down. Just start.', 'Ten focused minutes. Set it and begin.', 'Open the notes. The first line is the hardest.'],
   writing: ['Write one bad sentence. The good ones come after.', 'Pen down, words out. Don’t edit yet.'],
@@ -38,7 +38,7 @@ const START: Record<string, string[]> = {
   skincare: ['Two minutes in front of the mirror. Go.'],
   plants: ['Grab the watering can. They’re waiting.']
 };
-const ANY = ['Start with two minutes. Starting is the whole trick.', 'Do it now and it’s done for the day.', 'Just begin. You’ll be glad in ten minutes.'];
+export const ANY = ['Start with two minutes. Starting is the whole trick.', 'Do it now and it’s done for the day.', 'Just begin. You’ll be glad in ten minutes.'];
 
 export function nudgeFor(h: Habit) {
   const cat = classify(h.name).category;
