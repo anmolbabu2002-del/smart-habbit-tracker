@@ -24,6 +24,7 @@ import { isRequired, isShown } from '../lib/schedule';
 import { Check } from '@phosphor-icons/react';
 import type { Habit } from '../lib/types';
 import { chooseNote } from '../lib/gardenTalk';
+import { SkyNote } from '../components/GardenSky';
 import { MarkArt, VisitorArt, VISITOR_SIZE, marksFor, visitorFor, MARKS, type Mark } from '../components/GardenExtras';
 
 type Period = 'dawn' | 'day' | 'golden' | 'dusk' | 'night';
@@ -412,8 +413,7 @@ export function Garden() {
   const timers = useRef<number[]>([]);
   // Noto's line for this visit goes away for good once you start walking the path
   const [walked, setWalked] = useState(false);
-  const [kiteAt, setKiteAt] = useState<{ x: number; y: number } | null>(null);
-  // hints show until you've done the thing once, then never again
+    // hints show until you've done the thing once, then never again
   const tips = s.gardenTips || {};
   const learn = (k: 'walked' | 'tapped') => { if (!tips[k]) update(st => { st.gardenTips = { ...st.gardenTips, [k]: true }; }); };
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
@@ -626,23 +626,14 @@ export function Garden() {
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const talking = !!note && !walked;
-  // the chalkboard stands on whichever side of Noto has room, and never runs off the screen
-  const [chalkFit, setChalkFit] = useState<{ side: 'l' | 'r'; max: number } | null>(null);
+  // the sky between the title and the mountains, where the line appears; the kite's string ends in Noto's hand
+  const head = useRef<HTMLElement>(null);
+  const [sky, setSky] = useState<{ top: number; hand: { x: number; y: number } } | null>(null);
   useLayoutEffect(() => {
-    if (note?.style !== 'chalk' || !buddy.current || !box.current) return;
+    if (!note || !buddy.current || !box.current || !head.current) return;
     const id = requestAnimationFrame(() => {
-      const b = buddy.current!.getBoundingClientRect(), o = box.current!.getBoundingClientRect(), k = b.width / (world?.sw ? world.sw * 0.17 : b.width);
-      const right = o.right - b.right - 10, left = b.left - o.left - 10, side = right >= Math.min(150, left) ? 'r' : 'l';
-      setChalkFit({ side, max: Math.max(96, Math.min(150, (side === 'r' ? right : left) / k - 8)) });
-    });
-    return () => cancelAnimationFrame(id);
-  }, [world]); // eslint-disable-line react-hooks/exhaustive-deps
-  // the kite's string ends in Noto's raised hand
-  useLayoutEffect(() => {
-    if (note?.style !== 'kite' || !buddy.current || !box.current) return;
-    const id = requestAnimationFrame(() => {
-      const b = buddy.current!.getBoundingClientRect(), o = box.current!.getBoundingClientRect();
-      setKiteAt({ x: b.left - o.left + b.width * 0.97, y: b.top - o.top + b.height * 0.36 });
+      const b = buddy.current!.getBoundingClientRect(), o = box.current!.getBoundingClientRect(), t = head.current!.querySelector('h1')!.getBoundingClientRect();
+      setSky({ top: t.bottom - o.top + 6, hand: { x: b.left - o.left + b.width * 0.97, y: b.top - o.top + b.height * 0.36 } });
     });
     return () => cancelAnimationFrame(id);
   }, [world]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -712,21 +703,15 @@ export function Garden() {
               onClick={() => { haptic.tap(); play('pop'); setBuddyJoy(j => j + 1); }}>
               <span className="g-buddy-shadow" />
               <Mascot size={120} mood={buddyJoy || ups.length ? 'cheer' : 'happy'} className={buddyJoy || ups.length ? 'jump' : 'bob'} key={buddyJoy + (ups.length ? 1000 : 0)}
-                arms={note ? (talking ? (note.style === 'chalk' ? 'point' : 'up') : 'rest') : undefined} />
-              {note?.style === 'sign' && <span className={'gn gn-sign' + (talking ? '' : ' gone')} aria-hidden="true">
-                <span className="gn-board">{note.text}</span><span className="gn-posts"><i /><i /></span>
-              </span>}
-              {note?.style === 'chalk' && chalkFit && <span className={'gn gn-chalk ' + chalkFit.side + (talking ? '' : ' gone')} aria-hidden="true">
-                <span className="gn-slate" style={{ maxWidth: chalkFit.max }}><span className="gn-words">{note.text}</span></span><span className="gn-legs"><i /><i /></span>
-              </span>}
+                arms={note && (note.style === 'kite' || ['rainbow', 'meteor', 'hotair'].includes(note.style)) ? (talking ? 'up' : 'rest') : undefined} />
             </button>
-            {note?.style === 'kite' && kiteAt && <Kite text={note.text} at={kiteAt} W={world.W} top={Math.max(96, world.hz * 0.3)} gone={!talking} />}
+            {note && sky && <SkyNote text={note.text} style={note.style} W={world.W} top={sky.top} H={Math.max(110, world.hz - 96 - sky.top)} hand={sky.hand} gone={!talking} />}
             <div className={'g-light ' + period} style={{ top: lit ? world.hz : world.hz - 30 }} aria-hidden="true" />
             {period === 'night' && <div className="g-moonlight" style={{ top: world.hz - 30 }} aria-hidden="true" />}
             {lit && <canvas ref={lampsC} className="g-ground" style={{ width: world.W, height: world.H }} aria-hidden="true" />}
             {lit && <div className="g-flies" style={{ top: world.hz }} aria-hidden="true">{Array.from({ length: 4 }, (_, i) => <i key={i} style={{ left: `${14 + i * 22}%`, top: `${25 + ((i * 29) % 50)}%`, animationDelay: `${-i * 3.1}s`, animationDuration: `${13 + i * 2}s` }} />)}</div>}
           </>}
-          <header className={'g-head' + (walked ? ' quiet' : '')}>
+          <header ref={head} className={'g-head' + (walked ? ' quiet' : '')}>
             <h1>Garden</h1>
           </header>
           {habits.length === 0 && (
@@ -803,23 +788,3 @@ function PlantDetails({ habit, period, season }: { habit: Habit; period: Period;
   );
 }
 
-/** Noto's kite: its ribbon tail carries the words across the sky; the string runs down to Noto */
-function Kite({ text, at, W, top, gone }: { text: string; at: { x: number; y: number }; W: number; top: number; gone: boolean }) {
-  const kx = Math.round(W * 0.6), ky = Math.round(top), L = Math.min(kx - 14, Math.max(150, text.length * 7.9 + 48));
-  const ribbon = `M ${kx - L} ${ky + 60} C ${kx - L * 0.62} ${ky + 28}, ${kx - L * 0.3} ${ky + 80}, ${kx} ${ky + 30}`;
-  const string = `M ${kx} ${ky + 4} Q ${(kx + at.x) / 2 + 34} ${(ky + at.y) / 2 + 26}, ${at.x} ${at.y}`;
-  return (
-    <svg className={'gn gn-kite' + (gone ? ' gone' : '')} width={W} height={at.y + 6} viewBox={`0 0 ${W} ${at.y + 6}`} aria-hidden="true">
-      <path d={string} className="gn-string" />
-      <g className="gn-fly" style={{ transformOrigin: `${kx}px ${ky}px` }}>
-        <path id="gn-ribbon" d={ribbon} fill="none" />
-        <path d={ribbon} className="gn-ribbon-edge" pathLength={1} />
-        <path d={ribbon} className="gn-ribbon" pathLength={1} />
-        <text className="gn-kite-text" dy="5"><textPath href="#gn-ribbon" startOffset="50%" textAnchor="middle">{text}</textPath></text>
-        <path d={`M ${kx} ${ky - 30} L ${kx + 23} ${ky - 4} L ${kx} ${ky + 30} L ${kx - 23} ${ky - 4} Z`} fill="#ffd36e" stroke="#c9683f" strokeWidth="1.2" strokeLinejoin="round" />
-        <path d={`M ${kx} ${ky - 30} L ${kx + 23} ${ky - 4} L ${kx} ${ky - 4} Z M ${kx} ${ky - 4} L ${kx - 23} ${ky - 4} L ${kx} ${ky + 30} Z`} fill="#ff8f6b" />
-        <path d={`M ${kx} ${ky - 30} L ${kx} ${ky + 30} M ${kx - 23} ${ky - 4} L ${kx + 23} ${ky - 4}`} stroke="#8a6447" strokeWidth="1" />
-      </g>
-    </svg>
-  );
-}

@@ -1,12 +1,20 @@
-// What Noto says in the garden, and how. One short line per visit, never the same way twice in a
-// row: held up on a little wooden sign, written on a chalkboard beside the path, or carried on a
-// kite's ribbon across the sky (by day). News since last time comes first; otherwise a line about
+// What Noto says in the garden, and how. One short line per visit, always up in the sky (see
+// components/GardenSky.tsx), never the same way twice in a row, with a rare surprise now and then. News since last time comes first; otherwise a line about
 // what's here right now (the season, the light, today's visitor, the landmarks, a plant), with the
 // last dozen lines kept so they don't come round again soon.
 import type { Season } from './gardenArt';
 import type { MarkId, Visitor } from '../components/GardenExtras';
 
-export type TalkStyle = 'sign' | 'chalk' | 'kite';
+export type TalkStyle = 'kite' | 'plane' | 'birds' | 'balloon' | 'cloud' | 'lantern' | 'stars' | 'rainbow' | 'meteor' | 'hotair';
+const SURPRISES: TalkStyle[] = ['rainbow', 'meteor', 'hotair'];
+/** the ways that suit the time of day, and the rare surprises */
+function waysFor(p: Period): { usual: TalkStyle[]; rare: TalkStyle[] } {
+  if (p === 'night') return { usual: ['lantern', 'stars'], rare: ['meteor'] };
+  if (p === 'dusk') return { usual: ['lantern', 'plane', 'balloon'], rare: ['meteor'] };
+  return { usual: ['kite', 'plane', 'birds', 'balloon', 'cloud'], rare: p === 'golden' ? ['hotair'] : ['rainbow', 'hotair'] };
+}
+/** one-line ways can't hold a long line */
+const ONE_LINE: Partial<Record<TalkStyle, number>> = { kite: 26, birds: 28, plane: 34, meteor: 34 };
 export type Period = 'dawn' | 'day' | 'golden' | 'dusk' | 'night';
 export type Note = { id: string; text: string; style: TalkStyle };
 
@@ -65,10 +73,11 @@ const CALM = ['Small steps, tall trees.', 'Nothing here grew in a day.', 'Every 
 
 export function chooseNote(c: TalkCtx): Note {
   const memo = load();
-  // the way it's said: anything but last time's, the kite only in daylight (and for short lines)
-  const ways: TalkStyle[] = c.period === 'night' || c.period === 'dusk' ? ['sign', 'chalk'] : ['sign', 'chalk', 'kite'];
+  // the way it's said: anything but last time's; about one visit in eight a surprise (never two in a row)
+  const { usual, rare } = waysFor(c.period);
   const forced = import.meta.env.DEV ? new URLSearchParams(location.search).get('talk') as TalkStyle | null : null; // for checking: ?talk=kite
-  let style = forced || pick(ways.filter(w => w !== memo.style));
+  const lastRare = !!memo.style && SURPRISES.includes(memo.style);
+  let style = forced || (!lastRare && Math.random() < 0.125 ? pick(rare) : pick(usual.filter(w => w !== memo.style)));
 
   // news first, said every time it's new
   const news = c.level || c.mark || c.gift || (c.grown > 0 ? `+${c.grown} ${c.grown === 1 ? 'vote' : 'votes'} ${c.since}!` : '')
@@ -100,7 +109,8 @@ export function chooseNote(c: TalkCtx): Note {
     line = from.find(p => (r -= p.w) <= 0) || from[0];
   }
   // a long line doesn't fit along a ribbon: hold it up on a sign instead
-  if (style === 'kite' && !forced && line.text.length > 30) style = pick(['sign', 'chalk'].filter(w => w !== memo.style) as TalkStyle[]) || 'sign';
+  const fits = (w: TalkStyle) => line!.text.length <= (ONE_LINE[w] ?? 99);
+  if (!forced && !fits(style)) style = pick([...usual, ...rare].filter(w => w !== memo.style && fits(w)).filter(w => !SURPRISES.includes(w) || SURPRISES.includes(style))) || 'cloud';
   try { localStorage.setItem(KEY, JSON.stringify({ style, seen: [line.id, ...memo.seen.filter(s => s !== line!.id)].slice(0, 12) })); } catch { /* private mode */ }
   return { ...line, style };
 }
