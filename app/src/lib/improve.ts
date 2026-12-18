@@ -9,8 +9,8 @@
 //  - a habit that slipped twice since it was raised is offered its earlier name back.
 // At most one step a night; "Not now" waits a week (two for the next habit). Everything else stays on the phone.
 import { getState, update } from './store';
-import { addDays, daysBetween, today } from './dates';
-import { isRequired } from './schedule';
+import { addDays, daysBetween, today, weekOf } from './dates';
+import { isRequired, scheduleOn, weekNeed } from './schedule';
 import { afterHabitsChanged } from './actions';
 import type { Habit, State } from './types';
 
@@ -47,16 +47,27 @@ export function alarmsOn(s: State, day: string, at: number, except: string[] = [
 
 const WEEK = 7, AUTOMATIC = 21, MAX_HABITS = 8;
 export const NAME_MAX = 32;
-/** Done on every due day of the last `span` days (today included, and enough of them), and that old */
+/** Done on every due day of the last `span` days (today included, and enough of them), and that old.
+ *  A times-a-week habit goes by the week: each full week in the span hit its target, none slipped since. */
 export function steady(h: Habit, t = today(), span = WEEK) {
   if (daysBetween(h.createdAt, t) < span - 1) return false;
-  let due = 0;
-  for (let i = 0; i < span; i++) {
-    const d = addDays(t, -i);
-    if (voted(h, d)) due++;
-    else if (isRequired(h, d)) return false;
+  if (scheduleOn(h, t).kind === 'weekly') {
+    let w = addDays(weekOf(t), -7);
+    for (let i = 0; i < Math.max(1, Math.round(span / 7)); i++, w = addDays(w, -7)) {
+      const end = addDays(w, 6);
+      if (w < weekOf(h.createdAt) || h.history.filter(d => d >= w && d <= end && !passed(h, d)).length < weekNeed(h, w)) return false;
+    }
+    for (let d = weekOf(t); d <= t; d = addDays(d, 1)) if (slipped(h, d)) return false;
+    return true;
   }
-  return due >= Math.ceil((span * 4) / 7);
+  let done = 0, due = 0;
+  for (let i = 0; i < span; i++) {
+    const d = addDays(t, -i), req = isRequired(h, d);
+    if (req) due++;
+    if (voted(h, d)) done++;
+    else if (req) return false;
+  }
+  return done >= Math.min(Math.ceil((span * 4) / 7), due) && due > 0; // a Mon/Wed/Fri habit: its 3 days are enough
 }
 /** Days until a habit could be steady again (after its last slip, or while it's new) */
 export function daysToSteady(h: Habit, t = today()) {

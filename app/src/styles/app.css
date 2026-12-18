@@ -2155,3 +2155,11 @@ button.bubble:active { transform: scale(0.985); }
   box-shadow: -1.5px -1.5px 0 var(--line); border-radius: 3px 0 0 0; }
 .sk-rule { display: flex; align-items: center; gap: 11px; padding: 6px 6px; font-weight: 800; font-size: 0.9rem; color: var(--ink); }
 .sk-rule i { flex: none; width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; }
+
+/* Reflection: a single tile sits as one calm row (icon, then the name and what it is), not a big empty blob */
+.rf-tiles > .rf-tile-btn:only-child { justify-self: center; width: min(100%, 300px); }
+.rf-tiles > .rf-tile-btn:only-child .blob-in { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center; padding: 14px 22px 14px 18px; }
+.rf-tiles > .rf-tile-btn:only-child .rf-tile-ico { grid-row: span 2; margin: 0; }
+.rf-tiles > .rf-tile-btn:only-child b { align-self: end; }
+.rf-tiles > .rf-tile-btn:only-child small { align-self: start; }
+.rf-tiles > .rf-tile-btn:only-child .rf-more { right: 10px; }
