@@ -19,6 +19,7 @@ import { play } from '../../lib/sound';
 import { toast } from '../../lib/celebrate';
 import { haptic } from '../../lib/native';
 import { HabitIcon } from '../../components/HabitIcon';
+import { Blob, Sparkle } from '../../components/Blob';
 import { askToNotify } from '../../components/Reminder';
 import { Page } from './Page';
 import type { Habit, State } from '../../lib/types';
@@ -81,7 +82,7 @@ export function Reflection({ onBack }: { onBack: () => void }) {
     <Page title="Reflection" onBack={onBack}>
       {ins && <OnePercent i={ins} />}
       {ins && <Patterns i={ins} />}
-      {card}
+      <Blob shape={2} fill="var(--card)" edge="var(--line-strong)" depth={5} className="rf-tonight">{card}</Blob>
 
       {(steps.length > 0 || kept.of > 0) && <>
         <h2 className="section-title">Your 1% steps</h2>
@@ -122,20 +123,27 @@ function OnePercent({ i }: { i: Insights }) {
   const x = (n: number) => (pts.length < 2 ? W - 26 : (n / (pts.length - 1)) * (W - 26)), y = (v: number) => H - 6 - ((v - lo) / (hi - lo)) * (H - 14);
   const line = pts.map((v, n) => `${n ? 'L' : 'M'}${x(n).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');
   const diff = Math.round((i.week.rate - i.last.rate) * 100), trend = i.week.due > 0 && i.last.due > 0 && diff !== 0;
+  const end = { x: x(pts.length - 1), y: y(pts[pts.length - 1]) }, up = i.factor >= 1;
   return (
-    <section className={'rf-hero' + (i.factor >= 1 ? '' : ' down')}>
+    <Blob shape={0} fill={up ? 'url(#rfHeroFill)' : '#8d95a8'} edge={up ? 'var(--orange-edge)' : '#565d6e'} depth={8} className={'rf-hero' + (up ? '' : ' down')}>
+      <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true"><defs>
+        <radialGradient id="rfHeroFill" cx="0.2" cy="0" r="1.2"><stop offset="0" stopColor="#ffb36b" /><stop offset="0.5" stopColor="#ff9142" /><stop offset="1" stopColor="#f0641a" /></radialGradient>
+      </defs></svg>
       <div className="rf-hero-top">
         <span className="rf-hero-k">1% better a day</span>
         {i.week.due > 0 && <span className="rf-hero-chip">{trend && (diff > 0 ? <TrendUp size={14} weight="bold" /> : <TrendDown size={14} weight="bold" />)}{pct(i.week.rate)} this week</span>}
       </div>
-      <b className="rf-hero-n">{i.factor.toFixed(2)}<i>×</i></b>
-      <svg className="rf-curve" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
-        <defs><linearGradient id="rfFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity="0.4" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient></defs>
-        <path d={`${line} L${x(pts.length - 1)} ${H} L0 ${H} Z`} fill="url(#rfFill)" />
-        <path d={line} className="rf-line" />
-        <circle cx={x(pts.length - 1)} cy={y(pts[pts.length - 1])} r="6" className="rf-dot" />
-      </svg>
-    </section>
+      <b className="rf-hero-n">{i.factor.toFixed(2)}<i>×</i>
+        {/* a hand-drawn underline */}
+        <svg className="rf-squiggle" viewBox="0 0 120 12" preserveAspectRatio="none" aria-hidden="true"><path d="M2 8 C18 2 30 11 46 6 C62 1 74 10 90 5 C100 2 110 6 118 4" /></svg>
+      </b>
+      <div className="rf-curve-w">
+        <svg className="rf-curve" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+          <path d={line} className="rf-line" />
+        </svg>
+        <span className="rf-star" style={{ left: `${(end.x / W) * 100}%`, top: `${(end.y / H) * 100}%` }}><Sparkle size={26} /></span>
+      </div>
+    </Blob>
   );
 }
 
@@ -146,14 +154,19 @@ function Patterns({ i }: { i: Insights }) {
   if (i.care) tiles.push({ ico: <Plant size={20} weight="fill" />, tone: 'care', k: 'Needs care', v: i.care.h.name.trim() });
   if (i.bestDay) tiles.push({ ico: <CalendarCheck size={20} weight="fill" />, tone: 'mint', k: 'Best day', v: i.bestDay.replace(/s$/, '') });
   if (!tiles.length) return null;
+  const TINT: Record<string, [string, string]> = {
+    gold: ['color-mix(in srgb, var(--yellow) 20%, var(--card))', 'color-mix(in srgb, var(--yellow) 55%, var(--card))'],
+    care: ['color-mix(in srgb, var(--orange) 16%, var(--card))', 'color-mix(in srgb, var(--orange) 45%, var(--card))'],
+    mint: ['color-mix(in srgb, var(--mint) 18%, var(--card))', 'color-mix(in srgb, var(--mint) 50%, var(--card))']
+  };
   return (
     <div className="rf-tiles">
-      {tiles.map(t => (
-        <div key={t.k} className={'rf-tile ' + t.tone}>
+      {tiles.map((t, n) => (
+        <Blob key={t.k} shape={n + 1} fill={TINT[t.tone][0]} edge={TINT[t.tone][1]} depth={5} className={'rf-tile ' + t.tone}>
           <span className="rf-tile-ico">{t.ico}</span>
           <b>{t.v}</b>
           <small>{t.k}</small>
-        </div>
+        </Blob>
       ))}
     </div>
   );

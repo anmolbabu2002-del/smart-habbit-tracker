@@ -2058,26 +2058,35 @@ button.bubble:active { transform: scale(0.985); }
 .sk-row span { display: grid; gap: 2px; }
 .sk-row small { color: var(--ink-faint); font-weight: 700; font-size: 0.8rem; }
 
-/* ── Reflection: one warm card with your number, three tiles, then tonight ── */
-.rf-hero { position: relative; overflow: hidden; color: #fff; border-radius: 28px; padding: 18px 18px 0; margin: 4px 0 14px;
-  background: radial-gradient(130% 100% at 15% 0%, #ffb36b 0%, var(--orange) 50%, #f0641a 100%);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.3), 0 6px 0 var(--orange-edge), 0 20px 30px -16px rgba(226, 107, 31, 0.7); }
-.rf-hero.down { background: radial-gradient(130% 100% at 15% 0%, #b9c1d3 0%, #8d95a8 50%, #6d7588 100%); box-shadow: 0 6px 0 #565d6e, 0 20px 30px -16px rgba(60, 66, 80, 0.5); }
+/* ── Reflection: freely drawn shapes, like the pictures in a book ── */
+.blob { position: relative; }
+.blob-bg { position: absolute; left: 0; width: 100%; overflow: visible; pointer-events: none; }
+.blob-in { position: relative; }
+.rf-hero { color: #fff; margin: 4px -4px 16px; }
+.rf-hero .blob-in { padding: 30px 28px 26px; }
 .rf-hero-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.rf-hero-k { font-size: 0.78rem; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.9; }
-.rf-hero-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 999px; background: rgba(255, 255, 255, 0.24); font-weight: 900; font-size: 0.82rem; }
-.rf-hero-n { display: block; font-size: 4rem; font-weight: 900; line-height: 1; letter-spacing: -0.03em; margin-top: 8px; text-shadow: 0 4px 0 rgba(160, 60, 0, 0.3); }
+.rf-hero-k { font-size: 0.78rem; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.92; }
+.rf-hero-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 14px 18px 12px 16px; background: rgba(255, 255, 255, 0.24); font-weight: 900; font-size: 0.82rem; transform: rotate(2deg); }
+.rf-hero-n { position: relative; display: inline-block; font-size: 4rem; font-weight: 900; line-height: 1; letter-spacing: -0.03em; margin-top: 10px; text-shadow: 0 4px 0 rgba(160, 60, 0, 0.3); }
 .rf-hero-n i { font-style: normal; font-size: 2.2rem; margin-left: 2px; opacity: 0.85; }
-.rf-curve { display: block; width: calc(100% + 36px); height: 70px; margin: 6px -18px 0; overflow: visible; }
-.rf-line { fill: none; stroke: #fff; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.rf-dot { fill: #ffe27a; stroke: #fff; stroke-width: 3; vector-effect: non-scaling-stroke; }
-.rf-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
-.rf-tile { --tc: var(--yellow); --te: #c98a00; display: grid; justify-items: start; gap: 2px; padding: 12px; border-radius: 20px; min-width: 0;
-  background: color-mix(in srgb, var(--tc) 14%, var(--card)); border: 2px solid color-mix(in srgb, var(--tc) 30%, transparent);
-  box-shadow: 0 3px 0 color-mix(in srgb, var(--tc) 40%, transparent); }
+.rf-squiggle { position: absolute; left: 2px; right: 0; bottom: -10px; width: 100%; height: 12px; overflow: visible; }
+.rf-squiggle path { fill: none; stroke: #ffe27a; stroke-width: 4; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.rf-curve-w { position: relative; margin: 14px 4px 0; }
+.rf-curve { display: block; width: 100%; height: 70px; overflow: visible; }
+.rf-line { fill: none; stroke: #fff; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1 0; }
+.rf-star { position: absolute; transform: translate(-50%, -50%) rotate(12deg); line-height: 0; filter: drop-shadow(0 2px 0 rgba(160, 60, 0, 0.35)); animation: rf-twinkle 2.6s ease-in-out infinite; }
+@keyframes rf-twinkle { 0%, 100% { scale: 1; } 50% { scale: 1.18; } }
+.rf-hero.down .rf-squiggle path { stroke: rgba(255, 255, 255, 0.6); }
+.rf-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; margin-bottom: 18px; align-items: stretch; }
+.rf-tile { --tc: var(--yellow); --te: #c98a00; min-width: 0; }
+.rf-tile:nth-child(1) { transform: rotate(-1.5deg); }
+.rf-tile:nth-child(2) { transform: rotate(1deg) translateY(3px); }
+.rf-tile:nth-child(3) { transform: rotate(-0.8deg); }
+.rf-tile .blob-in { display: grid; justify-items: start; align-content: start; gap: 2px; padding: 16px 14px 14px; }
 .rf-tile.care { --tc: var(--orange); --te: var(--orange-edge); }
 .rf-tile.mint { --tc: var(--mint); --te: var(--mint-edge); }
-.rf-tile-ico { width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; background: var(--tc); color: #fff; margin-bottom: 6px; box-shadow: 0 3px 0 var(--te); }
+.rf-tile-ico { width: 34px; height: 34px; border-radius: 13px 16px 12px 15px; display: grid; place-items: center; background: var(--tc); color: #fff; margin-bottom: 6px; box-shadow: 0 3px 0 var(--te); transform: rotate(-4deg); }
 .rf-tile b { font-weight: 900; font-size: 0.95rem; line-height: 1.2; max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
-.rf-tile { align-content: start; }
 .rf-tile small { font-size: 0.74rem; font-weight: 800; color: var(--ink-faint); }
+.rf-tonight { margin: 0 -2px 6px; }
+.rf-tonight > .blob-in > .rf-card { background: none; border: 0; box-shadow: none; padding: 24px 22px 24px; }
