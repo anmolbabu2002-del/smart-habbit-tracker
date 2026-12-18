@@ -2165,32 +2165,34 @@ button.bubble:active { transform: scale(0.985); }
 .sk-rule { display: flex; align-items: center; gap: 11px; padding: 6px 6px; font-weight: 800; font-size: 0.9rem; color: var(--ink); }
 .sk-rule i { flex: none; width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; }
 
-/* Reflection: a single tile sits as one calm row (icon, then the name and what it is), not a big empty blob */
-.rf-tiles > .rf-tile-btn:only-child { justify-self: center; width: min(100%, 300px); }
+/* Reflection: a single tile sits as one calm row (icon, then the name and what it is), full width */
+.rf-tiles > .rf-tile-btn:only-child { width: 100%; transform: none; }
 .rf-tiles > .rf-tile-btn:only-child .blob-in { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center; padding: 14px 22px 14px 18px; }
 .rf-tiles > .rf-tile-btn:only-child .rf-tile-ico { grid-row: span 2; margin: 0; }
 .rf-tiles > .rf-tile-btn:only-child b { align-self: end; }
 .rf-tiles > .rf-tile-btn:only-child small { align-self: start; }
 .rf-tiles > .rf-tile-btn:only-child .rf-more { right: 10px; }
 
-/* Reflection: tonight's check-in, first on the page: icons, what's waiting, why, one button */
-.rf-ci { margin: 0 -2px 16px; }
-.rf-ci > .blob-in { display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; align-items: center; padding: 18px 18px 18px; }
-.rf-ci-icons { display: flex; align-self: start; }
-.rf-ci-icons .rf-ico { width: 42px; height: 42px; border-radius: 14px; box-shadow: 0 0 0 3px var(--card); }
-.rf-ci-icons .rf-ico + .rf-ico { margin-left: -16px; }
-.rf-ci-t { display: grid; gap: 2px; min-width: 0; }
-.rf-ci-t small { font-size: 0.72rem; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; color: var(--orange-edge); }
-.rf-ci-t b { font-size: 1.08rem; font-weight: 900; line-height: 1.25; }
-.rf-ci-t > span { font-size: 0.85rem; font-weight: 700; color: var(--ink-soft); }
-.rf-ci-go { grid-column: 1 / -1; width: 100%; }
-/* nothing waiting: one quiet line */
-.rf-line { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin: 0 4px 14px; font-size: 0.86rem; color: var(--ink-soft); font-weight: 700; }
-.rf-line > b { color: var(--ink); font-weight: 900; }
-.rf-line-ok { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--mint); color: #fff; box-shadow: 0 2px 0 var(--mint-edge); }
-.rf-line-t { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; }
+/* Reflection: tonight's check-in, first on the page: a plain card row (icon, what's waiting and
+   why, a small button), the same width as everything below */
+.rf-ci { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 12px; margin: 0 0 16px; cursor: pointer; }
+.rf-ci:active { translate: 0 2px; box-shadow: 0 1px 0 var(--ce); }
+.rf-ci-icons { display: flex; flex: none; }
+.rf-ci-icons .rf-ico { width: 44px; height: 44px; border-radius: 14px; box-shadow: 0 0 0 2.5px var(--card); }
+.rf-ci-icons .rf-ico + .rf-ico { margin-left: -18px; }
+.rf-ci-t { display: grid; gap: 1px; min-width: 0; flex: 1; }
+.rf-ci-t b { font-size: 0.98rem; font-weight: 900; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.rf-ci-t > span { font-size: 0.8rem; font-weight: 700; color: var(--ink-soft); line-height: 1.3; }
+.rf-ci-go { flex: none; padding: 9px 16px; border-radius: 999px; background: var(--orange); color: #fff; font-weight: 900; font-size: 0.88rem; box-shadow: 0 3px 0 var(--orange-edge); }
+/* nothing waiting: the same row, quiet (no button, no shadow) */
+.rf-line { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; padding: 10px 12px; border-radius: var(--radius); background: color-mix(in srgb, var(--mint) 10%, var(--card));
+  border: 2px solid color-mix(in srgb, var(--mint) 28%, transparent); font-size: 0.84rem; color: var(--ink-soft); font-weight: 700; }
+.rf-line-ok { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--mint); color: #fff; box-shadow: 0 2px 0 var(--mint-edge); }
+.rf-line-m { display: grid; gap: 1px; min-width: 0; flex: 1; }
+.rf-line-m > b { color: var(--ink); font-weight: 900; font-size: 0.9rem; }
+.rf-line-t { display: flex; flex-wrap: wrap; gap: 2px 10px; }
 .rf-line-t > span { display: inline-flex; align-items: center; gap: 4px; }
-.rf-line .link { margin-left: auto; font-size: 0.82rem; }
+.rf-line-edit { appearance: none; border: 0; background: none; font: inherit; font-weight: 900; font-size: 0.84rem; color: var(--mint-edge); padding: 6px; }
 /* the plan sheet */
 .rf-check-sheet .rf-card { padding: 4px 2px 8px; background: none; box-shadow: none; border: 0; }
 .rf-where { appearance: none; justify-self: start; display: inline-flex; align-items: center; gap: 4px; padding: 7px 12px; border-radius: 999px; border: 1.5px dashed var(--line-strong);

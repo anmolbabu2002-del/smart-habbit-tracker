@@ -244,25 +244,25 @@ function Patterns({ i }: { i: Insights }) {
 /** Tonight's check-in, at the top: what's waiting, why it's worth 10 seconds, one button */
 function CheckIn({ s, job, open, offer, kept, onGo }: { s: State; job: 'plan' | 'offer'; open: Habit[]; offer: Offer | null; kept: { kept: number; of: number }; onGo: () => void }) {
   const t = today();
-  let icons: Habit[] = [], k = '', title = '', why = '', go = '';
+  let icons: Habit[] = [], title = '', why = '', go = '';
   if (job === 'plan') {
     const twice = open.some(h => slipped(h, addDays(t, -1)));
-    icons = open; k = twice ? 'Never miss twice' : 'Tonight · 10 sec';
+    icons = open;
     title = open.length === 1 ? `${open[0].name.trim()} is still open` : `${open.length} habits still open`;
-    // the reason to act: your own record once there is one, else what planning does
-    why = kept.of >= 2 ? `You kept ${kept.kept} of ${kept.of} plans so far` : 'A set time makes tomorrow 2× likelier';
-    go = 'Plan tomorrow';
+    // the reason to act: missing twice, your own record once there is one, else the plain ask
+    why = twice ? 'Missed yesterday too. Plan it for tomorrow' : kept.of >= 2 ? `Pick a time · ${kept.kept} of ${kept.of} plans kept` : 'Pick a time for tomorrow';
+    go = 'Plan';
   } else if (offer?.kind === 'raise') {
-    icons = [offer.h]; k = 'Clean day'; title = `${offer.h.name.trim()}: steady for a week`; why = 'Make it a bit harder. Its streak stays.'; go = 'Raise it';
+    icons = [offer.h]; title = offer.h.name.trim(); why = 'Steady for a week. Raise the bar?'; go = 'Raise';
   } else {
-    icons = s.habits; k = 'Clean day'; title = 'Your habits run themselves'; why = 'Ready for one more?'; go = 'See ideas';
+    icons = s.habits; title = 'Your habits run themselves'; why = 'Ready for one more?'; go = 'Ideas';
   }
   return (
-    <Blob shape={2} fill="var(--card)" edge="var(--line-strong)" depth={5} className="rf-ci">
-      <span className="rf-ci-icons">{icons.slice(0, 3).map(h => <span key={h.id} className="rf-ico" style={{ background: `var(--${h.color}-soft)` }}><HabitIcon icon={h.icon} color={h.color} size={22} /></span>)}</span>
-      <span className="rf-ci-t"><small>{k}</small><b>{title}</b><span>{why}</span></span>
-      <button type="button" className="btn cta rf-ci-go" onClick={onGo}>{go}</button>
-    </Blob>
+    <section className="card rf-ci" onClick={onGo} role="button" tabIndex={0}>
+      <span className="rf-ci-icons">{icons.slice(0, 2).map(h => <span key={h.id} className="rf-ico" style={{ background: `var(--${h.color}-soft)` }}><HabitIcon icon={h.icon} color={h.color} size={22} /></span>)}</span>
+      <span className="rf-ci-t"><b>{title}</b><span>{why}</span></span>
+      <span className="rf-ci-go">{go}</span>
+    </section>
   );
 }
 
@@ -427,12 +427,12 @@ function Tonight({ s, clean, evening, onChange }: { s: State; clean: boolean; ev
   return (
     <div className="rf-line">
       <span className="rf-line-ok"><Check size={14} weight="bold" /></span>
-      <b>{lead}</b>
+      <span className="rf-line-m"><b>{lead}</b>
       <span className="rf-line-t">
         {plans.length ? plans.map(({ h, p }) => <span key={h.id}>{p!.alarm ? <AlarmIcon size={12} weight="bold" /> : <Bell size={12} weight="bold" />}{h.name.trim()} · {planText(p!)}</span>)
           : step && stepH ? <span>{stepH.name.trim()}</span> : <span>Every habit got its vote</span>}
-      </span>
-      {onChange && plans.length > 0 && <button type="button" className="link" onClick={onChange}>Change</button>}
+      </span></span>
+      {onChange && plans.length > 0 && <button type="button" className="rf-line-edit" onClick={onChange}>Edit</button>}
     </div>
   );
 }
