@@ -10,7 +10,6 @@ import { getState, useApp } from '../../lib/store';
 import { classify } from '../../lib/proofDictionary';
 import { journal, type Entry } from '../../lib/reflect';
 import { pendingHabits, requiredHabits } from '../../lib/lock';
-import { inCryo } from '../../lib/streak';
 const clockText = (m: number) => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}${mm ? ':' + String(mm).padStart(2, '0') : ''} ${h < 12 ? 'AM' : 'PM'}`; };
 import { addDays, nowDate, parseYmd, today } from '../../lib/dates';
 import { MAX_SAME_ALARM, NAME_MAX, alarmsOn, daysToSteady, improveOf, journeys, nextAsked, notNow, offerFor, planOf, planTomorrow, plansKept, raiseHabit, slipped, stepBack, stepBackOf, steady, type Offer } from '../../lib/improve';
@@ -81,10 +80,8 @@ export function Reflection({ onBack }: { onBack: () => void }) {
   return (
     <Page title="Reflection" onBack={onBack}>
       {ins && <OnePercent i={ins} />}
-      {ins && <WeekTiles i={ins} />}
-      <h2 className="section-title">{evening || clean ? 'Tonight' : 'Today'}</h2>
-      {card}
       {ins && <Patterns i={ins} />}
+      {card}
 
       {(steps.length > 0 || kept.of > 0) && <>
         <h2 className="section-title">Your 1% steps</h2>
@@ -118,67 +115,48 @@ export function Reflection({ onBack }: { onBack: () => void }) {
 
 const pct = (r: number) => `${Math.round(r * 100)}%`;
 
-/** The headline: how much better you are than day one, if every kept day is 1% and every miss costs 1% */
+/** The headline: one number (kept days +1%, missed −1%) on its curve, and this week's trend */
 function OnePercent({ i }: { i: Insights }) {
-  const W = 300, H = 86, pts = i.curve.length > 60 ? i.curve.filter((_, n) => n % Math.ceil(i.curve.length / 60) === 0 || n === i.curve.length - 1) : i.curve;
+  const W = 300, H = 70, pts = i.curve.length > 60 ? i.curve.filter((_, n) => n % Math.ceil(i.curve.length / 60) === 0 || n === i.curve.length - 1) : i.curve;
   const lo = Math.min(1, ...pts) - 0.005, hi = Math.max(1.02, ...pts) + 0.005;
-  const x = (n: number) => (pts.length < 2 ? W : (n / (pts.length - 1)) * W), y = (v: number) => H - 6 - ((v - lo) / (hi - lo)) * (H - 14);
+  const x = (n: number) => (pts.length < 2 ? W - 26 : (n / (pts.length - 1)) * (W - 26)), y = (v: number) => H - 6 - ((v - lo) / (hi - lo)) * (H - 14);
   const line = pts.map((v, n) => `${n ? 'L' : 'M'}${x(n).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');
-  const up = i.factor >= 1, gain = Math.round((i.factor - 1) * 100);
+  const diff = Math.round((i.week.rate - i.last.rate) * 100), trend = i.week.due > 0 && i.last.due > 0 && diff !== 0;
   return (
-    <section className={'rf-hero' + (up ? '' : ' down')}>
-      <span className="rf-hero-k">Your 1% curve</span>
-      <div className="rf-hero-n"><b>{i.factor.toFixed(2)}×</b><span>{gain > 0 ? `${gain}% better than day one` : gain < 0 ? 'a dip. One kept day turns it' : 'where every journey starts'}</span></div>
+    <section className={'rf-hero' + (i.factor >= 1 ? '' : ' down')}>
+      <div className="rf-hero-top">
+        <span className="rf-hero-k">1% better a day</span>
+        {i.week.due > 0 && <span className="rf-hero-chip">{trend && (diff > 0 ? <TrendUp size={14} weight="bold" /> : <TrendDown size={14} weight="bold" />)}{pct(i.week.rate)} this week</span>}
+      </div>
+      <b className="rf-hero-n">{i.factor.toFixed(2)}<i>×</i></b>
       <svg className="rf-curve" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
-        <defs><linearGradient id="rfFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity="0.35" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient></defs>
-        <line x1="0" x2={W} y1={y(1)} y2={y(1)} className="rf-base" />
-        <path d={`${line} L${W} ${H} L0 ${H} Z`} fill="url(#rfFill)" />
+        <defs><linearGradient id="rfFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity="0.4" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient></defs>
+        <path d={`${line} L${x(pts.length - 1)} ${H} L0 ${H} Z`} fill="url(#rfFill)" />
         <path d={line} className="rf-line" />
-        <circle cx={x(pts.length - 1)} cy={y(pts[pts.length - 1])} r="5" className="rf-dot" />
+        <circle cx={x(pts.length - 1)} cy={y(pts[pts.length - 1])} r="6" className="rf-dot" />
       </svg>
-      <div className="rf-hero-f"><span><b>{i.kept}</b> {i.kept === 1 ? 'day' : 'days'} kept</span><span><b>{i.missed}</b> missed</span><span>Keep a day: +1%. Miss one: −1%.</span></div>
     </section>
   );
 }
 
-/** This week against last, and every tick counted as a vote */
-function WeekTiles({ i }: { i: Insights }) {
-  const diff = Math.round((i.week.rate - i.last.rate) * 100), cmp = i.week.due > 0 && i.last.due > 0;
+/** Three tiles, a word and a name each: the habit you never drop, the one to nurse, your best day */
+function Patterns({ i }: { i: Insights }) {
+  const tiles: { ico: React.ReactNode; tone: string; k: string; v: string }[] = [];
+  if (i.strong) tiles.push({ ico: <Trophy size={20} weight="fill" />, tone: 'gold', k: 'Your rock', v: i.strong.h.name.trim() });
+  if (i.care) tiles.push({ ico: <Plant size={20} weight="fill" />, tone: 'care', k: 'Needs care', v: i.care.h.name.trim() });
+  if (i.bestDay) tiles.push({ ico: <CalendarCheck size={20} weight="fill" />, tone: 'mint', k: 'Best day', v: i.bestDay.replace(/s$/, '') });
+  if (!tiles.length) return null;
   return (
     <div className="rf-tiles">
-      <div className="card rf-tile">
-        <small>This week</small>
-        <b>{i.week.due ? pct(i.week.rate) : '—'}</b>
-        {cmp ? <span className={'rf-trend' + (diff < 0 ? ' down' : '')}>{diff < 0 ? <TrendDown size={14} weight="bold" /> : <TrendUp size={14} weight="bold" />}{diff === 0 ? 'Same as last week' : `${Math.abs(diff)}% ${diff > 0 ? 'up' : 'down'} on last week`}</span>
-          : <span className="rf-trend flat">of what was due</span>}
-      </div>
-      <div className="card rf-tile">
-        <small>Votes cast</small>
-        <b>{i.votes}</b>
-        <span className="rf-trend flat">each one for who you’re becoming</span>
-      </div>
-    </div>
-  );
-}
-
-/** What your record says: the habit you never drop, the one that needs care, your best day */
-function Patterns({ i }: { i: Insights }) {
-  const rows: { ico: React.ReactNode; tone: string; title: React.ReactNode; sub: string }[] = [];
-  if (i.strong) rows.push({ ico: <Trophy size={18} weight="fill" />, tone: 'gold', title: <><b>{i.strong.h.name.trim()}</b> is your rock</>, sub: `${pct(i.strong.rate)} of its days in the last 4 weeks` });
-  if (i.care) rows.push({ ico: <Plant size={18} weight="fill" />, tone: 'care', title: <><b>{i.care.h.name.trim()}</b> needs care</>, sub: `${pct(i.care.rate)} lately. A smaller version beats skipping it` });
-  if (i.bestDay) rows.push({ ico: <CalendarCheck size={18} weight="fill" />, tone: 'blue', title: <>You show up best on <b>{i.bestDay}</b></>, sub: 'Put anything new or hard on that day' });
-  if (!rows.length) return null;
-  return <>
-    <h2 className="section-title">What your record says</h2>
-    <section className="card rf-list">
-      {rows.map((r, n) => (
-        <div key={n} className="rf-item rf-insight">
-          <span className={'rf-ico ' + r.tone}>{r.ico}</span>
-          <span className="rf-item-t"><span className="rf-it-t">{r.title}</span><small>{r.sub}</small></span>
+      {tiles.map(t => (
+        <div key={t.k} className={'rf-tile ' + t.tone}>
+          <span className="rf-tile-ico">{t.ico}</span>
+          <b>{t.v}</b>
+          <small>{t.k}</small>
         </div>
       ))}
-    </section>
-  </>;
+    </div>
+  );
 }
 
 /** Before the evening: how today is going, and any plan made for it last night */
@@ -188,7 +166,7 @@ function TodaySoFar({ s, req, open }: { s: State; req: Habit[]; open: Habit[] })
     <section className="card rf-card">
       <span className="rf-eyebrow">Today</span>
       <h2 className="rf-title">{req.length - open.length} of {req.length} done</h2>
-      <p className="rf-sub">Check in here this evening. Anything still open gets a time for tomorrow.</p>
+      <p className="rf-sub">Check in tonight.</p>
       {planned.map(({ h, p }) => (
         <div key={h.id} className={'rf-plan' + (h.history.includes(today()) ? ' done' : '')}>
           {h.history.includes(today()) ? <Check size={14} weight="bold" /> : <i />}<b>{h.name.trim()}</b><small>{planText(p!)}</small>
@@ -230,7 +208,7 @@ function Slips({ s, open, onDone }: { s: State; open: Habit[]; onDone: () => voi
     <section className="card rf-card">
       <span className="rf-eyebrow">Never miss twice</span>
       <h2 className="rf-title">{many ? 'Tough day.' : `${names(open)} ${open.length === 1 ? 'is' : 'are'} still open.`}</h2>
-      <p className="rf-sub">{many ? 'Pick the one that matters most tomorrow, and when you’ll do it.' : 'If not tonight, when tomorrow?'}{inCryo(s) ? ' Your flame is in cryo: finishing tomorrow breaks it out.' : ''}</p>
+      <p className="rf-sub">{many ? 'Pick one for tomorrow.' : 'If not tonight, when tomorrow?'}</p>
       {many && (
         <div className="rf-chips">
           {open.map(h => <button key={h.id} type="button" className={'rf-chip' + (pick === h.id ? ' on' : '')} onClick={() => { play('tap'); setPick(h.id); }}>{h.name.trim()}</button>)}
@@ -287,7 +265,7 @@ function Raise({ s, o }: { s: State; o: Extract<Offer, { kind: 'raise' }> }) {
     <section className="card rf-card">
       <span className="rf-eyebrow">Clean day · raise the bar</span>
       <h2 className="rf-title">{name} has been steady for a week.</h2>
-      <p className="rf-sub">Make it a little better: the new version becomes its name. Its votes, plant and streak stay.</p>
+      <p className="rf-sub">Make it a little harder. Its streak stays.</p>
       {phase === 'pick' ? <>
         {picks.length > 0 && <div className="rf-picks">{picks.map(p => <button key={p} type="button" className={'rf-pick' + (v === p ? ' on' : '')} onClick={() => { play('tap'); setOwn(p); }}>{p}</button>)}</div>}
         <label className="rf-own">
@@ -325,7 +303,7 @@ function NextHabit({ s, o }: { s: State; o: Extract<Offer, { kind: 'next' }> }) 
     <section className="card rf-card">
       <span className="rf-eyebrow">Clean day · the next habit</span>
       <h2 className="rf-title">Your habits run themselves now.</h2>
-      <p className="rf-sub">Three weeks steady, every one of them. Ready to add the next habit?</p>
+      <p className="rf-sub">Ready for the next one?</p>
       {phase === 'pick' ? (
         <div className="rf-picks">
           {ideas.map(x => <button key={x.name} type="button" className="rf-pick idea" onClick={() => { play('tap'); setAdd(x.name); }}><b>{x.name}</b>{x.why && <small>{x.why}</small>}</button>)}
@@ -354,7 +332,7 @@ function Settled({ s, clean, onChange }: { s: State; clean: boolean; onChange?: 
     <section className="card rf-card">
       <span className="rf-eyebrow">{clean ? 'Clean day' : 'Tomorrow'}</span>
       <h2 className="rf-title">{clean ? (step ? (step.kind === 'raise' ? 'Bar raised.' : 'Stepped back.') : 'Keep the chain.') : 'Planned. Never miss twice.'}</h2>
-      {step && stepH && <p className="rf-sub">{step.kind === 'raise' ? <>Now: <b>{stepH.name.trim()}</b>.</> : <>Back to <b>{stepH.name.trim()}</b>. Easier is fine; showing up is what counts.</>}</p>}
+      {step && stepH && <p className="rf-sub">{step.kind === 'raise' ? <>Now: <b>{stepH.name.trim()}</b>.</> : <>Back to <b>{stepH.name.trim()}</b>.</>}</p>}
       {clean && !step && <p className="rf-sub">{next ? `${next.h.name.trim()} is ${next.n} ${next.n === 1 ? 'day' : 'days'} from raising its bar.` : 'Every habit got its vote today.'}</p>}
       {plans.map(({ h, p }) => <div key={h.id} className="rf-plan">{p!.alarm ? <AlarmIcon size={13} weight="bold" /> : <i />}<b>{h.name.trim()}</b><small>{planText(p!)}</small></div>)}
       {onChange && <button type="button" className="link rf-change" onClick={onChange}>Change</button>}
