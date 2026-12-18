@@ -157,12 +157,18 @@ function OnePercent({ i }: { i: Insights }) {
         ))}
         <span className="rf-star" style={at(end.x, end.y)}><Sparkle size={24} /></span>
         {fc && fEnd && <span className="rf-fore-tag" style={at(fEnd.x, fEnd.y)}>{fc.f.toFixed(2)}×<small>{fc.label}</small></span>}
+        {/* the day's note pops up over the graph, above its dot: the card never changes size */}
+        <AnimatePresence>{d && dip !== null && (() => {
+          const px = (x(dip) / W) * 100, side = px < 30 ? 'l' : px > 70 ? 'r' : 'c';
+          return (
+            <motion.span key={d.day} className={'rf-dip-note ' + side} style={{ left: `${px}%`, top: `${(y(d.f) / H) * 100}%` }}
+              initial={{ opacity: 0, scale: 0.6, y: 6 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.8, transition: { duration: 0.08 } }}
+              transition={{ type: 'spring', stiffness: 520, damping: 28 }}>
+              <b>{shortDate(d.day)}</b><span>{pct(d.share ?? 0)} done{d.missed.length ? <> · missed {d.missed.join(', ')}</> : null}</span>
+            </motion.span>
+          );
+        })()}</AnimatePresence>
       </div>
-      <AnimatePresence>{d && (
-        <motion.p key={d.day} className="rf-dip-note" initial={{ opacity: 0, y: -6, rotate: -2 }} animate={{ opacity: 1, y: 0, rotate: -1 }} exit={{ opacity: 0, y: -6 }}>
-          <b>{shortDate(d.day)}</b> · {pct(d.share ?? 0)} done{d.missed.length ? <> · missed {d.missed.join(', ')}</> : null}
-        </motion.p>
-      )}</AnimatePresence>
     </Blob>
   );
 }

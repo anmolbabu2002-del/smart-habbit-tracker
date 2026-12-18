@@ -204,13 +204,11 @@ export function setIdentity(id: string, text: string) {
 export function deleteHabit(id: string) {
   if (habitLocked()) { lockedToast('Deleting habits'); return false; }
   const day = today(), was = getState(), h = was.habits.find(x => x.id === id);
-  const next = { ...was, habits: was.habits.filter(x => x.id !== id) };
-  // deleting the last unfinished habit isn't finishing the day: today doesn't add to the streak or
-  // break it (unless the habit was only added today, e.g. by mistake). Same when none are left from
-  // before today: new ones can't stand in for it, only start a new streak if there isn't one.
-  const left = next.habits.filter(x => x.createdAt < day && isRequired(x, day));
-  const dodge = !!h && h.createdAt < day && isRequired(h, day) && !doneToday(h, day) && !was.perfectDays.includes(day)
-    && left.every(x => doneToday(x, day)) && (left.length > 0 || streakOf(was) > 0);
+  // Today's list is set when the day starts, like a schedule change (which waits for tomorrow).
+  // Deleting a habit that was due today and isn't done, in any order (first or last), means today
+  // can't add to the streak: it doesn't break it either. From tomorrow the habits left are the list.
+  // Not for a habit only added today (a mistake), and only with a streak to protect.
+  const dodge = !!h && h.createdAt < day && isRequired(h, day) && !doneToday(h, day) && !was.perfectDays.includes(day) && streakOf(was) > 0;
   update(s => { s.habits = s.habits.filter(x => x.id !== id); if (dodge) startLog(s, day).days[day] = 'skip'; });
   if (dodge) toast('Deleted. Today won’t add to your streak, or break it.');
   play('whoosh');
