@@ -2170,3 +2170,5 @@ button.bubble:active { transform: scale(0.985); }
 .gd-grid figure { margin: 0; display: grid; justify-items: center; gap: 2px; }
 .gd-grid figcaption { font-size: 0.72rem; font-weight: 800; color: var(--ink-soft); text-align: center; line-height: 1.15; }
 @media (prefers-reduced-motion: reduce) { .gd-today, .gd-grow, .gd-bubble { animation: none; } }
+.gd-glow-in { stop-color: #d9f6e6; stop-opacity: 0.95; } .gd-glow-out { stop-color: #d9f6e6; stop-opacity: 0; }
+:root[data-theme='dark'] .gd-glow-in { stop-color: #2c5a44; stop-opacity: 0.6; } :root[data-theme='dark'] .gd-glow-out { stop-color: #2c5a44; stop-opacity: 0; }

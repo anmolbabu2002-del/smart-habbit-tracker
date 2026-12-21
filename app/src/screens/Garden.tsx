@@ -13,16 +13,87 @@ import { haptic } from '../lib/native';
 import { Sheet } from '../components/Sheet';
 import { HabitEditor } from '../components/HabitEditor';
 
-const W = 340, N = 3, TW = (W - 24) / N, TH = TW / 2, D = 22, CX = W / 2, TOP = 124;
-const H = TOP + N * TH + D + 18;
+const W = 360, N = 5, TW = (W - 24) / N, TH = TW / 2, D = 30, CX = W / 2, TOP = 92;
+const H = TOP + N * TH + D + 26;
 const P = (i: number, j: number) => [CX + (i - j) * TW / 2, TOP + (i + j) * TH / 2] as const;
-const pt = (p: readonly number[]) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
-/** Monday to Sunday on the 3 x 3 plot, back to front; the two side corners stay grass */
-const SLOTS: [number, number][] = [[0, 0], [1, 0], [0, 1], [1, 1], [2, 1], [1, 2], [2, 2]];
-const SCALE = TW / 175;
+const pt = (p: readonly number[], dy = 0) => `${p[0].toFixed(1)},${(p[1] + dy).toFixed(1)}`;
+/** Monday to Sunday on the 5 x 5 plot: a back row of three, the two side corners, two in front.
+ *  Worked out so no plant hides another, around an open lawn with a small pond in the middle. */
+const SLOTS: [number, number][] = [[0, 2], [1, 1], [2, 0], [0, 4], [4, 0], [3, 4], [4, 3]];
+const POND: [number, number] = [2, 2];
+const SCALE = TW / 142;
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function seedOf(day: string) { let h = 7; for (const c of day) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h) % 9973; }
+
+/** The top of the plot: a diamond with softly rounded corners, dy lower */
+function island(dy = 0) {
+  const c: [number, number][] = [[0, 0], [N, 0], [N, N], [0, N]], a = 0.5;
+  let d = '';
+  c.forEach((q, k) => {
+    const pv = c[(k + 3) % 4], nx = c[(k + 1) % 4], u = (b: [number, number]) => P(q[0] + (b[0] - q[0]) * a / N, q[1] + (b[1] - q[1]) * a / N);
+    d += `${k ? 'L' : 'M'}${pt(u(pv), dy)}Q${pt(P(q[0], q[1]), dy)} ${pt(u(nx), dy)}`;
+  });
+  return d + 'Z';
+}
+/** Points along the two front edges (left corner, front corner, right corner), for drips and stones */
+function frontEdge(n: number) {
+  return Array.from({ length: n }, (_, k) => {
+    const t = (k + 0.5) / n * 2, [i, j] = t < 1 ? [t * N, N] : [N, N - (t - 1) * N];
+    return P(Math.min(N - 0.35, Math.max(0.35, i)), Math.min(N, Math.max(0.35, j)));
+  });
+}
+function rnd(seed: number) { let a = seed; return () => { a = (a * 16807) % 2147483647; return a / 2147483647; }; }
+
+// the plot itself never changes: drawn once
+const GROUND = (() => {
+  const r = rnd(11), layers: string[] = [];
+  // soil, built up in thin layers from the bottom, darker below
+  for (let k = D; k >= 7; k -= 1.5) {
+    const t = (k - 7) / (D - 7);
+    layers.push(`<path d="${island(k)}" fill="${t > 0.66 ? '#6b4429' : t > 0.33 ? '#8a5a35' : '#a8723f'}"/>`);
+  }
+  // seams in the soil and a few stones in it
+  layers.push(`<path d="${island(D * 0.5)}" fill="none" stroke="#c48a52" stroke-width="1.4" opacity=".5"/>`);
+  layers.push(`<path d="${island(D * 0.8)}" fill="none" stroke="#5a381f" stroke-width="1.2" opacity=".35"/>`);
+  frontEdge(16).forEach(([x, y], k) => {
+    if (k % 2) return;
+    const yy = y + 12 + r() * (D - 18), rx = 2.4 + r() * 2.2;
+    layers.push(`<ellipse cx="${(x + (r() - 0.5) * 10).toFixed(1)}" cy="${yy.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${(rx * 0.62).toFixed(1)}" fill="#c9a27a" opacity=".85"/>`);
+  });
+  // grass hanging over the edge, in soft drips
+  frontEdge(26).forEach(([x, y]) => { layers.push(`<ellipse cx="${x.toFixed(1)}" cy="${(y + 7.5 + r() * 2).toFixed(1)}" rx="${(4 + r() * 3).toFixed(1)}" ry="${(3 + r() * 2.5).toFixed(1)}" fill="#4d9a3a"/>`); });
+  layers.push(`<path d="${island(7)}" fill="#4d9a3a"/><path d="${island(3.5)}" fill="#62b247"/>`);
+  return layers.join('');
+})();
+
+// small grass tufts and a few tiny flowers on the open tiles (never where a day or the pond is)
+const TUFTS = (() => {
+  const r = rnd(5), out: string[] = [], busy = new Set([...SLOTS, POND].map(([i, j]) => i + ',' + j));
+  for (let k = 0; k < 40; k++) {
+    const i = r() * N, j = r() * N;
+    if (busy.has(Math.floor(i) + ',' + Math.floor(j)) || i < 0.4 || j < 0.4 || i > N - 0.4 || j > N - 0.4) continue;
+    const [x, y] = P(i, j);
+    out.push(k % 5 === 0
+      ? `<circle cx="${x.toFixed(1)}" cy="${(y - 2).toFixed(1)}" r="1.6" fill="${k % 2 ? '#fff' : '#ffd54a'}"/><circle cx="${(x + 3).toFixed(1)}" cy="${(y - 1).toFixed(1)}" r="1.3" fill="#fff"/>`
+      : `<path d="M${(x - 2.5).toFixed(1)} ${y.toFixed(1)}q-.6 -3 -2 -4.6M${x.toFixed(1)} ${y.toFixed(1)}q0 -4 .6 -6M${(x + 2.5).toFixed(1)} ${y.toFixed(1)}q.8 -3 2.4 -4.4" stroke="${k % 2 ? '#5aa843' : '#6dbd52'}" stroke-width="1.3" stroke-linecap="round" fill="none"/>`);
+  }
+  return out.join('');
+})();
+
+function Pond() {
+  const [x, y] = P(POND[0] + 0.5, POND[1] + 0.5), rx = TW * 0.5, ry = TH * 0.5;
+  return <g>
+    <ellipse cx={x} cy={y + 1.5} rx={rx + 3} ry={ry + 2.5} fill="#5aa843" />
+    <ellipse cx={x} cy={y} rx={rx} ry={ry} fill="url(#gd-water)" />
+    <ellipse cx={x} cy={y - ry * 0.25} rx={rx * 0.92} ry={ry * 0.62} fill="none" stroke="#2f86b8" strokeWidth={1} opacity=".25" />
+    <path d={`M${x - rx * 0.5} ${y - ry * 0.2}q${rx * 0.2} -${ry * 0.18} ${rx * 0.42} 0`} stroke="#fff" strokeWidth={1.6} strokeLinecap="round" fill="none" opacity=".75" />
+    <path d={`M${x + rx * 0.12} ${y + ry * 0.25}q${rx * 0.14} -${ry * 0.12} ${rx * 0.3} 0`} stroke="#fff" strokeWidth={1.2} strokeLinecap="round" fill="none" opacity=".55" />
+    <path d={`M${x + rx * 0.45} ${y - ry * 0.05}a${rx * 0.2} ${ry * 0.22} 0 1 0 0.1 0z`} fill="#5cb848" />
+    <path d={`M${x + rx * 0.45} ${y - ry * 0.05}l${rx * 0.2} ${-ry * 0.12}`} stroke="#4ea03c" strokeWidth={1.2} />
+    <circle cx={x + rx * 0.38} cy={y - ry * 0.12} r={1.8} fill="#ffb6d0" />
+  </g>;
+}
 
 function spotArt(p: Spot) {
   const a = p.kind === 'plant' ? FLORA[p.sp!].draw(seedOf(p.day))
@@ -42,54 +113,50 @@ function SpotPlant({ p, x, y, grow }: { p: Spot; x: number; y: number; grow: boo
 }
 
 function Plot({ spots, perfect, grow, picked, onPick }: { spots: Spot[]; perfect: boolean; grow: string; picked: number; onPick: (i: number) => void }) {
-  const [L, B, R, T] = [P(0, N), P(N, N), P(N, 0), P(0, 0)];
-  const tile = (i: number, j: number, a = 0.06) => [P(i + a, j + a), P(i + 1 - a, j + a), P(i + 1 - a, j + 1 - a), P(i + a, j + 1 - a)].map(pt).join(' ');
+  const tile = (i: number, j: number, a = 0.06) => [P(i + a, j + a), P(i + 1 - a, j + a), P(i + 1 - a, j + 1 - a), P(i + a, j + 1 - a)].map(q => pt(q)).join(' ');
   const order = SLOTS.map((s, k) => ({ s, k })).sort((a, b) => a.s[0] + a.s[1] - (b.s[0] + b.s[1]));
+  const front = P(N, N)[1], top = island();
   return (
     <svg className="gd-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="This week's garden">
       <defs>
-        <linearGradient id="gd-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#a8784c" /><stop offset="1" stopColor="#7f5434" /></linearGradient>
-        <linearGradient id="gd-r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#8c603b" /><stop offset="1" stopColor="#64402a" /></linearGradient>
-        <linearGradient id="gd-top" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#b6ea8a" /><stop offset="1" stopColor="#86cb5e" /></linearGradient>
-        <radialGradient id="gd-gold" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stopColor="#ffe28a" stopOpacity=".55" /><stop offset="1" stopColor="#ffe28a" stopOpacity="0" /></radialGradient>
+        <radialGradient id="gd-top" cx="0.34" cy="0.22" r="0.85"><stop offset="0" stopColor="#c8f29a" /><stop offset=".55" stopColor="#9bd96d" /><stop offset="1" stopColor="#77c052" /></radialGradient>
+        <radialGradient id="gd-glow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" className="gd-glow-in" /><stop offset="1" className="gd-glow-out" /></radialGradient>
+        <radialGradient id="gd-gold" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stopColor="#ffe28a" stopOpacity=".6" /><stop offset="1" stopColor="#ffe28a" stopOpacity="0" /></radialGradient>
+        <linearGradient id="gd-water" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stopColor="#bdeeff" /><stop offset=".5" stopColor="#6fcaf0" /><stop offset="1" stopColor="#3da2d6" /></linearGradient>
+        <filter id="gd-soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.4" /></filter>
+        <clipPath id="gd-clip"><path d={top} /></clipPath>
       </defs>
-      <ellipse cx={CX} cy={B[1] + D + 9} rx={W * 0.4} ry={9} className="gd-shadow" />
-      {perfect && <ellipse cx={CX} cy={TOP + N * TH / 2} rx={W * 0.62} ry={N * TH * 0.75} fill="url(#gd-gold)" />}
-      <polygon points={[L, B, [B[0], B[1] + D], [L[0], L[1] + D]].map(pt).join(' ')} fill="url(#gd-l)" />
-      <polygon points={[B, R, [R[0], R[1] + D], [B[0], B[1] + D]].map(pt).join(' ')} fill="url(#gd-r)" />
-      <path d={`M${pt([L[0], L[1] + D * 0.6])}L${pt([B[0], B[1] + D * 0.6])}L${pt([R[0], R[1] + D * 0.6])}`} stroke="#c8965f" strokeWidth={1.2} opacity=".45" fill="none" />
-      <polygon points={[L, B, R, [R[0], R[1] + 6], [B[0], B[1] + 6], [L[0], L[1] + 6]].map(pt).join(' ')} fill="#5ea844" />
-      <polygon points={[L, B, R, T].map(pt).join(' ')} fill="url(#gd-top)" />
-      {Array.from({ length: N * N }, (_, k) => { const i = k % N, j = Math.floor(k / N); return (i + j) % 2 ? null : <polygon key={k} points={tile(i, j, 0)} fill="#fff" opacity=".1" />; })}
-      <polyline points={[L, T, R].map(pt).join(' ')} fill="none" stroke={perfect ? '#ffd95a' : '#e8ffd2'} strokeWidth={perfect ? 2.4 : 1.4} opacity={perfect ? 0.95 : 0.6} />
-      {perfect && <polyline points={[L, B, R].map(pt).join(' ')} fill="none" stroke="#f2b92e" strokeWidth={2} opacity=".8" />}
-      {/* the two corners that aren't days: a few stones in the grass */}
-      {[[2, 0], [0, 2]].map(([i, j], k) => { const [x, y] = P(i + 0.5, j + 0.5); return <g key={k} opacity=".9">
-        <ellipse cx={x - 6} cy={y + 2} rx={5} ry={2.8} fill="#9aa39a" /><ellipse cx={x - 7} cy={y + 1} rx={3.6} ry={1.8} fill="#c7cec6" />
-        <ellipse cx={x + 5} cy={y + 4} rx={3.4} ry={2} fill="#8f988f" />
-        <path d={`M${x + 10} ${y + 2}q-1 -4 -2 -6M${x + 12} ${y + 2}q0 -5 1 -7M${x + 14} ${y + 2}q1 -3 3 -5`} stroke="#5fae45" strokeWidth={1.3} strokeLinecap="round" fill="none" />
-      </g>; })}
-      {/* ground marks under the plants: dry patches, today's outline, the days still to come */}
+      <ellipse cx={CX} cy={TOP + N * TH * 0.55} rx={W * 0.56} ry={N * TH * 0.9} fill={perfect ? 'url(#gd-gold)' : 'url(#gd-glow)'} />
+      <ellipse cx={CX} cy={front + D + 12} rx={W * 0.36} ry={8} className="gd-shadow" filter="url(#gd-soft)" />
+      <g dangerouslySetInnerHTML={{ __html: GROUND }} />
+      <path d={top} fill="url(#gd-top)" />
+      <g clipPath="url(#gd-clip)">
+        {Array.from({ length: N * N }, (_, k) => { const i = k % N, j = Math.floor(k / N); return (i + j) % 2 ? null : <polygon key={k} points={tile(i, j, 0)} fill="#fff" opacity=".07" />; })}
+      </g>
+      <path d={top} fill="none" stroke={perfect ? '#ffd24a' : '#eaffd6'} strokeWidth={perfect ? 2.6 : 1.6} opacity={perfect ? 1 : 0.55} />
+      <g dangerouslySetInnerHTML={{ __html: TUFTS }} />
+      <Pond />
+      {/* ground marks under the plants: dry patches, today's outline, the days still to come, soft shadows */}
       {spots.map((p, k) => {
-        const [i, j] = SLOTS[k];
+        const [i, j] = SLOTS[k], [x, y] = P(i + 0.5, j + 0.5);
         if (p.kind === 'missed') {
           const q = (a: number, b: number) => P(i + a, j + b);
-          return <g key={'m' + k}><polygon points={tile(i, j, 0.1)} fill="#d9b98a" /><polygon points={tile(i, j, 0.2)} fill="#cfae7e" opacity=".6" />
-            <path d={`M${pt(q(0.28, 0.42))}L${pt(q(0.5, 0.5))}L${pt(q(0.56, 0.76))}M${pt(q(0.5, 0.5))}L${pt(q(0.76, 0.38))}M${pt(q(0.62, 0.62))}L${pt(q(0.74, 0.7))}`} stroke="#a9825a" strokeWidth={1.2} fill="none" strokeLinecap="round" /></g>;
+          return <g key={'m' + k}><polygon points={tile(i, j, 0.1)} fill="#dcbc8c" /><polygon points={tile(i, j, 0.22)} fill="#cdaa78" opacity=".6" />
+            <path d={`M${pt(q(0.28, 0.42))}L${pt(q(0.5, 0.5))}L${pt(q(0.56, 0.76))}M${pt(q(0.5, 0.5))}L${pt(q(0.76, 0.38))}M${pt(q(0.62, 0.62))}L${pt(q(0.74, 0.7))}`} stroke="#a9825a" strokeWidth={1.1} fill="none" strokeLinecap="round" /></g>;
         }
-        if (p.kind === 'today') return <polygon key={'t' + k} points={tile(i, j, 0.1)} fill="#fff" fillOpacity=".22" stroke="#fff" strokeOpacity=".9" strokeWidth={1.6} strokeDasharray="5 5" className="gd-today" />;
-        if (p.kind === 'future') return <polygon key={'f' + k} points={tile(i, j, 0.12)} fill="#fff" opacity=".12" />;
+        if (p.kind === 'today') return <polygon key={'t' + k} points={tile(i, j, 0.08)} fill="#fff" fillOpacity=".25" stroke="#fff" strokeOpacity=".95" strokeWidth={1.5} strokeDasharray="4 4" className="gd-today" />;
+        if (p.kind === 'future') return <polygon key={'f' + k} points={tile(i, j, 0.14)} fill="#fff" opacity=".13" />;
+        if (p.kind === 'plant' || p.kind === 'frost') return <ellipse key={'s' + k} cx={x + TW * 0.16} cy={y + TH * 0.16} rx={TW * 0.4} ry={TH * 0.3} fill="#2d5a1c" opacity=".2" filter="url(#gd-soft)" />;
         return null;
       })}
-      {picked >= 0 && <polygon points={tile(SLOTS[picked][0], SLOTS[picked][1], 0.08)} fill="#fff" opacity=".3" />}
+      {picked >= 0 && <polygon points={tile(SLOTS[picked][0], SLOTS[picked][1], 0.06)} fill="#fff" opacity=".35" />}
       {order.map(({ s: [i, j], k }) => {
         const [x, y] = P(i + 0.5, j + 0.5), p = spots[k];
-        return <SpotPlant key={p.day + p.kind + (p.sp || '')} p={p} x={x} y={y + TH * 0.1} grow={grow === p.day} />;
+        return <SpotPlant key={p.day + p.kind + (p.sp || '')} p={p} x={x} y={y + TH * 0.12} grow={grow === p.day} />;
       })}
-      {/* tap targets, one per day */}
-      {spots.map((p, k) => { const [i, j] = SLOTS[k]; return p.kind === 'future' ? null : (
-        <polygon key={'h' + k} points={tile(i, j, 0)} fill="transparent" style={{ cursor: 'pointer' }} onClick={() => onPick(k)} />
-      ); })}
+      {/* tap targets, one per day: the tile and the plant above it */}
+      {spots.map((p, k) => { if (p.kind === 'future') return null; const [x, y] = P(SLOTS[k][0] + 0.5, SLOTS[k][1] + 0.5);
+        return <rect key={'h' + k} x={x - TW * 0.45} y={y - TW * 1.3} width={TW * 0.9} height={TW * 1.3 + TH * 0.5} fill="transparent" style={{ cursor: 'pointer' }} onClick={() => onPick(k)} />; })}
     </svg>
   );
 }
@@ -172,7 +239,7 @@ export function Garden() {
         {perfect && <span className="gd-perfect">Perfect week</span>}
         <Plot spots={spots} perfect={perfect} grow={grow} picked={picked} onPick={pick} />
         {bubble && (
-          <div className="gd-bubble" style={{ left: `${(bx / W) * 100}%`, top: `${((by - TH * 0.1) / H) * 100}%` }} onClick={() => setPicked(-1)}>
+          <div className="gd-bubble" style={{ left: `${(bx / W) * 100}%`, top: `${((by - TW * 1.15) / H) * 100}%` }} onClick={() => setPicked(-1)}>
             <b>{bubble[0]}</b><span>{bubble[1]}</span>
           </div>
         )}
