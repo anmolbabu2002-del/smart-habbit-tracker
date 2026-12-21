@@ -1,89 +1,8 @@
-// More plant species, drawn as SVG from code in a richer 2.5D style: light from the upper left,
-// soft gradients for volume, leaf-shaped edges instead of plain circles, bark texture and small
-// highlights. Same drawing box as gardenArt: 200 x 260, the plant stands on the soil at (100, 236).
+import { X, Y, f, rng, uid, radial, linear, stroke, leaf, clump, trunk, branch, ground, BARK, type Pal } from './kit';
 
-const X = 100, Y = 236;
-const f = (n: number) => Math.round(n * 10) / 10;
-function rng(seed: number) {
-  let a = seed | 0;
-  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
-let ID = 0;
-const uid = (p: string) => p + (ID++).toString(36);
+// The first ten species.
 
-/** dark, mid, light, highlight */
-type Pal = [string, string, string, string];
-
-// ── gradients ──
-type Stop = [number, string, number?];
-const stops = (s: Stop[]) => s.map(([o, c, a]) => `<stop offset="${o}" stop-color="${c}"${a === undefined ? '' : ` stop-opacity="${a}"`}/>`).join('');
-const radial = (id: string, s: Stop[], cx = 0.36, cy = 0.3, r = 0.78) => `<radialGradient id="${id}" cx="${cx}" cy="${cy}" r="${r}">${stops(s)}</radialGradient>`;
-const linear = (id: string, s: Stop[], x2 = 1, y2 = 0) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}">${stops(s)}</linearGradient>`;
-
-// ── shapes ──
-const stroke = (d: string, c: string, w: number, extra = '') => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${f(w)}" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`;
-const leafD = (l: number, w: number) => `M0 0C${f(-w)} ${f(-l * 0.3)} ${f(-w * 0.8)} ${f(-l * 0.85)} 0 ${f(-l)}C${f(w * 0.8)} ${f(-l * 0.85)} ${f(w)} ${f(-l * 0.3)} 0 0Z`;
-const leaf = (x: number, y: number, rot: number, l: number, w: number, fill: string, extra = '') =>
-  `<path transform="translate(${f(x)} ${f(y)}) rotate(${f(rot)})" d="${leafD(l, w)}" fill="${fill}" ${extra}/>`;
-
-/** a cloud-like outline: an ellipse whose edge is a ring of bumps (leaf clusters seen from afar) */
-function bumpy(cx: number, cy: number, rx: number, ry: number, n: number, amp: number, seed: number) {
-  const r = rng(seed), pts: [number, number][] = [], k0 = r() * 6;
-  for (let i = 0; i < n; i++) { const a = k0 + (i / n) * Math.PI * 2, j = 1 + (r() - 0.5) * 0.12; pts.push([cx + Math.cos(a) * rx * j, cy + Math.sin(a) * ry * j]); }
-  let d = `M${f(pts[0][0])} ${f(pts[0][1])}`;
-  for (let i = 0; i < n; i++) {
-    const q = pts[(i + 1) % n], a = k0 + ((i + 0.5) / n) * Math.PI * 2, b = 1 + amp * (0.8 + r() * 0.4);
-    d += `Q${f(cx + Math.cos(a) * rx * b)} ${f(cy + Math.sin(a) * ry * b)} ${f(q[0])} ${f(q[1])}`;
-  }
-  return d + 'Z';
-}
-
-/**
- * One clump of foliage in 2.5D: a shadowed underside, a rounded body lit from the upper left,
- * a brighter crown, then small leaves for texture (light on top, dark beneath) and a few glints.
- * `mark` draws one texture leaf at (x, y) in a colour.
- */
-function clump(cx: number, cy: number, r: number, pal: Pal, seed: number, opts: { ry?: number; bumps?: number; amp?: number; mark?: (x: number, y: number, c: string, rr: () => number) => string; marks?: number; defs: string[] } = { defs: [] }) {
-  const ry = r * (opts.ry ?? 0.86), id = uid('c'), rr = rng(seed + 7);
-  opts.defs.push(radial(id, [[0, pal[2]], [0.55, pal[1]], [1, pal[0]]], 0.34, 0.28, 0.85));
-  const n = opts.bumps ?? 9, amp = opts.amp ?? 0.28;
-  let s = `<path d="${bumpy(cx + r * 0.07, cy + r * 0.12, r, ry, n, amp, seed)}" fill="${pal[0]}"/>`;
-  s += `<path d="${bumpy(cx, cy, r, ry, n, amp, seed)}" fill="url(#${id})"/>`;
-  s += `<path d="${bumpy(cx - r * 0.2, cy - ry * 0.26, r * 0.55, ry * 0.5, 7, 0.3, seed + 3)}" fill="${pal[2]}" opacity=".55"/>`;
-  const m = opts.marks ?? Math.round(r / 2.2);
-  for (let i = 0; i < m; i++) {
-    const a = rr() * Math.PI * 2, q = Math.sqrt(rr()) * 0.85, x = cx + Math.cos(a) * r * q, y = cy + Math.sin(a) * ry * q;
-    const lit = (x - cx) / r + (y - cy) / ry < -0.15, dark = (x - cx) / r + (y - cy) / ry > 0.55;
-    const c = lit ? pal[3] : dark ? pal[0] : pal[2];
-    s += opts.mark ? opts.mark(x, y, c, rr) : leaf(x, y, (rr() - 0.5) * 120, 3 + rr() * 2.5, 1.6 + rr() * 0.8, c, lit ? 'opacity=".9"' : 'opacity=".7"');
-  }
-  for (let i = 0; i < 3; i++) s += `<ellipse cx="${f(cx - r * (0.25 + rr() * 0.3))}" cy="${f(cy - ry * (0.35 + rr() * 0.25))}" rx="${f(1 + rr())}" ry="${f(0.8 + rr() * 0.6)}" fill="#fff" opacity=".5"/>`;
-  return s;
-}
-
-/** a tapered trunk with bark shading (lit left, shaded right) and grain */
-function trunk(defs: string[], x0: number, y0: number, x1: number, y1: number, w0: number, w1: number, bend: number, bark: [string, string, string], grain = true, seed = 1) {
-  const id = uid('b'), r = rng(seed);
-  defs.push(linear(id, [[0, bark[2]], [0.45, bark[1]], [1, bark[0]]]));
-  const mx = (x0 + x1) / 2 + bend, my = (y0 + y1) / 2, wm = (w0 + w1) / 2;
-  let s = `<path d="M${f(x0 - w0 / 2 - 3)} ${y0 + 1}Q${f(x0 - w0 / 2)} ${y0 - 3} ${f(x0 - w0 / 2)} ${y0 - 8}Q${f(mx - wm / 2)} ${f(my)} ${f(x1 - w1 / 2)} ${f(y1)}L${f(x1 + w1 / 2)} ${f(y1)}Q${f(mx + wm / 2)} ${f(my)} ${f(x0 + w0 / 2)} ${y0 - 8}Q${f(x0 + w0 / 2)} ${y0 - 3} ${f(x0 + w0 / 2 + 3)} ${y0 + 1}Z" fill="url(#${id})"/>`;
-  if (grain) for (let i = 0; i < Math.max(2, Math.round(w0 / 4)); i++) {
-    const t = (i + 0.5) / Math.max(2, Math.round(w0 / 4)) - 0.5, ya = y0 - 4 - r() * 6, yb = y1 + (y0 - y1) * (0.2 + r() * 0.35);
-    s += stroke(`M${f(x0 + t * w0 * 0.8)} ${f(ya)}Q${f(mx + t * wm * 0.8)} ${f(my)} ${f(x0 + (x1 - x0) * ((y0 - yb) / (y0 - y1)) + t * w1)} ${f(yb)}`, bark[0], 0.8, 'opacity=".35"');
-  }
-  return s;
-}
-const branch = (x0: number, y0: number, x1: number, y1: number, w: number, c: string, bend = 0) =>
-  stroke(`M${f(x0)} ${f(y0)}Q${f((x0 + x1) / 2 + bend)} ${f((y0 + y1) / 2 - Math.abs(bend) * 0.4)} ${f(x1)} ${f(y1)}`, c, w);
-
-/** a soft contact shadow on the ground */
-const ground = (rx: number, ry = rx * 0.2) => `<ellipse cx="${X}" cy="${Y + 2}" rx="${f(rx)}" ry="${f(ry)}" fill="#1d3a16" opacity=".22"/><ellipse cx="${X}" cy="${Y + 1}" rx="${f(rx * 0.55)}" ry="${f(ry * 0.6)}" fill="#1d3a16" opacity=".18"/>`;
-
-const BARK: [string, string, string] = ['#4e3322', '#7a5236', '#a77a52'];
-
-// ── the species ──
-
-function maple(seed: number) {
+export function maple(seed: number) {
   const defs: string[] = [], r = rng(seed), pal: Pal = ['#8f2419', '#d1452a', '#f47f3c', '#ffd08a'];
   let s = ground(58) + trunk(defs, X, Y, X + 2, Y - 74, 20, 10, -6, BARK, true, seed);
   s += branch(X, Y - 56, X - 40, Y - 98, 5, BARK[0], -6) + branch(X + 1, Y - 62, X + 42, Y - 102, 5, BARK[0], 8) + branch(X + 2, Y - 74, X - 4, Y - 130, 4, BARK[0], 4);
@@ -98,7 +17,7 @@ function maple(seed: number) {
   return { defs, s };
 }
 
-function willow(seed: number) {
+export function willow(seed: number) {
   const defs: string[] = [], r = rng(seed), pal: Pal = ['#3f6a26', '#6a9e36', '#9ccb55', '#e2f5a0'];
   let s = ground(62) + trunk(defs, X, Y, X - 3, Y - 92, 20, 10, 8, BARK, true, seed);
   s += branch(X - 2, Y - 80, X - 40, Y - 120, 5, BARK[0], -8) + branch(X - 2, Y - 86, X + 40, Y - 124, 5, BARK[0], 8);
@@ -120,7 +39,7 @@ function willow(seed: number) {
   return { defs, s };
 }
 
-function birch(seed: number) {
+export function birch(seed: number) {
   const defs: string[] = [], r = rng(seed), pal: Pal = ['#5f8a2e', '#8dbb45', '#bfe06a', '#f2ffc2'];
   const bark: [string, string, string] = ['#a9a59a', '#e9e6dc', '#ffffff'];
   let s = ground(40);
@@ -139,7 +58,7 @@ function birch(seed: number) {
   return { defs, s };
 }
 
-function spruce(seed: number) {
+export function spruce(seed: number) {
   const defs: string[] = [], r = rng(seed), id = uid('sp');
   defs.push(linear(id, [[0, '#4f8a6c'], [0.5, '#2c6449'], [1, '#173f2e']]));
   let s = ground(40) + trunk(defs, X, Y, X, Y - 40, 10, 8, 0, BARK, false, seed);
@@ -160,7 +79,7 @@ function spruce(seed: number) {
   return { defs, s };
 }
 
-function palm(seed: number) {
+export function palm(seed: number) {
   const defs: string[] = [], r = rng(seed), id = uid('pt');
   defs.push(linear(id, [[0, '#dcb781'], [0.45, '#b3874f'], [1, '#76512f']]));
   const tx = X + 18, ty = Y - 160, P = (t: number) => [X + (tx - X) * t * t, Y + (ty - Y) * t] as const, W = (t: number) => 12 - t * 5;
@@ -187,7 +106,7 @@ function palm(seed: number) {
   return { defs, s };
 }
 
-function saguaro(seed: number) {
+export function saguaro(seed: number) {
   const defs: string[] = [], r = rng(seed), id = uid('cs');
   defs.push(linear(id, [[0, '#8fcf7a'], [0.4, '#4f9a52'], [1, '#2a6a3a']]));
   let s = ground(30);
@@ -213,7 +132,7 @@ function saguaro(seed: number) {
   return { defs, s };
 }
 
-function wisteria(seed: number) {
+export function wisteria(seed: number) {
   const defs: string[] = [], r = rng(seed), pal: Pal = ['#3e6e2c', '#5f9a3c', '#8cc25a', '#d6f2a0'];
   let s = ground(52) + trunk(defs, X, Y, X - 6, Y - 96, 14, 8, 14, ['#4a3a30', '#6e5646', '#97806c'], true, seed);
   s += branch(X - 4, Y - 84, X - 44, Y - 116, 4, '#4a3a30', -10) + branch(X - 5, Y - 92, X + 40, Y - 122, 4, '#4a3a30', 12);
@@ -230,7 +149,7 @@ function wisteria(seed: number) {
   return { defs, s };
 }
 
-function hydrangea(seed: number) {
+export function hydrangea(seed: number) {
   const defs: string[] = [], r = rng(seed), pal: Pal = ['#2f6a3a', '#4a8f4c', '#78b866', '#c4ecaa'];
   let s = ground(56, 10);
   const big = (x: number, y: number, rot: number, l: number) => leaf(x, y, rot, l, l * 0.45, pal[1]) + stroke(`M${f(x)} ${f(y)}l${f(Math.sin(rot * Math.PI / 180) * l * 0.8)} ${f(-Math.cos(rot * Math.PI / 180) * l * 0.8)}`, pal[0], 0.8, 'opacity=".5"');
@@ -254,7 +173,7 @@ function hydrangea(seed: number) {
   return { defs, s };
 }
 
-function tulips(seed: number) {
+export function tulips(seed: number) {
   const defs: string[] = [], r = rng(seed);
   let s = ground(40, 8);
   const cols = [['#a3122a', '#e0283f', '#ff6a78'], ['#c45a00', '#f08a12', '#ffc04d'], ['#b8336a', '#ea5a95', '#ffa3c6']];
@@ -276,7 +195,7 @@ function tulips(seed: number) {
   return { defs, s };
 }
 
-function baobab(seed: number) {
+export function baobab(seed: number) {
   const defs: string[] = [], r = rng(seed), id = uid('bb'), pal: Pal = ['#47702a', '#6c9a3a', '#9cc65a', '#dcf09a'];
   defs.push(linear(id, [[0, '#c8a58a'], [0.4, '#a3826a'], [1, '#6e5444']]));
   let s = ground(46);
@@ -296,22 +215,3 @@ function baobab(seed: number) {
   return { defs, s };
 }
 
-export const FLORA = {
-  maple: { name: 'Maple', draw: maple },
-  willow: { name: 'Weeping willow', draw: willow },
-  birch: { name: 'Birch', draw: birch },
-  spruce: { name: 'Spruce', draw: spruce },
-  palm: { name: 'Coconut palm', draw: palm },
-  saguaro: { name: 'Saguaro cactus', draw: saguaro },
-  wisteria: { name: 'Wisteria', draw: wisteria },
-  hydrangea: { name: 'Hydrangea', draw: hydrangea },
-  tulips: { name: 'Tulips', draw: tulips },
-  baobab: { name: 'Baobab', draw: baobab }
-} as const;
-export type FloraId = keyof typeof FLORA;
-
-/** one species as SVG markup for the 200 x 260 box */
-export function floraArt(id: FloraId, seed = 1) {
-  const { defs, s } = FLORA[id].draw(seed);
-  return `<defs>${defs.join('')}</defs>${s}`;
-}
