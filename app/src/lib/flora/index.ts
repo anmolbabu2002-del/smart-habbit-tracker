@@ -3,6 +3,7 @@ import * as first from './first';
 import * as trees from './trees';
 import * as warm from './warm';
 import * as flowers from './flowers';
+import * as more from './more';
 
 export const FLORA = {
   maple: { name: 'Maple', draw: first.maple },
@@ -45,6 +46,16 @@ export const FLORA = {
   poppy: { name: 'Poppy', draw: flowers.poppy },
   iris: { name: 'Iris', draw: flowers.iris },
   hibiscus: { name: 'Hibiscus', draw: flowers.hibiscus },
+  foxglove: { name: 'Foxglove', draw: more.foxglove },
+  daisy: { name: 'Daisy', draw: more.daisy },
+  bonsai: { name: 'Bonsai', draw: more.bonsai },
+  fern: { name: 'Fern', draw: more.fern },
+  bamboo: { name: 'Bamboo', draw: more.bamboo },
+  topiary: { name: 'Topiary', draw: more.topiary },
+  blueberry: { name: 'Blueberry', draw: more.blueberry },
+  holly: { name: 'Holly', draw: more.holly },
+  crystal: { name: 'Crystal tree', draw: more.crystal },
+  starlight: { name: 'Starlight tree', draw: more.starlight },
 } as const;
 export type FloraId = keyof typeof FLORA;
 
