@@ -1,6 +1,7 @@
 // All the garden's plant species, drawn in code (see kit.ts for the drawing style).
 import * as first from './first';
 import * as trees from './trees';
+import * as warm from './warm';
 
 export const FLORA = {
   maple: { name: 'Maple', draw: first.maple },
@@ -23,6 +24,16 @@ export const FLORA = {
   flame: { name: 'Flame tree', draw: trees.flame },
   cypress: { name: 'Cypress', draw: trees.cypress },
   cedar: { name: 'Cedar', draw: trees.cedar },
+  eucalyptus: { name: 'Rainbow eucalyptus', draw: warm.eucalyptus },
+  banana: { name: 'Banana', draw: warm.banana },
+  monstera: { name: 'Monstera', draw: warm.monstera },
+  paradise: { name: 'Bird of paradise', draw: warm.paradise },
+  dragon: { name: 'Dragon blood tree', draw: warm.dragon },
+  barrel: { name: 'Barrel cactus', draw: warm.barrel },
+  pricklypear: { name: 'Prickly pear', draw: warm.pricklypear },
+  aloe: { name: 'Aloe', draw: warm.aloe },
+  agave: { name: 'Agave', draw: warm.agave },
+  echeveria: { name: 'Echeveria', draw: warm.echeveria },
 } as const;
 export type FloraId = keyof typeof FLORA;
 
