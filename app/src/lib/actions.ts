@@ -1,6 +1,5 @@
 // Everything that changes data goes through here, so the sounds, haptics, celebrations,
 // streak and Habit Lock always stay in step.
-import { speciesFor } from './garden';
 import { getState, update, uid } from './store';
 import { today, addDays, nowDate } from './dates';
 import { proofOf } from './proof';
@@ -90,7 +89,10 @@ export function streakNews() {
  *  undo: a habit was un-ticked, so an earned day can be lost. Otherwise (e.g. a habit was
  *  added after everything was done) an earned day stays earned. */
 export function afterHabitsChanged(undo = false) {
-  const s = getState(), day = today();
+  const day = today(), n = getState().habits.filter(h => h.history.includes(day)).length;
+  // the garden keeps how many habits were done today, so deleting one later never shrinks the day's plant
+  if (getState().gardenDone?.[day] !== n) update(d => { d.gardenDone = { ...d.gardenDone, [day]: n }; });
+  const s = getState();
   const due = requiredHabits(s, day).length > 0; // nothing due: anything done anyway (a times-a-week habit) counts
   const perfect = s.streakLog?.days[day] !== 'skip' && dayEarned(s, day);
   // the first day ever, or everything deleted and started again: every habit was made today
@@ -183,7 +185,7 @@ export function saveHabit(input: { id?: string; name: string; icon: string; colo
     play('pop');
   } else {
     const sch = input.schedule ? normalise(input.schedule) : DAILY;
-    update(s => { s.habits.push({ id: uid(), name, icon: input.icon, color: input.color, plant: speciesFor({ name, icon: input.icon }), createdAt: today(), history: [], ...(input.at != null ? { at: input.at, alarm: !!input.alarm } : {}), ...(sch.kind === 'daily' ? {} : { schedules: [{ from: today(), s: sch }] }) }); s.hadHabits = true; });
+    update(s => { s.habits.push({ id: uid(), name, icon: input.icon, color: input.color, createdAt: today(), history: [], ...(input.at != null ? { at: input.at, alarm: !!input.alarm } : {}), ...(sch.kind === 'daily' ? {} : { schedules: [{ from: today(), s: sch }] }) }); s.hadHabits = true; });
     play('add');
     haptic.medium();
   }
