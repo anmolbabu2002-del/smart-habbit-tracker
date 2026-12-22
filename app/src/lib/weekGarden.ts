@@ -14,7 +14,7 @@ import { isRequired, isShown } from './schedule';
 import type { Color, GardenPast, Habit, State } from './types';
 
 export type PlantId = 'tulips' | 'daisies' | 'poppies' | 'lavender' | 'hydrangea' | 'oak' | 'roses' | 'dahlia' | 'pine' | 'lilies' | 'birch' | 'foxglove' | 'poplar' | 'fruit' | 'peonies' | 'cherry'
-  | 'orchid' | 'palm' | 'lotus' | 'maple' | 'magnolia' | 'bonsai' | 'wisteria' | 'arch' | 'paradise' | 'weeping' | 'dragon' | 'lanterns' | 'crystal' | 'starlight' | 'golden' | 'galaxy';
+  | 'orchid' | 'palm' | 'lotus' | 'maple' | 'magnolia' | 'bonsai' | 'silk' | 'arch' | 'paradise' | 'weeping' | 'dragon' | 'lanterns' | 'crystal' | 'starlight' | 'golden' | 'galaxy';
 /** size: how big it stands next to a full tree; low: kept for the low plants between the trees */
 export type Plant = { id: PlantId; name: string; at: number; size: number; low?: boolean };
 
@@ -42,7 +42,7 @@ export const PLANTS: Plant[] = [
   { id: 'maple', name: 'Maple', at: 160, size: 1.03 },
   { id: 'magnolia', name: 'Magnolia', at: 180, size: 1.03 },
   { id: 'bonsai', name: 'Bonsai', at: 200, size: 0.98, low: true },
-  { id: 'wisteria', name: 'Wisteria', at: 220, size: 1.04 },
+  { id: 'silk', name: 'Silk tree', at: 220, size: 1.04 },
   { id: 'arch', name: 'Rose arch', at: 240, size: 1 },
   { id: 'paradise', name: 'Bird of paradise', at: 260, size: 0.96, low: true },
   { id: 'weeping', name: 'Weeping cherry', at: 280, size: 1.05 },
@@ -62,7 +62,7 @@ const bedFor = (c: Color): Bed => c === 'mint' ? 'green' : c;
 export const bedOf = (h: { bed?: string; color: Color }): Bed => (BEDS as readonly string[]).includes(h.bed || '') ? h.bed as Bed : bedFor(h.color);
 /** Give every habit without one its colour in the garden (changes the draft) */
 export function giveBeds(s: State) {
-  s.habits.forEach((h, i) => { h.side ??= i % 3; });
+  s.habits.forEach((h, i) => { h.side ??= (i % 2) * 2; });
   for (const h of s.habits) {
     if (h.bed) continue;
     const used = (b: Bed) => s.habits.filter(x => x !== h && x.bed === b).length, own = bedFor(h.color);
@@ -85,14 +85,14 @@ export const ticksOf = (h: Kept) => { const pass = new Set(h.passDays || []); re
  *  flowers, and an old one is only the grand ones: what it grows shows how long it's been kept. */
 const NEWEST = { tree: 3, low: 4 };
 /** The plants a habit grows on these days (its ticks, oldest first). The same days always give the
- *  same plants, so undoing and ticking again never rolls for another. Every third day is a tree and
- *  each row starts a day apart, so a tree always stands among low plants with room around it. */
+ *  same plants, so undoing and ticking again never rolls for another. Every fourth day is a tree,
+ *  and every other row is two days ahead, so trees never stand side by side or right behind each other. */
 export function plantsOf(h: Pick<Habit, 'id' | 'side'>, days: string[]): PlantId[] {
   const out: PlantId[] = [];
   days.forEach((day, i) => {
     const k = i + 1, news = k > 1 && PLANTS.find(p => p.at === k);
     if (news) { out.push(news.id); return; }
-    const open = PLANTS.filter(p => p.at <= k), low = (daysBetween('2024-01-01', day) + (h.side || 0)) % 3 !== 0;
+    const open = PLANTS.filter(p => p.at <= k), low = (daysBetween('2024-01-01', day) + (h.side || 0)) % 4 !== 0;
     const kind = (l: boolean) => open.filter(p => !!p.low === l).slice(l ? -NEWEST.low : -NEWEST.tree), not = (l: Plant[], n: number) => l.filter(p => !out.slice(-n).includes(p.id));
     const pool = [not(kind(low), 3), not(kind(low), 1), not(kind(!low), 1), open].find(l => l.length)!; // never the same one twice in a row
     out.push(pool[Math.floor(hash(`${h.id}.${k}`) * pool.length)].id);
