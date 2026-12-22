@@ -613,8 +613,9 @@ public class HabitLockService extends Service {
         final long latest = SystemClock.elapsedRealtime() + ms + 2000;
         handler.postDelayed(new Runnable() {
             @Override public void run() {
-                // A finger is on this copy, or has only just left it: taking it away now would throw the tap away
-                if (v instanceof Screen && ((Screen) v).inUse() && SystemClock.elapsedRealtime() < latest) { handler.postDelayed(this, 100); return; }
+                // A finger is on this copy, or its tap hasn't been carried out yet (a busy phone can take
+                // over a second): taking it away now would throw the tap away
+                if (v instanceof Screen && (((Screen) v).tapping || ((Screen) v).down && SystemClock.elapsedRealtime() < latest)) { handler.postDelayed(this, 100); return; }
                 try { windowManager.removeView(v); } catch (Exception ignored) { /* already gone */ }
             }
         }, ms);
@@ -622,20 +623,21 @@ public class HabitLockService extends Service {
 
     /** What a lock screen stands on: it knows when it's being touched */
     private final class Screen extends android.widget.FrameLayout {
-        private boolean down = false;
-        private long at = 0;
+        boolean down = false, tapping = false;
 
         Screen() { super(HabitLockService.this); }
-
-        boolean inUse() { return down || SystemClock.elapsedRealtime() - at < 250; }
 
         @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) {
             int act = e.getActionMasked();
             touchedAt = System.currentTimeMillis();
-            at = SystemClock.elapsedRealtime();
             down = act != android.view.MotionEvent.ACTION_UP && act != android.view.MotionEvent.ACTION_CANCEL;
             if (act != android.view.MotionEvent.ACTION_MOVE) android.util.Log.i("UltradianLock", "touch " + act + (this == overlay ? "" : " on the old copy"));
-            return super.dispatchTouchEvent(e);
+            boolean took = super.dispatchTouchEvent(e);
+            if (act == android.view.MotionEvent.ACTION_UP) { // the button's action is now waiting in line; this comes right behind it
+                tapping = true;
+                handler.post(() -> tapping = false);
+            }
+            return took;
         }
     }
 
