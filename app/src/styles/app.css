@@ -1867,7 +1867,7 @@ button.bubble:active { transform: scale(0.985); }
 /* the plan sheet */
 .rf-check-sheet .rf-card { padding: 4px 2px 8px; background: none; box-shadow: none; border: 0; }
 
-/* ── Today: a warm brand wash behind the header and one small drawing under the list ── */
+/* ── Today: a warm brand wash behind the header and one faint pen line under the list ── */
 .app { overflow-x: clip; }
 .today-screen { position: relative; isolation: isolate; min-height: 100dvh; }
 .today-wash {
@@ -1877,18 +1877,14 @@ button.bubble:active { transform: scale(0.985); }
 :root[data-theme='dark'] .today-wash { background: linear-gradient(180deg, rgba(255, 140, 66, 0.16) 0%, rgba(255, 140, 66, 0.06) 50%, rgba(255, 140, 66, 0) 100%); }
 .today-screen { display: flex; flex-direction: column; }
 .today-screen > * { flex-shrink: 0; }
-/* the day's small drawing: it takes whatever room is left under the habits, and only shows if it fits whole */
-.today-screen > .gap-art { flex: 1 1 0; min-height: 0; container-type: size; display: grid; place-items: center; pointer-events: none; }
-.gap-art svg { width: 180px; height: auto; overflow: visible; }
-@container (max-height: 160px) { .gap-art svg { display: none; } }
-.gap-art path { stroke-linecap: round; stroke-linejoin: round; }
-.gap-art .o { --t: #ffb27a; } .gap-art .m { --t: #6fdcc0; } .gap-art .b { --t: #8ad4fa; } .gap-art .y { --t: #ffd75e; } .gap-art .p { --t: #c5a6f5; }
-.ga-patch { fill: var(--t); opacity: 0.11; }
-.ga-fill { fill: var(--t); opacity: 0.27; }
-.ga-ink { fill: none; stroke: var(--ink); stroke-width: 2; opacity: 0.24; }
-.ga-dash { stroke-dasharray: 1 7; stroke-width: 2.4; }
-:root[data-theme='dark'] .ga-patch { opacity: 0.07; }
-:root[data-theme='dark'] .ga-fill { opacity: 0.2; }
+/* the pen line takes the room left under the habits, resting low, and only shows if it fits whole */
+.today-screen > .gap-art { flex: 1 1 0; min-height: 0; margin: 0 -16px; container-type: size; display: flex; align-items: flex-end; justify-content: center; pointer-events: none; }
+.gap-art svg {
+  display: block; width: 100%; height: auto; opacity: 0.11; margin-bottom: 14px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+}
+.gap-art path { fill: none; stroke: var(--ink); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+@container (max-height: 170px) { .gap-art svg { display: none; } }
 
 /* ── Noto's visit ── */
 .noto-home { position: relative; display: inline-flex; flex-shrink: 0; }
