@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { nextParty, rain, burst, useParty, requestProof, centerOf, type Party } from '../lib/celebrate';
 import { play } from '../lib/sound';
 import { haptic } from '../lib/native';
-import { DAYS_PER_FREEZE, PERFECT_WEEK, perfectLine, STAGES, perfectOf, stageIndex, lastWeek, nextStage, stageProgress, streakOf } from '../lib/streak';
+import { PERFECT_WEEK, perfectLine, STAGES, perfectOf, stageIndex, lastWeek, nextStage, stageProgress, streakOf } from '../lib/streak';
 import { getState } from '../lib/store';
 import { fmtMinutes } from '../lib/dates';
 import { Snowflake } from '@phosphor-icons/react';
@@ -123,7 +123,6 @@ function AllDone({ p }: { p: Extract<Party, { kind: 'allDone' }> }) {
         <Roll from={p.prev} to={p.streak} go={rolled} /><span>day streak</span>
       </motion.div>
       {p.best && <motion.div className="party-badge" {...pop} transition={{ ...pop.transition, delay: 1.5 }}>New best streak!</motion.div>}
-      {p.freeze && <motion.div className="party-badge ice-badge" {...pop} transition={{ ...pop.transition, delay: 1.6 }}><Snowflake size={18} weight="bold" /> You earned a cryo</motion.div>}
       {pw.started ? (
         <motion.div className="party-perfect" {...rise(1.1)}>
           <div><b>{perfectLine(pw.n)}</b><span>{pw.inWeek} of {PERFECT_WEEK}</span></div>
@@ -263,8 +262,8 @@ function FreezeUsed({ p }: { p: Extract<Party, { kind: 'freezeUsed' }> }) {
       <motion.div initial={{ y: -60, scale: 1.15, opacity: 0 }} animate={{ y: 0, scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 17, delay: 0.3 }}><CryoFlame stage={stageIndex(p.streak)} size={190} /></motion.div>
       <motion.h1 {...rise(0.7)}>Your flame is in cryo</motion.h1>
       <motion.p className="party-sub" {...rise(0.8)}>You missed {dayNames(p.days)}, but your {p.streak}-day streak is safe inside. Finish everything due in a day and it breaks out.</motion.p>
-      <motion.div className="party-badge ice-badge" {...rise(0.95)}><Snowflake size={18} weight="bold" /> {p.left ? `${p.left} ${p.left === 1 ? 'cryo' : 'cryos'} left` : 'No cryos left'}</motion.div>
-      <motion.p className="party-sub" {...rise(1.05)}>{p.left ? 'Every' : 'Miss another day and it ends. Every'} {DAYS_PER_FREEZE} days done earns one back.</motion.p>
+      <motion.div className="party-badge ice-badge" {...rise(0.95)}><Snowflake size={18} weight="bold" /> {p.left ? `${p.left} ${p.left === 1 ? 'cryo' : 'cryos'} left this week` : 'No cryos left this week'}</motion.div>
+      <motion.p className="party-sub" {...rise(1.05)}>{p.left ? '' : 'Miss another day before Monday and it ends. '}You get 2 new ones every Monday.</motion.p>
       <motion.button type="button" className="btn big block cta" {...rise(1.2)} onClick={() => { play('tap'); nextParty(); }}>Break it out</motion.button>
     </div>
   );

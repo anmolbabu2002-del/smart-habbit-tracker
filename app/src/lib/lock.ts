@@ -1,9 +1,11 @@
 // Habit Lock (Android app only): from 4 to 9 PM (the same for everyone, not changeable) until every
 // habit of the day is done, the 5 social apps below (always) and any apps the user added are covered by a lock screen. During a focus session with "Lock social apps" on, they are
 // locked until the timer ends. The blocking itself is native (.github/android/HabitLock*.java).
+import { lockWords } from './lockWords';
+import { identityOf, votesOf } from './identity';
 import { whyAhead, whyText } from './why';
 import { nudgeFor } from './nudge';
-import { cryoAhead, cryoUnlocked, freezesOf, spendCryoUnlock, streakOf } from './streak';
+import { cryoAhead, cryoUnlocked, freezesOf, streakOf } from './streak';
 import { syncHabitArt } from './habitArt';
 import { needsPhoto } from './proof';
 import { livePlans, planOf } from './improve';
@@ -19,7 +21,7 @@ function timesOf(s: State, h: import('./types').Habit) {
 const weekLabel = (h: import('./types').Habit) => { const s = scheduleOn(h); return s.kind === 'weekly' ? `${doneThisWeek(h)}/${weekTarget(h)}` : ''; };
 import { native, isNative, listenNative } from './native';
 import { getState, update } from './store';
-import { nowDate, setClockShift, today } from './dates';
+import { nowDate, setClockShift, today, weekOf } from './dates';
 import { bedOf, bloomOf } from './weekGarden';
 import type { Habit, State } from './types';
 
@@ -111,8 +113,11 @@ export function syncLock() {
       streakIfDone: streakOf({ ...s, perfectDays: s.perfectDays.includes(today()) ? s.perfectDays : [...s.perfectDays, today()] }), // for the widget, when its tick finishes the day
       streakEnds: ahead.ends, // so reminders know whether missing today really ends it
       cryoSaves: JSON.stringify(ahead.saves), // days a Cryo will save if missed: the lock screen counts those before today as spent
-      cryos: freezesOf(s), // the lock screen's "Use a Cryo" (hold to open the apps)
+      cryos: freezesOf(s), // left this week, for the lock screen's "Use a Cryo"
+      cryoWeek: weekOf(today()), // the phone gives 2 new ones on Monday by itself (HabitLock.cryosLeft)
       cryoDay: cryoUnlocked(s) ? today() : '',
+      lockWords: lockWords(s),
+      dark: s.theme === 'dark',
       lockApps: lockedAppNames(s),
       focusCalls: !!s.focus.silence && !!s.focus.blockCalls,
       focusAlarms: !!s.focus.silence && !!s.focus.blockCalls && !!s.focus.blockAlarms,
@@ -121,19 +126,10 @@ export function syncLock() {
       whyOff: !!s.whyOff,
       // every habit: 'show' = on today's list; 'next' = its days from tomorrow (null = any day), so the
       // widget can show the right list after midnight even before the app is opened
-      widget: s.habits.map(h => { const n = upcomingSchedule(h); return { id: h.id, name: label(h), color: h.color, photo: needsPhoto(h.name), done: h.history.includes(today()), req: isRequired(h), show: isShown(h), ...floraOf(h), week: weekLabel(h), next: n.kind === 'days' ? n.days : null, times: n.kind === 'weekly' ? n.times : 0, ...timesOf(s, h), added: h.createdAt === today(), nudge: (planOf(s, h.id)?.at ?? h.at) != null ? nudgeFor(h) : '' }; })
+      widget: s.habits.map(h => { const n = upcomingSchedule(h); return { id: h.id, name: label(h), color: h.color, photo: needsPhoto(h.name), done: h.history.includes(today()), req: isRequired(h), show: isShown(h), ...floraOf(h), week: weekLabel(h), who: identityOf(h), votes: votesOf(h), next: n.kind === 'days' ? n.days : null, times: n.kind === 'weekly' ? n.times : 0, ...timesOf(s, h), added: h.createdAt === today(), nudge: (planOf(s, h.id)?.at ?? h.at) != null ? nudgeFor(h) : '' }; })
     }).catch(e => console.warn('Habit Lock: update failed', e));
     syncHabitArt(s.habits).catch(() => {});
   }, 250);
-}
-
-/** A Cryo spent on the Habit Lock screen while the app was closed: count it here too (once) */
-export async function takeCryoUnlock() {
-  if (!isNative) return;
-  const r = await native<{ day?: string }>(PLUGIN, 'takeCryo').catch(() => null);
-  if (!r?.day) return;
-  update(s => { spendCryoUnlock(s, r.day!); });
-  syncLock();
 }
 
 /** Follow the lock's trusted time (on start and whenever the app comes back) */

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CaretDown, Check, Snowflake, Plus, LockSimpleOpen, Moon, Info } from '@phosphor-icons/react';
+import { CaretDown, Check, Snowflake, ArrowsClockwise, LockSimpleOpen, Moon, Info } from '@phosphor-icons/react';
 import { play } from '../lib/sound';
 import { Sheet } from './Sheet';
 import { StreakFlame } from './StreakFlame';
@@ -8,7 +8,7 @@ import { CryoFlame } from './Cryo';
 import { EvoRing } from './EvoRing';
 import { PerfectWeekBadge } from './PerfectWeekBadge';
 import { WeekTrack } from './WeekTrack';
-import { DAYS_PER_FREEZE, MAX_FREEZES, PERFECT_WEEK, STAGES, cryoUnlocked, dayMark, freezesOf, inCryo, nextStage, perfectOf, stageIndex, stageProgress, streakOf, weekDays, perfectLine } from '../lib/streak';
+import { WEEK_CRYOS, PERFECT_WEEK, STAGES, cryoUnlocked, dayMark, freezesOf, inCryo, nextStage, perfectOf, stageIndex, stageProgress, streakOf, weekDays, perfectLine } from '../lib/streak';
 import { pendingHabits, requiredHabits } from '../lib/lock';
 import { useApp } from '../lib/store';
 import { today } from '../lib/dates';
@@ -52,7 +52,7 @@ export function StreakSheet({ open, onClose }: { open: boolean; onClose: () => v
 
       <div className="sk-stats">
         <div><b>{Math.max(s.bestStreak, streak)}</b><small>Best</small></div>
-        <div><b className="ice">{freezes}<i>/{MAX_FREEZES}</i></b><small>Cryos</small></div>
+        <div><b className="ice">{freezes}<i>/{WEEK_CRYOS}</i></b><small>Cryos this week</small></div>
         <div><b>{nxt ? toNext : '—'}</b><small>{nxt ? `${toNext === 1 ? 'Day' : 'Days'} to ${nxt.name}` : 'Final form'}</small></div>
       </div>
 
@@ -80,8 +80,8 @@ function Rules({ onClose }: { onClose: () => void }) {
   const rows: [React.ReactNode, string, string][] = [
     [<Check size={18} weight="bold" />, 'mint', 'Everything due done: +1 day'],
     [<Moon size={18} weight="fill" />, 'purple', 'Nothing due: a rest day, streak safe'],
-    [<Snowflake size={18} weight="bold" />, 'blue', `Miss a day: a Cryo saves it (hold ${MAX_FREEZES})`],
-    [<Plus size={18} weight="bold" />, 'orange', `${DAYS_PER_FREEZE} days done: +1 Cryo`],
+    [<Snowflake size={18} weight="bold" />, 'blue', 'Miss a day: a Cryo saves your streak'],
+    [<ArrowsClockwise size={18} weight="bold" />, 'orange', `${WEEK_CRYOS} Cryos a week, new ones on Monday`],
     [<LockSimpleOpen size={18} weight="bold" />, 'blue', 'Cryo on Habit Lock: apps open, day frozen'],
     [<PerfectWeekBadge size={20} earned />, 'yellow', `${PERFECT_WEEK} in a row, no Cryo: gold flame`],
   ];

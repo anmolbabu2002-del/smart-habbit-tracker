@@ -4,9 +4,9 @@ import { getState, update, uid } from './store';
 import { today, addDays, nowDate } from './dates';
 import { proofOf } from './proof';
 import { play } from './sound';
-import { haptic } from './native';
+import { haptic, isNative, native } from './native';
 import { party, toast } from './celebrate';
-import { PERFECT_START, PERFECT_WEEK, cryoUnlocked, dayDone, dayEarned, dayMark, earnFreeze, habitStreak as habitStreakIn, inCryo, perfectRun, settleDays, stageIndex, startLog, streakOf } from './streak';
+import { PERFECT_START, PERFECT_WEEK, cryoUnlocked, dayDone, dayEarned, dayMark, freezesOf, habitStreak as habitStreakIn, inCryo, perfectRun, settleDays, spendCryoUnlock, stageIndex, startLog, streakOf } from './streak';
 import { syncLock, habitLocked, requiredHabits } from './lock';
 import { identityOf } from './identity';
 import { DAILY, isRequired, isShown, normalise, sameSchedule, upcomingSchedule } from './schedule';
@@ -66,12 +66,22 @@ export function undoHabit(id: string) {
   afterHabitsChanged(true);
 }
 
-/** Judge the days that are over (freezes used, the streak lost). Call once the widget's ticks are in. */
-export function settleStreak() {
-  const day = today(), log = getState().streakLog;
+/** Judge the days before this one (Cryos used, the streak lost). Call once the widget's ticks are in. */
+export function settleStreak(day = today()) {
+  const log = getState().streakLog;
   if (log && log.upTo >= addDays(day, -1)) return;
   update(s => settleDays(s, day));
   if (log) for (let d = addDays(log.upTo, 1); d < day; d = addDays(d, 1)) perfectWeek(d);
+  syncLock();
+}
+
+/** A Cryo spent on the Habit Lock screen while the app was closed: count it here too (once) */
+export async function takeCryoUnlock() {
+  if (!isNative) return;
+  const r = await native<{ day?: string }>('UltradianHabitLock', 'takeCryo').catch(() => null);
+  if (!r?.day) return;
+  settleStreak(r.day); // days missed before it take their Cryo first
+  update(s => { spendCryoUnlock(s, r.day!); });
   syncLock();
 }
 
@@ -83,7 +93,7 @@ export function streakNews() {
   update(d => { if (d.streakLog) delete d.streakLog.news; });
   setTimeout(() => party(news.lost
     ? { kind: 'streakLost', was: news.lost, on: news.lostOn!, frozen: news.frozen, best: getState().bestStreak }
-    : { kind: 'freezeUsed', days: news.frozen, streak: streakOf(getState()), left: getState().streakLog?.freezes ?? 0 }), 600);
+    : { kind: 'freezeUsed', days: news.frozen, streak: streakOf(getState()), left: freezesOf(getState()) }), 600);
 }
 
 /** Recompute today's "all done" state and throw the party once a day.
@@ -103,13 +113,7 @@ export function afterHabitsChanged(undo = false) {
   const had = s.perfectDays.includes(day);
   if (perfect && !had) {
     const prev = streakOf(s), thaw = inCryo(s);
-    let freeze = false;
-    update(d => {
-      const log = startLog(d, day);
-      log.before = { day, freezes: log.freezes, toward: log.toward };
-      d.perfectDays.push(day);
-      freeze = earnFreeze(log);
-    });
+    update(d => { startLog(d, day); d.perfectDays.push(day); });
     const streak = streakOf(getState());
     const best = streak > s.bestStreak;
     const first = getState().celebratedDay !== day;
@@ -119,7 +123,7 @@ export function afterHabitsChanged(undo = false) {
       // the first spark is quiet: an evolution is for days kept up
       const st = stageIndex(streak), evolvedTo = st > 1 && st > stageIndex(prev) ? st : undefined;
       setTimeout(() => {
-        party({ kind: 'allDone', streak, prev, best: best && streak >= PERFECT_START, evolvedTo, freeze, due, thaw });
+        party({ kind: 'allDone', streak, prev, best: best && streak >= PERFECT_START, evolvedTo, due, thaw });
         const h = nowDate().getHours();
         if (due && streak >= PERFECT_START && h >= 4 && h < 12) feat('early-bird', 'sun', 'Early bird', 'Every habit done before noon.'); // queued after the party
       }, 650);
@@ -136,8 +140,6 @@ export function afterHabitsChanged(undo = false) {
     update(d => {
       d.perfectDays = d.perfectDays.filter(x => x !== day);
       d.perfectWeeks = (d.perfectWeeks || []).filter(x => x !== day);
-      const log = d.streakLog, b = log?.before;
-      if (log && b?.day === day) { log.freezes = b.freezes; log.toward = b.toward; } // a freeze this day earned goes back too
     });
   }
   perfectWeek(day, s.celebratedDay === day);

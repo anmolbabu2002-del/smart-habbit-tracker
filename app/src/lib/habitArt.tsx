@@ -1,5 +1,5 @@
-// Each timed habit's icon, drawn to a small picture for its reminder and alarm on Android
-// (notifications can't draw the app's icons themselves). Redrawn only when the icon or colour changes.
+// Each habit's icon, drawn to a small picture for its reminder and alarm and for the Habit Lock
+// screen on Android (they can't draw the app's icons themselves). Redrawn only when the icon or colour changes.
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { HabitIcon } from '../components/HabitIcon';
@@ -49,7 +49,6 @@ export async function syncHabitArt(habits: Habit[]) {
   const old: Record<string, string> = JSON.parse(localStorage.getItem(KEY) || '{}');
   const next: Record<string, string> = {}, icons: { id: string; png: string }[] = [];
   for (const h of habits) {
-    if (h.at == null) continue;
     const sig = h.icon + '|' + h.color;
     next[h.id] = sig;
     if (old[h.id] === sig) continue;

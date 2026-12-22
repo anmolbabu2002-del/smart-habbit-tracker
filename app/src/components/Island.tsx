@@ -21,7 +21,7 @@ const PETALS = ['#ffb3d0', '#ffe27a', '#cdb4ff', '#ffb27a', '#ffffff', '#a9d5ff'
 
 /** The land itself, as SVG markup */
 function land(id: string, count: number, kinds: string[], today: number, gold: boolean, lv: number, shadows: [number, number, number][]) {
-  const { M, off, TH, P, H } = geo(count), R = rng(M * 7 + 3);
+  const { M, off, P, H } = geo(count), R = rng(M * 7 + 3);
   const s = (p: number[], dy = 0) => `${n1(p[0])},${n1(p[1] + dy)}`;
   const slab = (k = 0, dy = 0, rad = 0.62) => { const c = [[k, k], [N - k, k], [N - k, M - k], [k, M - k]]; return c.map((q, i) => { const to = (b: number[]) => { const l = Math.hypot(b[0] - q[0], b[1] - q[1]); return P(q[0] + ((b[0] - q[0]) * rad) / l, q[1] + ((b[1] - q[1]) * rad) / l); }; return `${i ? 'L' : 'M'}${s(to(c[(i + 3) % 4]), dy)}Q${s(P(q[0], q[1]), dy)} ${s(to(c[(i + 1) % 4]), dy)}`; }).join('') + 'Z'; };
   const [fx] = P(N, M), L = P(0, M)[0], Rr = P(N, 0)[0], turn = (fx - L) / (Rr - L), band = (i: number) => [P(i, -1), P(i + 1, -1), P(i + 1, M + 1), P(i, M + 1)].map(q => s(q)).join(' ');
@@ -55,10 +55,11 @@ function land(id: string, count: number, kinds: string[], today: number, gold: b
     if (q < more) { o += flower(x, y - 4, 3.2, PETALS[Math.floor(z * PETALS.length)], '#ffc93c', 5); if (lv > 1) o += flower(x + 6, y - 1, 2.6, PETALS[Math.floor(q * 40) % PETALS.length], '#ffc93c', 4); }
     else if (q < more + 0.32) o += `<path d="M${n1(x - 3)},${n1(y + 1)}q-.4,-4 -2,-6M${n1(x)},${n1(y + 1)}q0,-5 .5,-8M${n1(x + 3)},${n1(y + 1)}q.4,-4 2,-5.5" stroke="#4fae4b" stroke-width="1.5" stroke-linecap="round" fill="none"/>`;
   }
-  // flowers along the two front edges, from the second step on
-  const edge = [0, 0, 5, 8, 11][lv];
-  for (let k = 0; k < edge; k++) { const t = ((k + 0.5) / edge) * (N + M), p = t < N ? P(Math.max(0.5, t), M) : P(N, Math.max(0.5, M - (t - N))); if (Math.abs(p[0] - fx) < 12) continue; o += flower(p[0], p[1] + 2 + (k % 3) * 2, 4.6 + (k % 2), PETALS[k % PETALS.length], k % PETALS.length === 1 ? '#d9822b' : '#fff3b0'); }
-  [...'MTWTFSS'].forEach((d, i) => { const [x, y] = P(i + 0.55, M); o += `<text x="${n1(x + 2)}" y="${n1(y + 15 + Math.max(17, TH * 0.5))}" text-anchor="middle" class="isl-day${i === today ? ' now' : ''}">${d}</text>`; });
+  // the days, as round chips like the app's week: mint once everything due that day was done, white for today
+  [...'MTWTFSS'].forEach((d, i) => {
+    const [px, py] = P(i + 0.6, M), x = px + 1, y = py + 26, col = kinds.filter((_, q) => q % N === i), full = col.includes('plant') && !col.some(k => k === 'missed' || k === 'bud' || k === 'frost'), c = full ? 'full' : i === today ? 'now' : '';
+    o += `<g class="isl-day ${c}"><circle cx="${n1(x)}" cy="${n1(y + 1.6)}" r="9" class="e"/><circle cx="${n1(x)}" cy="${n1(y)}" r="9"/><text x="${n1(x)}" y="${n1(y + 3.7)}" text-anchor="middle">${d}</text></g>`;
+  });
   return o;
 }
 
@@ -105,7 +106,7 @@ export const Island = memo(function Island({ rows, today, gold, lv, picked, onPi
         if (p.c.kind === 'frost') return <img key={key} className={'isl-p' + on} style={box(p)} src={FROST_PIC} alt="" draggable={false} />;
         return null;
       })}
-      {rows.map((r, j) => { const [x, y] = g.P(N, j + g.off + 0.5); return <span key={r.h.id} className="isl-icon" style={{ left: pc(x + 1, W), top: pc(y + 28, g.H) }}><HabitIcon icon={r.h.icon} color={r.h.color} size={rows.length > 5 ? 17 : 20} /></span>; })}
+      {rows.map((r, j) => { const [x, y] = g.P(N, j + g.off + 0.5); return <span key={r.h.id} className={'isl-icon' + (rows.length > 5 ? ' sm' : '')} style={{ left: pc(x + 1, W), top: pc(y + 26, g.H) }}><HabitIcon icon={r.h.icon} color={r.h.color} size={rows.length > 5 ? 16 : 19} /></span>; })}
       {lv > 2 && <><Butterfly x="13%" y="17%" c="#ff9a62" /><Butterfly x="84%" y="23%" c="#a98bff" late /></>}
     </div>
   );

@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react';
 
 export type Party =
-  | { kind: 'allDone'; streak: number; prev: number; best: boolean; evolvedTo?: number; freeze?: boolean; due?: boolean; thaw?: boolean } // freeze: this day earned a cryo; due: habits were due (not a rest day); thaw: the flame was in cryo
+  | { kind: 'allDone'; streak: number; prev: number; best: boolean; evolvedTo?: number; due?: boolean; thaw?: boolean } // due: habits were due (not a rest day); thaw: the flame was in cryo
   | { kind: 'fresh'; who: string[]; days: number; streak: number; counted: boolean } // the first day, or starting over: days finished before, the streak now (counted: it starts today, else it waits)
   | { kind: 'freezeUsed'; days: string[]; streak: number; left: number }
   | { kind: 'streakLost'; was: number; on: string; frozen: string[]; best: number }

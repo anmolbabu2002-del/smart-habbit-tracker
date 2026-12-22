@@ -66,9 +66,8 @@ export type PassUse = { habitId: string; day: string };
 export interface StreakLog {
   upTo: string;            // days up to this one are judged
   days: Record<string, 'rest' | 'frozen' | 'skip'>; // neither listed here nor done = missed
-  freezes: number;         // streak freezes in hand
-  toward: number;          // days done toward earning the next one
-  before?: { day: string; freezes: number; toward: number }; // how it was before today counted, for undo
+  freezes: number;         // Cryos left in the week below
+  week?: string;           // the week (its Monday) they belong to: 2 new ones every Monday
   news?: { frozen: string[]; lost?: number; lostOn?: string }; // to tell the user: days a freeze saved, the streak that ended
   unlocked?: string[];     // days a Cryo was spent on the Habit Lock screen to open the apps (the day stays frozen)
 }

@@ -38,8 +38,12 @@ export function stageProgress(days: number) {
 // The past is never worked out again from today's habits: deleting or changing a habit used to
 // rewrite old days, and the streak with them.
 
-/** Cryos (streak freezes) you can hold, and the days done that earn one back */
-export const MAX_FREEZES = 2, DAYS_PER_FREEZE = 7;
+/** Cryos (streak freezes): 2 every week, new ones on Monday. Unused ones don't carry over, and
+ *  none are earned: the week's two are for real life, the other days are the habit. */
+export const WEEK_CRYOS = 2;
+/** With nothing finished for this long, a Cryo no longer saves a day: a habit due once or twice a
+ *  week could otherwise keep its streak for ever without being done. */
+const STALE_DAYS = 14;
 
 /** done; rest = nothing was due; frozen = missed, saved by a freeze; skip = its last habit was
  *  deleted instead of done (doesn't add to the streak or break it); open = not over yet */
@@ -106,14 +110,18 @@ export function streakOf(s: State, now = today()) {
 /** Today is done, or nothing was due: the flame is lit. Until then it's grey. */
 export const litToday = (s: State, now = today()) => ['done', 'rest'].includes(dayMark(s, now, now));
 
-export const freezesOf = (s: State) => s.streakLog?.freezes ?? MAX_FREEZES;
+/** Cryos left this week */
+export const freezesOf = (s: State, now = today()) => s.streakLog?.week === weekOf(now) ? s.streakLog.freezes : WEEK_CRYOS;
 
-/** One more day done: 7 of them earn a freeze back. True when this one did. */
-export function earnFreeze(log: StreakLog) {
-  if (log.freezes >= MAX_FREEZES) { log.toward = 0; return false; }
-  if (++log.toward < DAYS_PER_FREEZE) return false;
-  log.freezes++; log.toward = 0;
-  return true;
+/** A new week by this day: two new Cryos (never back to an earlier week) */
+function refill(log: StreakLog, day: string) {
+  const w = weekOf(day);
+  if (!log.week || w > log.week) { log.week = w; log.freezes = WEEK_CRYOS; }
+}
+/** Nothing finished in the two weeks before this day */
+function stale(s: State, day: string) {
+  const from = addDays(day, -STALE_DAYS);
+  return !s.perfectDays.some(d => d >= from && d < day);
 }
 
 /** The flame is frozen: a cryo saved the last day that counted, and nothing's been finished since */
@@ -134,17 +142,18 @@ export function inCryo(s: State, now = today()) {
 // would just be "apps first, habits whenever"). Ticks still count as votes for each habit.
 export const cryoUnlocked = (s: State, d = today()) => !!s.streakLog?.unlocked?.includes(d);
 
-/** Spend a Cryo on this day (changes the draft). False if there was none to spend. */
+/** Spend a Cryo on this day (changes the draft). False if there was none to spend. The days before
+ *  it must be judged first (lib/actions.ts settleStreak), since a missed one takes its Cryo first. */
 export function spendCryoUnlock(s: State, day: string) {
   const log = startLog(s, day);
   if (log.unlocked?.includes(day)) return true; // already done (the lock screen and the app both report it)
-  if (s.perfectDays.includes(day)) return false;
-  // the lock screen already opened the apps. With no Cryo left (a missed day took the last one
-  // first), the day still can't be won by doing the habits after the apps: it's simply missed.
-  const had = log.freezes > 0;
-  if (had) { log.freezes--; log.days[day] = 'frozen'; }
+  refill(log, day);
+  // the lock screen already opened the apps, so habits done after them don't win the day. With no
+  // Cryo left it's simply missed.
+  s.perfectDays = s.perfectDays.filter(d => d !== day);
+  const saved = log.days[day] === 'frozen', had = saved || log.week !== weekOf(day) || log.freezes > 0;
+  if (had) { if (!saved && log.week === weekOf(day)) log.freezes--; log.days[day] = 'frozen'; }
   log.unlocked = [...(log.unlocked || []).filter(d => d >= addDays(day, -60)), day];
-  if (log.before?.day === day) delete log.before;
   return had;
 }
 
@@ -159,16 +168,18 @@ export function settleDays(s: State, now = today()) {
   const log = startLog(s, now);
   for (let d = addDays(log.upTo, 1); d < now; d = addDays(d, 1)) {
     log.upTo = d;
+    refill(log, d);
     if (s.perfectDays.includes(d) || log.days[d]) continue;
-    if (dayEarned(s, d)) { s.perfectDays.push(d); s.perfectDays.sort(); earnFreeze(log); continue; }
+    if (dayEarned(s, d)) { s.perfectDays.push(d); s.perfectDays.sort(); continue; }
     const none = idle(s, d);
     if (none) { log.days[d] = none; continue; }
     const had = streakBefore(s, d);
     if (!had) continue; // nothing to save: no freeze is used
     const news = log.news || { frozen: [] };
-    if (log.freezes > 0) { log.freezes--; log.days[d] = 'frozen'; log.news = { ...news, frozen: [...news.frozen, d] }; }
+    if (log.freezes > 0 && !stale(s, d)) { log.freezes--; log.days[d] = 'frozen'; log.news = { ...news, frozen: [...news.frozen, d] }; }
     else log.news = { ...news, lost: had, lostOn: d };
   }
+  refill(log, now);
 }
 
 /** A tick from the widget arrived late and finished a day already judged: it counts after all */
@@ -177,15 +188,15 @@ export function rescueDay(s: State, d: string) {
   s.perfectDays.push(d); s.perfectDays.sort();
   const log = s.streakLog;
   if (!log || d > log.upTo) return;
-  if (log.days[d] === 'frozen') log.freezes = Math.min(MAX_FREEZES, log.freezes + 1);
+  if (log.days[d] === 'frozen') { if (log.week === weekOf(d)) log.freezes = Math.min(WEEK_CRYOS, log.freezes + 1); }
   delete log.days[d];
 }
 
 /** The first time: past days keep what the old rules gave them (2 free days a week), so nobody's
- *  streak changes. Everyone starts with 2 freezes. */
+ *  streak changes. */
 export function startLog(s: State, now = today()): StreakLog {
   if (s.streakLog) return s.streakLog;
-  const log: StreakLog = { upTo: addDays(now, -1), days: {}, freezes: MAX_FREEZES, toward: 0 };
+  const log: StreakLog = { upTo: addDays(now, -1), days: {}, freezes: WEEK_CRYOS, week: weekOf(now) };
   const done = new Set(s.perfectDays);
   const first = [...s.habits.map(h => h.createdAt), ...s.perfectDays].sort()[0];
   let week = '', left = 0;
@@ -207,10 +218,11 @@ export function cryoAhead(s: State, now = today()) {
   const saves: string[] = [];
   if (!streakOf(s, now)) return { saves, ends: '' };
   const was = frozenDays(s), covered = (d: string) => was(d) || saves.includes(d); // a Cryo covers a weekly habit's time too
-  let f = freezesOf(s), d = now;
+  let f = freezesOf(s, now), d = now;
   for (let i = 0; i < 400; i++, d = addDays(d, 1)) {
+    if (d > now && d === weekOf(d)) f = WEEK_CRYOS; // Monday: two new ones
     if (d === now ? dayMark(s, now, now) !== 'open' : isRestDay(s.habits, d, covered)) continue;
-    if (f-- <= 0) return { saves, ends: d };
+    if (f-- <= 0 || stale(s, d)) return { saves, ends: d };
     saves.push(d);
   }
   return { saves, ends: d };

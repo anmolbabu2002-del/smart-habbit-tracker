@@ -58,6 +58,8 @@ public class NotoWidget extends AppWidgetProvider {
 
     static final class Habit {
         String id, name, color;
+        String who = "";  // who it makes you: "a reader"
+        int votes = 0;    // times it was done
         String week = ""; // "1/3" for times-a-week habits
         boolean photo, done, req;
         boolean show = true;     // on today's list
@@ -109,6 +111,8 @@ public class NotoWidget extends AppWidgetProvider {
                 h.done = fresh && o.optBoolean("done", false);
                 h.req = o.optBoolean("req", true);
                 h.week = o.optString("week", "");
+                h.who = o.optString("who", "");
+                h.votes = o.optInt("votes", 0);
                 h.show = o.optBoolean("show", true);
                 h.at = o.optInt("at", -1);
                 h.alarm = o.optBoolean("alarm", false);

@@ -115,17 +115,52 @@ final class HabitLock {
         return blocked(c).contains(pkg);
     }
 
-    /** Cryos in hand: the app's count, less one spent on the lock screen that the app hasn't taken
-     *  yet, and less one for each day since the app last looked that was missed (that day took its
+    /** Cryos left this week (2 every week, new ones on Monday: lib/streak.ts): the app's count, or 2
+     *  again if a new week began since it last looked, less one spent on the lock screen that the app
+     *  hasn't taken yet, and less one for each day this week that was missed since (that day took its
      *  Cryo first, at midnight, so it can't be offered again here) */
     static int cryosLeft(Context c) {
         SharedPreferences p = prefs(c);
         String pending = p.getString("cryoPending", "");
         boolean untaken = !pending.isEmpty() && !pending.equals(p.getString("cryoDayApp", ""));
-        int n = p.getInt("cryos", 0) - (untaken ? 1 : 0);
+        String week = weekStart(), saved = p.getString("cryoWeek", "");
+        int n = !saved.isEmpty() && saved.compareTo(week) < 0 ? 2 : p.getInt("cryos", 0);
+        if (untaken && pending.compareTo(week) >= 0) n--;
         String t = today(), doneDay = p.getString("doneDay", "");
-        for (String d : list(p.getString("cryoSaves", "[]"))) if (d.compareTo(t) < 0 && !d.equals(doneDay)) n--;
+        for (String d : list(p.getString("cryoSaves", "[]"))) if (d.compareTo(week) >= 0 && d.compareTo(t) < 0 && !d.equals(doneDay) && !d.equals(pending)) n--;
         return Math.max(0, n);
+    }
+
+    /** This week's Monday */
+    static String weekStart() {
+        Calendar cal = TrustedClock.calendar();
+        cal.add(Calendar.DAY_OF_YEAR, -((cal.get(Calendar.DAY_OF_WEEK) + 5) % 7));
+        SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+        f.setTimeZone(TrustedClock.zone());
+        return f.format(cal.getTime());
+    }
+
+    /** Why this app waits: {headline, reason}, a different one each time the lock comes up. The lines
+     *  come from the app (lib/lockWords.ts); one that needs something not known here is passed over. */
+    static String[] lockWords(Context c, String app, int turn) {
+        SharedPreferences p = prefs(c);
+        List<String> open = pending(c);
+        String who = "", votes = "";
+        int streak = cryoToday(c) ? 0 : streak(c);
+        for (NotoWidget.Habit h : NotoWidget.habits(c)) if (!open.isEmpty() && h.name.equals(open.get(0))) { who = h.who; if (h.votes >= 5) votes = String.valueOf(h.votes); }
+        try {
+            JSONArray a = new JSONArray(p.getString("lockWords", "[]"));
+            int start = TrustedClock.calendar().get(Calendar.DAY_OF_YEAR) * 3 + turn;
+            for (int i = 0; i < a.length(); i++) {
+                JSONArray w = a.getJSONArray((start + i) % a.length());
+                String head = w.getString(0), body = w.getString(1), both = head + body;
+                if (both.contains("{who}") && who.isEmpty() || both.contains("{votes}") && votes.isEmpty() || both.contains("{streak}") && streak < 3) continue;
+                String[] out = {head, body};
+                for (int k = 0; k < 2; k++) out[k] = out[k].replace("{app}", app).replace("{who}", who).replace("{votes}", votes).replace("{streak}", String.valueOf(streak));
+                return out;
+            }
+        } catch (Exception ignored) { /* the plain one */ }
+        return new String[] {"Your habits come first", app + " can wait. Do this now and the rest of the evening is yours."};
     }
 
     /** A Cryo opened Habit Lock today: the day is already saved, nothing is at stake */
@@ -133,7 +168,7 @@ final class HabitLock {
         return today().equals(prefs(c).getString("cryoDay", ""));
     }
 
-    /** Hold "Use a Cryo" on the lock screen: the apps open for the rest of today's lock, today is a
+    /** "Use a Cryo" on the lock screen, held for 30 seconds: the apps open for the rest of today's lock, today is a
      *  Cryo day (the app counts it next time it opens: lib/streak.ts spendCryoUnlock) */
     static boolean spendCryo(Context c) {
         if (cryosLeft(c) <= 0) return false;

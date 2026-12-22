@@ -56,7 +56,7 @@ export function Garden() {
   const first = useMemo(() => firstWeek(s, now), [s, now]);
   const perfect = useMemo(() => weekPerfect(s, week, now), [s, week, now]);
   const lv = useMemo(() => richness(s, week), [s, week]);
-  const grew = cellCount(rows, 'plant'), lost = cellCount(rows, 'missed') + cellCount(rows, 'frost'), buds = cellCount(rows, 'bud');
+  const grew = cellCount(rows, 'plant'), lost = cellCount(rows, 'missed') + cellCount(rows, 'frost'), buds = cellCount(rows, 'bud'), all = grew + lost + buds;
   const near = useMemo(() => closest(s), [s]);
 
   // what was done today opens in front of you, once, one bud after another
@@ -92,7 +92,10 @@ export function Garden() {
       </header>
       <div className="gd-nav">
         <button type="button" aria-label="Earlier week" disabled={week <= first} onClick={() => go(-1)}><CaretLeft size={20} weight="bold" /></button>
-        <span className="gd-week"><b>{weekLabel(week, now)}</b>{perfect ? <em>Perfect week</em> : grew + lost + buds > 0 && <small>{grew} of {grew + lost + buds}</small>}</span>
+        <span className="gd-week">
+          <span className="gd-week-t"><b>{weekLabel(week, now)}</b>{perfect ? <em>Perfect week</em> : all > 0 && <small>{grew}/{all}</small>}</span>
+          {all > 0 && <span className="gd-bar"><i style={{ width: `${(grew / all) * 100}%` }} /></span>}
+        </span>
         <button type="button" aria-label="Later week" disabled={cur} onClick={() => go(1)}><CaretRight size={20} weight="bold" /></button>
       </div>
       <div className="gd-plot">

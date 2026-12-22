@@ -2120,26 +2120,32 @@ button.bubble:active { transform: scale(0.985); }
 /* ── Garden: an island a week, a plant for every tick (screens/Garden.tsx, components/Island.tsx) ── */
 .gd-head { display: flex; align-items: center; justify-content: space-between; }
 .gd-info { appearance: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; color: var(--ink-soft); background: var(--card); border: 2px solid var(--line); }
-.gd-nav { display: flex; align-items: center; justify-content: space-between; margin: 12px 2px 0; }
-.gd-week { display: grid; justify-items: center; gap: 1px; min-height: 44px; align-content: center; }
+.gd-nav { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 8px; border-radius: var(--radius); background: var(--card); border: 2px solid var(--line); box-shadow: 0 var(--edge) 0 var(--line); }
+.gd-week { flex: 1; min-width: 0; display: grid; gap: 7px; align-content: center; min-height: 40px; }
+.gd-week-t { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .gd-week b { font-weight: 900; font-size: 1.05rem; }
-.gd-week small { font-weight: 800; font-size: 0.86rem; color: var(--ink-soft); }
-.gd-week em { font-style: normal; font-weight: 900; font-size: 0.86rem; color: var(--yellow-edge); }
-.gd-nav button { appearance: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: var(--ink); background: none; border: 0; }
-.gd-nav button:disabled { opacity: 0.22; }
+.gd-week small { font-weight: 900; font-size: 0.92rem; color: var(--mint-edge); }
+.gd-week em { font-style: normal; font-weight: 900; font-size: 0.92rem; color: var(--yellow-edge); }
+.gd-week .gd-bar { margin: 0; }
+.gd-nav button { appearance: none; flex-shrink: 0; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; color: var(--orange-edge); background: var(--orange-soft); border: 0; }
+.gd-nav button:active { transform: scale(0.93); }
+.gd-nav button:disabled { color: var(--ink-faint); background: var(--bg); }
 /* the light around the island warms as the garden gets richer */
-.gd-plot { max-width: 440px; margin: -6px auto 0; }
-.gd-isle { --sky: 214, 244, 230; position: relative; background: radial-gradient(closest-side, rgba(var(--sky), 0.95), rgba(var(--sky), 0.5) 55%, rgba(var(--sky), 0)); }
-.gd-isle.lv3 { --sky: 253, 243, 206; } .gd-isle.lv4 { --sky: 255, 232, 196; }
-:root[data-theme='dark'] .gd-isle { --sky: 38, 78, 70; } :root[data-theme='dark'] .gd-isle.lv3, :root[data-theme='dark'] .gd-isle.lv4 { --sky: 84, 72, 48; }
+.gd-plot { max-width: 440px; margin: 2px auto 0; }
+.gd-isle { --sky: 255, 236, 219; position: relative; background: radial-gradient(closest-side, rgba(var(--sky), 0.95), rgba(var(--sky), 0.5) 55%, rgba(var(--sky), 0)); }
+.gd-isle.lv3 { --sky: 255, 232, 210; } .gd-isle.lv4 { --sky: 255, 228, 200; }
+:root[data-theme='dark'] .gd-isle { --sky: 74, 52, 38; }
 .gd-isle + .gd-isle { margin-top: -34px; }
 .isl { position: relative; width: 100%; -webkit-user-select: none; user-select: none; }
 .isl > svg:first-child { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.isl-day { font: 900 11px var(--font); fill: #ffe9cf; opacity: 0.85; } .isl-day.now { fill: #fff3b0; opacity: 1; }
+.isl-day { fill: #fff; } .isl-day circle { fill: #fff; opacity: 0.24; } .isl-day .e { opacity: 0; } .isl-day text { font: 900 10.5px var(--font); }
+.isl-day.now circle { opacity: 1; } .isl-day.now .e { fill: #5a2f2c; opacity: 0.55; } .isl-day.now text { fill: var(--orange-edge); }
+.isl-day.full circle { fill: var(--mint); opacity: 1; } .isl-day.full .e { fill: var(--mint-edge); }
 .isl-p { position: absolute; display: block; aspect-ratio: 200 / 260; pointer-events: none; transform-origin: 50% 91%; }
 .isl-p.on { animation: isl-nod 0.4s ease-out; }
 .isl-bud { animation: isl-sway 3.6s ease-in-out infinite; }
-.isl-icon { position: absolute; transform: translate(-50%, -50%); display: grid; pointer-events: none; }
+.isl-icon { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; width: 27px; height: 27px; border-radius: 9px; background: var(--card); box-shadow: 0 2.5px 0 var(--line-strong), 0 5px 10px -3px rgba(120, 50, 10, 0.35); pointer-events: none; }
+.isl-icon.sm { width: 23px; height: 23px; border-radius: 8px; }
 .isl-fly { position: absolute; pointer-events: none; animation: isl-fly 9s ease-in-out infinite alternate; } .isl-fly.late { animation-duration: 12s; animation-delay: -5s; }
 @keyframes isl-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg) scale(1.03); } }
 @keyframes isl-nod { 40% { transform: scale(1.1, 0.94); } 70% { transform: scale(0.97, 1.04); } }
