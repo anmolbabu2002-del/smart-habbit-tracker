@@ -51,6 +51,9 @@ export function App() {
     // Something asked for a page under More (e.g. Noto's "Tonight's question is ready")
     const openPage = (e: Event) => { setTab('more'); setPage((e as CustomEvent).detail as MorePage); };
     window.addEventListener('ultradian:page', openPage);
+    // The garden's "buds still closed" goes to Today
+    const openTab = (e: Event) => { setTab((e as CustomEvent).detail as Tab); window.scrollTo({ top: 0 }); };
+    window.addEventListener('ultradian:tab', openTab);
     // A new day: refresh everything and tell Habit Lock
     let last = today();
     // in order: the widget's ticks, then the days that are over (a missed day takes its Cryo first), then a Cryo spent on the lock screen today
@@ -61,7 +64,7 @@ export function App() {
     settle();
     listenWidget();
     document.addEventListener('visibilitychange', vis);
-    return () => { off(); clearInterval(iv); document.removeEventListener('visibilitychange', vis); window.removeEventListener('ultradian:prove', prove); window.removeEventListener('ultradian:page', openPage); };
+    return () => { off(); clearInterval(iv); document.removeEventListener('visibilitychange', vis); window.removeEventListener('ultradian:prove', prove); window.removeEventListener('ultradian:page', openPage); window.removeEventListener('ultradian:tab', openTab); };
   }, []);
 
   const go = (t: Tab) => { if (t !== tab) { play('tap'); setTab(t); window.scrollTo({ top: 0 }); } };

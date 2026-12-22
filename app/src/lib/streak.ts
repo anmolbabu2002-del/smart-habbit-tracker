@@ -159,8 +159,6 @@ export function settleDays(s: State, now = today()) {
   const log = startLog(s, now);
   for (let d = addDays(log.upTo, 1); d < now; d = addDays(d, 1)) {
     log.upTo = d;
-    // the garden's record of the day, if the app wasn't open to keep it (lib/weekGarden.ts)
-    if (s.gardenDone?.[d] === undefined) { const n = s.habits.filter(h => h.history.includes(d)).length; if (n) s.gardenDone = { ...s.gardenDone, [d]: n }; }
     if (s.perfectDays.includes(d) || log.days[d]) continue;
     if (dayEarned(s, d)) { s.perfectDays.push(d); s.perfectDays.sort(); earnFreeze(log); continue; }
     const none = idle(s, d);

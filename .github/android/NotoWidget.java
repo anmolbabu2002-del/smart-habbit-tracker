@@ -65,6 +65,7 @@ public class NotoWidget extends AppWidgetProvider {
         boolean added;           // made today
         boolean alarm;           // ring an alarm at that time
         String nudge = "";       // the words for its reminder
+        String bud = "", plant = ""; // its garden pictures (assets/public/flora): today's closed bud, and the plant it opens into
         int times;               // times a week (its upcoming schedule), 0 = not a times-a-week habit
         int[] next;              // its weekdays from tomorrow (0 = Sunday); null = any day // req: counts today (a weekly habit can be on the list without being due yet)
     }
@@ -121,6 +122,8 @@ public class NotoWidget extends AppWidgetProvider {
                 }
                 h.added = fresh && o.optBoolean("added", false);
                 h.nudge = o.optString("nudge", "");
+                h.bud = o.optString("bud", "");
+                h.plant = o.optString("plant", "");
                 h.times = o.optInt("times", 0);
                 JSONArray nd = o.optJSONArray("next");
                 if (nd != null) { h.next = new int[nd.length()]; for (int k = 0; k < nd.length(); k++) h.next[k] = nd.optInt(k); }
@@ -214,6 +217,18 @@ public class NotoWidget extends AppWidgetProvider {
         return order;
     }
 
+    /** A small picture of a bud or plant from the app's own files; null if there's none */
+    private static android.graphics.Bitmap flora(Context c, String name) {
+        if (name.isEmpty()) return null;
+        try (java.io.InputStream in = c.getAssets().open("public/flora/" + name + ".webp")) {
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inSampleSize = 4; // 80 x 104: sharp enough at this size, and light to send to the home screen
+            return android.graphics.BitmapFactory.decodeStream(in, null, o);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /** One row of the list (used by NotoWidgetService) */
     static RemoteViews row(Context c, Habit h) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.noto_widget_row);
@@ -240,6 +255,10 @@ public class NotoWidget extends AppWidgetProvider {
             v.setTextViewText(R.id.w_name, h.name);
             v.setTextColor(R.id.w_name, c.getResources().getColor(R.color.widget_ink));
         }
+        // the garden's bud, closed until the habit is ticked, then the plant that came out of it
+        android.graphics.Bitmap pic = flora(c, d ? h.plant : h.bud);
+        v.setViewVisibility(R.id.w_plant, pic == null ? View.GONE : View.VISIBLE);
+        if (pic != null) v.setImageViewBitmap(R.id.w_plant, pic);
         v.setInt(R.id.w_row, "setBackgroundResource", d ? R.drawable.widget_row_done : rowBg(h.color));
         v.setImageViewResource(R.id.w_btn, d ? R.drawable.widget_btn_done : h.photo ? camBtn(h.color) : tickBtn(h.color));
         // what a tap does: WidgetActionActivity reads these

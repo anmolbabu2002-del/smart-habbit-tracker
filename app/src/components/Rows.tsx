@@ -17,6 +17,8 @@ import { HabitIcon } from './HabitIcon';
 import { identityOf, votesOf } from '../lib/identity';
 import { useApp } from '../lib/store';
 import { planOf } from '../lib/improve';
+import { PLANT, bedOf, bloomOf, plantPic, plantToday } from '../lib/weekGarden';
+import { Burst } from './Island';
 import type { Habit } from '../lib/types';
 
 export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen: () => void; onProve: () => void; onView?: () => void; off?: boolean }) {
@@ -57,6 +59,9 @@ export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen
   const voted = left > 0 && !inCryo(s);
   useEffect(() => { if (left > 0) { const t = setTimeout(() => rerender(n => n + 1), left); return () => clearTimeout(t); } }, [left > 0, h.doneAt]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (off) return; rowsOnScreen.add(h.id); return () => { rowsOnScreen.delete(h.id); }; }, [h.id, off]);
+  // and today's bud opens over its icon: the plant now standing in the garden
+  const grew = left > 0 ? plantToday(h) : null, bed = bedOf(h);
+  useEffect(() => { if (off || done) return; for (const id of ['bud' as const, bloomOf(h)]) new Image().src = plantPic(id, bed); }, [off, done, h.id, bed]); // eslint-disable-line react-hooks/exhaustive-deps
   const hasLine = voted || strip || week || timed || votesText || offText || planText;
 
   return (
@@ -66,10 +71,11 @@ export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen
     ]}>
     <motion.div layout data-habit={off ? undefined : h.id} className={'card habit' + (done ? ' done' : '') + (off ? ' off' : '')} style={{ ['--hc' as string]: `var(--${h.color})`, ['--hs' as string]: `var(--${h.color}-soft)`, ['--he' as string]: `var(--${h.color}-edge)` }}>
       <div className="habit-main" role="button" tabIndex={0} onClick={() => { if (onView) { play('tap'); onView(); } }}>
-        <StageRing votes={votes}><span className="habit-tile" style={{ background: `var(--${h.color}-soft)` }}><HabitIcon icon={h.icon} color={h.color} size={30} /></span></StageRing>
+        <span className={'habit-spot' + (grew ? ' grew' : '')}><StageRing votes={votes}><span className="habit-tile" style={{ background: `var(--${h.color}-soft)` }}><HabitIcon icon={h.icon} color={h.color} size={30} /></span></StageRing>
+          {grew && <span key={h.doneAt} className="row-bloom isl-open" style={{ ['--d' as string]: '0.12s' }} aria-hidden="true"><img className="b" src={plantPic('bud', bed)} alt="" /><img className="f" src={plantPic(grew.id, bed)} alt="" /><Burst bed={bed} /></span>}</span>
         {/* just ticked: for a few seconds the vote takes the name's place, then the name comes back */}
         {voted ? <motion.span key="voted" className="habit-text row-voted" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: 'easeOut' }}>
-          <b>+1 vote</b><small>for being {identityOf(h)}</small>
+          {grew?.isNew ? <><b>New plant: {PLANT[grew.id].name}</b><small>unlocked by doing it {grew.n} times</small></> : <><b>+1 vote</b><small>for being {identityOf(h)}</small></>}
         </motion.span> : <span className="habit-text">
           <b>{h.name}</b>
           {hasLine && <small>

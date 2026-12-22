@@ -15,11 +15,14 @@ export interface Habit {
   doneAt?: number;        // when it was last ticked off (undo only shortly after)
   times?: number[];       // what time of day it was ticked (minutes after midnight), the last 30, for "usually around"
   identity?: string;      // who it makes you, in the user's words (else from the icon, lib/identity.ts)
-  plant?: string;         // its plant in the old per-habit garden (no longer used)
+  bed?: string;           // its colour in the garden (lib/weekGarden.ts)
   schedules?: { from: string; s: Schedule }[]; // schedule changes, each from a day on (none = every day)
   at?: number;            // its own time of day (minutes after midnight): a reminder then, if it isn't done
   alarm?: boolean;        // ring a real alarm at that time instead of just a notification
 }
+
+/** What the garden keeps of a deleted habit */
+export type GardenPast = Pick<Habit, 'id' | 'name' | 'icon' | 'color' | 'bed' | 'createdAt' | 'history' | 'passDays' | 'schedules'> & { until: string };
 
 export interface Task {
   id: string;
@@ -97,8 +100,8 @@ export interface State {
   lockDefaulted?: boolean; // Habit Lock was switched on by default once
   why?: string; // the "note to self" at the top of Today (stored as why)
   whyOff?: boolean; // the note to self turned off in Settings
-  gardenDone?: Record<string, number>; // habits done each day, kept as the day happens (the garden's plants: lib/weekGarden.ts)
-  gardenGrew?: string;    // the last day whose plant was seen growing in the garden
+  gardenPast?: GardenPast[]; // deleted habits, kept only so the garden's past weeks stay as they were
+  gardenSeen?: { day: string; ids: string[] }; // today's plants already seen opening in the garden
   iconArt?: Record<string, string>; // custom habit icons: Phosphor SVG markup or a photo (data URL)
   myIcons?: string[];      // custom icons made so far, latest first (the "Yours" row)
   hadHabits?: boolean;

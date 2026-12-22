@@ -20,7 +20,8 @@ const weekLabel = (h: import('./types').Habit) => { const s = scheduleOn(h); ret
 import { native, isNative, listenNative } from './native';
 import { getState, update } from './store';
 import { nowDate, setClockShift, today } from './dates';
-import type { State } from './types';
+import { bedOf, bloomOf } from './weekGarden';
+import type { Habit, State } from './types';
 
 // Days a Cryo saved count for the schedules (a times-a-week habit's missed time): see lib/schedule.ts
 setCoverage(d => getState().streakLog?.days[d] === 'frozen');
@@ -64,6 +65,8 @@ export const shownHabits = (s: State = getState(), day = today()) => s.habits.fi
 /** Today is won: every habit done, or it was already won before a new habit was added */
 export const dayWon = (s: State = getState()) => s.perfectDays.includes(today()) || (requiredHabits(s).length > 0 && pendingHabits(s).length === 0);
 export const pendingHabits = (s: State = getState()) => requiredHabits(s).filter(h => !h.history.includes(today()));
+/** The widget's garden pictures for a habit: its bud, and the plant it opens into today (public/flora) */
+const floraOf = (h: Habit) => { const b = bedOf(h); return { bud: `bud-${b}`, plant: `${bloomOf(h)}-${b}` }; };
 const label = (h: { name: string }) => h.name.trim();
 
 /** Habits are holding the apps locked right now */
@@ -118,7 +121,7 @@ export function syncLock() {
       whyOff: !!s.whyOff,
       // every habit: 'show' = on today's list; 'next' = its days from tomorrow (null = any day), so the
       // widget can show the right list after midnight even before the app is opened
-      widget: s.habits.map(h => { const n = upcomingSchedule(h); return { id: h.id, name: label(h), color: h.color, photo: needsPhoto(h.name), done: h.history.includes(today()), req: isRequired(h), show: isShown(h), week: weekLabel(h), next: n.kind === 'days' ? n.days : null, times: n.kind === 'weekly' ? n.times : 0, ...timesOf(s, h), added: h.createdAt === today(), nudge: (planOf(s, h.id)?.at ?? h.at) != null ? nudgeFor(h) : '' }; })
+      widget: s.habits.map(h => { const n = upcomingSchedule(h); return { id: h.id, name: label(h), color: h.color, photo: needsPhoto(h.name), done: h.history.includes(today()), req: isRequired(h), show: isShown(h), ...floraOf(h), week: weekLabel(h), next: n.kind === 'days' ? n.days : null, times: n.kind === 'weekly' ? n.times : 0, ...timesOf(s, h), added: h.createdAt === today(), nudge: (planOf(s, h.id)?.at ?? h.at) != null ? nudgeFor(h) : '' }; })
     }).catch(e => console.warn('Habit Lock: update failed', e));
     syncHabitArt(s.habits).catch(() => {});
   }, 250);

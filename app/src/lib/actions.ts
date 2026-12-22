@@ -10,6 +10,7 @@ import { PERFECT_START, PERFECT_WEEK, cryoUnlocked, dayDone, dayEarned, dayMark,
 import { syncLock, habitLocked, requiredHabits } from './lock';
 import { identityOf } from './identity';
 import { DAILY, isRequired, isShown, normalise, sameSchedule, upcomingSchedule } from './schedule';
+import { giveBeds } from './weekGarden';
 import type { Color, Habit, Schedule } from './types';
 
 type At = { x: number; y: number };
@@ -89,10 +90,7 @@ export function streakNews() {
  *  undo: a habit was un-ticked, so an earned day can be lost. Otherwise (e.g. a habit was
  *  added after everything was done) an earned day stays earned. */
 export function afterHabitsChanged(undo = false) {
-  const day = today(), n = getState().habits.filter(h => h.history.includes(day)).length;
-  // the garden keeps how many habits were done today, so deleting one later never shrinks the day's plant
-  if (getState().gardenDone?.[day] !== n) update(d => { d.gardenDone = { ...d.gardenDone, [day]: n }; });
-  const s = getState();
+  const day = today(), s = getState();
   const due = requiredHabits(s, day).length > 0; // nothing due: anything done anyway (a times-a-week habit) counts
   const perfect = s.streakLog?.days[day] !== 'skip' && dayEarned(s, day);
   // the first day ever, or everything deleted and started again: every habit was made today
@@ -175,7 +173,9 @@ export function saveHabit(input: { id?: string; name: string; icon: string; colo
     update(s => {
       const h = s.habits.find(x => x.id === input.id);
       if (!h) return;
+      if (h.color !== input.color) delete h.bed; // the garden follows its new colour
       Object.assign(h, { name, icon: input.icon, color: input.color });
+      giveBeds(s);
       if (input.at !== undefined) { if (input.at == null) { delete h.at; delete h.alarm; } else { h.at = input.at; h.alarm = !!input.alarm; } }
       if (next && !sameSchedule(next, upcomingSchedule(h))) {
         const from = h.createdAt === today() ? today() : addDays(today(), 1); // added today: nothing to dodge yet
@@ -185,7 +185,7 @@ export function saveHabit(input: { id?: string; name: string; icon: string; colo
     play('pop');
   } else {
     const sch = input.schedule ? normalise(input.schedule) : DAILY;
-    update(s => { s.habits.push({ id: uid(), name, icon: input.icon, color: input.color, createdAt: today(), history: [], ...(input.at != null ? { at: input.at, alarm: !!input.alarm } : {}), ...(sch.kind === 'daily' ? {} : { schedules: [{ from: today(), s: sch }] }) }); s.hadHabits = true; });
+    update(s => { s.habits.push({ id: uid(), name, icon: input.icon, color: input.color, createdAt: today(), history: [], ...(input.at != null ? { at: input.at, alarm: !!input.alarm } : {}), ...(sch.kind === 'daily' ? {} : { schedules: [{ from: today(), s: sch }] }) }); giveBeds(s); s.hadHabits = true; });
     play('add');
     haptic.medium();
   }
@@ -213,7 +213,12 @@ export function deleteHabit(id: string) {
   // can't add to the streak: it doesn't break it either. From tomorrow the habits left are the list.
   // Not for a habit only added today (a mistake), and only with a streak to protect.
   const dodge = !!h && h.createdAt < day && isRequired(h, day) && !doneToday(h, day) && !was.perfectDays.includes(day) && streakOf(was) > 0;
-  update(s => { s.habits = s.habits.filter(x => x.id !== id); if (dodge) startLog(s, day).days[day] = 'skip'; });
+  update(s => {
+    // its plants stay in the garden's past weeks
+    if (h && h.history.length) s.gardenPast = [...(s.gardenPast || []), { id: h.id, name: h.name, icon: h.icon, color: h.color, bed: h.bed, createdAt: h.createdAt, history: [...h.history], ...(h.passDays ? { passDays: [...h.passDays] } : {}), ...(h.schedules ? { schedules: h.schedules } : {}), until: day }];
+    s.habits = s.habits.filter(x => x.id !== id);
+    if (dodge) startLog(s, day).days[day] = 'skip';
+  });
   if (dodge) toast('Deleted. Today won’t add to your streak, or break it.');
   play('whoosh');
   afterHabitsChanged();
