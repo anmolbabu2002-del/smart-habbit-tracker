@@ -7,8 +7,8 @@
 //   grass   nothing was due
 // What can grow follows how many times that habit has been done in its life, never the streak, so a
 // missed day takes nothing away. The day a habit reaches a new plant, that is the plant that opens;
-// other days it's one of those already unlocked. It is all worked out from each habit's own history.
-import { addDays, today, weekOf } from './dates';
+// other days it's one of its newest few, so better plants take the place of the first flowers. It is all worked out from each habit's own history.
+import { addDays, daysBetween, today, weekOf } from './dates';
 import { frozenDays, markOf } from './streak';
 import { isRequired, isShown } from './schedule';
 import type { Color, GardenPast, Habit, State } from './types';
@@ -26,32 +26,32 @@ export const PLANTS: Plant[] = [
   { id: 'lavender', name: 'Lavender', at: 3, size: 0.86, low: true },
   { id: 'hydrangea', name: 'Hydrangea', at: 7, size: 0.95, low: true },
   { id: 'oak', name: 'Oak', at: 12, size: 0.98 },
-  { id: 'roses', name: 'Rose bush', at: 18, size: 0.98, low: true },
-  { id: 'dahlia', name: 'Dahlias', at: 25, size: 0.88, low: true },
-  { id: 'pine', name: 'Pine', at: 32, size: 1 },
-  { id: 'lilies', name: 'Lilies', at: 40, size: 0.9, low: true },
-  { id: 'birch', name: 'Birches', at: 50, size: 1 },
+  { id: 'pine', name: 'Pine', at: 16, size: 1 },
+  { id: 'roses', name: 'Rose bush', at: 21, size: 0.98, low: true },
+  { id: 'birch', name: 'Birches', at: 28, size: 1 },
+  { id: 'dahlia', name: 'Dahlias', at: 35, size: 0.88, low: true },
+  { id: 'lilies', name: 'Lilies', at: 42, size: 0.9, low: true },
+  { id: 'poplar', name: 'Poplar', at: 50, size: 1.01 },
   { id: 'foxglove', name: 'Foxglove', at: 60, size: 0.88, low: true },
-  { id: 'poplar', name: 'Poplar', at: 70, size: 1.02 },
-  { id: 'fruit', name: 'Fruit tree', at: 80, size: 1 },
-  { id: 'peonies', name: 'Peonies', at: 90, size: 1, low: true },
-  { id: 'cherry', name: 'Blossom tree', at: 100, size: 1.08 },
+  { id: 'fruit', name: 'Fruit tree', at: 70, size: 1 },
+  { id: 'peonies', name: 'Peonies', at: 85, size: 1, low: true },
+  { id: 'cherry', name: 'Blossom tree', at: 100, size: 1.04 },
   { id: 'orchid', name: 'Orchid', at: 115, size: 0.94, low: true },
-  { id: 'palm', name: 'Palm', at: 130, size: 1.04 },
+  { id: 'palm', name: 'Palm', at: 130, size: 1.02 },
   { id: 'lotus', name: 'Lotus pond', at: 145, size: 1, low: true },
-  { id: 'maple', name: 'Maple', at: 160, size: 1.06 },
-  { id: 'magnolia', name: 'Magnolia', at: 180, size: 1.06 },
+  { id: 'maple', name: 'Maple', at: 160, size: 1.03 },
+  { id: 'magnolia', name: 'Magnolia', at: 180, size: 1.03 },
   { id: 'bonsai', name: 'Bonsai', at: 200, size: 0.98, low: true },
-  { id: 'wisteria', name: 'Wisteria', at: 220, size: 1.08 },
+  { id: 'wisteria', name: 'Wisteria', at: 220, size: 1.04 },
   { id: 'arch', name: 'Rose arch', at: 240, size: 1 },
   { id: 'paradise', name: 'Bird of paradise', at: 260, size: 0.96, low: true },
-  { id: 'weeping', name: 'Weeping cherry', at: 280, size: 1.1 },
-  { id: 'dragon', name: 'Dragon tree', at: 300, size: 1.08 },
-  { id: 'lanterns', name: 'Lantern tree', at: 320, size: 1.12 },
-  { id: 'crystal', name: 'Crystal tree', at: 340, size: 1.12 },
-  { id: 'starlight', name: 'Starlight tree', at: 365, size: 1.16 },
-  { id: 'golden', name: 'Golden tree', at: 500, size: 1.18 },
-  { id: 'galaxy', name: 'Galaxy tree', at: 730, size: 1.2 }
+  { id: 'weeping', name: 'Weeping cherry', at: 280, size: 1.05 },
+  { id: 'dragon', name: 'Dragon tree', at: 300, size: 1.04 },
+  { id: 'lanterns', name: 'Lantern tree', at: 320, size: 1.06 },
+  { id: 'crystal', name: 'Crystal tree', at: 340, size: 1.06 },
+  { id: 'starlight', name: 'Starlight tree', at: 365, size: 1.08 },
+  { id: 'golden', name: 'Golden tree', at: 500, size: 1.09 },
+  { id: 'galaxy', name: 'Galaxy tree', at: 730, size: 1.1 }
 ];
 export const PLANT = Object.fromEntries(PLANTS.map(p => [p.id, p])) as Record<PlantId, Plant>;
 
@@ -62,6 +62,7 @@ const bedFor = (c: Color): Bed => c === 'mint' ? 'green' : c;
 export const bedOf = (h: { bed?: string; color: Color }): Bed => (BEDS as readonly string[]).includes(h.bed || '') ? h.bed as Bed : bedFor(h.color);
 /** Give every habit without one its colour in the garden (changes the draft) */
 export function giveBeds(s: State) {
+  s.habits.forEach((h, i) => { h.side ??= i % 2; });
   for (const h of s.habits) {
     if (h.bed) continue;
     const used = (b: Bed) => s.habits.filter(x => x !== h && x.bed === b).length, own = bedFor(h.color);
@@ -76,26 +77,26 @@ export const FROST_PIC = 'flora/frost.webp';
 // ── which plant each tick grew ──
 function hash(s: string) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return (h >>> 0) / 4294967296; }
 
-type Kept = Pick<Habit, 'id' | 'history' | 'passDays'>;
+type Kept = Pick<Habit, 'id' | 'side' | 'history' | 'passDays'>;
 /** The days a habit was really done, oldest first */
 export const ticksOf = (h: Kept) => { const pass = new Set(h.passDays || []); return [...new Set(h.history)].filter(d => !pass.has(d)).sort(); };
 
-/** The plants of a habit's first n ticks, in order. The same habit always gets the same ones, so
- *  undoing and ticking again never rolls for another. */
-export function plantsOf(id: string, n: number): PlantId[] {
+/** A habit grows only its newest plants: this many trees and this many low ones. So a young row is
+ *  flowers, and an old one is only the grand ones: what it grows shows how long it's been kept. */
+const NEWEST = 3;
+/** The plants a habit grows on these days (its ticks, oldest first). The same days always give the
+ *  same plants, so undoing and ticking again never rolls for another. Trees and low plants take
+ *  turns by the day, and rows start on opposite sides, so tall trees never crowd each other. */
+export function plantsOf(h: Pick<Habit, 'id' | 'side'>, days: string[]): PlantId[] {
   const out: PlantId[] = [];
-  for (let k = 1; k <= n; k++) {
-    const news = k > 1 && PLANTS.find(p => p.at === k);
-    if (news) { out.push(news.id); continue; }
-    const open = PLANTS.filter(p => p.at <= k), recent = out.slice(-Math.min(6, Math.floor(open.length * 0.6)));
-    // every other one is low, so the trees have room; the newest come up more often
-    const low = k % 2 === 1, fresh = open.filter(p => !recent.includes(p.id));
-    const side = fresh.filter(p => !!p.low === low), pool = side.length ? side : fresh;
-    const w = pool.map((_, i) => 1 + 2 * (pool.length > 1 ? i / (pool.length - 1) : 0));
-    let r = hash(`${id}.${k}`) * w.reduce((a, b) => a + b, 0), i = 0;
-    while (i < pool.length - 1 && (r -= w[i]) > 0) i++;
-    out.push(pool[i].id);
-  }
+  days.forEach((day, i) => {
+    const k = i + 1, news = k > 1 && PLANTS.find(p => p.at === k);
+    if (news) { out.push(news.id); return; }
+    const open = PLANTS.filter(p => p.at <= k), low = (daysBetween('2024-01-01', day) + (h.side || 0)) % 2 === 0;
+    const kind = (l: boolean) => open.filter(p => !!p.low === l).slice(-NEWEST), not = (l: Plant[], n: number) => l.filter(p => !out.slice(-n).includes(p.id));
+    const pool = [not(kind(low), 3), not(kind(low), 1), not(kind(!low), 1), open].find(l => l.length)!; // never the same one twice in a row
+    out.push(pool[Math.floor(hash(`${h.id}.${k}`) * pool.length)].id);
+  });
   return out;
 }
 /** Plants stand taller the longer a habit has been kept: full size at 100 times */
@@ -109,12 +110,12 @@ export const openPlants = (n: number) => PLANTS.filter(p => p.at <= n);
 export function plantToday(h: Kept, day = today()): { id: PlantId; n: number; isNew: boolean } | null {
   const t = ticksOf(h), i = t.indexOf(day);
   if (i < 0) return null;
-  const n = i + 1, id = plantsOf(h.id, n)[i];
+  const n = i + 1, id = plantsOf(h, t.slice(0, n))[i];
   return { id, n, isNew: n > 1 && PLANT[id].at === n };
 }
 
 /** What today's bud opens into, ticked already or not */
-export const bloomOf = (h: Kept, day = today()): PlantId => plantToday(h, day)?.id ?? plantsOf(h.id, ticksOf(h).length + 1).at(-1)!;
+export const bloomOf = (h: Kept, day = today()): PlantId => plantToday(h, day)?.id ?? plantsOf(h, [...ticksOf(h).filter(d => d < day), day]).at(-1)!;
 
 // ── a week of it ──
 export type CellKind = 'plant' | 'bud' | 'missed' | 'frost' | 'grass' | 'future';
@@ -134,7 +135,7 @@ export function weekRows(s: State, week: string, now = today()): Row[] {
   const began = (h: Habit | GardenPast) => [h.createdAt, ...h.history].sort()[0];
   const past = (s.gardenPast || []).filter(h => h.until > end);
   return [...past, ...s.habits].filter(h => began(h) <= end).sort((a, b) => (began(a) < began(b) ? -1 : began(a) > began(b) ? 1 : 0)).map(h => {
-    const ticks = ticksOf(h), upTo = ticks.filter(d => d <= end).length, plants = plantsOf(h.id, upTo), at = new Map(ticks.map((d, i) => [d, i]));
+    const ticks = ticksOf(h), plants = plantsOf(h, ticks.filter(d => d <= end)), at = new Map(ticks.map((d, i) => [d, i]));
     const x = h as Habit; // a deleted habit keeps what its schedule needs
     const cells = Array.from({ length: 7 }, (_, i): Cell => {
       const day = addDays(week, i), k = at.get(day);

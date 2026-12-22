@@ -142,8 +142,9 @@ export function Garden() {
         <ul className="gd-rules">
           <li><Pic id="bud" bed="orange" size={44} /><span><b>Each habit gets a bud a day</b>Tick the habit and it opens. Which plant is a surprise.</span></li>
           <li><span className="gd-dry" /><span><b>Miss it and the spot stays bare</b>A new island starts every Monday.</span></li>
+          <li><span className="gd-dry grass" /><span><b>Days off are just grass</b>A habit only gets a bud on the days it’s due.</span></li>
           <li><img className="gd-pic" src={FROST_PIC} width={44} height={57} alt="" /><span><b>A Cryo day freezes the bud</b>Your streak is safe, but nothing grows.</span></li>
-          <li><Pic id="cherry" bed="pink" size={44} /><span><b>Keep going, grow better plants</b>The more times you do a habit, the more plants it unlocks. A missed day never takes one away.</span></li>
+          <li><Pic id="cherry" bed="pink" size={44} /><span><b>Keep going, grow better plants</b>The more times you do a habit, the grander its plants get. A missed day never takes one away.</span></li>
         </ul>
       </Sheet>
       <Sheet open={shelf} onClose={() => setShelf(false)} title="Plants" className="gd-sheet">

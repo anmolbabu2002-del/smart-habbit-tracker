@@ -67,8 +67,8 @@ type Spot = { row: Row; c: Cell; q: number; x: number; y: number; w: number };
 function layout(rows: Row[]): Spot[] {
   const { off, TW, P } = geo(rows.length);
   return rows.flatMap((row, j) => row.cells.map((c, i): Spot => {
-    const r = rng(i * 91 + j * 17 + 5), [x, y] = P(i + 0.5 + (r() - 0.5) * 0.14, j + off + 0.5 + (r() - 0.5) * 0.14);
-    const big = c.kind === 'plant' ? PLANT[c.id!].size * growth(c.n!) * 1.14 : c.kind === 'bud' || c.kind === 'frost' ? 0.95 : 0;
+    const r = rng(i * 91 + j * 17 + 5), [x, y] = P(i + 0.5 + (r() - 0.5) * 0.08, j + off + 0.5 + (r() - 0.5) * 0.08);
+    const big = c.kind === 'plant' ? PLANT[c.id!].size * growth(c.n!) * 1.03 : c.kind === 'bud' || c.kind === 'frost' ? 0.95 : 0;
     return { row, c, q: j * N + i, x, y, w: TW * big };
   })).sort((a, b) => a.y - b.y);
 }

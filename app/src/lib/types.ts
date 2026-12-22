@@ -15,6 +15,7 @@ export interface Habit {
   doneAt?: number;        // when it was last ticked off (undo only shortly after)
   times?: number[];       // what time of day it was ticked (minutes after midnight), the last 30, for "usually around"
   identity?: string;      // who it makes you, in the user's words (else from the icon, lib/identity.ts)
+  side?: number;          // whether its row in the garden starts with a tree or a low plant (0 or 1)
   bed?: string;           // its colour in the garden (lib/weekGarden.ts)
   schedules?: { from: string; s: Schedule }[]; // schedule changes, each from a day on (none = every day)
   at?: number;            // its own time of day (minutes after midnight): a reminder then, if it isn't done
@@ -22,7 +23,7 @@ export interface Habit {
 }
 
 /** What the garden keeps of a deleted habit */
-export type GardenPast = Pick<Habit, 'id' | 'name' | 'icon' | 'color' | 'bed' | 'createdAt' | 'history' | 'passDays' | 'schedules'> & { until: string };
+export type GardenPast = Pick<Habit, 'id' | 'name' | 'icon' | 'color' | 'bed' | 'side' | 'createdAt' | 'history' | 'passDays' | 'schedules'> & { until: string };
 
 export interface Task {
   id: string;
