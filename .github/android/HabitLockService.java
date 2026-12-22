@@ -581,9 +581,7 @@ public class HabitLockService extends Service {
 
     /** Puts a lock screen up over the app, then takes the one before it down */
     private void putUp(String pkg, View content, View old) {
-        android.widget.FrameLayout screen = new android.widget.FrameLayout(this) {
-            @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) { touchedAt = System.currentTimeMillis(); return super.dispatchTouchEvent(e); }
-        };
+        Screen screen = new Screen();
         screen.addView(content, new android.widget.FrameLayout.LayoutParams(-1, -1));
         int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -612,7 +610,33 @@ public class HabitLockService extends Service {
     /** Takes a lock screen down (now, or once what it's sending you to is in front) */
     private void removeLater(final View v, long ms) {
         if (v == null || windowManager == null) return;
-        handler.postDelayed(() -> { try { windowManager.removeView(v); } catch (Exception ignored) { /* already gone */ } }, ms);
+        final long latest = SystemClock.elapsedRealtime() + ms + 2000;
+        handler.postDelayed(new Runnable() {
+            @Override public void run() {
+                // A finger is on this copy, or has only just left it: taking it away now would throw the tap away
+                if (v instanceof Screen && ((Screen) v).inUse() && SystemClock.elapsedRealtime() < latest) { handler.postDelayed(this, 100); return; }
+                try { windowManager.removeView(v); } catch (Exception ignored) { /* already gone */ }
+            }
+        }, ms);
+    }
+
+    /** What a lock screen stands on: it knows when it's being touched */
+    private final class Screen extends android.widget.FrameLayout {
+        private boolean down = false;
+        private long at = 0;
+
+        Screen() { super(HabitLockService.this); }
+
+        boolean inUse() { return down || SystemClock.elapsedRealtime() - at < 250; }
+
+        @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+            int act = e.getActionMasked();
+            touchedAt = System.currentTimeMillis();
+            at = SystemClock.elapsedRealtime();
+            down = act != android.view.MotionEvent.ACTION_UP && act != android.view.MotionEvent.ACTION_CANCEL;
+            if (act != android.view.MotionEvent.ACTION_MOVE) android.util.Log.i("UltradianLock", "touch " + act + (this == overlay ? "" : " on the old copy"));
+            return super.dispatchTouchEvent(e);
+        }
     }
 
     /** Takes the lock down (after a button a touch later, so what it sent you to is drawn by then) */

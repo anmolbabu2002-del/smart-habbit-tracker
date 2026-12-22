@@ -170,6 +170,30 @@ note('after a restart: covered', t is not None, t)
 b = tap(['gooo', 'giving up', 'got this', 'watch me', 'time to work', 'excuses', 'one more win', 'get it', 'show up', 'game on', 'not today', 'do it', 'lock in', 'make today', 'earn'])
 t = wait(False, 30); note('the big button opens Ultradian', front() == PKG and t is not None, f'{b}, {t}, {front()}')
 
+# taps at every moment while the lock is still settling on top (it's put back there a few times): none may be lost
+home(); time.sleep(4)
+lost = []
+for i in range(12):
+    start(LOCKED)
+    if wait(True, 8) is None:
+        lost.append(f'{i}: no lock'); continue
+    if i == 0:
+        m = None
+        for _ in range(10):
+            m = re.search(r'button (\d+) (\d+) Close ', sh(f'dumpsys activity service {PKG}/.HabitLockService'))
+            if m: break
+            time.sleep(0.3)
+    time.sleep(0.2 * (i % 9))
+    if not m:
+        lost.append('no button'); break
+    sh(f'input tap {m.group(1)} {m.group(2)}')
+    if wait(False, 6) is None:
+        lost.append(f'{i}: tapped {0.2 * (i % 9):.1f} s in'); home(); time.sleep(2)
+    time.sleep(1)
+note('12 quick taps, none lost', not lost, lost or '')
+if not all(results):
+    print('touches:', '\n'.join(l for l in sh('logcat -d').split('\n') if re.search('UltradianLock|InputDispatcher|Skipped .* frames|not responding', l))[-6000:])
+
 print('\nWhat the lock wrote down:\n' + sh(f'cat /data/data/{PKG}/shared_prefs/ultradian_diag.xml').replace('&#10;', '\n')[:9000])
 print(f'\n{sum(results)}/{len(results)} passed')
 print('phone:', '\n'.join(l for l in sh('logcat -d').split('\n') if re.search('ultradian', l) and re.search('ActivityTaskManager|Background activity|ANR|Displayed|Choreographer', l))[-3500:])
