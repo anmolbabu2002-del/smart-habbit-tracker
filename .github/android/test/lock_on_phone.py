@@ -64,7 +64,7 @@ def tap(words):
         for x, y, text in re.findall(r'button (\d+) (\d+) (.*)', seen):
             if any(w.lower() in text.lower() for w in words):
                 sh(f'input tap {x} {y}')
-                return text.strip()
+                return f'{text.strip()} at {x},{y}'
         time.sleep(0.5)
     print('      no button', words, 'in', seen[-500:], flush=True)
     return None
@@ -147,7 +147,7 @@ pid = sh(f'pidof {PKG}'); sh(f'kill -9 {pid}'); t0 = time.time(); time.sleep(0.5
 t = wait(True, 60); note('killed by the phone: back within 35 s', t is not None and t < 35, t)
 note('and it is a new lock', sh(f'pidof {PKG}') not in ('', pid))
 tap(LEAVE); wait(False, 6); time.sleep(1)
-start(HIDER); time.sleep(7); note('an app that hides the lock screen: sent home', front() != HIDER, front())
+start(HIDER); time.sleep(10); note('an app that hides the lock screen: sent home', front() != HIDER, front())
 tap(LEAVE) if covered() else home(); wait(False, 6); time.sleep(2)
 
 start(LOCKED); time.sleep(2); now = int(sh('date +%s'))

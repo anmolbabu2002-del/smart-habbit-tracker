@@ -366,15 +366,17 @@ public class HabitLockService extends Service {
         boolean reassert = nowMs < reassertUntil && nowMs - lastAdded > 650 && nowMs - touchedAt > 600 && !(habitScreen != null && habitScreen.holding); // just after a gesture or app switch
         boolean visible = overlay != null && overlay.isAttachedToWindow() && overlay.getWindowVisibility() == View.VISIBLE && overlay.isShown();
         // Android lets an app hide every screen drawn over it, without a word. The sign: on a phone where the
-        // lock normally becomes the window in charge, it never does. It can't be covered then, so it's left.
+        // lock normally becomes the window in charge, it isn't. It can't be covered then, so it's left. (Once
+        // it has been in charge there's a little longer: the notification shade takes over for a moment too.)
         long up = SystemClock.elapsedRealtime();
         android.app.KeyguardManager kg = (android.app.KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
         if (visible && pkg.equals(overlayPackage) && overlay.hasWindowFocus()) {
             hadFocus = true;
+            holdSince = up;
             if (!HabitLock.prefs(this).getBoolean("lockLeads", false)) HabitLock.prefs(this).edit().putBoolean("lockLeads", true).apply();
         } else if (kg != null && kg.isKeyguardLocked()) {
             holdSince = up;
-        } else if (!hadFocus && up - holdSince > 3500 && HabitLock.prefs(this).getBoolean("lockLeads", false)) {
+        } else if (up - holdSince > (hadFocus ? 5000 : 3500) && HabitLock.prefs(this).getBoolean("lockLeads", false)) {
             Diag.log(this, Diag.shortName(pkg) + " hides the lock screen: going home");
             holdSince = up;
             goHome();
@@ -709,7 +711,7 @@ public class HabitLockService extends Service {
     }
 
     private static void buttons(View v, java.io.PrintWriter out) {
-        if (v instanceof TextView && v.isClickable()) {
+        if (v instanceof TextView && v.isClickable() && v.getWidth() > 0) { // (0: not laid out yet)
             int[] at = new int[2];
             v.getLocationOnScreen(at);
             out.println("button " + (at[0] + v.getWidth() / 2) + " " + (at[1] + v.getHeight() / 2) + " " + ((TextView) v).getText());
