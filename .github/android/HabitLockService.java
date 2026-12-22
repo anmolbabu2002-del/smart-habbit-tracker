@@ -57,6 +57,7 @@ public class HabitLockService extends Service {
     private String overlayPackage;
     private long reassertUntil = 0;         // after a gesture: put the lock screen back on top until then
     private long lastAdded = 0;
+    private long touchedAt = 0;             // a finger was last on the lock screen
     private long holdSince = 0;             // the lock went up for this app (elapsed time)
     private boolean hadFocus = false;       // and it has been the window in charge since
     private java.util.Set<String> homes = null;
@@ -195,6 +196,8 @@ public class HabitLockService extends Service {
         look.post(() -> {
             final List<Object[]> seen = read(span);
             handler.post(() -> {
+                long took = SystemClock.elapsedRealtime() - up;
+                if (took > 3000) Diag.log(this, "a slow phone: a look took " + took / 1000 + " s");
                 lookingSince = 0;
                 if (!running) return;
                 if (seen != null) lastLook = up;
@@ -280,7 +283,7 @@ public class HabitLockService extends Service {
 
     /** The home screen, recents or the system UI (not "another app") */
     private boolean isHome(String pkg) {
-        if (pkg == null || pkg.isEmpty() || "com.android.systemui".equals(pkg) || pkg.contains("launcher") || pkg.endsWith(".home")) return true; // (Xiaomi's is com.miui.home)
+        if (pkg == null || pkg.isEmpty() || "com.android.systemui".equals(pkg) || pkg.endsWith(".permissioncontroller") || pkg.contains("launcher") || pkg.endsWith(".home")) return true; // (Xiaomi's is com.miui.home)
         if (homes == null) {
             homes = new java.util.HashSet<>();
             try {
@@ -360,13 +363,13 @@ public class HabitLockService extends Service {
         // Already showing for this app, and really on screen? Some phones (Xiaomi) quietly take overlay
         // windows away during the swipe-up gesture; if so it's put back here (checked every tick).
         long nowMs = System.currentTimeMillis();
-        boolean reassert = nowMs < reassertUntil && nowMs - lastAdded > 650 && !(habitScreen != null && habitScreen.holding); // just after a gesture or app switch
+        boolean reassert = nowMs < reassertUntil && nowMs - lastAdded > 650 && nowMs - touchedAt > 600 && !(habitScreen != null && habitScreen.holding); // just after a gesture or app switch
         boolean visible = overlay != null && overlay.isAttachedToWindow() && overlay.getWindowVisibility() == View.VISIBLE && overlay.isShown();
         // Android lets an app hide every screen drawn over it, without a word. The sign: on a phone where the
         // lock normally becomes the window in charge, it never does. It can't be covered then, so it's left.
         long up = SystemClock.elapsedRealtime();
         android.app.KeyguardManager kg = (android.app.KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
-        if (visible && overlay.hasWindowFocus()) {
+        if (visible && pkg.equals(overlayPackage) && overlay.hasWindowFocus()) {
             hadFocus = true;
             if (!HabitLock.prefs(this).getBoolean("lockLeads", false)) HabitLock.prefs(this).edit().putBoolean("lockLeads", true).apply();
         } else if (kg != null && kg.isKeyguardLocked()) {
@@ -407,8 +410,8 @@ public class HabitLockService extends Service {
     /** A button was tapped. The lock stays up until the phone shows that the app really left (LockWatch):
      *  taking it down on the tap alone left the app open whenever the phone was slow, or refused, to switch. */
     private void openUltradian(String name) {
-        tapped();
         openTried = true;
+        tapped();
         try {
             Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
             if (open == null) return;
@@ -420,8 +423,8 @@ public class HabitLockService extends Service {
     }
 
     private void goHome() {
-        tapped();
         openTried = false;
+        tapped();
         try {
             Intent h = new Intent(Intent.ACTION_MAIN);
             h.addCategory(Intent.CATEGORY_HOME);
@@ -431,6 +434,7 @@ public class HabitLockService extends Service {
     }
 
     private void tapped() {
+        Diag.log(this, openTried ? "button: open Ultradian" : "button: close the app");
         tappedAt = SystemClock.elapsedRealtime();
         watch.tapped(System.currentTimeMillis());
     }
@@ -574,7 +578,11 @@ public class HabitLockService extends Service {
     }
 
     /** Puts a lock screen up over the app, then takes the one before it down */
-    private void putUp(String pkg, View screen, View old) {
+    private void putUp(String pkg, View content, View old) {
+        android.widget.FrameLayout screen = new android.widget.FrameLayout(this) {
+            @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) { touchedAt = System.currentTimeMillis(); return super.dispatchTouchEvent(e); }
+        };
+        screen.addView(content, new android.widget.FrameLayout.LayoutParams(-1, -1));
         int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                 : WindowManager.LayoutParams.TYPE_PHONE;
@@ -596,7 +604,7 @@ public class HabitLockService extends Service {
             overlayPackage = old != null ? pkg : null;
             return;
         }
-        removeLater(old, 0);
+        removeLater(old, 300); // (once the new one is drawn)
     }
 
     /** Takes a lock screen down (now, or once what it's sending you to is in front) */

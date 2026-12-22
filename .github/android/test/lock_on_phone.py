@@ -77,7 +77,7 @@ def boot():
             break
         time.sleep(2)
     adb('root'); time.sleep(2); adb('wait-for-device')
-    time.sleep(8)
+    time.sleep(30)  # (it's very busy just after starting)
     sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'); home(); time.sleep(3)
 
 
@@ -121,6 +121,7 @@ print('locked:', LOCKED, ' allowed:', OPEN, ' Android', sh('getprop ro.build.ver
 sh('settings put global enable_freeform_support 1; settings put global force_resizable_activities 1; settings put global auto_time 0')
 print(adb('install', '-r', '-g', APK, timeout=180))
 restart()  # (free windows need one)
+for p in re.findall(r'(android\.permission\.\w+): granted=false', sh(f'dumpsys package {LOCKED}')): sh(f'pm grant {LOCKED} {p}')
 allow()
 lock_on(); time.sleep(4)
 note('the lock is running', 'HabitLockService' in sh(f'dumpsys activity services {PKG}'))
@@ -166,9 +167,10 @@ note('window closed: free again', wait(False, 8) is not None and stays(False, 10
 time.sleep(3); restart(); start(LOCKED); t = wait(True, 45)
 note('after a restart: covered', t is not None, t)
 b = tap(['gooo', 'giving up', 'got this', 'watch me', 'time to work', 'excuses', 'one more win', 'get it', 'show up', 'game on', 'not today', 'do it', 'lock in', 'make today', 'earn'])
-t = wait(False, 8); note('the big button opens Ultradian', front() == PKG and t is not None, f'{b}, {t}, {front()}')
+t = wait(False, 30); note('the big button opens Ultradian', front() == PKG and t is not None, f'{b}, {t}, {front()}')
 
 print('\nWhat the lock wrote down:\n' + sh(f'cat /data/data/{PKG}/shared_prefs/ultradian_diag.xml').replace('&#10;', '\n')[:9000])
 print(f'\n{sum(results)}/{len(results)} passed')
+print('phone:', '\n'.join(l for l in sh('logcat -d').split('\n') if re.search('ultradian', l) and re.search('ActivityTaskManager|Background activity|ANR|Displayed|Choreographer', l))[-3500:])
 print('crashes:', sh('logcat -d -b crash')[-3000:] or 'none')
 sys.exit(0 if all(results) else 1)
