@@ -62,7 +62,7 @@ const bedFor = (c: Color): Bed => c === 'mint' ? 'green' : c;
 export const bedOf = (h: { bed?: string; color: Color }): Bed => (BEDS as readonly string[]).includes(h.bed || '') ? h.bed as Bed : bedFor(h.color);
 /** Give every habit without one its colour in the garden (changes the draft) */
 export function giveBeds(s: State) {
-  s.habits.forEach((h, i) => { h.side ??= i % 2; });
+  s.habits.forEach((h, i) => { h.side ??= i % 3; });
   for (const h of s.habits) {
     if (h.bed) continue;
     const used = (b: Bed) => s.habits.filter(x => x !== h && x.bed === b).length, own = bedFor(h.color);
@@ -81,19 +81,19 @@ type Kept = Pick<Habit, 'id' | 'side' | 'history' | 'passDays'>;
 /** The days a habit was really done, oldest first */
 export const ticksOf = (h: Kept) => { const pass = new Set(h.passDays || []); return [...new Set(h.history)].filter(d => !pass.has(d)).sort(); };
 
-/** A habit grows only its newest plants: this many trees and this many low ones. So a young row is
+/** A habit grows only its newest plants: 3 trees and 4 low ones. So a young row is
  *  flowers, and an old one is only the grand ones: what it grows shows how long it's been kept. */
-const NEWEST = 3;
+const NEWEST = { tree: 3, low: 4 };
 /** The plants a habit grows on these days (its ticks, oldest first). The same days always give the
- *  same plants, so undoing and ticking again never rolls for another. Trees and low plants take
- *  turns by the day, and rows start on opposite sides, so tall trees never crowd each other. */
+ *  same plants, so undoing and ticking again never rolls for another. Every third day is a tree and
+ *  each row starts a day apart, so a tree always stands among low plants with room around it. */
 export function plantsOf(h: Pick<Habit, 'id' | 'side'>, days: string[]): PlantId[] {
   const out: PlantId[] = [];
   days.forEach((day, i) => {
     const k = i + 1, news = k > 1 && PLANTS.find(p => p.at === k);
     if (news) { out.push(news.id); return; }
-    const open = PLANTS.filter(p => p.at <= k), low = (daysBetween('2024-01-01', day) + (h.side || 0)) % 2 === 0;
-    const kind = (l: boolean) => open.filter(p => !!p.low === l).slice(-NEWEST), not = (l: Plant[], n: number) => l.filter(p => !out.slice(-n).includes(p.id));
+    const open = PLANTS.filter(p => p.at <= k), low = (daysBetween('2024-01-01', day) + (h.side || 0)) % 3 !== 0;
+    const kind = (l: boolean) => open.filter(p => !!p.low === l).slice(l ? -NEWEST.low : -NEWEST.tree), not = (l: Plant[], n: number) => l.filter(p => !out.slice(-n).includes(p.id));
     const pool = [not(kind(low), 3), not(kind(low), 1), not(kind(!low), 1), open].find(l => l.length)!; // never the same one twice in a row
     out.push(pool[Math.floor(hash(`${h.id}.${k}`) * pool.length)].id);
   });
@@ -150,9 +150,9 @@ export function weekRows(s: State, week: string, now = today()): Row[] {
   });
 }
 
-/** Up to seven habits stand on one island, more on two or three */
+/** Up to six habits stand on one island, so it never gets crowded; more spread over two or three */
 export function islands<T>(rows: T[]): T[][] {
-  const n = Math.max(1, Math.ceil(rows.length / 7)), out: T[][] = [];
+  const n = Math.max(1, Math.ceil(rows.length / 6)), out: T[][] = [];
   for (let i = 0, at = 0; i < n; i++) { const k = Math.ceil((rows.length - at) / (n - i)); out.push(rows.slice(at, at + k)); at += k; }
   return out;
 }

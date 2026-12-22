@@ -11,7 +11,7 @@ type Pt = [number, number];
 
 /** The island's measures for a number of habits (a small garden still gets three rows of land) */
 function geo(count: number) {
-  const M = Math.max(3, count), off = (M - count) / 2, TW = (W - 34) / ((N + M) / 2), TH = TW * 0.56, CX = W / 2 + ((M - N) * TW) / 4;
+  const M = Math.max(3, count), off = (M - count) / 2, TW = (W - 22) / ((N + M) / 2), TH = TW * 0.62, CX = W / 2 + ((M - N) * TW) / 4;
   const P = (i: number, j: number): Pt => [CX + ((i - j) * TW) / 2, TOP + ((i + j) * TH) / 2];
   return { M, off, TW, TH, P, H: TOP + ((N + M) * TH) / 2 + 70 };
 }
@@ -51,12 +51,12 @@ function land(id: string, count: number, kinds: string[], today: number, gold: b
   const taken = (i: number, j: number) => { const r = j - off, q = Math.floor(r) * N + i; return r >= 0 && r < count && ['plant', 'bud', 'missed', 'frost'].includes(kinds[q]); };
   for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) {
     const a = R(), b = R(), q = R(), z = R(); if (taken(i, j) || taken(i, j + 0.5)) continue;
-    const [x, y] = P(i + 0.25 + a * 0.5, j + 0.25 + b * 0.5), more = 0.18 + lv * 0.13;
+    const [x, y] = P(i + 0.25 + a * 0.5, j + 0.25 + b * 0.5), more = 0.18 + lv * 0.08;
     if (q < more) { o += flower(x, y - 4, 3.2, PETALS[Math.floor(z * PETALS.length)], '#ffc93c', 5); if (lv > 1) o += flower(x + 6, y - 1, 2.6, PETALS[Math.floor(q * 40) % PETALS.length], '#ffc93c', 4); }
     else if (q < more + 0.32) o += `<path d="M${n1(x - 3)},${n1(y + 1)}q-.4,-4 -2,-6M${n1(x)},${n1(y + 1)}q0,-5 .5,-8M${n1(x + 3)},${n1(y + 1)}q.4,-4 2,-5.5" stroke="#4fae4b" stroke-width="1.5" stroke-linecap="round" fill="none"/>`;
   }
   // flowers along the two front edges, from the second step on
-  const edge = [0, 0, 7, 12, 17][lv];
+  const edge = [0, 0, 5, 8, 11][lv];
   for (let k = 0; k < edge; k++) { const t = ((k + 0.5) / edge) * (N + M), p = t < N ? P(Math.max(0.5, t), M) : P(N, Math.max(0.5, M - (t - N))); if (Math.abs(p[0] - fx) < 12) continue; o += flower(p[0], p[1] + 2 + (k % 3) * 2, 4.6 + (k % 2), PETALS[k % PETALS.length], k % PETALS.length === 1 ? '#d9822b' : '#fff3b0'); }
   [...'MTWTFSS'].forEach((d, i) => { const [x, y] = P(i + 0.55, M); o += `<text x="${n1(x + 2)}" y="${n1(y + 15 + Math.max(17, TH * 0.5))}" text-anchor="middle" class="isl-day${i === today ? ' now' : ''}">${d}</text>`; });
   return o;
@@ -68,7 +68,7 @@ function layout(rows: Row[]): Spot[] {
   const { off, TW, P } = geo(rows.length);
   return rows.flatMap((row, j) => row.cells.map((c, i): Spot => {
     const r = rng(i * 91 + j * 17 + 5), [x, y] = P(i + 0.5 + (r() - 0.5) * 0.08, j + off + 0.5 + (r() - 0.5) * 0.08);
-    const big = c.kind === 'plant' ? PLANT[c.id!].size * growth(c.n!) * 1.03 : c.kind === 'bud' || c.kind === 'frost' ? 0.95 : 0;
+    const big = c.kind === 'plant' ? PLANT[c.id!].size * growth(c.n!) * (PLANT[c.id!].low ? 0.78 : 1) : c.kind === 'bud' || c.kind === 'frost' ? 0.95 : 0;
     return { row, c, q: j * N + i, x, y, w: TW * big };
   })).sort((a, b) => a.y - b.y);
 }
