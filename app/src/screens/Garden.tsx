@@ -3,13 +3,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CaretLeft, CaretRight, Info } from '@phosphor-icons/react';
 import { useApp, update } from '../lib/store';
-import { addDays, daysBetween, nowDate, parseYmd, prettyDay, today, weekOf } from '../lib/dates';
+import { addDays, daysBetween, parseYmd, prettyDay, today, weekOf } from '../lib/dates';
 import { FROST_PIC, PLANT, PLANTS, bedOf, cellCount, firstWeek, islands, nextPlant, openPlants, plantPic, richness, ticksOf, weekPerfect, weekRows, type Bed, type Cell, type PlantId, type Row } from '../lib/weekGarden';
 import { play } from '../lib/sound';
 import { haptic } from '../lib/native';
 import { HabitIcon } from '../components/HabitIcon';
 import { Island, cellKey } from '../components/Island';
-import { GardenNoto, type Story } from '../components/GardenNoto';
+import { GardenNoto, gardenFrame } from '../components/GardenNoto';
+import { factsOf } from '../lib/gardenNoto';
 import { Sheet } from '../components/Sheet';
 import { HabitEditor } from '../components/HabitEditor';
 import type { Habit } from '../lib/types';
@@ -86,9 +87,7 @@ export function Garden() {
   const td = daysBetween(week, now);
 
   const soon = next[0]; // the habit closest to a new plant
-  // what Noto gets up to: work while there's something to grow, then he enjoys it; sleepy at night
-  const night = nowDate().getHours() >= 21 || nowDate().getHours() < 5;
-  const stories: Story[] = !cur ? (perfect ? ['basket', 'sniff', 'butterfly'] : ['butterfly', 'sniff', 'water']) : !grew ? ['plant', 'water'] : buds ? ['water', 'plant', 'butterfly'] : night ? ['nap', 'basket', 'sniff'] : ['sniff', 'butterfly', 'basket'];
+  const facts = useMemo(() => factsOf(s, rows, cur, perfect, now), [s, rows, cur, perfect, now]); // what Noto has to go on
 
   return (
     <main className="screen gd today-screen">
@@ -119,7 +118,7 @@ export function Garden() {
         </div>
         <div className="gd-foot">
           <svg className="gd-grass" viewBox="0 0 360 44" preserveAspectRatio="none" aria-hidden="true"><path d="M0 13C60 3 110 16 170 11S290 2 360 11V44H0Z" fill="#a3e169" /><path d="M0 24C70 15 130 27 200 21S310 15 360 22V44H0Z" fill="#7fd05c" /></svg>
-          <GardenNoto stories={stories} look={picked?.key} cheer={opening.length > 0} />
+          <GardenNoto facts={facts} look={picked?.key} cheer={opening.length > 0} />
           <button type="button" className="gd-sign" onClick={() => { play('tap'); if (soon) setShelf(soon.h.id); else setAdding(true); }}>
             {!soon ? <span className="gd-sign-t"><b>Plant your first habit</b></span>
               : <><span className="gd-sign-t"><b>{soon.to ? `New plant in ${soon.to.at - soon.n} ${soon.to.at - soon.n === 1 ? 'tick' : 'ticks'}` : 'Every plant grown'}</b><small><HabitIcon icon={soon.h.icon} color={soon.h.color} size={15} /><i>{soon.h.name}</i></small></span>
@@ -135,6 +134,7 @@ export function Garden() {
           <li><span className="gd-dry grass" /><span><b>Days off are just grass</b>A habit only gets a bud on the days it’s due.</span></li>
           <li><img className="gd-pic" src={FROST_PIC} width={44} height={57} alt="" /><span><b>A Cryo day freezes the bud</b>Your streak is safe, but nothing grows.</span></li>
           <li><Pic id="cherry" bed="pink" size={44} /><span><b>Keep going, grow better plants</b>The more times you do a habit, the grander its plants get. A missed day never takes one away.</span></li>
+          <li><span className="gd-hats">{gardenFrame(null, 1, 3, undefined, 66)}</span><span><b>Noto’s hat grows too</b>A finer one at 7, 30, 100 and 365 days won.</span></li>
         </ul>
       </Sheet>
       <Sheet open={!!shelf} onClose={() => setShelf(null)} title="Plants" className="gd-sheet">

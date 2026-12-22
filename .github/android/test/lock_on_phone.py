@@ -8,7 +8,7 @@ results = []
 
 
 def adb(*a, timeout=60):
-    r = subprocess.run(['adb', *a], capture_output=True, text=True, timeout=timeout)
+    r = subprocess.run(['adb', *a], capture_output=True, text=True, errors='replace', timeout=timeout)
     return (r.stdout + r.stderr).strip()
 
 
@@ -48,6 +48,7 @@ def note(what, ok, got=''):
     print(('PASS  ' if ok else 'FAIL  ') + what + (f'  [{got}]' if got != '' else ''), flush=True)
     if not ok:
         print('      in front:', front(), '| our windows:', [re.sub(r'\s+', ' ', ' '.join(re.findall(r'ty=\S+|isOnScreen=\S+|isVisible=\S+|mHasSurface=\S+|mViewVisibility=\S+|mForceHideNonSystemOverlayWindow=\S+', w))) for w in re.split(r'\n\s*Window #', sh('dumpsys window windows')) if PKG in w.split('\n')[0]], flush=True)
+        print('      has the touch:', sh("dumpsys window | grep -E 'mCurrentFocus|mFocusedWindow|Not Responding'")[:600], flush=True)
         name = f'fail{len(results)}'
         sh(f'screencap -p /sdcard/{name}.png'); adb('pull', f'/sdcard/{name}.png', f'{name}.png')
 

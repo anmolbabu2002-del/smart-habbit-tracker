@@ -2055,6 +2055,7 @@ button.bubble:active { transform: scale(0.985); }
 .gd-rules { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 14px; }
 .gd-rules li { display: flex; align-items: center; gap: 14px; }
 .gd-rules li > span:last-child { display: grid; gap: 2px; color: var(--ink-soft); font-weight: 700; font-size: 0.92rem; }
+.gd-hats { flex: none; width: 44px; } .gd-hats .gn { margin-left: -1px; }
 .gd-rules b { color: var(--ink); font-weight: 900; font-size: 0.98rem; }
 .gd-dry { width: 44px; height: 25px; flex-shrink: 0; border-radius: 50%; background: linear-gradient(#a86f45, #d9a974); } .gd-dry.grass { background: linear-gradient(#b9ec78, #7ccb5a); }
 .gd-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 14px; }
