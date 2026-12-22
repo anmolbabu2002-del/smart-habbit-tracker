@@ -1878,7 +1878,7 @@ button.bubble:active { transform: scale(0.985); }
 .today-doodles {
   position: absolute; z-index: -1; left: 50%; transform: translateX(-50%); width: min(100%, 420px); height: auto;
   bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 6px); pointer-events: none;
-  fill: none; stroke: var(--ink); stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; opacity: 0.15;
+  fill: none; stroke: var(--ink); stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; opacity: 0.08;
 }
 
 /* ── Noto's visit ── */

@@ -183,7 +183,7 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
 
 /** Pen doodles in the empty space under the list (lib/doodles.ts): ideas, plans, work, wins. Texture,
  *  not a picture. Other ones every day, so the page never goes stale. */
-const SPOTS: [number, number, number][] = [[44, 40, -9], [142, 28, 7], [246, 44, -5], [346, 30, 10], [88, 118, 8], [194, 124, -7], [298, 116, 6], [42, 190, 6], [148, 204, -8], [250, 200, 9], [350, 190, -7]];
+const SPOTS: [number, number, number][] = [[66, 48, -9], [318, 40, 9], [196, 112, -6], [72, 184, 7], [322, 180, -8]];
 function TodayDoodles() {
   const day = today();
   const picks = useMemo(() => {
@@ -191,7 +191,7 @@ function TodayDoodles() {
     const rnd = () => (x = (Math.imul(x, 48271) >>> 0) % 2147483647) / 2147483647, all = Object.values(DOODLES);
     for (let i = 0; i < 8; i++) rnd();
     for (let i = all.length - 1; i > 0; i--) { const k = Math.floor(rnd() * (i + 1)); [all[i], all[k]] = [all[k], all[i]]; }
-    return SPOTS.map(([cx, cy, r], i) => ({ d: all[i], t: `translate(${cx + rnd() * 16 - 8} ${cy + rnd() * 14 - 7}) rotate(${r + rnd() * 10 - 5}) scale(1.6) translate(-12 -12)` }));
+    return SPOTS.map(([cx, cy, r], i) => ({ d: all[i], t: `translate(${cx + rnd() * 16 - 8} ${cy + rnd() * 14 - 7}) rotate(${r + rnd() * 10 - 5}) scale(1.4) translate(-12 -12)` }));
   }, [day]);
   return <svg className="today-doodles" viewBox="0 0 390 236" aria-hidden="true">{picks.map((p, i) => <path key={i} d={p.d} transform={p.t} />)}</svg>;
 }
