@@ -6,6 +6,7 @@ import { proofOf } from './proof';
 import { play } from './sound';
 import { haptic, isNative, native } from './native';
 import { party, toast } from './celebrate';
+import { tickFx } from './tickfx';
 import { PERFECT_START, PERFECT_WEEK, cryoUnlocked, dayDone, dayEarned, dayMark, freezesOf, habitStreak as habitStreakIn, inCryo, perfectRun, settleDays, spendCryoUnlock, stageIndex, startLog, streakOf } from './streak';
 import { syncLock, habitLocked, requiredHabits } from './lock';
 import { identityOf } from './identity';
@@ -13,7 +14,6 @@ import { DAILY, isRequired, isShown, normalise, sameSchedule, upcomingSchedule }
 import { giveBeds } from './weekGarden';
 import type { Color, Habit, Schedule } from './types';
 
-type At = { x: number; y: number };
 const BRAND = ['#ff8c42', '#ffc800', '#12c79b', '#1cb0f6', '#a560e8', '#ff4b4b'];
 
 // ── Habits ──
@@ -26,7 +26,7 @@ export const VOTE_MS = 4200;
 export const habitStreak = (h: Habit, day = today()) => habitStreakIn(getState(), h, day).n;
 
 /** `quiet`: the sound already played (the camera's own "looks like it!"), so just the buzz here */
-export function completeHabit(id: string, at?: At, quiet = false) {
+export function completeHabit(id: string, quiet = false) {
   const day = today();
   const h = getState().habits.find(x => x.id === id);
   if (!h || doneToday(h) || !isShown(h, day)) return; // not on today's list (e.g. a Mon/Wed/Fri habit on Tuesday)
@@ -37,9 +37,11 @@ export function completeHabit(id: string, at?: At, quiet = false) {
     x.doneAt = Date.now();
     const n = new Date(); x.times = [...(x.times || []), n.getHours() * 60 + n.getMinutes()].slice(-30);
   });
-  if (!quiet) play('habit');
+  // the day is one tune: each habit's sound starts a step higher, and the last one lands on top
+  const need = requiredHabits(getState(), day), did = need.filter(x => doneToday(x)).length, counts = need.some(x => x.id === id);
+  if (!quiet) play('habit', counts && need.length > 1 ? Math.round(((did - 1) / (need.length - 1)) * 4) : 2);
   haptic.success();
-  void at; // one tick, one calm moment: the ring fills, a sound and a buzz
+  setTimeout(() => tickFx(id, h.color, counts), quiet ? 260 : 0); // after a photo, once the camera is out of the way
   // every tick is a vote for who you're becoming: said in the habit's own row when it's on screen
   if (!inCryo(getState()) && (document.hidden || !rowsOnScreen.has(id))) toast(`+1 vote for being ${identityOf(h)}`, 'good');
   afterHabitsChanged();
@@ -96,6 +98,9 @@ export function streakNews() {
     : { kind: 'freezeUsed', days: news.frozen, streak: streakOf(getState()), left: freezesOf(getState()) }), 600);
 }
 
+/** The last tick gets its moment too (the spark, the full bar, Noto) before the big show opens */
+const DAY_DONE_MS = 1350;
+
 /** Recompute today's "all done" state and throw the party once a day.
  *  undo: a habit was un-ticked, so an earned day can be lost. Otherwise (e.g. a habit was
  *  added after everything was done) an earned day stays earned. */
@@ -108,7 +113,7 @@ export function afterHabitsChanged(undo = false) {
   const start = (counted: boolean) => {
     const now = getState();
     const p = { kind: 'fresh' as const, who: [...new Set(now.habits.map(identityOf))], days: now.perfectDays.filter(d => d < day).length, streak: streakOf(now), counted };
-    setTimeout(() => party(p), 650);
+    setTimeout(() => party(p), DAY_DONE_MS);
   };
   const had = s.perfectDays.includes(day);
   if (perfect && !had) {
@@ -126,7 +131,7 @@ export function afterHabitsChanged(undo = false) {
         party({ kind: 'allDone', streak, prev, best: best && streak >= PERFECT_START, evolvedTo, due, thaw });
         const h = nowDate().getHours();
         if (due && streak >= PERFECT_START && h >= 4 && h < 12) feat('early-bird', 'sun', 'Early bird', 'Every habit done before noon.'); // queued after the party
-      }, 650);
+      }, DAY_DONE_MS);
     }
   } else if (!had && !undo && cryoUnlocked(s, day) && dayDone(s, day) && s.celebratedDay !== day) {
     // a Cryo opened the apps today: finishing still counts for each habit, the day stays a Cryo day
@@ -151,7 +156,7 @@ function perfectWeek(day: string, quiet = false) {
   const s = getState(), got = s.perfectWeeks || [];
   if (got.includes(day) || dayMark(s, day) !== 'done' || perfectRun(s, day).length % PERFECT_WEEK) return;
   update(d => { d.perfectWeeks = [...got, day]; });
-  if (!quiet) setTimeout(() => party({ kind: 'perfectWeek', weeks: got.length + 1 }), 700); // queued after the day's party
+  if (!quiet) setTimeout(() => party({ kind: 'perfectWeek', weeks: got.length + 1 }), DAY_DONE_MS + 50); // queued after the day's party
 }
 
 /** Saves a new or edited habit. False = refused (a toast says why), so the editor stays open. */

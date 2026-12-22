@@ -1,4 +1,5 @@
-// A new line at the top of Today every day (and on the widget), until the user writes their own.
+// LINES: a new one on the widget every day, until the user writes their own. EARNED: on Today, only once
+// every habit is done, so it's about something the user really did.
 // All written for this app: short, for people building something. A push, never a guilt trip.
 import { daysBetween } from './dates';
 
@@ -109,4 +110,26 @@ export const LINES = [
 export function lineFor(day: string) {
   const n = daysBetween('2026-01-01', day), len = LINES.length;
   return LINES[(((n * 37) % len) + len) % len]; // 37 and 100 share no factor, so it visits them all
+}
+
+export const EARNED = [
+  'You said you would. You did.', 'Nobody made you do it. That’s the whole point.', 'Somewhere, a version of you just got proven right.',
+  'Today is on the record now.', 'You didn’t find the time. You made it.', 'That was a promise. Now it’s a fact.',
+  'Quiet work. Loud results, later.', 'You did it on an ordinary day. That’s the rare part.', 'One more day they can’t take back.',
+  'The mood didn’t decide. You did.', 'This is how it gets built. Exactly like this.', 'You’d trust someone who lives like this.',
+  'Done beats planned. Again.', 'Tired or not, you showed up.', 'Most people meant to. You did.',
+  'You just made tomorrow easier.', 'Nobody saw it. It still counts double.', 'That’s what serious looks like from the inside.',
+  'You kept the hardest promise: the one to yourself.', 'Another brick. The wall is starting to show.', 'Your word is worth more tonight than this morning.',
+  'The gap got smaller today.', 'It wasn’t luck. It was you, on schedule.', 'You did the part most people skip.',
+  'Excuses came. Nobody was home.', 'Rest now. You’ve earned the quiet.', 'Days like this don’t look big. They add up big.',
+  'You’re not trying to be that person anymore.', 'Evidence, not intentions.', 'Future you just nodded.',
+  'It’s easier to respect yourself on days like this.', 'You outworked your own doubts today.', 'Small list. Kept word. Big deal.',
+  'The day had other plans. You had yours.', 'You turned up for yourself. Remember how it feels.', 'That’s one more reason to believe you.',
+  'You didn’t wait to feel ready.', 'Finished is a good feeling. Keep it.', 'You just did what you’ll be known for.', 'Discipline looks good on you.'
+];
+
+/** The earned line for a day: every one comes up once before any repeats */
+export function earnedFor(day: string) {
+  const n = daysBetween('2026-01-01', day), len = EARNED.length;
+  return EARNED[(((n * 17) % len) + len) % len]; // 17 and 40 share no factor
 }

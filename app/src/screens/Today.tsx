@@ -6,12 +6,14 @@ import { HabitRow } from '../components/Rows';
 import { StreakFlame } from '../components/StreakFlame';
 import { CryoFlame } from '../components/Cryo';
 import { EmptyHabits } from '../components/EmptyHabits';
-import { WhyLine } from '../components/Why';
+import { EarnedLine, WhyLine } from '../components/Why';
 import { HabitCalendar } from '../components/HabitCalendar';
 import { HabitEditor } from '../components/HabitEditor';
 import { StreakSheet } from '../components/StreakSheet';
 import { useApp } from '../lib/store';
+import { useParty } from '../lib/celebrate';
 import { doneToday } from '../lib/actions';
+import { barOnScreen, SPARK_MS } from '../lib/tickfx';
 import { requiredHabits, pendingHabits, shownHabits, lockHours, lockedAppNames, lockStatus, openUsageAccess, openOverlay, type LockStatus } from '../lib/lock';
 import { isNative } from '../lib/native';
 import { inCryo, litToday, perfectOf, stageIndex, streakOf, stageProgress , cryoUnlocked } from '../lib/streak';
@@ -34,10 +36,31 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
   const day = today();
   const required = requiredHabits(s);
   const done = required.filter(h => doneToday(h)).length;
-  // a single tick stays calm: the tick, the row's vote and the bar fill. Noto keeps still up here (the
-  // big party is for finishing the day)
   const left = required.length - done;
   const allDone = required.length > 0 && (left === 0 || s.perfectDays.includes(day));
+  // every tick is a small win, seen: the spark from its button lands here, the bar jumps and Noto cheers
+  // with where you are now (the big show is for finishing the day)
+  const did = shownHabits(s).filter(h => doneToday(h)).length;
+  const [bar, setBar] = useState(done), [fed, setFed] = useState(0), before = useRef<{ did: number; done: number; party?: boolean }>({ did, done });
+  useEffect(() => {
+    const was = before.current; before.current = { did, done, party: false };
+    if (did <= was.did) { setBar(done); setFed(0); return; }
+    const t: number[] = [], here = barOnScreen() && !document.querySelector('.party');
+    t.push(window.setTimeout(() => { setBar(done); if (here) { setFed(n => n + 1); if (done > was.done) play('land', done); } }, here && done > was.done ? SPARK_MS : 0));
+    t.push(window.setTimeout(() => setFed(0), 2600));
+    return () => { t.forEach(clearTimeout); setBar(done); };
+  }, [did, done]);
+  const cheer = fed > 0 ? (required.length > 1 && done > 0 ? left === 0 ? 'That’s all of them!' : left === 1 ? 'Just one left!' : done === 1 ? 'First one done!' : done * 2 === required.length ? 'Halfway there!' : `${done} down, ${left} to go!` : 'Nice one!') : '';
+  // the day's line: there once everything is done, after the celebration has had its moment
+  const onStage = !!useParty();
+  const [earned, setEarned] = useState(allDone);
+  useEffect(() => {
+    if (!allDone) { setEarned(false); return; }
+    if (onStage || earned) return;
+    const t = setTimeout(() => setEarned(true), before.current.party ? 250 : 2400);
+    return () => clearTimeout(t);
+  }, [allDone, onStage]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (onStage) before.current.party = true;
   const streak = streakOf(s);
   // the flame is grey until today counts, then it lights up
   const lit = litToday(s);
@@ -76,8 +99,7 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
     lockApps: lockedAppNames(s).length, now, streak, focusMinutes: s.focus.lastPlanned || 50, usage, reflected: nowDate().getHours() >= 18 && improveOf(s).checked !== today() && (pendingHabits(s).length > 0 || !!offerFor(s)) ? false : undefined, name: s.name
   });
 
-  // Noto's visits: the next habit to do (in the order they're shown), and whether it's away right now
-  const [away, setAway] = useState(false);
+  // Noto's visits: the next habit to do (in the order they're shown)
   const notoHome = useRef<HTMLSpanElement>(null);
   const todo = [...dueList.filter(h => !doneToday(h)), ...(dueList.some(h => !doneToday(h)) ? [] : weekList.filter(h => !doneToday(h)))];
   const visitCtx: VisitCtx = h => ({ left: Math.max(left, 1), streak, lit, plan: planOf(s, h.id) });
@@ -87,10 +109,10 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
       <div className="today-wash" aria-hidden="true" />
       <TodayDoodles />
       <header className="today-head">
-        {s.whyOff ? <div><small className="today-date">{nowDate().toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long' })}</small><h1 className="today-title">Today</h1></div> : (
+        {s.whyOff || (!s.why?.trim() && !earned) ? <div><small className="today-date">{nowDate().toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long' })}</small><h1 className="today-title">Today</h1></div> : (
           <div className="today-why">
             <h1 className="sr-only">Today</h1>
-            <WhyLine />
+            {earned ? <EarnedLine /> : <WhyLine />}
           </div>
         )}
         <button type="button" className={'streak-pill' + (streak ? '' : ' cold') + (cryo ? ' ice' : lit ? '' : ' wait') + (gold ? ' gold' : '') + (ignite ? ' ignite' : '')} onClick={() => { play('tap'); setStreakOpen(true); }} aria-label={`${streak} day streak${cryo ? ', in cryo' : lit ? '' : ', not extended yet today'}`}>
@@ -103,19 +125,19 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
       {s.lock.enabled && <PermCard />}
 
 
-      <section className={'card hero' + (allDone ? ' won' : '') + (away ? ' away' : '')}>
+      <section className={'card hero' + (allDone ? ' won' : '') + (fed ? ' fed' : '')}>
         <div className="hero-top">
-          <span className={'noto-home' + (away ? ' away' : '')} ref={notoHome}>
-            <Mascot size={58} mood={bubble?.mood || 'happy'} />
+          <span className="noto-home" ref={notoHome}>
+            <Mascot key={fed ? 'cheer' : 'rest'} size={58} mood={fed ? 'cheer' : bubble?.mood || 'happy'} arms={fed ? 'up' : undefined} className={fed ? 'jump' : undefined} />
           </span>
           {bubble?.reflect
-            ? <button type="button" className="bubble tap" onClick={() => { play('tap'); openReflection(true); }}><b>{bubble.title}</b><span>{bubble.line}</span></button>
-            : <div className="bubble"><b>{bubble?.title}</b><span>{bubble?.line}</span></div>}
+            ? <button type="button" className="bubble tap" onClick={() => { play('tap'); openReflection(true); }}><b>{bubble.title}</b><span>{bubble.line}</span>{fed > 0 && <b key={cheer} className="cheer">{cheer}</b>}</button>
+            : <div className="bubble"><b>{bubble?.title}</b><span>{bubble?.line}</span>{fed > 0 && <b key={cheer} className="cheer">{cheer}</b>}</div>}
         </div>
         {required.length > 0 && (
           <div className="hero-progress">
-            <div className="progress"><i style={{ width: `${(done / required.length) * 100}%` }} /></div>
-            <b>{done}/{required.length}</b>
+            <div className="progress"><i style={{ width: `${(bar / required.length) * 100}%` }} /></div>
+            <b key={bar}>{bar}/{required.length}</b>
           </div>
         )}
       </section>
@@ -151,7 +173,7 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
         <EmptyHabits onCustom={() => setEditHabit(null)} />
       )}
 
-      <NotoVisit targets={todo} ctx={visitCtx} home={notoHome} onAway={setAway} doneCount={shown.filter(h => doneToday(h)).length} />
+      <NotoVisit targets={todo} ctx={visitCtx} home={notoHome} doneCount={shown.filter(h => doneToday(h)).length} />
       <HabitEditor open={editHabit !== undefined} habit={editHabit} onClose={() => setEditHabit(undefined)} />
       <StreakSheet open={streakOpen} onClose={() => setStreakOpen(false)} />
       <HabitCalendar habit={calHabit} onClose={() => setCalHabit(null)} />

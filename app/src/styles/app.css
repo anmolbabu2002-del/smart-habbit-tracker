@@ -314,7 +314,6 @@ h1 { margin: 2px 0 0; font-size: 1.75rem; font-weight: 900; letter-spacing: -0.0
 .streak-facts em { font-style: normal; color: var(--purple); font-weight: 800; font-size: 0.72rem; text-align: center; line-height: 1.25; }
 .wd i { display: grid; place-items: center; }
 .wd.frozen i { background: var(--blue-soft); color: var(--blue-edge); }
-.party-week .wd.frozen i { background: #d9f2ff; color: #1899d6; }
 .evo-path { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px 4px; margin-top: 8px; }
 .evo { display: grid; justify-items: center; text-align: center; padding: 6px 0; border-radius: 16px; }
 .evo b { font-size: 0.78rem; font-weight: 900; }
@@ -366,20 +365,11 @@ h1 { margin: 2px 0 0; font-size: 1.75rem; font-weight: 900; letter-spacing: -0.0
 .party-count span { font-weight: 900; font-size: 1.1rem; opacity: 0.92; }
 .party-badge { padding: 8px 16px; border-radius: 999px; background: rgba(255, 255, 255, 0.22); font-weight: 900; }
 .party-sub { margin: 4px 0 10px; font-size: 1.05rem; font-weight: 800; opacity: 0.95; max-width: 320px; }
-.party-week { display: flex; gap: 10px; margin-top: 6px; }
-.party-week .wd { color: rgba(255, 255, 255, 0.75); }
-.party-week .wd i { width: 26px; height: 26px; background: rgba(255, 255, 255, 0.25); }
-.party-week .wd.done i { background: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35); }
-.party-week .wd.today i { outline-color: #fff; position: relative; transition: background 0.2s; }
-/* today's circle fills in: it pops, and a ring of light rushes out of it */
-.party-week .wd.pop i { animation: wd-pop 0.55s cubic-bezier(0.3, 1.8, 0.5, 1); }
-.party-week .wd.pop i::after { content: ''; position: absolute; inset: -3px; border-radius: 50%; border: 3px solid #fff; animation: wd-ring 0.7s ease-out forwards; }
 @keyframes wd-pop { 0% { transform: scale(0.5); } 60% { transform: scale(1.35); } 100% { transform: scale(1); } }
 @keyframes wd-ring { from { transform: scale(1); opacity: 0.9; } to { transform: scale(2.3); opacity: 0; } }
 /* the streak number, rolling over like a counter */
 .roll { display: inline-grid; overflow: hidden; padding: 0 6px 8px; margin-bottom: -8px; }
 .roll > b { grid-area: 1 / 1; }
-@media (prefers-reduced-motion: reduce) { .party-week .wd.pop i, .party-week .wd.pop i::after { animation: none; } }
 .party .btn.block { max-width: 360px; margin-top: 6px; }
 /* The celebration button: a fat glossy pill in the scene's own ink, with a shine that sweeps across it and a
    little breathing bounce, so it begs to be tapped */
@@ -1506,16 +1496,13 @@ button.bubble:active { transform: scale(0.985); }
 .streak-pill.wait .flame { filter: grayscale(1) opacity(0.6); }
 .streak-pill.ignite .flame { animation: ignite 0.8s cubic-bezier(.3, 1.6, .5, 1); transform-origin: 50% 90%; }
 @keyframes ignite { 0% { transform: scale(0.6); filter: grayscale(1); } 45% { transform: scale(1.45); filter: brightness(1.5); } 100% { transform: none; filter: none; } }
-.flame-catch { display: block; filter: grayscale(1) opacity(0.6); transform: scale(0.88); transition: filter 0.35s, transform 0.55s cubic-bezier(.3, 2, .5, 1); transform-origin: 50% 85%; }
-.flame-catch.lit { filter: none; transform: none; }
 /* a freeze saved it / it ended */
 .party-freezeUsed { background: radial-gradient(120% 70% at 50% 25%, #a8e4ff 0%, #2ea6ea 50%, #0f6bb8 100%); }
 .party-streakLost { background: radial-gradient(120% 70% at 50% 25%, #8d95a8 0%, #5d6578 55%, #3d4354 100%); }
 .party-streakLost::before { display: none; }
 .ice-badge { display: inline-flex; align-items: center; gap: 7px; }
 .lost-flame { height: 150px; display: grid; place-items: center; }
-@media (prefers-reduced-motion: reduce) { .streak-pill.ignite .flame { animation: none; } .flame-catch { transition: none; } }
-
+@media (prefers-reduced-motion: reduce) { .streak-pill.ignite .flame { animation: none; } }
 /* ── Cryo: the flame frozen in a block of ice, until a day is finished ── */
 .cryo { position: relative; display: grid; place-items: center; flex-shrink: 0; }
 .cryo .flame { filter: saturate(0.7) brightness(1.04); transform: translate(-4%, 8%); transition: filter 0.4s, transform 0.5s cubic-bezier(.3, 2, .5, 1); }
@@ -1538,9 +1525,6 @@ button.bubble:active { transform: scale(0.985); }
 /* ── Perfect streak: gold ── */
 .streak-pill.gold:not(.wait) { color: #b87900; border-color: #ffc800; box-shadow: 0 3px 0 #d99a00; }
 .streak-pill.gold.wait { border-color: #ffc800; }
-.party-perfect { width: 100%; max-width: 340px; padding: 12px 12px 10px; border-radius: 20px; background: rgba(255, 255, 255, 0.2); display: grid; gap: 8px; }
-.party-perfect > div:first-child { display: flex; justify-content: space-between; gap: 8px; padding: 0 4px; font-weight: 900; }
-.party-perfect .wk { margin: 0; max-width: none; }
 .party .wk-day.future .wk-dot, .party .wk-day.today:not(.on) .wk-dot { background: none; border: 2px dashed rgba(255, 255, 255, 0.65); box-sizing: border-box; }
 .party .wk.gold .wk-day.on .wk-dot { background: radial-gradient(circle at 35% 30%, #fff7cf, #ffd23a 75%); color: #a86a00; box-shadow: 0 3px 0 rgba(150, 90, 0, 0.45); }
 .party .wk.gold .wk-day.today .wk-dot { outline-color: #fff; }
@@ -1900,31 +1884,20 @@ button.bubble:active { transform: scale(0.985); }
 /* ── Noto's visit ── */
 .noto-home { position: relative; display: inline-flex; flex-shrink: 0; }
 .noto-home .mascot { transition: opacity 0.18s, transform 0.25s; }
-.noto-home.away .mascot { opacity: 0; transform: scale(0.5) translateY(-10px); }
-.noto-home.away::after {
+.hero[data-away] .noto-home .mascot { opacity: 0; transform: scale(0.5) translateY(-10px); }
+.hero[data-away] .noto-home::after {
   content: ''; position: absolute; left: 10px; right: 10px; bottom: 3px; height: 7px; border-radius: 50%;
   background: color-mix(in srgb, var(--ink) 9%, transparent); animation: nv-seat 1.6s ease-in-out infinite;
 }
 @keyframes nv-seat { 50% { transform: scaleX(0.8); opacity: 0.6; } }
 .hero .bubble > * { transition: opacity 0.25s; }
-.hero.away .bubble > * { opacity: 0; }
+.hero[data-away] .bubble > * { opacity: 0; }
 
 .nv-layer { position: absolute; inset: 0; pointer-events: none; z-index: 30; }
-.nv { position: absolute; left: 0; top: 0; pointer-events: auto; will-change: transform; }
-.nv-body { appearance: none; border: 0; padding: 0; background: none; display: block; cursor: pointer; -webkit-tap-highlight-color: transparent; transform-origin: 50% 100%; }
-.nv-body .mascot { display: block; overflow: visible; }
-.nv-body.landed { animation: nv-land 0.5s cubic-bezier(0.3, 0.7, 0.4, 1.5); }
-.nv-body.landed.pose-bob .mascot { animation: nv-bob 1s ease-in-out 0.5s infinite; }
-.nv-body.landed.pose-lean .mascot { transform-origin: 50% 100%; animation: nv-lean 1.8s ease-in-out 0.5s infinite; }
-.nv-body.landed.pose-knock .mascot { transform-origin: 50% 100%; animation: nv-knock 1.6s ease-in-out 0.5s infinite; }
-.nv-body.landed.pose-wiggle .mascot { transform-origin: 50% 100%; animation: nv-wiggle 1.3s ease-in-out 0.5s infinite; }
-.nv-body.landed.pose-cheer .mascot { animation: nv-hooray 0.55s cubic-bezier(0.3, 0.7, 0.4, 1.4) 2; }
-@keyframes nv-land { 0% { transform: scale(1.18, 0.78); } 45% { transform: scale(0.9, 1.12) translateY(-4px); } 75% { transform: scale(1.04, 0.97); } 100% { transform: none; } }
-@keyframes nv-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-@keyframes nv-lean { 0%, 100% { transform: rotate(0); } 40%, 60% { transform: rotate(9deg) translateX(2px); } }
-@keyframes nv-knock { 0%, 55%, 100% { transform: rotate(0); } 62% { transform: rotate(7deg); } 70% { transform: rotate(-2deg); } 78% { transform: rotate(7deg); } 86% { transform: rotate(0); } }
-@keyframes nv-wiggle { 0%, 100% { transform: rotate(0) scale(1); } 25% { transform: rotate(-6deg) scale(1.03, 0.97); } 75% { transform: rotate(6deg) scale(1.03, 0.97); } }
-@keyframes nv-hooray { 0%, 100% { transform: translateY(0) scale(1); } 40% { transform: translateY(-12px) scale(0.96, 1.06); } }
+.nv { position: absolute; left: 0; top: 0; pointer-events: auto; will-change: transform; transform-origin: 0 0; }
+.nv-body { position: relative; width: 100%; height: 100%; appearance: none; border: 0; padding: 0; background: none; display: block; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* feet on the ground line, middle over the middle */
+.nv-body .noto-actor { position: absolute; left: -13.5px; top: -16.4px; display: block; overflow: visible; }
 
 /* little arms: hanging, waving, pointing at the button, or both up */
 .m-arm { transform-box: view-box; transition: transform 0.3s cubic-bezier(0.3, 0.7, 0.4, 1.4); }
@@ -1937,18 +1910,11 @@ button.bubble:active { transform: scale(0.985); }
 @keyframes m-wave { 0%, 100% { transform: rotate(20deg); } 50% { transform: rotate(55deg); } }
 @keyframes m-point { 0%, 100% { transform: rotate(112deg); } 50% { transform: rotate(132deg) translateY(-5px); } }
 
-/* landing fx: a dust puff and a few sparkles; a little dust when it jumps off */
+/* landing: a small dust puff */
 .nv-fx { position: absolute; inset: 0; pointer-events: none; }
 .nv-puff { position: absolute; bottom: -2px; width: 10px; height: 10px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 14%, var(--card)); animation: nv-puff 0.55s ease-out forwards; }
 .nv-puff.p1 { left: 4px; --dx: -14px; } .nv-puff.p2 { left: 20px; --dx: 0px; animation-delay: 0.03s; } .nv-puff.p3 { right: 4px; --dx: 14px; }
 @keyframes nv-puff { from { transform: translate(0, 0) scale(0.6); opacity: 0.9; } to { transform: translate(var(--dx), -8px) scale(1.4); opacity: 0; } }
-.nv-spark { position: absolute; width: 12px; height: 12px; fill: var(--yellow); opacity: 0; animation: nv-spark 0.9s ease-out forwards; }
-.nv-spark.s1 { left: -10px; top: 2px; animation-delay: 0.05s; } .nv-spark.s2 { right: -12px; top: -6px; width: 15px; height: 15px; animation-delay: 0.12s; } .nv-spark.s3 { right: 2px; top: -16px; width: 9px; height: 9px; fill: var(--orange); animation-delay: 0.2s; }
-@keyframes nv-spark { 0% { opacity: 0; transform: scale(0.2) rotate(0); } 35% { opacity: 1; transform: scale(1.15) rotate(25deg); } 100% { opacity: 0; transform: scale(0.8) rotate(60deg) translateY(-6px); } }
-.nv-dust { position: absolute; pointer-events: none; }
-.nv-dust i { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 12%, var(--card)); animation: nv-puff 0.5s ease-out forwards; }
-.nv-dust i:nth-child(1) { --dx: -16px; left: -6px; } .nv-dust i:nth-child(2) { --dx: 0; left: -4px; } .nv-dust i:nth-child(3) { --dx: 16px; left: -2px; }
-
 /* what Noto says, beside it; tap to do the habit */
 .nv-bubble {
   position: absolute; pointer-events: auto; max-width: min(230px, 62vw); text-align: left; font: inherit; color: var(--ink);
@@ -1969,20 +1935,11 @@ button.bubble:active { transform: scale(0.985); }
 .nv-bubble.cheer b { color: var(--mint-edge); }
 .nv-bubble:active { transform: scale(0.97); }
 
-/* the habit Noto is visiting: a soft orange glow, and its button (the only thing to press) calls out:
-   it hops and sends out orange rings, in time with Noto's pointing */
+/* the habit Noto is visiting: a soft orange outline. Its button is pressed by Noto's finger (NotoVisit) */
 .card.habit.nudged { box-shadow: 0 3px 0 var(--ce), 0 0 0 3px color-mix(in srgb, var(--orange) 40%, transparent); transition: box-shadow 0.3s; }
-.card.habit.nudged .habit-go { position: relative; animation: go-nudge 1.5s ease-in-out 0.3s infinite; }
-.card.habit.nudged .habit-go::before, .card.habit.nudged .habit-go::after {
-  content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 3px solid var(--orange); pointer-events: none;
-  opacity: 0; animation: go-ring 1.5s ease-out 0.3s infinite;
-}
-.card.habit.nudged .habit-go::after { animation-delay: 0.65s; }
-@keyframes go-nudge { 0%, 50%, 100% { transform: none; } 60% { transform: translateY(-6px) scale(1.1); } 70% { transform: translateY(0) scale(0.96, 1.04); } 80% { transform: translateY(-3px); } 90% { transform: none; } }
-@keyframes go-ring { 0% { transform: scale(0.85); opacity: 0.9; } 100% { transform: scale(1.6); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .nv-body.landed, .nv-body .mascot, .m-arm, .card.habit.nudged .habit-go, .card.habit.nudged .habit-go::before, .card.habit.nudged .habit-go::after, .noto-home.away::after { animation: none !important; }
-}
+.card.habit.nudged .habit-go { position: relative; }
+.card.habit.nudged .habit-go::before { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 3px solid var(--orange); pointer-events: none; opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .m-arm, .hero[data-away] .noto-home::after { animation: none !important; } }
 /* a times-a-week habit running out of week */
 .habit .habit-text small .row-tight { color: var(--orange-edge); font-weight: 900; }
 /* Focus: the week as clean bars in soft tracks; the selected day shows its minutes */
@@ -2126,3 +2083,79 @@ button.bubble:active { transform: scale(0.985); }
 .rf-deal .rf-item-t small { font-size: 0.82rem; color: var(--ink-soft); }
 .rf-at { position: relative; flex: none; cursor: pointer; padding: 8px 13px; border-radius: 14px; border: 1.5px solid var(--line); border-bottom-width: 3px; background: var(--card); font-weight: 900; color: var(--orange-edge); }
 .rf-at input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+
+/* ── The day is done (DayDone): scene 1 in mint, scene 2 a dark room the flame lights up ── */
+.party-allDone { padding: 0; background: #12b98f; }
+.dd { position: absolute; inset: 0; display: flex; justify-content: center; overflow: hidden; padding: calc(var(--safe-top) + 20px) 24px calc(var(--safe-bottom) + 26px); }
+.dd-body { position: relative; width: 100%; max-width: 400px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.dd h1 { margin: 18px 0 0; font-size: 2.35rem; line-height: 1.1; text-shadow: 0 4px 0 rgba(0, 0, 0, 0.13); }
+.dd .btn.cta { margin-top: 0; }
+.dd-done { --cta-ink: #0a8064; --cta-edge: rgba(0, 70, 52, 0.45); background: radial-gradient(90% 55% at 50% 36%, #52e6bd 0%, #17c79c 55%, #0ea583 100%); }
+.dd-noto { height: 232px; }
+.dd-noto, .dd-lighter, .dd-light { will-change: transform; contain: layout style; }
+html.covered #root main.screen, html.covered #root nav { visibility: hidden; }
+.dd-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin: 24px 0 34px; max-width: 300px; }
+.dd-tile { position: relative; width: 62px; height: 62px; border-radius: 19px; display: grid; place-items: center; background: #fff; color: #0a8064; font-weight: 900; font-size: 1.2rem; box-shadow: 0 5px 0 rgba(0, 80, 60, 0.28); opacity: 0; transform: scale(0.3); }
+.dd-tile.on { opacity: 1; transform: none; animation: dd-stamp 0.42s cubic-bezier(0.3, 1.7, 0.5, 1); }
+.dd-tile i { position: absolute; right: -7px; bottom: -7px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--mint); color: #fff; border: 3px solid #fff; box-sizing: border-box; }
+.dd-tile.on i { animation: dd-stamp 0.4s cubic-bezier(0.3, 1.9, 0.5, 1) 0.1s backwards; }
+@keyframes dd-stamp { 0% { opacity: 0; transform: scale(1.7) rotate(-9deg); } 45% { opacity: 1; transform: scale(0.88) rotate(2deg); } 100% { transform: none; } }
+
+.dd-flame { --cta-ink: #d9560f; --cta-edge: rgba(130, 45, 0, 0.42); background: radial-gradient(70% 40% at 50% 34%, #4a2b3f 0%, #2c1a2c 55%, #1c1120 100%); }
+.dd-flame.ice { background: radial-gradient(70% 40% at 50% 34%, #28527a 0%, #18304f 55%, #0f1d33 100%); }
+/* the light: the warm room fades up while a soft disc of light runs out of the flame (both cheap: no huge layers) */
+.dd-flood { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle 760px at 56% 33%, #ffc24d 0, #ffa63c 110px, #fb8328 230px, #f0651a 400px, #dd4f0f 640px, #cf450b 100%); }
+.dd-flood::before { content: ''; position: absolute; left: 56%; top: 33%; width: 160px; height: 160px; margin: -80px 0 0 -80px; border-radius: 50%; background: radial-gradient(circle, #ffe08a 0 24%, rgba(255, 186, 70, 0.92) 52%, rgba(255, 150, 50, 0) 71%); transform: scale(0); opacity: 0; }
+.dd-flame.lit .dd-flood { opacity: 1; transition: opacity 0.32s ease-out; }
+.dd-flame.lit .dd-flood::before { animation: dd-flash 0.8s cubic-bezier(0.2, 0.7, 0.3, 1); }
+@keyframes dd-flash { 0% { transform: scale(0.3); opacity: 1; } 55% { opacity: 0.85; } 100% { transform: scale(9); opacity: 0; } }
+.dd-stage { position: relative; width: 340px; height: 252px; }
+.dd-light { position: absolute; left: 134px; bottom: 6px; width: 196px; height: 196px; display: grid; place-items: center; transform-origin: 50% 92%; transform: scale(0.8); }
+.dd-light > span { grid-area: 1 / 1; }
+.dd-cold { filter: grayscale(1) brightness(0.8); opacity: 0.75; transition: opacity 0.12s; }
+.dd-hot { opacity: 0; }
+.dd-flame.lit .dd-light { transform: scale(1.08); animation: dd-catch 0.85s cubic-bezier(0.3, 0.6, 0.4, 1); }
+.dd-flame.lit .dd-cold { visibility: hidden; transition: visibility 0s 0.12s; opacity: 0; }
+.dd-flame.lit .dd-hot { opacity: 1; transition: opacity 0.12s; }
+@keyframes dd-catch { 0% { transform: scale(0.8); } 12% { transform: scale(1.02, 0.6); } 38% { transform: scale(1.12, 1.5); } 60% { transform: scale(1.14, 0.96); } 80% { transform: scale(1.05, 1.13); } 100% { transform: scale(1.08); } }
+.dd-lighter { position: absolute; left: 6px; bottom: -18px; animation: dd-in 0.55s ease-out; }
+@keyframes dd-in { from { transform: translateX(-190px); } to { transform: none; } }
+.dd-count { display: grid; justify-items: center; margin-top: 26px; }
+.dd-count .roll > b { font-size: 6.4rem; line-height: 0.95; font-weight: 900; text-shadow: 0 6px 0 rgba(120, 40, 0, 0.22); font-variant-numeric: tabular-nums; }
+.dd-count > span:last-child { font-size: 1.35rem; font-weight: 900; }
+.dd-count.hit { animation: dd-hit 0.4s ease-out; }
+@keyframes dd-hit { 0% { transform: scale(1); } 35% { transform: scale(1.1); } 100% { transform: none; } }
+.dd-week { display: flex; justify-content: space-between; width: 100%; max-width: 336px; margin-top: 18px; padding: 12px 14px 14px; border-radius: 22px; background: rgba(255, 255, 255, 0.24); }
+.dd-week span { display: grid; justify-items: center; gap: 6px; font-size: 0.8rem; font-weight: 900; color: rgba(255, 255, 255, 0.92); }
+.dd-week i { position: relative; width: 32px; height: 32px; border-radius: 50%; box-sizing: border-box; display: grid; place-items: center; background: rgba(120, 45, 0, 0.18); }
+.dd-week .rest i { background: none; border: 2.5px dashed rgba(255, 255, 255, 0.6); }
+.dd-week .frozen i { background: #d9f2ff; color: #1899d6; }
+.dd-week .on i { background: #fff; border: 0; color: #f0641a; box-shadow: 0 3px 0 rgba(140, 50, 0, 0.25); }
+.dd-week.gold .on i { background: #fff3c0; color: #b87300; }
+.dd-week .today.on i { animation: dd-stamp 0.45s cubic-bezier(0.3, 1.7, 0.5, 1); }
+.dd-week .today.on i::after { content: ''; position: absolute; inset: -3px; border-radius: 50%; border: 3px solid #fff; opacity: 0; animation: wd-ring 0.7s ease-out 0.12s; }
+.dd-end { width: 100%; display: grid; justify-items: center; margin-top: 16px; }
+.dd-end p { margin: 0 0 16px; font-size: 1.1rem; font-weight: 800; text-wrap: balance; }
+.dd-end p b { font-weight: 900; }
+@media (max-height: 700px) { .dd-noto { transform: scale(0.8); transform-origin: 50% 100%; height: 196px; } .dd-stage { transform: scale(0.82); transform-origin: 50% 100%; margin-top: -40px; } .dd-count { margin-top: 18px; } .dd-count .roll > b { font-size: 4.8rem; } .dd-week { margin-top: 12px; } }
+@media (prefers-reduced-motion: reduce) { .dd *, .dd-flame.lit .dd-flood { animation: none !important; transition: none !important; } }
+
+/* one habit done: a ring from its button, a spark into the bar */
+.fx-over { position: fixed; inset: 0; z-index: 99; pointer-events: none; overflow: hidden; }
+.fx-ring { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; border: 5px solid; box-sizing: border-box; }
+.fx-spark { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle, #fff 0 28%, var(--c) 62%); box-shadow: 0 0 12px 2px color-mix(in srgb, var(--c) 60%, transparent); will-change: transform; }
+/* the spark lands: the bar jumps, a light runs along it, the count bounces, Noto cheers */
+.hero.fed .progress { animation: fed-bar 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.hero.fed .progress > i::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.85) 50%, transparent 70%) no-repeat; background-size: 90px 100%; animation: fed-shine 0.75s ease-out 0.1s both; }
+.hero.fed .hero-progress > b { animation: fed-num 0.45s cubic-bezier(0.3, 1.7, 0.5, 1); }
+.hero.fed .bubble > *, .hero[data-away] .bubble > .cheer { visibility: hidden; }
+.hero.fed:not([data-away]) .bubble > .cheer { visibility: visible; position: absolute; inset: 0; display: grid; align-items: center; padding: 0 14px; font-size: 1.16rem; animation: fed-say 0.32s cubic-bezier(0.3, 1.5, 0.5, 1); }
+@keyframes fed-bar { 0% { transform: none; } 30% { transform: scaleY(1.45); } 100% { transform: none; } }
+@keyframes fed-shine { from { background-position: -90px 0; } to { background-position: calc(100% + 90px) 0; } }
+@keyframes fed-num { 0% { transform: none; } 35% { transform: scale(1.35); } 100% { transform: none; } }
+@keyframes fed-say { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .hero.fed * { animation: none !important; } }
+
+/* the day's line: only there once the day is done */
+.earned { animation: earned 0.6s ease-out; }
+@keyframes earned { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }

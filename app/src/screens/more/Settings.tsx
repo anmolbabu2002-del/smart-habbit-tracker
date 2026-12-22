@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { LockSimple, Bell, SquaresFour, Moon, SpeakerHigh, DownloadSimple, UploadSimple, User, CheckCircle, WarningCircle, CaretRight, Vibrate, Quotes } from '@phosphor-icons/react';
+import { LockSimple, Bell, SquaresFour, Moon, SpeakerHigh, DownloadSimple, UploadSimple, User, CheckCircle, WarningCircle, CaretRight, Vibrate, Quotes, PencilSimple } from '@phosphor-icons/react';
+import { WhyEditor } from '../../components/Why';
 import { useApp, update } from '../../lib/store';
 import { habitLocked, lockStatus, openOverlay, openUsageAccess, syncLock, lockHours, lockedAppNames, type LockStatus } from '../../lib/lock';
 import { LockedAppsSheet, hoursText } from '../../components/LockSettings';
@@ -27,6 +28,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
 
   const [coach, setCoach] = useState(false);
   const [appsOpen, setAppsOpen] = useState(false);
+  const [why, setWhy] = useState(false);
   const [taps, setTaps] = useState(0);
   const [diag, setDiag] = useState<string | null>(null); // tap 'Habit Lock' 5 times: what the lock saw (for bug reports)
   const names = lockedAppNames(s), hrs = lockHours();
@@ -85,6 +87,11 @@ export function Settings({ onBack }: { onBack: () => void }) {
           <span className="set-text"><b>Note to self</b><small>Your own line, on Today and the widget</small></span>
           <Switch on={!s.whyOff} />
         </button>
+        {!s.whyOff && <button type="button" className="set-row" onClick={() => { play('tap'); setWhy(true); }}>
+          <span className="set-ico yellow"><PencilSimple size={22} weight="fill" /></span>
+          <span className="set-text"><b>{s.why?.trim() ? 'Edit your line' : 'Write your line'}</b><small>{s.why?.trim() || 'What pulls you forward, in your own words'}</small></span>
+          <CaretRight size={18} weight="bold" />
+        </button>}
         {isNative && <WidgetRow />}
         <button type="button" className="set-row" disabled={!isNative} onClick={() => { const on = s.remind === false; update(d => { d.remind = on; }); syncLock(); play('toggle'); if (on) native('LocalNotifications', 'requestPermissions').catch(() => {}); }}>
           <span className="set-ico orange"><Bell size={22} weight="fill" /></span>
@@ -122,6 +129,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
         <pre className="diag-log">{diag}</pre>
       </Sheet>
       <TurnOffCoach open={coach} streak={streakOf(s)} onKeep={() => setCoach(false)} onOff={() => { setCoach(false); setLock(false); play('pop'); toast('Habit Lock is off'); }} />
+      <WhyEditor open={why} onClose={() => setWhy(false)} />
     </Page>
   );
 }

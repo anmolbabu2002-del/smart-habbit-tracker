@@ -1,30 +1,35 @@
 // Full-screen celebrations, one at a time from the queue in lib/celebrate.ts.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { nextParty, rain, burst, useParty, requestProof, centerOf, type Party } from '../lib/celebrate';
+import { nextParty, rain, burst, useParty, requestProof, type Party } from '../lib/celebrate';
 import { play } from '../lib/sound';
 import { haptic } from '../lib/native';
-import { PERFECT_WEEK, perfectLine, STAGES, perfectOf, stageIndex, lastWeek, nextStage, stageProgress, streakOf } from '../lib/streak';
+import { PERFECT_WEEK, STAGES, perfectOf, stageIndex, streakOf } from '../lib/streak';
 import { getState } from '../lib/store';
 import { fmtMinutes } from '../lib/dates';
-import { Snowflake } from '@phosphor-icons/react';
 import { StreakFlame } from './StreakFlame';
+import { DayDone } from './DayDone';
 import { CryoFlame } from './Cryo';
 import { CryoIcon } from './CryoIcon';
-import { EvoRing } from './EvoRing';
 import { HabitIcon } from './HabitIcon';
 import { Mascot } from './Mascot';
 import { WeekTrack } from './WeekTrack';
 import { daysBetween, parseYmd, today } from '../lib/dates';
 
 export function CelebrationHost() {
-  const p = useParty();
+  const p = useParty(), full = !!p;
+  // the app behind isn't drawn while a celebration covers it (its own flame and rows cost as much as the show)
+  useEffect(() => {
+    if (!full) return;
+    const root = document.documentElement, t = setTimeout(() => root.classList.add('covered'), 320);
+    return () => { clearTimeout(t); root.classList.remove('covered'); };
+  }, [full]);
   return (
     <AnimatePresence>
       {p && (
         <motion.div key={JSON.stringify(p)} className={'party party-' + p.kind}
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.2 } }}>
-          {p.kind === 'allDone' && <AllDone p={p} />}
+          {p.kind === 'allDone' && <DayDone p={p} onDone={nextParty} evolve={(from, to) => <Evolve from={from} to={to} onDone={nextParty} />} />}
           {p.kind === 'fresh' && <Fresh p={p} />}
           {p.kind === 'focus' && <FocusDone p={p} />}
           {p.kind === 'feat' && <Feat p={p} />}
@@ -41,7 +46,6 @@ export function CelebrationHost() {
 
 /** One line, picked once when the screen opens, for the button that closes it: something you'd say, not "Continue" */
 function useLine(lines: string[]) { return useState(() => lines[Math.floor(Math.random() * lines.length)])[0]; }
-const DONE_LINES = ['Let’s go!', 'Cheers to me', 'I’ll be back tomorrow', 'Too easy', 'Who’s on fire? Me', 'See you tomorrow', 'Another one'];
 const FEAT_LINES = ['Cheers to me', 'Heck yes', 'Let’s go!', 'I earned that'];
 const FOCUS_LINES = ['Let’s go!', 'I earned that', 'Locked in', 'Cheers to me'];
 const GOLD_LINES = ['Gold looks good on me', 'Cheers to me', 'Let’s go!', 'Keep it shining'];
@@ -64,87 +68,6 @@ function useCountUp(from: number, to: number, start: number, ms = 700) {
     return () => cancelAnimationFrame(raf);
   }, [from, to, start, ms]);
   return n;
-}
-
-/** The streak number rolling over to the next one, like a counter: the old one slides up, the new one bounces in */
-function Roll({ from, to, go }: { from: number; to: number; go: boolean }) {
-  const n = go ? to : from;
-  return (
-    <span className="roll">
-      <AnimatePresence initial={false} mode="popLayout">
-        <motion.b key={n} initial={{ y: '85%', opacity: 0, scale: 0.6 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: '-85%', opacity: 0, scale: 0.8 }}
-          transition={{ type: 'spring', stiffness: 420, damping: 17 }}>{n}</motion.b>
-      </AnimatePresence>
-    </span>
-  );
-}
-
-/** Every habit done, told in beats (like Duolingo), each with its own sound and buzz: confetti cannons and a
- *  fanfare, the flame catches, the streak number rolls over, today's circle fills in. */
-function AllDone({ p }: { p: Extract<Party, { kind: 'allDone' }> }) {
-  const [phase, setPhase] = useState<'count' | 'evolve'>('count');
-  const [lit, setLit] = useState(false); // the flame starts grey, as it's been all day, then catches fire
-  const [rolled, setRolled] = useState(p.prev === p.streak);
-  const [filled, setFilled] = useState(false);
-  const todayDot = useRef<HTMLElement>(null);
-  const stage = stageIndex(p.streak);
-  const week = lastWeek(getState());
-  const nxt = nextStage(p.streak);
-  const lockOn = getState().lock.enabled;
-  const pw = perfectOf(getState()), from = p.evolvedTo !== undefined ? stageIndex(p.prev) : stage; // the old form, until it evolves
-  const line = useLine(DONE_LINES);
-
-  useEffect(() => {
-    play('allDone');
-    haptic.success();
-    const lightAt = p.thaw ? 1200 : 900;
-    const ts = [
-      setTimeout(() => rain(650), 250), // the confetti cannons, with the fanfare's big chord
-      setTimeout(() => { setLit(true); play('streak'); haptic.heavy(); }, lightAt),
-      setTimeout(() => { if (p.prev !== p.streak) { setRolled(true); play('count'); haptic.medium(); } }, lightAt + 450),
-      setTimeout(() => {
-        setFilled(true); play('fill'); haptic.medium();
-        const at = centerOf(todayDot.current);
-        burst({ ...at, count: 22, power: 0.55, colors: ['#ffffff', '#ffe27a', '#ffb36b'], shapes: ['circle', 'star'] });
-      }, lightAt + 1000)
-    ];
-    return () => ts.forEach(clearTimeout);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  if (phase === 'evolve' && p.evolvedTo !== undefined) return <Evolve from={stageIndex(p.prev)} to={p.evolvedTo} onDone={nextParty} />;
-
-  return (
-    <div className="party-body">
-      <motion.div {...rise(0)}><Mascot size={74} mood="cheer" className="party-mascot" /></motion.div>
-      <motion.h1 {...rise(0.1)}>{p.thaw ? 'You broke it out!' : p.due === false ? 'Streak extended!' : 'All habits done!'}</motion.h1>
-      <motion.div className="party-flame" {...pop} transition={{ ...pop.transition, delay: 0.5 }}>
-        <EvoRing days={p.streak} prev={p.prev} size={190} delay={1.1} gold={pw.n > PERFECT_WEEK}>{p.thaw ? <CryoFlame stage={from} size={150} cracks={1} broken={lit} /> : <span className={'flame-catch' + (lit ? ' lit' : '')}><StreakFlame stage={from} size={122} progress={p.evolvedTo !== undefined ? 1 : stageProgress(p.streak)} still={!lit} gold={pw.n > PERFECT_WEEK} /></span>}</EvoRing>
-      </motion.div>
-      <motion.div className="party-count" {...rise(0.6)}>
-        <Roll from={p.prev} to={p.streak} go={rolled} /><span>day streak</span>
-      </motion.div>
-      {p.best && <motion.div className="party-badge" {...pop} transition={{ ...pop.transition, delay: 1.5 }}>New best streak!</motion.div>}
-      {pw.started ? (
-        <motion.div className="party-perfect" {...rise(1.1)}>
-          <div><b>{perfectLine(pw.n)}</b><span>{pw.inWeek} of {PERFECT_WEEK}</span></div>
-          <WeekTrack days={pw.days} gold />
-        </motion.div>
-      ) : <motion.div className="party-week" {...rise(1.1)}>
-        {week.map(d => {
-          const done = d.isToday ? filled : d.done; // today fills in as the last beat
-          return <span key={d.day} className={'wd' + (done ? ' done' : '') + (d.rest ? ' rest' : '') + (d.frozen ? ' frozen' : '') + (d.isToday ? ' today' : '') + (d.isToday && filled ? ' pop' : '')}>
-            {['S', 'M', 'T', 'W', 'T', 'F', 'S'][new Date(d.day + 'T12:00').getDay()]}<i ref={d.isToday ? todayDot : undefined}>{d.frozen && <Snowflake size={15} weight="bold" />}</i></span>;
-        })}
-      </motion.div>}
-      <motion.p className="party-sub" {...rise(1.25)}>
-        {lockOn && p.due !== false ? 'Your apps are unlocked. ' : ''}{p.evolvedTo !== undefined ? 'Wait… something is happening to your flame!' : nxt ? `${nxt.min - p.streak} more ${nxt.min - p.streak === 1 ? 'day' : 'days'} until ${nxt.name}.` : 'You reached the final form.'}
-      </motion.p>
-      <motion.button type="button" className="btn big block cta" {...rise(1.4)}
-        onClick={() => { play('tap'); if (p.evolvedTo !== undefined) setPhase('evolve'); else nextParty(); }}>
-        {p.evolvedTo !== undefined ? 'See what happens' : line}
-      </motion.button>
-    </div>
-  );
 }
 
 function Evolve({ from, to, onDone }: { from: number; to: number; onDone: () => void }) {

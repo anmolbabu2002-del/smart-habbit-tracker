@@ -3,7 +3,6 @@ import { Camera3D, Tick3D } from './PressIcons';
 import { Swipe } from './Swipe';
 import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { centerOf } from '../lib/celebrate';
 import { completeHabit, requestDeleteHabit, doneToday, undoHabit, rowsOnScreen, VOTE_MS } from '../lib/actions';
 import { inCryo } from '../lib/streak';
 import { describe, doneThisWeek, isRequired, scheduleOn, upcomingSchedule, weekTarget } from '../lib/schedule';
@@ -95,7 +94,7 @@ export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen
       ) : photo ? (
         <button type="button" className="habit-go" aria-label={`Prove ${h.name}`} onClick={() => { play('tap'); onProve(); }}><Camera3D /></button>
       ) : (
-        <button type="button" className="habit-go" aria-label={`Mark ${h.name} done`} onClick={e => completeHabit(h.id, centerOf(e.currentTarget))}><Tick3D /></button>
+        <button type="button" className="habit-go" aria-label={`Mark ${h.name} done`} onClick={() => completeHabit(h.id)}><Tick3D /></button>
       )}
     </motion.div>
     </Swipe>

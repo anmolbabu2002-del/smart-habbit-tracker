@@ -78,7 +78,7 @@ export function endFocus(finished: boolean) {
   const habit = finished && a.ref?.kind === 'habit' ? getState().habits.find(h => h.id === a.ref!.id) : undefined;
   const photo = habit && proofOf(habit.name).mode === 'photo' && !habit.history.includes(today());
   party({ kind: 'focus', minutes, label: a.label, icon: a.icon, weekMinutes: week, finished, proveHabitId: photo ? habit!.id : undefined });
-  if (habit && !photo) setTimeout(() => completeHabit(habit.id, { x: innerWidth / 2, y: innerHeight / 2 }), 300);
+  if (habit && !photo) setTimeout(() => completeHabit(habit.id), 300);
 
   // Milestones
   const all = getState();

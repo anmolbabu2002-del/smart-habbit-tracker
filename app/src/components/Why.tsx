@@ -1,10 +1,10 @@
-// "Your why": the user's own words, or a line of the day until they add their own. On Today and on the widget, nowhere else:
+// "Your why": the user's own words, on Today (until the day is done) and the widget. Once every habit is done, the
+// day's line takes its place: a small thing earned. No words of their own yet: just the date until then. Nowhere else:
 // on a lock screen or a 'give up?' moment it would read as pressure.
 import { Fragment, useState } from 'react';
-import { PencilSimple } from '@phosphor-icons/react';
 import { Sheet } from './Sheet';
 import { useApp, update } from '../lib/store';
-import { lineFor } from '../lib/quotes';
+import { earnedFor } from '../lib/quotes';
 import { today } from '../lib/dates';
 import { syncLock } from '../lib/lock';
 import { play } from '../lib/sound';
@@ -12,23 +12,29 @@ import { play } from '../lib/sound';
 /** Sentences, so each stays on one line if it fits */
 const parts = (line: string) => (line.match(/[^.?!]+[.?!]+/g) || [line]).map(t => t.trim());
 
-/** The line on Today, small and quiet beside the streak: tap to edit */
+/** Your own line on Today, small and quiet beside the streak: tap to edit */
 export function WhyLine() {
   const s = useApp();
   const [open, setOpen] = useState(false);
-  const own = !!(s.why || '').trim(), line = lineFor(today());
-  const long = own && s.why!.trim().length > 60; // a long one gets smaller, and three lines at most: the habits are what matter here
+  const long = (s.why || '').trim().length > 60; // a long one gets smaller, and three lines at most: the habits are what matter here
   return (
     <>
-      <button type="button" className={'why' + (long ? ' long' : '')} onClick={() => { play('tap'); setOpen(true); }} aria-label={own ? 'Edit your note to self' : 'Write your note to self'}>
+      <button type="button" className={'why' + (long ? ' long' : '')} onClick={() => { play('tap'); setOpen(true); }} aria-label="Edit your note to self">
         <span className="why-mark" aria-hidden="true">“</span>
-        <span className="why-text">{own ? s.why : parts(line).map((t, i, all) => (
-          // not their own yet: a small pencil, kept beside the last word
-          <Fragment key={i}>{i > 0 && ' '}<span className="why-part">{i < all.length - 1 ? t : <>{t.replace(/\S+$/, '')}<span className="nowrap">{t.match(/\S+$/)?.[0]}<PencilSimple className="why-pen" size={14} weight="bold" aria-hidden="true" /></span></>}</span></Fragment>
-        ))}</span>
+        <span className="why-text">{s.why}</span>
       </button>
       <WhyEditor open={open} onClose={() => setOpen(false)} />
     </>
+  );
+}
+
+/** The day's line, once every habit is done: a different one each day, about what you just did */
+export function EarnedLine() {
+  return (
+    <div className="why earned">
+      <span className="why-mark" aria-hidden="true">“</span>
+      <span className="why-text">{parts(earnedFor(today())).map((t, i) => <Fragment key={i}>{i > 0 && ' '}<span className="why-part">{t}</span></Fragment>)}</span>
+    </div>
   );
 }
 
