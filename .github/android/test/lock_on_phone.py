@@ -47,6 +47,7 @@ def note(what, ok, got=''):
     results.append(ok)
     print(('PASS  ' if ok else 'FAIL  ') + what + (f'  [{got}]' if got != '' else ''), flush=True)
     if not ok:
+        print('      in front:', front(), '| our windows:', [re.sub(r'\s+', ' ', ' '.join(re.findall(r'ty=\S+|isOnScreen=\S+|isVisible=\S+|mHasSurface=\S+|mViewVisibility=\S+|mForceHideNonSystemOverlayWindow=\S+', w))) for w in re.split(r'\n\s*Window #', sh('dumpsys window windows')) if PKG in w.split('\n')[0]], flush=True)
         name = f'fail{len(results)}'
         sh(f'screencap -p /sdcard/{name}.png'); adb('pull', f'/sdcard/{name}.png', f'{name}.png')
 
@@ -66,6 +67,7 @@ def tap(words):
                 sh(f'input tap {x} {y}')
                 return m.group(1)
         time.sleep(0.5)
+    print('      no button', words, 'among', re.findall(r'text="([^"]+)"', sh('cat /sdcard/u.xml'))[:14], flush=True)
     return None
 
 
@@ -103,7 +105,7 @@ def lock_on():
 <map>
 <boolean name="enabled" value="true" /><int name="lockFrom" value="0" /><int name="lockUntil" value="1440" />
 <int name="habitCount" value="1" /><string name="day">{day}</string><string name="pending">[&quot;Read&quot;]</string>
-<string name="blocked">[&quot;{LOCKED}&quot;]</string><string name="widget">[]</string><boolean name="reminders" value="false" />
+<string name="blocked">[&quot;{LOCKED}&quot;, &quot;{HIDER}&quot;]</string><string name="widget">[]</string><boolean name="reminders" value="false" />
 </map>"""
     open('p.xml', 'w').write(xml)
     adb('push', 'p.xml', '/data/local/tmp/p.xml')
@@ -114,8 +116,8 @@ def lock_on():
 
 boot()
 apps = sh('pm list packages')
-LOCKED = 'com.android.settings'
-OPEN = next(p for p in ['com.google.android.contacts', 'com.android.contacts', 'com.google.android.deskclock', 'com.android.chrome', 'com.google.android.dialer'] if f'package:{p}\n' in apps + '\n')
+HIDER = 'com.android.settings'  # Android's own Settings hides every screen drawn over it
+LOCKED, OPEN = [p for p in ['com.google.android.contacts', 'com.google.android.apps.messaging', 'com.google.android.deskclock', 'com.android.chrome', 'com.google.android.calendar', 'com.google.android.dialer', 'com.google.android.apps.photos'] if f'package:{p}\n' in apps + '\n'][:2]
 print('locked:', LOCKED, ' allowed:', OPEN, ' Android', sh('getprop ro.build.version.release'))
 sh('settings put global enable_freeform_support 1; settings put global force_resizable_activities 1; settings put global auto_time 0')
 print(adb('install', '-r', '-g', APK, timeout=180))
@@ -146,7 +148,10 @@ t = wait(True, 60); note('killed by the phone: back within 35 s', t is not None 
 note('and it is a new lock', sh(f'pidof {PKG}') not in ('', pid))
 tap(LEAVE); wait(False, 6)
 
-pid = sh(f'pidof {PKG}'); start(LOCKED); time.sleep(2); now = int(sh('date +%s'))
+start(HIDER); time.sleep(5); note('an app that hides the lock screen: sent home', front() != HIDER, front())
+home(); time.sleep(2); tap(LEAVE); wait(False, 6)
+
+start(LOCKED); time.sleep(2); now = int(sh('date +%s'))
 sh(f'date @{now - 3600}'); time.sleep(3)
 note('clock set back an hour: still covered', covered())
 tap(LEAVE); wait(False, 8); start(LOCKED); t = wait(True, 8); note('and covered again after leaving', t is not None, t)
@@ -165,7 +170,7 @@ note('after a restart: covered', t is not None, t)
 b = tap(['gooo', 'giving up', 'got this', 'watch me', 'time to work', 'excuses', 'one more win', 'get it', 'show up', 'game on', 'not today', 'do it', 'lock in', 'make today', 'earn'])
 t = wait(False, 8); note('the big button opens Ultradian', front() == PKG and t is not None, f'{b}, {t}, {front()}')
 
-print('\nWhat the lock wrote down:\n' + sh(f'cat /data/data/{PKG}/shared_prefs/ultradian_diag.xml')[:7000])
+print('\nWhat the lock wrote down:\n' + sh(f'cat /data/data/{PKG}/shared_prefs/ultradian_diag.xml').replace('&#10;', '\n')[:9000])
 print(f'\n{sum(results)}/{len(results)} passed')
 print('crashes:', sh('logcat -d -b crash')[-3000:] or 'none')
 sys.exit(0 if all(results) else 1)

@@ -57,6 +57,7 @@ public class HabitLockService extends Service {
     private String overlayPackage;
     private long reassertUntil = 0;         // after a gesture: put the lock screen back on top until then
     private long lastAdded = 0;
+    private int hiddenLooks = 0;            // how many looks in a row the lock screen was up but not visible
     private java.util.Set<String> homes = null;
     private Set<String> blockedNow = java.util.Collections.emptySet();
     private final Map<String, Boolean> floats = new HashMap<>();
@@ -357,7 +358,16 @@ public class HabitLockService extends Service {
         // windows away during the swipe-up gesture; if so it's put back here (checked every tick).
         long nowMs = System.currentTimeMillis();
         boolean reassert = nowMs < reassertUntil && nowMs - lastAdded > 650 && !(habitScreen != null && habitScreen.holding); // just after a gesture or app switch
-        if (overlay != null && pkg.equals(overlayPackage) && overlay.isAttachedToWindow() && overlay.getWindowVisibility() == View.VISIBLE && overlay.isShown() && !reassert) return;
+        boolean visible = overlay != null && overlay.isAttachedToWindow() && overlay.getWindowVisibility() == View.VISIBLE && overlay.isShown();
+        if (overlay != null && pkg.equals(overlayPackage) && nowMs - lastAdded > 200) hiddenLooks = visible ? 0 : hiddenLooks + 1;
+        if (hiddenLooks >= 6) {
+            // Android lets an app hide every screen drawn over it: then the lock can't cover it, so leave it instead
+            hiddenLooks = 0;
+            Diag.log(this, Diag.shortName(pkg) + " hides the lock screen: going home");
+            goHome();
+            return;
+        }
+        if (visible && pkg.equals(overlayPackage) && !reassert) return;
         if (reassert && overlay != null && pkg.equals(overlayPackage)) Diag.log(this, "lock screen put back on top after a gesture");
         if (overlay != null && pkg.equals(overlayPackage)) Diag.log(this, "lock screen was " + (overlay.isAttachedToWindow() ? "hidden" : "removed") + " by the phone: put back");
         // the old screen comes down only after the new one is up (below), so the locked app never
