@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CaretDown, Check, Snowflake, ArrowsClockwise, LockSimpleOpen, Moon, Info } from '@phosphor-icons/react';
+import { CaretDown, Check, ArrowsClockwise, LockSimpleOpen, Moon, Info } from '@phosphor-icons/react';
 import { play } from '../lib/sound';
 import { Sheet } from './Sheet';
 import { StreakFlame } from './StreakFlame';
 import { CryoFlame } from './Cryo';
+import { CryoIcon } from './CryoIcon';
 import { EvoRing } from './EvoRing';
 import { PerfectWeekBadge } from './PerfectWeekBadge';
 import { WeekTrack } from './WeekTrack';
@@ -42,7 +43,7 @@ export function StreakSheet({ open, onClose }: { open: boolean; onClose: () => v
         <EvoRing days={streak} size={150} gold={pw.gold}>{cryo ? <CryoFlame stage={idx} size={116} cracks={due && !opened ? 1 - todo / due : 0} /> : <span className={lit ? '' : 'flame-wait'}><StreakFlame stage={idx} size={94} progress={stageProgress(streak)} still={!lit} gold={pw.gold} /></span>}</EvoRing>
         <b className={'sk-num' + (cryo ? ' ice' : lit ? '' : ' wait')}>{streak}</b>
         <span className="sk-label">{streak === 1 ? 'day' : 'days'} · {st.name}</span>
-        <span className={'sk-status' + (cryo ? ' ice' : lit ? ' done' : '')}>{lit && <Check size={14} weight="bold" />}{cryo && <Snowflake size={14} weight="bold" />}{status}</span>
+        <span className={'sk-status' + (cryo ? ' ice' : lit ? ' done' : '')}>{lit && <Check size={14} weight="bold" />}{cryo && <CryoIcon size={16} />}{status}</span>
       </div>
 
       <div className="sk-week">
@@ -80,7 +81,7 @@ function Rules({ onClose }: { onClose: () => void }) {
   const rows: [React.ReactNode, string, string][] = [
     [<Check size={18} weight="bold" />, 'mint', 'Everything due done: +1 day'],
     [<Moon size={18} weight="fill" />, 'purple', 'Nothing due: a rest day, streak safe'],
-    [<Snowflake size={18} weight="bold" />, 'blue', 'Miss a day: a Cryo saves your streak'],
+    [<CryoIcon size={24} />, 'blue', 'Miss a day: a Cryo saves your streak'],
     [<ArrowsClockwise size={18} weight="bold" />, 'orange', `${WEEK_CRYOS} Cryos a week, new ones on Monday`],
     [<LockSimpleOpen size={18} weight="bold" />, 'blue', 'Cryo on Habit Lock: apps open, day frozen'],
     [<PerfectWeekBadge size={20} earned />, 'yellow', `${PERFECT_WEEK} in a row, no Cryo: gold flame`],

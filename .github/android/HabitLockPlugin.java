@@ -110,7 +110,6 @@ public class HabitLockPlugin extends Plugin {
         e.putInt("cryos", call.getInt("cryos", 0));
         e.putString("cryoWeek", call.getString("cryoWeek", "")); // the week they belong to: 2 new ones every Monday
         e.putString("lockWords", call.getArray("lockWords", new JSArray()).toString()); // why the app waits (lib/lockWords.ts)
-        e.putBoolean("dark", call.getBoolean("dark", false));
         e.putString("cryoSaves", call.getString("cryoSaves", "[]")); // days a Cryo saves if missed (lib/streak.ts cryoAhead)
         String cryoApp = call.getString("cryoDay", "");
         e.putString("cryoDayApp", cryoApp); // the app counted today's Cryo unlock

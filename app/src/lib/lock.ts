@@ -1,7 +1,7 @@
 // Habit Lock (Android app only): from 4 to 9 PM (the same for everyone, not changeable) until every
 // habit of the day is done, the 5 social apps below (always) and any apps the user added are covered by a lock screen. During a focus session with "Lock social apps" on, they are
 // locked until the timer ends. The blocking itself is native (.github/android/HabitLock*.java).
-import { lockWords } from './lockWords';
+import { LOCK_WORDS } from './lockWords';
 import { identityOf, votesOf } from './identity';
 import { whyAhead, whyText } from './why';
 import { nudgeFor } from './nudge';
@@ -116,8 +116,7 @@ export function syncLock() {
       cryos: freezesOf(s), // left this week, for the lock screen's "Use a Cryo"
       cryoWeek: weekOf(today()), // the phone gives 2 new ones on Monday by itself (HabitLock.cryosLeft)
       cryoDay: cryoUnlocked(s) ? today() : '',
-      lockWords: lockWords(s),
-      dark: s.theme === 'dark',
+      lockWords: LOCK_WORDS,
       lockApps: lockedAppNames(s),
       focusCalls: !!s.focus.silence && !!s.focus.blockCalls,
       focusAlarms: !!s.focus.silence && !!s.focus.blockCalls && !!s.focus.blockAlarms,

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { LockSimple, Plus, ArrowRight, CaretDown } from '@phosphor-icons/react';
 import { Mascot } from '../components/Mascot';
 import { NotoVisit, type VisitCtx } from '../components/NotoVisit';
@@ -22,6 +22,7 @@ import { improveOf, offerFor, planOf } from '../lib/improve';
 import { play } from '../lib/sound';
 import { readUsage, type Usage } from '../lib/usage';
 import { bubbleFor } from '../lib/bubble';
+import { DOODLES } from '../lib/doodles';
 import type { Habit } from '../lib/types';
 
 export function Today({ onProve }: { onProve: (h: Habit) => void }) {
@@ -86,7 +87,7 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
       <div className="today-wash" aria-hidden="true" />
       <TodayDoodles />
       <header className="today-head">
-        {s.whyOff ? <div><h1 className="today-title">Today</h1></div> : (
+        {s.whyOff ? <div><small className="today-date">{nowDate().toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long' })}</small><h1 className="today-title">Today</h1></div> : (
           <div className="today-why">
             <h1 className="sr-only">Today</h1>
             <WhyLine />
@@ -158,23 +159,19 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
   );
 }
 
-/** A few faint pen doodles in the empty space under the list: texture, not a picture */
-const DOODLES: [string, number, number, number][] = [
-  ['M13.5 3L6 13.5h5.2L10 21l8-11h-5.4z', 330, 22, 12], ['M4 12.5l5 5L20 6.5', 46, 34, -8],
-  ['M12 3.5a8.5 8.5 0 1 0 .01 0M12 7.5a4.5 4.5 0 1 0 .01 0M12 11.2a.8.8 0 1 0 .01 0', 190, 62, 0],
-  ['M3.5 17c4-1 6-3 7-6s3.2-5 9-5.5M15.5 3.8l4 1.7-2 3.6', 104, 122, -10], ['M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4M8 14l1.6 1.6L12.5 13', 292, 104, 8],
-  ['M4 20l1.2-4.6L16 4.6a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8zM14.2 6.4l3.4 3.4', 30, 170, 14],
-  ['M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z', 232, 160, 0],
-  ['M4 5.5c3-1.2 5.6-1 8 .8 2.4-1.8 5-2 8-.8v13c-3-1.2-5.6-1-8 .8-2.4-1.8-5-2-8-.8zM12 6.3v13', 340, 176, -6]
-];
+/** Pen doodles in the empty space under the list (lib/doodles.ts): ideas, plans, work, wins. Texture,
+ *  not a picture. Other ones every day, so the page never goes stale. */
+const SPOTS: [number, number, number][] = [[44, 40, -9], [142, 28, 7], [246, 44, -5], [346, 30, 10], [88, 118, 8], [194, 124, -7], [298, 116, 6], [42, 190, 6], [148, 204, -8], [250, 200, 9], [350, 190, -7]];
 function TodayDoodles() {
-  return (
-    <svg className="today-doodles" viewBox="0 0 390 210" aria-hidden="true">
-      {DOODLES.map(([d, x, y, r], i) => (
-        <g key={i} transform={`translate(${x - 14} ${y - 14}) rotate(${r} 14 14) scale(1.15)`}><path d={d} /></g>
-      ))}
-    </svg>
-  );
+  const day = today();
+  const picks = useMemo(() => {
+    let x = Number(day.replace(/-/g, '')) || 1;
+    const rnd = () => (x = (Math.imul(x, 48271) >>> 0) % 2147483647) / 2147483647, all = Object.values(DOODLES);
+    for (let i = 0; i < 8; i++) rnd();
+    for (let i = all.length - 1; i > 0; i--) { const k = Math.floor(rnd() * (i + 1)); [all[i], all[k]] = [all[k], all[i]]; }
+    return SPOTS.map(([cx, cy, r], i) => ({ d: all[i], t: `translate(${cx + rnd() * 16 - 8} ${cy + rnd() * 14 - 7}) rotate(${r + rnd() * 10 - 5}) scale(1.6) translate(-12 -12)` }));
+  }, [day]);
+  return <svg className="today-doodles" viewBox="0 0 390 236" aria-hidden="true">{picks.map((p, i) => <path key={i} d={p.d} transform={p.t} />)}</svg>;
 }
 
 /** Habit Lock (and Focus) need two Android permissions; nag gently until both are allowed */

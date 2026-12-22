@@ -1,15 +1,13 @@
-// Reflection: what helps you, what stops you, and what to do about it. Tonight's check-in comes
-// first, as one line with one button; the work opens in a short sheet: a habit still open is asked
-// what got in the way (one tap) and gets the plan that answers it (never miss twice); a clean day
-// offers one small step for a habit steady for a week (lib/improve.ts).
-// Then the one thing worth knowing now, with its numbers and one button (lib/findings.ts), up to
-// three more, and what the habits add up to. Older notes stay readable. Everything stays on the phone.
+// Reflection, kept to one question and one tap. In the evening, a habit still open is asked what got
+// in the way; the tap makes the plan that answers it (never miss twice), and "Deal" keeps it. A clean
+// day offers one small step instead (lib/improve.ts). Below: the one thing worth knowing now
+// (lib/findings.ts) and what the habits add up to. Everything else waits behind "Show more".
+// Everything stays on the phone.
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Trash, CaretRight, Plus, MapPin, Bell, Alarm as AlarmIcon, Lightbulb, HandHeart } from '@phosphor-icons/react';
+import { Check, Trash, CaretRight, Bell, Alarm as AlarmIcon, Lightbulb, HandHeart, BatteryLow, HourglassMedium, Question, DeviceMobile, CloudRain, Shuffle, X } from '@phosphor-icons/react';
 import { NEEDED, WHYS, daysIn, findings, sums, whyOf, type Bar, type Finding } from '../../lib/findings';
 import { AnimatePresence } from 'motion/react';
 import { getState, useApp } from '../../lib/store';
-import { classify } from '../../lib/proofDictionary';
 import { journal, takeCheckIn, type Entry } from '../../lib/reflect';
 import { pendingHabits, requiredHabits } from '../../lib/lock';
 const clockText = (m: number) => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}${mm ? ':' + String(mm).padStart(2, '0') : ''} ${h < 12 ? 'AM' : 'PM'}`; };
@@ -32,32 +30,8 @@ export const htmlToText = (html: string) => {
 };
 
 const EVENING = 18;
-const TIMES: [string, number][] = [['Morning', 7 * 60], ['Midday', 12 * 60 + 30], ['After work', 18 * 60], ['Evening', 20 * 60]];
 const shortDay = (d: string) => parseYmd(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-// an example place for the Where field, from what the habit is ("Where? e.g. the park")
-const PLACES: Record<string, string> = {
-  running: 'the park', walking: 'the park', walkdog: 'the park', cycling: 'the river path', swimming: 'the pool', sports: 'the court',
-  gym: 'the gym', workout: 'the gym', pushups: 'my bedroom', squats: 'my bedroom', plank: 'my bedroom', skipping: 'the terrace',
-  yoga: 'my mat', stretch: 'my mat', meditate: 'my bedroom', reading: 'the sofa', study: 'my desk', coding: 'my desk', writing: 'my desk',
-  speaking: 'my room', music: 'my room', art: 'my desk', cooking: 'the kitchen', healthyfood: 'the kitchen', dishes: 'the kitchen',
-  water: 'my desk', plants: 'the balcony', makebed: 'my bedroom', cleaning: 'my room', teeth: 'the bathroom', skincare: 'the bathroom'
-};
-const placeFor = (name: string) => PLACES[classify(name).category || ''] || 'at home';
 const planText = (p: { at?: number; place?: string; small?: boolean }) => [p.at != null ? clockText(p.at) : '', p.small ? '2 minutes' : '', p.place || ''].filter(Boolean).join(' · ');
-
-/** Pick a time: a few common ones, or your own */
-function When({ at, onPick }: { at?: number; onPick: (m: number) => void }) {
-  const own = at != null && !TIMES.some(([, m]) => m === at);
-  return (
-    <div className="rf-times">
-      {TIMES.map(([l, m]) => <button key={l} type="button" className={'rf-time' + (at === m ? ' on' : '')} onClick={() => { play('tap'); onPick(m); }}><b>{l}</b><small>{clockText(m)}</small></button>)}
-      <label className={'rf-time own' + (own ? ' on' : '')}><b>Other</b>
-        <input type="time" value={own ? `${String(Math.floor(at! / 60)).padStart(2, '0')}:${String(at! % 60).padStart(2, '0')}` : ''}
-          onChange={e => { const [h, m] = e.target.value.split(':').map(Number); if (!Number.isNaN(h)) onPick(h * 60 + (m || 0)); }} />
-      </label>
-    </div>
-  );
-}
 
 export function Reflection({ onBack }: { onBack: () => void }) {
   const s = useApp();
@@ -77,6 +51,7 @@ export function Reflection({ onBack }: { onBack: () => void }) {
   const [act, setAct] = useState<Finding['act'] | null>(null); // what its button opened
   const actH = act ? s.habits.find(h => h.id === act.habit) : undefined;
   const [allSums, setAllSums] = useState(false);
+  const [more, setMore] = useState(false), extra = (rest.length > 0 && !(!clean && evening && (!checked || again))) || steps.length > 0 || kept.of > 0 || notes.length > 0;
 
   // tonight's one job: plan what's still open, or take a step on a clean day
   const job: 'plan' | 'offer' | null = !clean && evening && (!checked || again) ? 'plan' : clean && offer && !checked ? 'offer' : null;
@@ -86,25 +61,17 @@ export function Reflection({ onBack }: { onBack: () => void }) {
   void req;
   return (
     <Page title="Reflection" onBack={onBack}>
-      {job ? <CheckIn s={s} job={job} open={open} offer={offer} kept={kept} onGo={() => { play('tap'); setSheet(true); }} />
-        : <Tonight s={s} clean={clean} evening={evening} onChange={!clean && evening ? () => { play('tap'); setAgain(true); setSheet(true); } : undefined} />}
-      {main ? <Main key={main.id} f={main} onAct={() => { play('tap'); setAct(main.act || null); }} />
+      {job === 'plan' ? <section className="card rf-ask-card"><Plan key={t} s={s} open={open} onDone={close} /></section>
+        : job === 'offer' && offer ? <CheckIn s={s} offer={offer} onGo={() => { play('tap'); setSheet(true); }} />
+          : <Tonight s={s} clean={clean} evening={evening} onChange={!clean && evening ? () => { play('tap'); setAgain(true); } : undefined} />}
+      {/* while the question waits, nothing else asks for attention */}
+      {job === 'plan' ? null : main ? <Main key={main.id} f={main.act?.do === 'plan' && planOf(s, main.act.habit, main.act.day) ? { ...main, act: undefined } : main} onAct={() => { play('tap'); setAct(main.act || null); }} />
         : <section className="card rf-wait">
           <span className="rf-badge"><Lightbulb size={24} weight="fill" /></span>
           {days < NEEDED ? <><b>Noto is getting to know you</b><p>After two weeks, this page shows what helps you and what stops you.</p>
             <span className="hero-progress"><span className="progress"><i style={{ width: `${Math.max(3, (days / NEEDED) * 100)}%` }} /></span><b>{days}/{NEEDED} days</b></span></>
             : <><b>Nothing stands out right now</b><p>You’re steady. If something starts to slip, it shows up here first.</p></>}
         </section>}
-      {rest.length > 0 && <>
-        <h2 className="section-title">Also worth knowing</h2>
-        <section className="card rf-list">
-          {rest.map(f => (
-            <button key={f.id} type="button" className="rf-item rf-note" onClick={() => { play('tap'); setFirst(f.id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
-              <Mark f={f} size={20} /><span className="rf-item-t"><b>{f.title}</b></span><CaretRight size={16} weight="bold" />
-            </button>
-          ))}
-        </section>
-      </>}
       {adds.length > 0 && <>
         <h2 className="section-title">What it adds up to</h2>
         <section className="card rf-list">
@@ -119,14 +86,25 @@ export function Reflection({ onBack }: { onBack: () => void }) {
         </section>
       </>}
       <Sheet open={act?.do === 'plan' && !!actH} onClose={() => setAct(null)} className="rf-check-sheet">
-        {act?.do === 'plan' && actH && <Slips s={s} open={[actH]} day={act.day} why={act.why} onDone={() => setAct(null)} />}
+        {act?.do === 'plan' && actH && <Plan s={s} open={[actH]} day={act.day} why={act.why} onDone={() => setAct(null)} />}
       </Sheet>
       <HabitEditor open={act?.do === 'edit' && !!actH} habit={actH || null} onClose={() => setAct(null)} />
-      <Sheet open={sheet && !!job} onClose={close} className="rf-check-sheet">
-        {job === 'plan' && <Slips s={s} open={open} onDone={close} />}
+      <Sheet open={sheet && job === 'offer'} onClose={close} className="rf-check-sheet">
         {job === 'offer' && offer && (offer.kind === 'raise' ? <Raise key={offer.h.id} s={s} o={offer} /> : <NextHabit s={s} o={offer} />)}
       </Sheet>
 
+      {extra && !more && <button type="button" className="link rf-notes-link" onClick={() => { play('tap'); setMore(true); }}>Show more</button>}
+      {more && <>
+      {rest.length > 0 && job !== 'plan' && <>
+        <h2 className="section-title">Also worth knowing</h2>
+        <section className="card rf-list">
+          {rest.map(f => (
+            <button key={f.id} type="button" className="rf-item rf-note" onClick={() => { play('tap'); setFirst(f.id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
+              <Mark f={f} size={20} /><span className="rf-item-t"><b>{f.title}</b></span><CaretRight size={16} weight="bold" />
+            </button>
+          ))}
+        </section>
+      </>}
       {(steps.length > 0 || kept.of > 0) && <>
         <h2 className="section-title">Steps you took</h2>
         <section className="card rf-list">
@@ -150,6 +128,7 @@ export function Reflection({ onBack }: { onBack: () => void }) {
             </button>
           ))}
         </section>}
+      </>}
       </>}
 
       <AnimatePresence>{reading && <Note key="note" entry={reading} onClose={() => setReading(null)} />}</AnimatePresence>
@@ -179,22 +158,10 @@ function Main({ f, onAct }: { f: Finding; onAct: () => void }) {
   );
 }
 
-/** Tonight's check-in, at the top: what's waiting, why it's worth 10 seconds, one button */
-function CheckIn({ s, job, open, offer, kept, onGo }: { s: State; job: 'plan' | 'offer'; open: Habit[]; offer: Offer | null; kept: { kept: number; of: number }; onGo: () => void }) {
-  const t = today();
-  let icons: Habit[] = [], title = '', why = '', go = '';
-  if (job === 'plan') {
-    const twice = open.some(h => slipped(h, addDays(t, -1)));
-    icons = open;
-    title = open.length === 1 ? `${open[0].name.trim()} is still open` : `${open.length} habits still open`;
-    // the reason to act: missing twice, your own record once there is one, else the plain ask
-    why = twice ? 'Missed yesterday too. Plan it for tomorrow' : kept.of >= 2 ? `What got in the way? · ${kept.kept} of ${kept.of} plans kept` : 'What got in the way?';
-    go = 'Plan';
-  } else if (offer?.kind === 'raise') {
-    icons = [offer.h]; title = offer.h.name.trim(); why = 'Steady for a week. Raise the bar?'; go = 'Raise';
-  } else {
-    icons = s.habits; title = 'Your habits run themselves'; why = 'Ready for one more?'; go = 'Ideas';
-  }
+/** A clean day's small step, at the top: one line, one button */
+function CheckIn({ s, offer, onGo }: { s: State; offer: Offer; onGo: () => void }) {
+  const raise = offer.kind === 'raise', icons = raise ? [offer.h] : s.habits;
+  const title = raise ? offer.h.name.trim() : 'Your habits run themselves', why = raise ? 'Steady for a week. Raise the bar?' : 'Ready for one more?', go = raise ? 'Raise' : 'Ideas';
   return (
     <section className="card rf-ci" onClick={onGo} role="button" tabIndex={0}>
       <span className="rf-ci-icons">{icons.slice(0, 2).map(h => <span key={h.id} className="rf-ico" style={{ background: `var(--${h.color}-soft)` }}><HabitIcon icon={h.icon} color={h.color} size={22} /></span>)}</span>
@@ -204,87 +171,67 @@ function CheckIn({ s, job, open, offer, kept, onGo }: { s: State; job: 'plan' | 
   );
 }
 
-/** Evening, habits still open: what got in the way (one tap), then a time for tomorrow that answers
- *  it, since never missing twice is what counts. Also opened from a finding for another `day`: then
- *  nothing is asked, only planned. */
-function Slips({ s, open, day, why, onDone }: { s: State; open: Habit[]; day?: string; why?: Why; onDone: () => void }) {
-  const t = today(), tmr = day || addDays(t, 1), ask = !day, many = open.length >= 3;
-  const [pick, setPick] = useState<string | null>(many ? null : 'all');
-  type Draft = { at?: number; place: string; alarm: boolean; small: boolean; why?: Why };
-  /** What each reason changes in the plan: the fix, already filled in */
-  const fix = (h: Habit, w: Why, d: Draft): Partial<Draft> => {
-    const usual = [...(h.times || [])].sort((a, b) => a - b), mid = usual.length ? usual[usual.length >> 1] : 20 * 60;
-    const phone = 'phone in another room', place = d.place === phone ? '' : d.place;
-    return { why: w, small: w === 'time' || w === 'mood', place: w === 'phone' ? phone : place, ...(w === 'tired' ? { at: mid >= 13 * 60 ? (mid >= 18 * 60 ? 17 * 60 : 12 * 60 + 30) : 7 * 60 } : {}), alarm: w === 'forgot' ? d.at == null || ringing(h.id, d.at) < MAX_SAME_ALARM : d.alarm };
+const WHY_ICON: Record<Why, typeof BatteryLow> = { tired: BatteryLow, time: HourglassMedium, forgot: Question, phone: DeviceMobile, mood: CloudRain, life: Shuffle };
+const PHONE = 'phone in another room', APART = 30, AT_ONCE = 2;
+/** When the habit usually happens: its own time, else the middle of its ticks, else 7 PM */
+const usually = (h: Habit) => { const l = [...(h.times || [])].sort((a, b) => a - b); return h.at ?? (l.length ? Math.round(l[l.length >> 1] / 15) * 15 : 19 * 60) % 1440; };
+
+/** Habits still open: one question, one tap, and the plan is made. Each reason brings its own fix
+ *  (earlier, just 2 minutes, an alarm, the phone away), already filled in; only the time can be
+ *  changed. Two habits at most, so tomorrow stays doable. Opened from a finding for another `day`,
+ *  nothing is asked. */
+function Plan({ s, open, day, why: given, onDone }: { s: State; open: Habit[]; day?: string; why?: Why; onDone: () => void }) {
+  const t = today(), on = day || addDays(t, 1), ask = !day;
+  // missed yesterday too: that one first
+  const rows = [...open].sort((a, b) => +slipped(b, addDays(t, -1)) - +slipped(a, addDays(t, -1))).slice(0, AT_ONCE);
+  const [why, setWhy] = useState<Why | undefined>(() => given || (ask ? rows.map(h => reasonOf(s, h.id, t)).find(Boolean) : undefined));
+  const timesFor = (w?: Why, keep = false) => {
+    const out: Record<string, number> = {}, taken: number[] = [];
+    for (const h of rows) {
+      const was = keep ? planOf(s, h.id, on)?.at : undefined, u = usually(h);
+      let at = was ?? (w === 'tired' ? (u >= 18 * 60 ? 17 * 60 : u >= 13 * 60 ? 12 * 60 + 30 : 7 * 60) : u);
+      while (was == null && taken.some(x => Math.abs(x - at) < APART) && at + APART < 1440) at += APART;
+      taken.push(at); out[h.id] = at;
+    }
+    return out;
   };
-  // a plan already made for tomorrow comes back as it was; otherwise each one starts empty
-  const [f, setF] = useState<Record<string, Draft>>(() => Object.fromEntries(open.map(h => {
-    const p = planOf(s, h.id, tmr), w = why || (ask ? reasonOf(s, h.id, t) : undefined), d: Draft = { at: p?.at, place: p?.place || '', alarm: !!p?.alarm, small: !!p?.small, why: w };
-    return [h.id, why && !p ? { ...d, small: w === 'time' || w === 'mood', place: w === 'phone' ? 'phone in another room' : '', alarm: w === 'forgot' } : d];
-  })));
-  const dayName = tmr === addDays(t, 1) ? 'tomorrow' : parseYmd(tmr).toLocaleDateString('en', { weekday: 'long' });
-  const rows = pick === 'all' ? open : open.filter(h => h.id === pick);
-  const [where, setWhere] = useState<Record<string, boolean>>({});
-  // Save only once every habit here has its time
-  const ready = rows.length > 0 && rows.every(h => f[h.id].at != null);
-  const left = rows.filter(h => f[h.id].at == null).length;
-  /** Alarms already at this minute tomorrow: other habits, and the other rows here */
-  const ringing = (id: string, at: number) => alarmsOn(s, tmr, at, rows.map(h => h.id)) + rows.filter(h => h.id !== id && f[h.id].alarm && f[h.id].at === at).length;
-  const set = (id: string, v: Partial<Draft>) => setF(x => {
-    const d = { ...x[id], ...v };
-    if (d.alarm && d.at != null && v.at != null && ringing(id, d.at) >= MAX_SAME_ALARM) d.alarm = false; // moved onto a full minute
-    return { ...x, [id]: d };
-  });
+  const [at, setAt] = useState(() => timesFor(why, true));
+  const small = why === 'time' || why === 'mood';
+  /** Rings for "forgot", unless two alarms are already set for that minute */
+  const rings = (h: Habit) => why === 'forgot' && alarmsOn(s, on, at[h.id], rows.map(x => x.id)) + rows.slice(0, rows.indexOf(h)).filter(x => at[x.id] === at[h.id]).length < MAX_SAME_ALARM;
+  const dayName = on === addDays(t, 1) ? 'tomorrow' : 'on ' + parseYmd(on).toLocaleDateString('en', { weekday: 'long' });
+  const pick = (w: Why) => { play('tap'); open.forEach(h => giveReason(h.id, w)); setWhy(w); setAt(timesFor(w)); };
   const save = () => {
-    if (!ready) return;
-    rows.forEach(h => { const d = f[h.id]; if (ask && d.why) giveReason(h.id, d.why); planFor(h.id, tmr, d.at, d.place, d.alarm, d.small); });
-    if (rows.some(h => f[h.id].alarm)) askToNotify();
-    const ready_ = rows;
-    play('check'); haptic.success(); toast(ready_.length === 1 ? `Planned: ${ready_[0].name.trim()}, ${dayName}` : `Planned for ${dayName}`, 'good'); onDone();
+    rows.forEach(h => planFor(h.id, on, at[h.id], why === 'phone' ? PHONE : '', rings(h), small));
+    if (rows.some(rings)) askToNotify();
+    play('check'); haptic.success(); toast(`Deal. See you ${dayName}.`, 'good'); onDone();
   };
+  if (ask && !why) return (
+    <div className="rf-ask">
+      <h2>What got in the way?</h2>
+      <div className="rf-whys">{WHYS.map(w => { const I = WHY_ICON[w.id]; return <button key={w.id} type="button" className={'rf-why ' + w.id} onClick={() => pick(w.id)}><I size={26} weight="fill" /><b>{w.label}</b></button>; })}</div>
+    </div>
+  );
   return (
-    <section className="card rf-card">
-      <h2 className="rf-title">{many ? 'Tough day. Pick one for tomorrow.' : ask ? 'What got in the way?' : `When on ${dayName}?`.replace('on tomorrow', 'tomorrow')}</h2>
-      {many && (
-        <div className="rf-chips">
-          {open.map(h => <button key={h.id} type="button" className={'rf-chip' + (pick === h.id ? ' on' : '')} onClick={() => { play('tap'); setPick(h.id); }}>{h.name.trim()}</button>)}
-        </div>
-      )}
+    <div className="rf-ask">
+      {ask && why && <button type="button" className="rf-said" onClick={() => { play('tap'); setWhy(undefined); }} aria-label="Change the reason">{whyOf(why).label}<X size={13} weight="bold" /></button>}
+      <h2>{why ? whyOf(why).plan.replace('tomorrow', dayName) : `When ${dayName}?`}</h2>
       {rows.map(h => {
-        const back = stepBackOf(s, h, t);
+        const back = stepBackOf(s, h, t), m = at[h.id], sub = small ? '2 minutes is enough' : rings(h) ? 'With an alarm' : why === 'phone' ? 'Phone in another room' : '';
         return (
-          <div key={h.id} className="rf-row">
-            <div className="rf-row-h">
-              <span className="rf-ico" style={{ background: `var(--${h.color}-soft)` }}><HabitIcon icon={h.icon} color={h.color} size={20} /></span>
-              <b>{h.name.trim()}</b>
-              {slipped(h, addDays(t, -1)) && <small className="rf-twice">Missed yesterday too</small>}
-            </div>
-            {ask && <div className="rf-chips">{WHYS.map(w => <button key={w.id} type="button" aria-pressed={f[h.id].why === w.id} className={'rf-chip' + (f[h.id].why === w.id ? ' on' : '')} onClick={() => { play('tap'); set(h.id, fix(h, w.id, f[h.id])); giveReason(h.id, w.id); }}>{w.label}</button>)}</div>}
-            {(!ask || f[h.id].why) && f[h.id].why && <p className="rf-fix"><Lightbulb size={18} weight="fill" />{whyOf(f[h.id].why!).fix}</p>}
-            {ask && <span className="rf-when">When tomorrow?</span>}
-            <When at={f[h.id].at} onPick={m => set(h.id, { at: m })} />
-            {f[h.id].small && <button type="button" className="rf-small" onClick={() => { play('tap'); set(h.id, { small: false }); }}>Just 2 minutes<span>Tap to do it in full</span></button>}
-            {f[h.id].at != null && (() => {
-              const at = f[h.id].at!, on = f[h.id].alarm, full = !on && ringing(h.id, at) >= MAX_SAME_ALARM;
-              return (
-                <button type="button" className={'rf-alarm' + (on ? ' on' : '')} disabled={full} onClick={() => { play('toggle'); set(h.id, { alarm: !on }); }}>
-                  <AlarmIcon size={18} weight={on ? 'fill' : 'bold'} />
-                  <span><b>{on ? 'Alarm' : 'Reminder'} at {clockText(at)}</b>{full && <small>Two alarms already at {clockText(at)}</small>}</span>
-                  <span className={'switch' + (on ? ' on' : '')}><i /></span>
-                </button>
-              );
-            })()}
-            {f[h.id].at != null && (where[h.id] || f[h.id].place
-              ? <input className="field rf-place" autoFocus={!f[h.id].place} placeholder={`Where? e.g. ${placeFor(h.name)}`} maxLength={40} value={f[h.id].place} onChange={e => set(h.id, { place: e.target.value })} />
-              : <button type="button" className="rf-where" onClick={() => { play('tap'); setWhere(w => ({ ...w, [h.id]: true })); }}><Plus size={13} weight="bold" /><MapPin size={14} weight="bold" />Where</button>)}
-            {back && (
-              <button type="button" className="link rf-back" onClick={() => { play('tap'); stepBack(back); toast(`Back to ${back.to}. Easier is fine; showing up is what counts.`, 'good'); }}>Too much lately? Go back to “{back.to}”</button>
-            )}
+          <div key={h.id} className="rf-deal">
+            <span className="rf-ico" style={{ background: `var(--${h.color}-soft)` }}><HabitIcon icon={h.icon} color={h.color} size={24} /></span>
+            <span className="rf-item-t"><b>{h.name.trim()}</b>{sub && <small>{sub}</small>}</span>
+            <label className="rf-at">{clockText(m)}
+              <input type="time" aria-label={`Time for ${h.name.trim()}`} value={`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`}
+                onChange={e => { const [hh, mm] = e.target.value.split(':').map(Number); if (!Number.isNaN(hh)) setAt(x => ({ ...x, [h.id]: hh * 60 + (mm || 0) })); }} />
+            </label>
+            {back && <button type="button" className="link rf-back" onClick={() => { play('tap'); stepBack(back); toast(`Back to ${back.to}. Showing up is what counts.`, 'good'); }}>Too much? Go back to “{back.to}”</button>}
           </div>
         );
       })}
-      {rows.length > 0 && <button type="button" className="btn block" disabled={!ready} onClick={save}>{ready || rows.length === 1 ? 'Save plan' : `Pick a time for ${left} more`}</button>}
-    </section>
+      <button type="button" className="btn block" onClick={save}>Deal</button>
+    </div>
   );
 }
 

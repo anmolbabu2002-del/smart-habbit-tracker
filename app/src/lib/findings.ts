@@ -27,13 +27,14 @@ const rate = (t: Tally) => (t.due ? t.done / t.due : 0);
 /** Is a clearly better than b, or could it just be luck? (how many standard errors apart they are) */
 const sure = (a: Tally, b: Tally) => { const p = (a.done + b.done) / (a.due + b.due), se = Math.sqrt(p * (1 - p) * (1 / a.due + 1 / b.due)); return se > 0 && (rate(a) - rate(b)) / se >= 2.6; };
 
-export const WHYS: { id: Why; label: string; fix: string; stops: string }[] = [
-  { id: 'tired', label: 'Too tired', stops: 'being tired', fix: 'Do it earlier tomorrow, before your energy runs out.' },
-  { id: 'time', label: 'No time', stops: 'having no time', fix: 'Do a 2-minute version tomorrow. Small still counts.' },
-  { id: 'forgot', label: 'Forgot', stops: 'forgetting', fix: 'Pick a time and an alarm will remember it for you.' },
-  { id: 'phone', label: 'On my phone', stops: 'your phone', fix: 'Leave your phone in another room, then start.' },
-  { id: 'mood', label: 'Not in the mood', stops: 'not being in the mood', fix: 'Promise only 2 minutes. The mood comes after you start.' },
-  { id: 'life', label: 'Something came up', stops: 'things coming up', fix: 'It happens. What matters is not missing twice.' }
+/** fix: advice in a finding; plan: the title of the plan it makes ("tomorrow" becomes the day) */
+export const WHYS: { id: Why; label: string; fix: string; stops: string; plan: string }[] = [
+  { id: 'tired', label: 'Too tired', plan: 'Do it earlier tomorrow', stops: 'being tired', fix: 'Do it earlier tomorrow, before your energy runs out.' },
+  { id: 'time', label: 'No time', plan: 'Just 2 minutes tomorrow', stops: 'having no time', fix: 'Do a 2-minute version tomorrow. Small still counts.' },
+  { id: 'forgot', label: 'Forgot', plan: 'I’ll remind you tomorrow', stops: 'forgetting', fix: 'Pick a time and an alarm will remember it for you.' },
+  { id: 'phone', label: 'My phone', plan: 'Phone away tomorrow', stops: 'your phone', fix: 'Leave your phone in another room, then start.' },
+  { id: 'mood', label: 'No mood', plan: 'Just 2 minutes tomorrow', stops: 'not being in the mood', fix: 'Promise only 2 minutes. The mood comes after you start.' },
+  { id: 'life', label: 'Life happened', plan: 'Try again tomorrow', stops: 'things coming up', fix: 'It happens. What matters is not missing twice.' }
 ];
 export const whyOf = (id: Why) => WHYS.find(w => w.id === id)!;
 
