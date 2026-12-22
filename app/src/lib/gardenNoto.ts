@@ -1,6 +1,8 @@
-// What Noto does in the Garden, decided from the garden itself. He plays one short act when it's
-// opened, about something true today (the plant Gym just grew, the bud still closed, a new plant
-// one tick away), then he simply stands there. A tap asks for another.
+// What Noto does in the Garden, decided from the garden itself. Walking in and out of the screen
+// never sets him off. He acts when there's a reason: something grew since he last looked, or it's
+// been hours (a new part of the day). One short act about something true today (the plant Gym just
+// grew, the bud still closed, a new plant one tick away), then he simply stands there. A tap asks
+// for another.
 // Kept from getting old: nothing is played twice in a day for the same plant, the last few acts
 // aren't picked again, a rare one comes about once in fifteen visits, and his hat and tools change
 // with the days won, which never go back.
@@ -41,21 +43,21 @@ export function factsOf(s: State, rows: Row[], cur: boolean, perfect: boolean, n
 }
 
 // ── what he remembers ──
-const KEY = 'gardenNoto', RARE = 1 / 11, RARE_GAP = 4, QUIET_MS = 60_000;
-export type Memo = { n: number; rareAt: number; rare?: Story; recent: Story[]; day: string; keys: string[]; level: number; last: number };
-export const newMemo = (level = 0): Memo => ({ n: 0, rareAt: 0, recent: [], day: '', keys: [], level, last: 0 });
+const KEY = 'gardenNoto', RARE = 1 / 11, RARE_GAP = 4, AWAY_MS = 3 * 3600_000;
+export type Memo = { n: number; rareAt: number; rare?: Story; recent: Story[]; day: string; keys: string[]; seen: string[]; level: number; last: number };
+export const newMemo = (level = 0): Memo => ({ n: 0, rareAt: 0, recent: [], day: '', keys: [], seen: [], level, last: 0 });
 function load(day: string): Memo {
   let m = newMemo();
   try { m = { ...m, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* fresh */ }
-  return m.day === day ? m : { ...m, day, keys: [] };
+  return m.day === day ? m : { ...m, day, keys: [], seen: [] };
 }
 const save = (m: Memo) => { try { localStorage.setItem(KEY, JSON.stringify(m)); } catch { /* ignore */ } };
 
 /** Everything that fits right now, and how much */
-function fitting(f: Facts): [Act, number][] {
+function fitting(f: Facts, fresh: string[] = []): [Act, number][] {
   const out: [Act, number][] = [], add = (story: Story, w: number, x?: { id: string; pic: string; cell?: string }) => out.push([{ story, pic: x?.pic, cell: x?.cell, key: story + (x ? ':' + x.id : '') }, w]);
   for (const p of f.near) add('peek', 5, p);
-  for (const p of f.done) for (const s of ['admire', 'sniff', 'water', 'measure'] as const) add(s, 4 / f.done.length, p);
+  for (const p of f.done) for (const s of ['admire', 'sniff', 'water', 'measure'] as const) add(s, (fresh.includes(p.id) ? 9 : 4) / f.done.length, p); // what just grew comes first
   for (const p of f.buds) { add('wait', (f.late ? 6 : 3) / f.buds.length, p); add('snail', 1 / f.buds.length, p); }
   if (f.missed) add('rake', 4);
   if (f.done.length && !f.buds.length) add('basket', f.perfect || f.now ? 2 : 1);
@@ -66,20 +68,24 @@ function fitting(f: Facts): [Act, number][] {
 }
 
 /** The next act, and what he remembers after it. Pure, so it can be tested. `opened`: the garden was
- *  just opened (null: nothing this time, he was busy a moment ago); otherwise it's a tap. */
-export function nextAct(f: Facts, m: Memo, opened: boolean, now: number, rnd = Math.random): { act: Act | null; memo: Memo } {
+ *  just opened (null: nothing new, he stays calm); otherwise it's a tap. */
+export function nextAct(f: Facts, was: Memo, opened: boolean, now: number, rnd = Math.random): { act: Act | null; memo: Memo } {
+  const grown = f.now ? f.done.map(p => p.id).filter(id => !was.seen.includes(id)) : [];
+  const m = grown.length ? { ...was, seen: [...was.seen, ...grown] } : was;
   const done = (act: Act, more: Partial<Memo> = {}) => ({ act, memo: { ...m, n: m.n + (opened ? 1 : 0), recent: [act.story, ...m.recent].slice(0, 5), keys: [...m.keys, act.key].slice(-80), last: now, ...more } });
-  if (f.now && opened) {
+  if (f.now) { // a new hat or a new plant always comes first, tapped or not
     if (f.level > m.level) return done({ story: 'hat', key: 'hat' }, { level: f.level });
-    const fresh = f.done.find(p => p.isNew && !m.keys.includes('unveil:' + p.id));
-    if (fresh) return done({ story: 'unveil', pic: fresh.pic, cell: fresh.cell, key: 'unveil:' + fresh.id });
-    if (now - m.last < QUIET_MS && now >= m.last) return { act: null, memo: m };
+    const out = f.done.find(p => p.isNew && !m.keys.includes('unveil:' + p.id));
+    if (out) return done({ story: 'unveil', pic: out.pic, cell: out.cell, key: 'unveil:' + out.id });
+  }
+  if (f.now && opened) {
+    if (!grown.length && Math.abs(now - m.last) < AWAY_MS) return { act: null, memo: m };
     if (m.n - m.rareAt >= RARE_GAP && rnd() < RARE) {
       const pool = (f.night ? ['fireflies', 'star'] : ['bird', 'rain']) as Story[], story = pool.filter(x => x !== m.rare)[Math.floor(rnd() * pool.filter(x => x !== m.rare).length)];
       return done({ story, key: story }, { rareAt: m.n + 1, rare: story });
     }
   }
-  const all = fitting(f);
+  const all = fitting(f, grown);
   const pool = [
     all.filter(([a]) => !m.keys.includes(a.key) && !m.recent.slice(0, 4).includes(a.story)),
     all.filter(([a]) => !m.recent.slice(0, 2).includes(a.story)),
