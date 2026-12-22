@@ -306,6 +306,7 @@ final class HabitLock {
         long at = android.os.SystemClock.elapsedRealtime() + 25_000;
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) am.set(AlarmManager.ELAPSED_REALTIME, at, beatIntent(c));
+            else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME, at, beatIntent(c)); // (the kind phones hold back least)
             else am.setExact(AlarmManager.ELAPSED_REALTIME, at, beatIntent(c));
         } catch (Exception ignored) {
             // the regular alarms still bring it back

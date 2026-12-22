@@ -57,7 +57,8 @@ public class HabitLockService extends Service {
     private String overlayPackage;
     private long reassertUntil = 0;         // after a gesture: put the lock screen back on top until then
     private long lastAdded = 0;
-    private int hiddenLooks = 0;            // how many looks in a row the lock screen was up but not visible
+    private long holdSince = 0;             // the lock went up for this app (elapsed time)
+    private boolean hadFocus = false;       // and it has been the window in charge since
     private java.util.Set<String> homes = null;
     private Set<String> blockedNow = java.util.Collections.emptySet();
     private final Map<String, Boolean> floats = new HashMap<>();
@@ -68,7 +69,7 @@ public class HabitLockService extends Service {
     // reading the phone's record happens on its own thread: it can take a while, and the app shares the main one
     private HandlerThread lookThread;
     private Handler look;
-    private int lookId = 0;                 // looks that took too long are given up on
+    private long lookingSince = 0;          // a look is under way (elapsed time), 0 = none
     private long lastLook = 0, lastFullLook = 0; // elapsed time; 0 = look at the whole day again
     private long clockGap = Long.MIN_VALUE; // wall clock minus the phone's own timer: a jump = the clock was changed
     private long lastBeat = 0;
@@ -158,7 +159,7 @@ public class HabitLockService extends Service {
             return START_NOT_STICKY;
         }
         lastNotified = System.currentTimeMillis();
-        if (!running) lastLook = lastFullLook = 0;
+        if (!running) lastLook = lastFullLook = lookingSince = 0;
         running = true;
         aliveAt = SystemClock.elapsedRealtime();
         beat();
@@ -181,25 +182,27 @@ public class HabitLockService extends Service {
             next(2000); // screen off: a lock screen that's up stays up, so it's there when the screen comes on
             return;
         }
+        if (lookingSince > 0 && up - lookingSince < 10_000) { next(500); return; } // still reading
         long gap = System.currentTimeMillis() - up;
         if (clockGap != Long.MIN_VALUE && Math.abs(gap - clockGap) > 2000) { watch.clockMoved(System.currentTimeMillis()); lastLook = lastFullLook = 0; }
         clockGap = gap;
         // how far back: the whole day at first (an app opened hours ago is still open), then only what's
-        // new, and every 5 s the last 10 minutes, since some phones write their record seconds late
+        // new, and every 5 s the last 2 minutes, since some phones write their record seconds late
         final boolean first = lastLook == 0, full = up - lastFullLook > 5000;
-        final long span = first ? 12 * 3600_000L : Math.min(12 * 3600_000L, (full ? 600_000L : 20_000L) + (up - lastLook));
+        final long span = first ? 12 * 3600_000L : Math.min(12 * 3600_000L, (full ? 120_000L : 20_000L) + (up - lastLook));
         if (full) lastFullLook = up;
-        final int id = ++lookId;
+        lookingSince = up;
         look.post(() -> {
             final List<Object[]> seen = read(span);
             handler.post(() -> {
-                if (id != lookId || !running) return;
-                if (seen != null) lastLook = SystemClock.elapsedRealtime();
+                lookingSince = 0;
+                if (!running) return;
+                if (seen != null) lastLook = up;
                 try { decide(seen, first); } catch (Exception e) { Diag.log(this, "a look failed: " + e.getClass().getSimpleName()); }
                 next(TICK_MS);
             });
         });
-        next(3000); // if that look hangs, take another
+        next(1000); // (a slow phone: checks on that look, and takes another only if it never comes back)
     }
 
     /** The phone's record of screens opening and closing, oldest first (null: it couldn't be read) */
@@ -240,7 +243,7 @@ public class HabitLockService extends Service {
         // few times over the next 2.5 s, since some phones hide floating windows during gestures
         if (watch.frontAt != seenEventAt) { seenEventAt = watch.frontAt; reassertUntil = now + 2500; }
         String target = watch.target(now, MainActivity.inFront);
-        if (target != null && !target.equals(heldBefore)) { turn++; warning = false; }
+        if (target != null && !target.equals(heldBefore)) { turn++; warning = false; holdSince = SystemClock.elapsedRealtime(); hadFocus = false; }
         if (target == null && heldBefore != null) Diag.log(this, "lock down for " + Diag.shortName(heldBefore) + ": " + watch.why);
         else if (target != null && !target.equals(heldBefore)) Diag.log(this, "LOCK UP for " + Diag.shortName(target) + " (in front: " + Diag.shortName(watch.front) + ")");
         heldBefore = target;
@@ -359,17 +362,24 @@ public class HabitLockService extends Service {
         long nowMs = System.currentTimeMillis();
         boolean reassert = nowMs < reassertUntil && nowMs - lastAdded > 650 && !(habitScreen != null && habitScreen.holding); // just after a gesture or app switch
         boolean visible = overlay != null && overlay.isAttachedToWindow() && overlay.getWindowVisibility() == View.VISIBLE && overlay.isShown();
-        if (overlay != null && pkg.equals(overlayPackage) && nowMs - lastAdded > 200) hiddenLooks = visible ? 0 : hiddenLooks + 1;
-        if (hiddenLooks >= 6) {
-            // Android lets an app hide every screen drawn over it: then the lock can't cover it, so leave it instead
-            hiddenLooks = 0;
+        // Android lets an app hide every screen drawn over it, without a word. The sign: on a phone where the
+        // lock normally becomes the window in charge, it never does. It can't be covered then, so it's left.
+        long up = SystemClock.elapsedRealtime();
+        android.app.KeyguardManager kg = (android.app.KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+        if (visible && overlay.hasWindowFocus()) {
+            hadFocus = true;
+            if (!HabitLock.prefs(this).getBoolean("lockLeads", false)) HabitLock.prefs(this).edit().putBoolean("lockLeads", true).apply();
+        } else if (kg != null && kg.isKeyguardLocked()) {
+            holdSince = up;
+        } else if (!hadFocus && up - holdSince > 3500 && HabitLock.prefs(this).getBoolean("lockLeads", false)) {
             Diag.log(this, Diag.shortName(pkg) + " hides the lock screen: going home");
+            holdSince = up;
             goHome();
             return;
         }
         if (visible && pkg.equals(overlayPackage) && !reassert) return;
         if (reassert && overlay != null && pkg.equals(overlayPackage)) Diag.log(this, "lock screen put back on top after a gesture");
-        if (overlay != null && pkg.equals(overlayPackage)) Diag.log(this, "lock screen was " + (overlay.isAttachedToWindow() ? "hidden" : "removed") + " by the phone: put back");
+        if (overlay != null && pkg.equals(overlayPackage) && !visible) Diag.log(this, "lock screen was " + (overlay.isAttachedToWindow() ? "hidden" : "removed") + " by the phone: put back");
         // the old screen comes down only after the new one is up (below), so the locked app never
         // shows through, not even for a frame, and taps never reach it
         final View old = overlay;
@@ -681,6 +691,22 @@ public class HabitLockService extends Service {
         try { unregisterReceiver(screen); } catch (Exception ignored) { /* never registered */ }
         lookThread.quitSafely();
         super.onDestroy();
+    }
+
+    /** For testing (adb shell dumpsys activity service ...): the lock's buttons and where they are */
+    @Override
+    protected void dump(java.io.FileDescriptor fd, java.io.PrintWriter out, String[] args) {
+        out.println("held=" + watch.held + " front=" + watch.front);
+        if (overlay != null) buttons(overlay, out);
+    }
+
+    private static void buttons(View v, java.io.PrintWriter out) {
+        if (v instanceof TextView && v.isClickable()) {
+            int[] at = new int[2];
+            v.getLocationOnScreen(at);
+            out.println("button " + (at[0] + v.getWidth() / 2) + " " + (at[1] + v.getHeight() / 2) + " " + ((TextView) v).getText());
+        }
+        if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) buttons(((android.view.ViewGroup) v).getChildAt(i), out);
     }
 
     @Override

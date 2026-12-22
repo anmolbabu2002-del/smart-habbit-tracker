@@ -66,6 +66,14 @@ jobs:
           javac -d "$RUNNER_TEMP/lw" LockWatch.java test/LockWatchTest.java
           java -cp "$RUNNER_TEMP/lw" com.anmoljha.ultradian.LockWatchTest
 
+      # What Gradle downloads doesn't change between builds: keep it, so they're quicker
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-capacitor-7
+
       - name: Set up the Capacitor project
         working-directory: .
         run: |

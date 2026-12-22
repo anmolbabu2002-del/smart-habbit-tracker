@@ -59,15 +59,14 @@ def front():
 
 def tap(words):
     """Taps a button of the lock screen"""
-    for _ in range(4):
-        sh('uiautomator dump /sdcard/u.xml')
-        for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', sh('cat /sdcard/u.xml')):
-            if any(w.lower() in m.group(1).lower() for w in words):
-                x, y = (int(m.group(2)) + int(m.group(4))) // 2, (int(m.group(3)) + int(m.group(5))) // 2
+    for _ in range(6):
+        seen = sh(f'dumpsys activity service {PKG}/.HabitLockService')
+        for x, y, text in re.findall(r'button (\d+) (\d+) (.*)', seen):
+            if any(w.lower() in text.lower() for w in words):
                 sh(f'input tap {x} {y}')
-                return m.group(1)
+                return text.strip()
         time.sleep(0.5)
-    print('      no button', words, 'among', re.findall(r'text="([^"]+)"', sh('cat /sdcard/u.xml'))[:14], flush=True)
+    print('      no button', words, 'in', seen[-500:], flush=True)
     return None
 
 
@@ -146,10 +145,9 @@ t = wait(True, 5); note('screen off and on: covered', t is not None and t < 1.5,
 pid = sh(f'pidof {PKG}'); sh(f'kill -9 {pid}'); t0 = time.time(); time.sleep(0.5)
 t = wait(True, 60); note('killed by the phone: back within 35 s', t is not None and t < 35, t)
 note('and it is a new lock', sh(f'pidof {PKG}') not in ('', pid))
-tap(LEAVE); wait(False, 6)
-
-start(HIDER); time.sleep(5); note('an app that hides the lock screen: sent home', front() != HIDER, front())
-home(); time.sleep(2); tap(LEAVE); wait(False, 6)
+tap(LEAVE); wait(False, 6); time.sleep(1)
+start(HIDER); time.sleep(7); note('an app that hides the lock screen: sent home', front() != HIDER, front())
+tap(LEAVE) if covered() else home(); wait(False, 6); time.sleep(2)
 
 start(LOCKED); time.sleep(2); now = int(sh('date +%s'))
 sh(f'date @{now - 3600}'); time.sleep(3)
@@ -162,7 +160,7 @@ start(OPEN); time.sleep(2); print(start(LOCKED, '--windowingMode 5')); t = wait(
 note('in a floating window: covered', t is not None, t)
 print(start(OPEN, '--windowingMode 5')); time.sleep(4)
 note('allowed app opened next to it: still covered', covered())
-tap(LEAVE); time.sleep(2); sh(f'am force-stop {LOCKED}; am force-stop {OPEN}'); home()
+tap(LEAVE); time.sleep(2); sh(f'am force-stop {LOCKED}; am force-stop {OPEN}')
 note('window closed: free again', wait(False, 8) is not None and stays(False, 10))
 
 time.sleep(3); restart(); start(LOCKED); t = wait(True, 45)
