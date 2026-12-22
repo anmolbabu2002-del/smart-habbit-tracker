@@ -254,7 +254,9 @@ final class HabitLock {
                 Diag.log(c, "start refused: " + e.getClass().getSimpleName());
                 planBeat(c);
             }
-        } else if (!active) {
+        } else if (active) {
+            Diag.log(c, "can't lock: " + (hasUsageAccess(c) ? "'Display over other apps'" : "'Usage access'") + " is off"); // the app asks for it on Today
+        } else {
             c.stopService(new Intent(c, HabitLockService.class));
         }
         AppIcon.sync(c);

@@ -80,6 +80,14 @@ def boot():
     sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'); home(); time.sleep(3)
 
 
+def allow():
+    sh(f'appops set {PKG} GET_USAGE_STATS allow; appops set {PKG} SYSTEM_ALERT_WINDOW allow; appops write-settings')
+
+
+def restart():
+    sh('appops write-settings; sync'); adb('reboot'); time.sleep(5); boot()
+
+
 def home():
     sh('input keyevent KEYCODE_HOME')
 
@@ -101,7 +109,7 @@ def lock_on():
     adb('push', 'p.xml', '/data/local/tmp/p.xml')
     uid = sh(f'stat -c %u /data/data/{PKG}')
     sh(f'mkdir -p /data/data/{PKG}/shared_prefs; cp /data/local/tmp/p.xml {PREFS}; chown -R {uid}:{uid} /data/data/{PKG}/shared_prefs; restorecon -R /data/data/{PKG}')
-    sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.HABIT_LOCK_CHECK')
+    print(sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.HABIT_LOCK_CHECK'))
 
 
 boot()
@@ -111,10 +119,14 @@ OPEN = next(p for p in ['com.google.android.contacts', 'com.android.contacts', '
 print('locked:', LOCKED, ' allowed:', OPEN, ' Android', sh('getprop ro.build.version.release'))
 sh('settings put global enable_freeform_support 1; settings put global force_resizable_activities 1; settings put global auto_time 0')
 print(adb('install', '-r', '-g', APK, timeout=180))
-sh(f'appops set {PKG} GET_USAGE_STATS allow; appops set {PKG} SYSTEM_ALERT_WINDOW allow')
-adb('reboot'); time.sleep(5); boot()  # (free windows need a restart)
+restart()  # (free windows need one)
+allow()
 lock_on(); time.sleep(4)
 note('the lock is running', 'HabitLockService' in sh(f'dumpsys activity services {PKG}'))
+if not results[-1]:
+    print('pid', sh(f'pidof {PKG}'), '\naccess', sh(f'appops get {PKG} GET_USAGE_STATS; appops get {PKG} SYSTEM_ALERT_WINDOW'), '\nstate', sh(f'ls -lZ /data/data/{PKG}/shared_prefs; cat {PREFS}'), '\ntime', sh('date'))
+    print(sh(f'cat /data/data/{PKG}/shared_prefs/ultradian_diag.xml'), '\n', '\n'.join(l for l in sh('logcat -d').split('\n') if 'ltradian' in l)[-9000:])
+    sys.exit(1)
 LEAVE = ['close ']
 
 # an ordinary minute first
@@ -131,7 +143,7 @@ t = wait(True, 5); note('screen off and on: covered', t is not None and t < 1.5,
 
 pid = sh(f'pidof {PKG}'); sh(f'kill -9 {pid}'); t0 = time.time(); time.sleep(0.5)
 t = wait(True, 60); note('killed by the phone: back within 35 s', t is not None and t < 35, t)
-note('and it is a new lock', sh(f'pidof {PKG}') != pid)
+note('and it is a new lock', sh(f'pidof {PKG}') not in ('', pid))
 tap(LEAVE); wait(False, 6)
 
 pid = sh(f'pidof {PKG}'); start(LOCKED); time.sleep(2); now = int(sh('date +%s'))
@@ -148,7 +160,7 @@ note('allowed app opened next to it: still covered', covered())
 tap(LEAVE); time.sleep(2); sh(f'am force-stop {LOCKED}; am force-stop {OPEN}'); home()
 note('window closed: free again', wait(False, 8) is not None and stays(False, 10))
 
-adb('reboot'); time.sleep(5); boot(); start(LOCKED); t = wait(True, 45)
+time.sleep(3); restart(); start(LOCKED); t = wait(True, 45)
 note('after a restart: covered', t is not None, t)
 b = tap(['gooo', 'giving up', 'got this', 'watch me', 'time to work', 'excuses', 'one more win', 'get it', 'show up', 'game on', 'not today', 'do it', 'lock in', 'make today', 'earn'])
 t = wait(False, 8); note('the big button opens Ultradian', front() == PKG and t is not None, f'{b}, {t}, {front()}')
