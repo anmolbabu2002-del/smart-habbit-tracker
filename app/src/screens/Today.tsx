@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LockSimple, Plus, ArrowRight, CaretDown } from '@phosphor-icons/react';
 import { Mascot } from '../components/Mascot';
 import { NotoVisit, type VisitCtx } from '../components/NotoVisit';
@@ -24,7 +24,7 @@ import { improveOf, offerFor, planOf } from '../lib/improve';
 import { play } from '../lib/sound';
 import { readUsage, type Usage } from '../lib/usage';
 import { bubbleFor } from '../lib/bubble';
-import { DOODLES } from '../lib/doodles';
+import { GapArt } from '../components/GapArt';
 import type { Habit } from '../lib/types';
 
 export function Today({ onProve }: { onProve: (h: Habit) => void }) {
@@ -107,7 +107,6 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
   return (
     <main className="screen today-screen">
       <div className="today-wash" aria-hidden="true" />
-      <TodayDoodles />
       <header className="today-head">
         {s.whyOff || (!s.why?.trim() && !earned) ? <div><small className="today-date">{nowDate().toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long' })}</small><h1 className="today-title">Today</h1></div> : (
           <div className="today-why">
@@ -173,27 +172,14 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
         <EmptyHabits onCustom={() => setEditHabit(null)} />
       )}
 
+      {s.habits.length > 0 && <GapArt />}
+
       <NotoVisit targets={todo} ctx={visitCtx} home={notoHome} doneCount={shown.filter(h => doneToday(h)).length} />
       <HabitEditor open={editHabit !== undefined} habit={editHabit} onClose={() => setEditHabit(undefined)} />
       <StreakSheet open={streakOpen} onClose={() => setStreakOpen(false)} />
       <HabitCalendar habit={calHabit} onClose={() => setCalHabit(null)} />
     </main>
   );
-}
-
-/** Pen doodles in the empty space under the list (lib/doodles.ts): ideas, plans, work, wins. Texture,
- *  not a picture. Other ones every day, so the page never goes stale. */
-const SPOTS: [number, number, number][] = [[66, 48, -9], [318, 40, 9], [196, 112, -6], [72, 184, 7], [322, 180, -8]];
-function TodayDoodles() {
-  const day = today();
-  const picks = useMemo(() => {
-    let x = Number(day.replace(/-/g, '')) || 1;
-    const rnd = () => (x = (Math.imul(x, 48271) >>> 0) % 2147483647) / 2147483647, all = Object.values(DOODLES);
-    for (let i = 0; i < 8; i++) rnd();
-    for (let i = all.length - 1; i > 0; i--) { const k = Math.floor(rnd() * (i + 1)); [all[i], all[k]] = [all[k], all[i]]; }
-    return SPOTS.map(([cx, cy, r], i) => ({ d: all[i], t: `translate(${cx + rnd() * 16 - 8} ${cy + rnd() * 14 - 7}) rotate(${r + rnd() * 10 - 5}) scale(1.4) translate(-12 -12)` }));
-  }, [day]);
-  return <svg className="today-doodles" viewBox="0 0 390 236" aria-hidden="true">{picks.map((p, i) => <path key={i} d={p.d} transform={p.t} />)}</svg>;
 }
 
 /** Habit Lock (and Focus) need two Android permissions; nag gently until both are allowed */
