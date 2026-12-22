@@ -10,7 +10,6 @@ import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
-import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.RadialGradient;
 import android.graphics.Shader;
@@ -35,8 +34,7 @@ import android.widget.TextView;
 import java.util.List;
 
 /**
- * What Habit Lock looks like: loud on purpose. The app's orange, full screen, with rays bursting out
- * behind a fired-up Noto, one short line (app/src/lib/lockWords.ts), the habits still open and one big
+ * What Habit Lock looks like: loud on purpose. The app's orange, full screen, a fired-up Noto, one short line (app/src/lib/lockWords.ts), the habits still open and one big
  * button whose words change every time. On the user's side, never cross.
  *
  * "Use a Cryo" is a small chip at the very bottom. It opens a small card first (what it costs), and
@@ -83,7 +81,7 @@ final class HabitLockScreen {
     View build(boolean warning) {
         root = new FrameLayout(c);
         root.setClickable(true); // swallow touches meant for the app underneath
-        root.setBackground(new Burst(dp(small ? 128 : 226)));
+        root.setBackground(new Glow(dp(small ? 128 : 226)));
         ScrollView page = new ScrollView(c);
         page.setFillViewport(true);
         page.setVerticalScrollBarEnabled(false);
@@ -108,29 +106,19 @@ final class HabitLockScreen {
         card.animate().scaleX(1f).scaleY(1f).setDuration(260).setInterpolator(new OvershootInterpolator(1.6f)).start();
     }
 
-    /** The background: hot orange from top to bottom, rays from behind Noto, a glow where they start */
-    private static final class Burst extends Drawable {
+    /** The background: hot orange from top to bottom, with a soft glow behind Noto */
+    private static final class Glow extends Drawable {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final float y;
 
-        Burst(float y) { this.y = y; }
+        Glow(float y) { this.y = y; }
 
         @Override public void draw(Canvas g) {
-            float w = getBounds().width(), h = getBounds().height(), x = w / 2, far = w + h;
+            float w = getBounds().width(), h = getBounds().height(), x = w / 2;
             p.setShader(new LinearGradient(0, 0, 0, h, new int[] {Color.parseColor("#FF9A1F"), Color.parseColor("#FF6A1A"), Color.parseColor("#EE3B1B")}, new float[] {0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
             g.drawRect(0, 0, w, h, p);
-            p.setShader(new RadialGradient(x, y, h * 0.62f, new int[] {Color.parseColor("#4DFFE08A"), Color.parseColor("#24FFD27A"), Color.TRANSPARENT}, new float[] {0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
-            Path rays = new Path();
-            for (int i = 0; i < 14; i++) {
-                double a = Math.PI * 2 * i / 14 + 0.12, b = a + Math.PI / 14;
-                rays.moveTo(x, y);
-                rays.lineTo(x + (float) Math.cos(a) * far, y + (float) Math.sin(a) * far);
-                rays.lineTo(x + (float) Math.cos(b) * far, y + (float) Math.sin(b) * far);
-                rays.close();
-            }
-            g.drawPath(rays, p);
-            p.setShader(new RadialGradient(x, y, w * 0.42f, new int[] {Color.parseColor("#A6FFE9A8"), Color.TRANSPARENT}, null, Shader.TileMode.CLAMP));
-            g.drawCircle(x, y, w * 0.42f, p);
+            p.setShader(new RadialGradient(x, y, w * 0.62f, new int[] {Color.parseColor("#80FFE08A"), Color.TRANSPARENT}, null, Shader.TileMode.CLAMP));
+            g.drawCircle(x, y, w * 0.62f, p);
             p.setShader(null);
         }
 
