@@ -21,7 +21,7 @@ function timesOf(s: State, h: import('./types').Habit) {
 const weekLabel = (h: import('./types').Habit) => { const s = scheduleOn(h); return s.kind === 'weekly' ? `${doneThisWeek(h)}/${weekTarget(h)}` : ''; };
 import { native, isNative, listenNative } from './native';
 import { getState, update } from './store';
-import { nowDate, setClockShift, today, weekOf } from './dates';
+import { nowDate, realNow, setClockShift, today, weekOf } from './dates';
 import { bedOf, bloomOf } from './weekGarden';
 import type { Habit, State } from './types';
 
@@ -83,7 +83,7 @@ export function focusLockUntil(s: State = getState()) {
   if (!a) return 0; // every focus session locks the phone
   const end = a.start + a.pausedMs + a.planned * 60000;
   // Pausing doesn't unlock apps: keep pushing the end back while paused (re-sent every 30 s)
-  return a.pausedAt ? end + (Date.now() - a.pausedAt) + 15 * 60000 : end;
+  return a.pausedAt ? end + (realNow() - a.pausedAt) + 15 * 60000 : end;
 }
 
 let timer = 0;
@@ -137,7 +137,7 @@ export async function syncClock() {
   const r = await native<{ now: number; offset: number }>(PLUGIN, 'clock').catch(() => null);
   if (!r || typeof r.now !== 'number') return;
   const deviceOffset = -new Date().getTimezoneOffset();
-  setClockShift((r.now - Date.now()) + ((r.offset ?? deviceOffset) - deviceOffset) * 60000);
+  setClockShift(r.now - Date.now(), ((r.offset ?? deviceOffset) - deviceOffset) * 60000);
 }
 
 export type LockStatus = { usageAccess: boolean; overlay: boolean; dnd?: boolean; maker?: string };

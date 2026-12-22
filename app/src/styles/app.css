@@ -1868,8 +1868,9 @@ button.bubble:active { transform: scale(0.985); }
 .rf-check-sheet .rf-card { padding: 4px 2px 8px; background: none; box-shadow: none; border: 0; }
 
 /* ── Today: a warm brand wash behind the header and one faint pen line under the list ── */
-.app { overflow-x: clip; }
-.today-screen { position: relative; isolation: isolate; min-height: 100dvh; }
+.app { overflow-x: clip; isolation: isolate; } /* the wash (z-index -1) sits on this one, above the page colour */
+/* no stacking context of its own (isolation, z-index, transform): it would trap the sheets opened here under the tab bar */
+.today-screen { position: relative; min-height: 100dvh; }
 .today-wash {
   position: absolute; z-index: -1; top: 0; left: 50%; width: 100vw; height: 340px; transform: translateX(-50%); pointer-events: none;
   background: linear-gradient(180deg, rgba(255, 217, 176, 0.85) 0%, rgba(255, 217, 176, 0.45) 45%, rgba(255, 217, 176, 0) 100%);
@@ -1898,7 +1899,7 @@ button.bubble:active { transform: scale(0.985); }
 .hero .bubble > * { transition: opacity 0.25s; }
 .hero[data-away] .bubble > * { opacity: 0; }
 
-.nv-layer { position: absolute; inset: 0; pointer-events: none; z-index: 30; }
+.nv-layer { position: absolute; inset: 0; pointer-events: none; z-index: 15; }
 .nv { position: absolute; left: 0; top: 0; pointer-events: auto; will-change: transform; transform-origin: 0 0; }
 .nv-body { position: relative; width: 100%; height: 100%; appearance: none; border: 0; padding: 0; background: none; display: block; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 /* feet on the ground line, middle over the middle */
@@ -1959,7 +1960,7 @@ button.bubble:active { transform: scale(0.985); }
 .fbar.on .fbar-track i { background: var(--orange); }
 .fbar-quit { position: absolute; left: 50%; bottom: -3px; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 2px var(--card); }
 .fbar-tip { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); white-space: nowrap; font-style: normal;
-  font-size: 0.72rem; font-weight: 900; color: #fff; background: var(--ink); border-radius: 8px; padding: 3px 7px; animation: fbar-tip .22s ease-out; }
+  font-size: 0.72rem; font-weight: 900; color: var(--card); background: var(--ink); border-radius: 8px; padding: 3px 7px; animation: fbar-tip .22s ease-out; }
 .fbar-tip::after { content: ''; position: absolute; top: 100%; left: 50%; margin-left: -4px; border: 4px solid transparent; border-top-color: var(--ink); }
 @keyframes fbar-tip { from { opacity: 0; transform: translate(-50%, 4px); } }
 .fbar small { color: var(--ink-faint); font-weight: 900; font-size: 0.78rem; }
@@ -2015,6 +2016,7 @@ button.bubble:active { transform: scale(0.985); }
 .gd-sign:active { translate: 0 2px; }
 .gd-sign-t { min-width: 0; display: grid; gap: 1px; } .gd-sign-t b { font-weight: 900; font-size: 1rem; white-space: nowrap; }
 .gd-sign-t small { display: flex; align-items: center; gap: 5px; font-weight: 800; font-size: 0.82rem; min-width: 0; } .gd-sign-t small svg, .gd-sign-t small img { flex: none; } .gd-sign-t i { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 380px) { .gd-sign-t b { white-space: normal; line-height: 1.15; } }
 .gd-sign .gd-pic { margin: -5px 0; } :root .gd-foot .gd-sign .gd-pic.locked { filter: sepia(1) brightness(0.2); opacity: 0.4; }
 :root[data-theme='dark'] .gd-grass { filter: brightness(0.72); } :root[data-theme='dark'] .gd-sign { filter: brightness(0.9); }
 .isl { position: relative; width: 100%; -webkit-user-select: none; user-select: none; }

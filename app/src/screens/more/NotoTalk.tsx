@@ -22,7 +22,7 @@ import { canListen, listenOnce, stopClip, streamClip, voiceMode } from '../../li
 import { saveHabit } from '../../lib/actions';
 import { startFocus } from '../../lib/focus';
 import { getState, useApp } from '../../lib/store';
-import { today } from '../../lib/dates';
+import { realNow, today } from '../../lib/dates';
 import { toast } from '../../lib/celebrate';
 import { play } from '../../lib/sound';
 
@@ -220,7 +220,7 @@ export function NotoTalk({ onBack }: { onBack: () => void }) {
   function startStep(s: FocusStep) {
     if (getState().focus.active) return;
     play('focusStart');
-    if (memoryOn()) localStorage.setItem(MISSION, JSON.stringify({ label: s.label, at: Date.now(), log: log.current }));
+    if (memoryOn()) localStorage.setItem(MISSION, JSON.stringify({ label: s.label, at: realNow(), log: log.current }));
     startFocus({ planned: s.minutes, label: s.label, icon: iconFor(s.label), lock: true });
     onBack();
   }

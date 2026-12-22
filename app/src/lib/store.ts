@@ -27,11 +27,14 @@ export const getState = () => state;
 export const subscribe = (fn: () => void) => { subs.add(fn); return () => subs.delete(fn); };
 export const useApp = () => useSyncExternalStore(subscribe, getState);
 
+let saves = 0;
 export function setState(next: State) {
   state = next;
-  const json = JSON.stringify(state);
-  try { localStorage.setItem(KEY, json); } catch (e) { console.warn('Save failed', e); }
-  mirror(KEY, json);
+  const json = JSON.stringify(state), n = ++saves;
+  let full = false;
+  try { localStorage.setItem(KEY, json); } catch (e) { full = true; console.warn('Save failed', e); }
+  // full: once the mirror has it, the older copy here goes, so the next start reads the mirror, not old data
+  mirror(KEY, json).then(ok => { if (full && ok && n === saves) localStorage.removeItem(KEY); });
   subs.forEach(fn => fn());
 }
 
@@ -59,12 +62,17 @@ function db() {
   });
   return dbp;
 }
-export async function mirror(key: string, value: string | null) {
+/** True once it's really saved */
+export async function mirror(key: string, value: string | null): Promise<boolean> {
   try {
     const d = await db();
-    const tx = d.transaction('kv', 'readwrite');
-    if (value === null) tx.objectStore('kv').delete(key); else tx.objectStore('kv').put(value, key);
-  } catch { /* private mode etc. */ }
+    return await new Promise(resolve => {
+      const tx = d.transaction('kv', 'readwrite');
+      if (value === null) tx.objectStore('kv').delete(key); else tx.objectStore('kv').put(value, key);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = tx.onabort = () => resolve(false);
+    });
+  } catch { return false; } // private mode etc.
 }
 export async function fromMirror(key: string): Promise<string | null> {
   try {
@@ -79,13 +87,13 @@ export async function fromMirror(key: string): Promise<string | null> {
 
 /** On start: if localStorage lost our data, restore it from the mirror */
 export async function restoreIfWiped(keys: string[]) {
-  let restored = false;
   for (const k of keys) {
     if (localStorage.getItem(k) !== null) continue;
     const v = await fromMirror(k);
-    if (v !== null) { try { localStorage.setItem(k, v); restored = true; } catch { /* full */ } }
+    if (v === null) continue;
+    try { localStorage.setItem(k, v); } catch { /* full: the state below still comes back */ }
+    if (k === KEY) { try { setState({ ...fresh(), ...JSON.parse(v) }); } catch { /* unreadable */ } }
   }
-  if (restored) { const s = read(); if (s) setState(s); }
 }
 
 /** A separately saved value (journal, chat…) that is too big to rewrite on every change */

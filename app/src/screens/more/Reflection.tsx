@@ -13,6 +13,7 @@ import { pendingHabits, requiredHabits } from '../../lib/lock';
 const clockText = (m: number) => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}${mm ? ':' + String(mm).padStart(2, '0') : ''} ${h < 12 ? 'AM' : 'PM'}`; };
 import { addDays, nowDate, parseYmd, today } from '../../lib/dates';
 import { MAX_SAME_ALARM, NAME_MAX, alarmsOn, giveReason, improveOf, journeys, nextAsked, notNow, offerFor, planOf, planFor, plansKept, raiseHabit, reasonOf, slipped, stepBack, stepBackOf, type Offer, type Why } from '../../lib/improve';
+import { nameTaken, takenToast } from '../../lib/actions';
 import { suggest } from '../../lib/noto/ask';
 import { HabitEditor } from '../../components/HabitEditor';
 import { play } from '../../lib/sound';
@@ -249,7 +250,7 @@ function Raise({ s, o }: { s: State; o: Extract<Offer, { kind: 'raise' }> }) {
     setPhase('pick');
   };
   const v = own.trim().replace(/\s+/g, ' ');
-  const use = () => { if (!v || v === name) return; raiseHabit(o.h, v); play('check'); haptic.success(); toast(`Now: ${v}`, 'good'); };
+  const use = () => { if (!v || v === name) return; if (nameTaken(v, o.h.id)) { takenToast(v); return; } raiseHabit(o.h, v); play('check'); haptic.success(); toast(`Now: ${v}`, 'good'); };
   return (
     <section className="card rf-card">
       <span className="rf-eyebrow">Clean day · raise the bar</span>
@@ -320,7 +321,7 @@ function Tonight({ s, clean, evening, onChange }: { s: State; clean: boolean; ev
   let lead = '';
   if (plans.length) lead = evening ? 'Tomorrow' : 'Today';
   else if (step && stepH) lead = step.kind === 'raise' ? 'Bar raised' : 'Stepped back';
-  else if (clean && evening) lead = 'Clean day';
+  else if (clean && evening && s.habits.some(h => h.history.includes(t))) lead = 'Clean day';
   if (!lead) return null;
   return (
     <div className="rf-line">

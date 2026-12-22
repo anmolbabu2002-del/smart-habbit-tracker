@@ -83,7 +83,12 @@ export function HabitEditor({ open, habit, onClose, initialName = '' }: { open: 
   const [at, setAt] = useState<number | null>(null);
   const [alarm, setAlarm] = useState(false);
   const [fold, setFold] = useState<'' | 'repeat' | 'remind' | 'proof'>('');
-  const toggle = (f: 'repeat' | 'remind' | 'proof') => { play('tap'); setIcons(false); setFold(x => x === f ? '' : f); };
+  const [chose, setChose] = useState(false); // a reminder time was picked, not just looked at
+  const toggle = (f: 'repeat' | 'remind' | 'proof') => {
+    play('tap'); setIcons(false);
+    if (fold === 'remind' && !chose) { setAt(null); setAlarm(false); } // only looked: no reminder
+    setFold(x => x === f ? '' : f);
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -94,6 +99,7 @@ export function HabitEditor({ open, habit, onClose, initialName = '' }: { open: 
     setSch(habit ? upcomingSchedule(habit) : DAILY);
     setAt(habit?.at ?? null);
     setAlarm(!!habit?.alarm);
+    setChose(habit?.at != null);
     setFold('');
   }, [open, habit]);
 
@@ -143,8 +149,9 @@ export function HabitEditor({ open, habit, onClose, initialName = '' }: { open: 
             <div className="hs-panel-in">
               {fold === 'repeat' && <RepeatPicker value={sch} onChange={setSch} changed={!!habit && habit.createdAt !== today() && !sameSchedule(normalise(sch), upcomingSchedule(habit))} />}
               {fold === 'remind' && at != null && <>
-                <ReminderFields at={at} alarm={alarm} onChange={(a, al) => { setAt(a); setAlarm(al); }} full={m => dailyAlarms(getState(), m, habit?.id) >= MAX_SAME_ALARM} />
-                <button type="button" className="link rm-off" onClick={() => { play('tap'); setAt(null); setAlarm(false); setFold(''); }}>No reminder</button>
+                <ReminderFields at={at} alarm={alarm} onChange={(a, al) => { setAt(a); setAlarm(al); setChose(true); }} full={m => dailyAlarms(getState(), m, habit?.id) >= MAX_SAME_ALARM} />
+                {chose ? <button type="button" className="link rm-off" onClick={() => { play('tap'); setAt(null); setAlarm(false); setChose(false); setFold(''); }}>No reminder</button>
+                  : <button type="button" className="link rm-off" onClick={() => { play('toggle'); setChose(true); setFold(''); }}>Set for {clockText(at)}</button>}
               </>}
               {fold === 'proof' && proof && <p className="rp-note">{proof.mode === 'photo'
                 ? 'Something you can show, so it’s done with a quick live photo that the phone checks. It can’t be ticked without doing it.'

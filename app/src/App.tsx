@@ -22,6 +22,7 @@ import { setHapticsEnabled } from './lib/native';
 import { onBack } from './lib/back';
 import { onOpenHabits, syncLock } from './lib/lock';
 import { afterHabitsChanged, settleStreak, streakNews, takeCryoUnlock } from './lib/actions';
+import { creditLateFocus } from './lib/focus';
 import { today } from './lib/dates';
 import type { Habit } from './lib/types';
 
@@ -57,7 +58,7 @@ export function App() {
     // A new day: refresh everything and tell Habit Lock
     let last = today();
     // in order: the widget's ticks, a Cryo spent on the lock screen (with the days before it), then the other days that are over
-    const settle = () => takeWidgetTicks().catch(() => {}).then(takeCryoUnlock).catch(() => {}).then(() => settleStreak()).then(() => streakNews());
+    const settle = () => takeWidgetTicks().catch(() => {}).then(creditLateFocus).then(takeCryoUnlock).catch(() => {}).then(() => settleStreak()).then(() => streakNews());
     const tick = () => { const d = today(); if (d !== last) { last = d; setDay(d); settle().then(() => afterHabitsChanged()); } else { syncLock(); streakNews(); } };
     const iv = setInterval(tick, 30000);
     const vis = () => { if (!document.hidden) { settle().then(tick); } };

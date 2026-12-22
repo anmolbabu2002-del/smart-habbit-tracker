@@ -83,7 +83,7 @@ export function migrateFromV1() {
   s.name = s.name || (localStorage.getItem('userName') || '').trim();
   const theme = localStorage.getItem('appTheme') || '';
   if (/dark|midnight|night|amoled|black/i.test(theme)) s.theme = 'dark';
-  s.lock = { enabled: !!json<{ enabled?: boolean }>('habitLock', {}).enabled };
+  s.lock = { ...s.lock, enabled: true }; // Habit Lock is on by default
   s.migrated = true;
   setState(s);
 }
