@@ -13,7 +13,7 @@ type Pt = [number, number];
 function geo(count: number) {
   const M = Math.max(3, count), off = (M - count) / 2, TW = (W - 22) / ((N + M) / 2), TH = TW * 0.62, CX = W / 2 + ((M - N) * TW) / 4;
   const P = (i: number, j: number): Pt => [CX + ((i - j) * TW) / 2, TOP + ((i + j) * TH) / 2];
-  return { M, off, TW, TH, P, H: TOP + ((N + M) * TH) / 2 + 70 };
+  return { M, off, TW, TH, P, H: TOP + ((N + M) * TH) / 2 + 54 };
 }
 
 const flower = (x: number, y: number, r: number, c: string, eye: string, stem = 0) => `<g transform="translate(${n1(x)} ${n1(y)})">${stem ? `<path d="M0,${stem}V0" stroke="#4fae4b" stroke-width="1.2" stroke-linecap="round"/>` : ''}${[0, 72, 144, 216, 288].map(a => `<ellipse cy="${n1(-r * 0.62)}" rx="${n1(r * 0.46)}" ry="${n1(r * 0.6)}" transform="rotate(${a})" fill="${c}"/>`).join('')}<circle r="${n1(r * 0.34)}" fill="${eye}"/></g>`;
@@ -21,7 +21,7 @@ const PETALS = ['#ffb3d0', '#ffe27a', '#cdb4ff', '#ffb27a', '#ffffff', '#a9d5ff'
 
 /** The land itself, as SVG markup */
 function land(id: string, count: number, kinds: string[], today: number, gold: boolean, lv: number, shadows: [number, number, number][]) {
-  const { M, off, P, H } = geo(count), R = rng(M * 7 + 3);
+  const { M, off, P } = geo(count), R = rng(M * 7 + 3);
   const s = (p: number[], dy = 0) => `${n1(p[0])},${n1(p[1] + dy)}`;
   const slab = (k = 0, dy = 0, rad = 0.62) => { const c = [[k, k], [N - k, k], [N - k, M - k], [k, M - k]]; return c.map((q, i) => { const to = (b: number[]) => { const l = Math.hypot(b[0] - q[0], b[1] - q[1]); return P(q[0] + ((b[0] - q[0]) * rad) / l, q[1] + ((b[1] - q[1]) * rad) / l); }; return `${i ? 'L' : 'M'}${s(to(c[(i + 3) % 4]), dy)}Q${s(P(q[0], q[1]), dy)} ${s(to(c[(i + 1) % 4]), dy)}`; }).join('') + 'Z'; };
   const [fx] = P(N, M), L = P(0, M)[0], Rr = P(N, 0)[0], turn = (fx - L) / (Rr - L), band = (i: number) => [P(i, -1), P(i + 1, -1), P(i + 1, M + 1), P(i, M + 1)].map(q => s(q)).join(' ');
@@ -35,12 +35,12 @@ function land(id: string, count: number, kinds: string[], today: number, gold: b
   const patch = (i: number, j: number, a: number) => { const c = [[i + a, j + a], [i + 1 - a, j + a], [i + 1 - a, j + 1 - a], [i + a, j + 1 - a]]; return c.map((q, k) => { const near = (b: number[]) => P((q[0] * 2 + b[0]) / 3, (q[1] * 2 + b[1]) / 3); return `${k ? 'L' : 'M'}${s(near(c[(k + 3) % 4]))}Q${s(P(q[0], q[1]))} ${s(near(c[(k + 1) % 4]))}`; }).join('') + 'Z'; };
   const lr = (n: string, a: string, b: string, c: string, d: string) => `<linearGradient id="${id}${n}" gradientUnits="userSpaceOnUse" x1="${n1(L)}" x2="${n1(Rr)}" y1="0" y2="0"><stop offset="0" stop-color="${a}"/><stop offset="${(turn - 0.04).toFixed(3)}" stop-color="${b}"/><stop offset="${(turn + 0.04).toFixed(3)}" stop-color="${c}"/><stop offset="1" stop-color="${d}"/></linearGradient>`;
   const soft = (n: string, c: string, o: number) => `<radialGradient id="${id}${n}"><stop offset="0" stop-color="${c}" stop-opacity="${o}"/><stop offset=".5" stop-color="${c}" stop-opacity="${o * 0.6}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`;
-  let o = `<defs><linearGradient id="${id}t" x1="0" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="#d8f790"/><stop offset=".5" stop-color="#a3e169"/><stop offset="1" stop-color="#6cc557"/></linearGradient>${lr('e', '#d99c66', '#bd7a4c', '#96583f', '#7d4538')}${lr('l', '#8ad75c', '#62bf4f', '#3f9f4c', '#2f8a4a')}<linearGradient id="${id}d" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#a86f45"/><stop offset="1" stop-color="#d9a974"/></linearGradient>${soft('s', '#175c3a', 0.5)}${soft('g', '#4a7d86', 0.34)}<clipPath id="${id}c"><path d="${slab()}"/></clipPath><clipPath id="${id}k">${Array.from({ length: 10 }, (_, k) => `<path d="${slab(0.025, EDGE - k * 4, 0.66)}"/>`).join('')}</clipPath></defs>`;
-  o += `<ellipse cx="${W / 2 + 6}" cy="${n1(H - 15)}" rx="${n1(W * 0.42)}" ry="17" fill="url(#${id}g)"/>`;
-  // earth: its underside narrows into shade, then the two front faces with a layer line and the grass's shadow
-  for (let k = 0; k <= 12; k++) { const t = 1 - k / 12, d = slab(0.1 + t * t * 0.42, EDGE + t * 13, 0.75); o += `<path d="${d}" fill="url(#${id}e)"/><path d="${d}" fill="#3a1e22" opacity="${n1(0.3 * t)}"/>`; }
+  let o = `<defs><linearGradient id="${id}t" x1="0" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="#d8f790"/><stop offset=".5" stop-color="#a3e169"/><stop offset="1" stop-color="#6cc557"/></linearGradient>${lr('e', '#cf9160', '#c78857', '#a2673f', '#9a6039')}${lr('b', '#a86c40', '#a06539', '#7d4a2c', '#774527')}${lr('l', '#8ad75c', '#62bf4f', '#3f9f4c', '#2f8a4a')}<linearGradient id="${id}d" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#a86f45"/><stop offset="1" stop-color="#d9a974"/></linearGradient>${soft('s', '#175c3a', 0.5)}<clipPath id="${id}c"><path d="${slab()}"/></clipPath><clipPath id="${id}k">${Array.from({ length: 10 }, (_, k) => `<path d="${slab(0.025, EDGE - k * 4, 0.66)}"/>`).join('')}</clipPath></defs>`;
+  // its soft flat shadow, then the soil: two front faces over a darker bottom edge, chunky like the app's cards
+  o += `<path d="${slab(0.02, EDGE + 13, 0.64)}" fill="#7a5a48" opacity=".13"/>`;
+  for (let k = 3; k >= 0; k--) o += `<path d="${slab(0.02, EDGE + k * 2, 0.64)}" fill="url(#${id}b)"/>`;
   for (let k = 0; k < 20; k++) o += `<path d="${slab(0.02, EDGE - k * 2, 0.64)}" fill="url(#${id}e)"/>`;
-  o += `<g clip-path="url(#${id}k)" fill="none" stroke="#5a2f2c"><path d="${slab(0, EDGE * 0.64)}" stroke-width="1.6" opacity=".16"/>${[17, 13, 9].map(z => `<path d="${slab(0, 10)}" stroke-width="${z}" opacity=".1"/>`).join('')}</g>`;
+  o += `<g clip-path="url(#${id}k)" fill="none" stroke="#5a2f2c"><path d="${slab(0, 10)}" stroke-width="13" opacity=".16"/></g>`;
   o += `<path d="${lip}" fill="url(#${id}l)"/><path d="${slab(0, 3)}" fill="url(#${id}l)"/><path d="${slab()}" fill="url(#${id}t)"/><g clip-path="url(#${id}c)">`;
   for (let i = 0; i < N; i += 2) o += `<polygon points="${band(i)}" fill="#f4ffc4" opacity=".2"/>`;
   if (today >= 0) o += `<polygon points="${band(today)}" fill="#fffbd6" opacity=".55"/>`;

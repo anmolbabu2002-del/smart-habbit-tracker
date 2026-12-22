@@ -49,7 +49,7 @@ export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen
     : next.kind === 'weekly' ? `${describe(next)} from tomorrow` : '';
   // last night's plan for today (after a slip) comes first, in its place of the reminder time
   const plan = !off && !done ? planOf(s, h.id) : undefined;
-  const planText = plan ? [plan.at != null ? clockText(plan.at) : '', plan.place || ''].filter(Boolean).join(' · ') : '';
+  const planText = plan ? [plan.at != null ? clockText(plan.at) : '', plan.small ? '2 minutes is enough' : '', plan.place || ''].filter(Boolean).join(' · ') : '';
   const timed = !off && !done && !plan && h.at != null;
   const votesText = !off && !strip && !week && !timed && !plan && votes > 0 ? `${votes} ${votes === 1 ? 'vote' : 'votes'}` : '';
   const offText = off ? describe(upcomingSchedule(h)) : '';

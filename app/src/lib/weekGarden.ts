@@ -170,9 +170,4 @@ export function richness(s: State, week: string) {
   return RICH.filter(x => n >= x).length - 1;
 }
 
-/** The habit closest to a new plant */
-export function closest(s: State) {
-  return s.habits.map(h => { const n = ticksOf(h).length, next = nextPlant(n); return next ? { h, n, next, left: next.at - n } : null; })
-    .filter(x => !!x).sort((a, b) => a.left - b.left || b.n - a.n)[0];
-}
 export const cellCount = (rows: Row[], kind: CellKind) => rows.reduce((n, r) => n + r.cells.filter(c => c.kind === kind).length, 0);
