@@ -14,7 +14,7 @@ const WORDS: [string, string][] = [
   ['{streak} days in a row', 'You built that one evening at a time. It’s worth more than ten minutes of {app}.'],
   ['Just start for two minutes', 'You don’t have to feel ready. {app} is closed so that starting is the easy choice.'],
   ['Tired? Do a small one', 'A small one still counts. Habits don’t break on hard days, they break on skipped ones.'],
-  ['{app} will still be there', 'Today won’t. Finish this first, then open it without the guilt.'],
+  ['{app} can wait', 'It will still be there later. Today won’t. Finish this first, then open it without the guilt.'],
   ['One year from now', 'You’ll be made of evenings like this one. Give this one to something you care about.']
 ];
 

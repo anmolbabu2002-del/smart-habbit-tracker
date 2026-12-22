@@ -24,6 +24,8 @@ const markOf = (h: Habit, d: string): Mark => d < h.createdAt ? null : h.history
 type Tally = { done: number; due: number };
 const add = (t: Tally, m: Mark) => { if (m !== null) { t.due++; t.done += m; } };
 const rate = (t: Tally) => (t.due ? t.done / t.due : 0);
+/** Is a clearly better than b, or could it just be luck? (how many standard errors apart they are) */
+const sure = (a: Tally, b: Tally) => { const p = (a.done + b.done) / (a.due + b.due), se = Math.sqrt(p * (1 - p) * (1 / a.due + 1 / b.due)); return se > 0 && (rate(a) - rate(b)) / se >= 2.6; };
 
 export const WHYS: { id: Why; label: string; fix: string; stops: string }[] = [
   { id: 'tired', label: 'Too tired', stops: 'being tired', fix: 'Do it earlier tomorrow, before your energy runs out.' },
@@ -69,7 +71,7 @@ export function findings(s: State, t = today()): Finding[] {
       act: R[0].habit ? { label: 'Plan tomorrow', do: 'plan', habit: R[0].habit, day: addDays(t, 1), why: R[0].id } : undefined });
   }
   // a habit slipping: the last two weeks against the four before
-  const slip = H.map(h => ({ h, now: span(h, 14, 0), was: span(h, 42, 14) })).filter(x => x.now.due >= 4 && x.was.due >= 6 && rate(x.was) >= 0.65 && rate(x.was) - rate(x.now) >= 0.3)
+  const slip = H.map(h => ({ h, now: span(h, 14, 0), was: span(h, 42, 14) })).filter(x => x.now.due >= 4 && x.was.due >= 6 && rate(x.was) >= 0.65 && rate(x.was) - rate(x.now) >= 0.3 && sure(x.was, x.now))
     .sort((a, b) => (rate(b.was) - rate(b.now)) - (rate(a.was) - rate(a.now)))[0];
   if (slip) out.push({ w: 90, id: 'slip', habit: slip.h, title: `${name(slip.h)} is slipping`, line: 'Make it smaller for two weeks. An easy habit you do beats a big one you skip.',
     bars: [{ label: 'Before', v: rate(slip.was), text: pct(rate(slip.was)), tone: 'good' }, { label: 'Last 2 weeks', v: rate(slip.now), text: pct(rate(slip.now)), tone: 'bad' }], act: { label: 'Make it easier', do: 'edit', habit: slip.h.id } });
@@ -79,13 +81,13 @@ export function findings(s: State, t = today()): Finding[] {
     if (k < 10 || k > N - 7) return null;
     for (const o of H) if (o !== h && o.createdAt < h.createdAt) { const m = M.get(o.id)!; m.slice(Math.max(0, k - 14), k).forEach(x => add(a, x)); m.slice(k, k + 14).forEach(x => add(b, x)); }
     return { h, a, b };
-  }).filter(x => x && x.a.due >= 10 && x.b.due >= 7 && rate(x.a) - rate(x.b) >= 0.2).sort((x, y) => (rate(y!.a) - rate(y!.b)) - (rate(x!.a) - rate(x!.b)))[0];
+  }).filter(x => x && x.a.due >= 10 && x.b.due >= 7 && rate(x.a) - rate(x.b) >= 0.2 && sure(x.a, x.b)).sort((x, y) => (rate(y!.a) - rate(y!.b)) - (rate(x!.a) - rate(x!.b)))[0];
   if (fresh) out.push({ w: 85, id: 'load', habit: fresh.h, title: `Your other habits dropped after ${name(fresh.h)}`, line: 'It may be one too many right now. Do it on fewer days until the rest are steady.',
     bars: [{ label: 'Before it', v: rate(fresh.a), text: pct(rate(fresh.a)), tone: 'good' }, { label: 'After it', v: rate(fresh.b), text: pct(rate(fresh.b)), tone: 'bad' }], act: { label: 'Change its days', do: 'edit', habit: fresh.h.id } });
   // the day of the week it falls apart
   const wk = DAY.map((_, w) => { const x: Tally = { done: 0, due: 0 }, days = D.map((d, i) => [d, i] as const).filter(([d]) => parseYmd(d).getDay() === w); H.forEach(h => days.forEach(([, i]) => add(x, M.get(h.id)![i]))); return x; });
   const weak = wk.map((x, w) => { const o: Tally = { done: 0, due: 0 }; wk.forEach((y, v) => { if (v !== w) { o.done += y.done; o.due += y.due; } }); return { w, x, o }; })
-    .filter(q => q.x.due >= 5 && q.o.due >= 12 && rate(q.x) <= 0.75 && rate(q.o) - rate(q.x) >= 0.25).sort((a, b) => (rate(b.o) - rate(b.x)) - (rate(a.o) - rate(a.x)))[0];
+    .filter(q => q.x.due >= 5 && q.o.due >= 12 && rate(q.x) <= 0.75 && rate(q.o) - rate(q.x) >= 0.25 && sure(q.o, q.x)).sort((a, b) => (rate(b.o) - rate(b.x)) - (rate(a.o) - rate(a.x)))[0];
   if (weak) {
     const nx = Array.from({ length: 7 }, (_, i) => addDays(t, i + 1)).find(d => parseYmd(d).getDay() === weak.w)!;
     const miss = H.map(h => ({ h, n: D.filter((d, i) => parseYmd(d).getDay() === weak.w && M.get(h.id)![i] === 0).length })).sort((a, b) => b.n - a.n)[0];
@@ -97,7 +99,7 @@ export function findings(s: State, t = today()): Finding[] {
     const m = M.get(h.id)!, a: Tally = { done: 0, due: 0 }, b: Tally = { done: 0, due: 0 }; let da = 0, db = 0;
     D.forEach((_, i) => { if (m[i] === null) return; const x: Tally = { done: 0, due: 0 }; H.forEach(o => { if (o !== h) add(x, M.get(o.id)![i]); }); if (!x.due) return; if (m[i]) { da++; a.done += x.done; a.due += x.due; } else { db++; b.done += x.done; b.due += x.due; } });
     return { h, a, b, da, db };
-  }).filter(x => x.da >= 6 && x.db >= 5 && rate(x.a) - rate(x.b) >= 0.25).sort((x, y) => (rate(y.a) - rate(y.b)) - (rate(x.a) - rate(x.b)))[0];
+  }).filter(x => x.da >= 6 && x.db >= 5 && rate(x.a) - rate(x.b) >= 0.25 && sure(x.a, x.b)).sort((x, y) => (rate(y.a) - rate(y.b)) - (rate(x.a) - rate(x.b)))[0];
   if (key) out.push({ w: 75, id: 'key', habit: key.h, title: `${name(key.h)} goes with your best days`, line: 'When it gets done, so does the rest. Do it first and see what follows.',
     bars: [{ label: 'With it', v: rate(key.a), text: `${pct(rate(key.a))} of the rest`, tone: 'good' }, { label: 'Without it', v: rate(key.b), text: pct(rate(key.b)), tone: 'bad' }], act: { label: 'Give it a time', do: 'edit', habit: key.h.id } });
   // after a miss: back the next time, or gone again?
@@ -143,15 +145,15 @@ const say = (n: number, one: string, many: string) => {
 };
 export type Sum = { h: Habit; total: string; sub: string; year?: string };
 /** Everything a habit has come to so far, and what a year at the last four weeks' pace makes. Each
- *  day counts what the habit was called then (it can be raised: 10 pages, later 20). */
+ *  day counts what the habit was called when it was done (it can be raised in the evening: 10 pages, later 20). */
 export function sums(s: State, t = today()): Sum[] {
   const steps = improveOf(s).steps;
   return s.habits.map(h => {
     const mine = steps.filter(x => x.habit === h.id), pass = new Set(h.passDays || []), days = h.history.filter(d => !pass.has(d)), now = amountIn(h.name);
     if (days.length < 7) return null;
-    const on = (d: string) => { const later = mine.find(x => x.day > d); return amountIn(later ? later.from : h.name); };
+    const on = (d: string) => { const later = mine.find(x => x.day >= d); return amountIn(later ? later.from : h.name); };
     const amts = days.map(on), same = now && amts.every(a => !a || a.one === now.one), times = days.length;
-    const span = Math.min(28, daysBetween(h.createdAt, t) + 1), lately = days.filter(d => daysBetween(d, t) < span).length, yearly = Math.round((lately / span) * 365);
+    const end = days.includes(t) ? t : addDays(t, -1), span = Math.min(28, daysBetween(h.createdAt, end) + 1), lately = days.filter(d => d <= end && daysBetween(d, end) < span).length, yearly = Math.round((lately / span) * 365);
     if (!now || !same) return { h, total: `${times} times`, sub: name(h), year: span >= 14 && yearly > 0 ? `${yearly} in a year` : undefined, k: times };
     const sum = amts.reduce((a, x) => a + (x?.n || 0), 0), y = now.n * yearly, nice = y >= 1000 ? Math.round(y / 100) * 100 : y >= 100 ? Math.round(y / 10) * 10 : y;
     return { h, total: say(sum, now.one, now.many), sub: name(h), year: span >= 14 && yearly > 0 ? `${say(nice, now.one, now.many)} in a year` : undefined, k: times + 1e5 };

@@ -50,6 +50,7 @@ final class HabitLockScreen {
     private final int turn;
     private final Host host;
     private final String bg, card, line, ink, soft, faint;
+    private final boolean small; // a short screen: everything a little tighter, so the button is always in sight
     private FrameLayout stage;
     /** A finger is on the Cryo bar right now: don't rebuild the screen under it */
     boolean holding = false;
@@ -59,6 +60,8 @@ final class HabitLockScreen {
         this.app = app;
         this.turn = turn;
         this.host = host;
+        android.util.DisplayMetrics m = c.getResources().getDisplayMetrics();
+        small = m.heightPixels / m.density < 660;
         boolean dark = HabitLock.prefs(c).getBoolean("dark", false);
         bg = dark ? "#131820" : "#F7F9FC";
         card = dark ? "#1C2330" : "#FFFFFF";
@@ -115,9 +118,9 @@ final class HabitLockScreen {
 
         ImageView noto = new ImageView(c);
         noto.setImageResource(R.drawable.noto_care);
-        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(dp(136), dp(136));
-        np.topMargin = dp(12);
-        np.bottomMargin = dp(12);
+        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(dp(small ? 84 : 136), dp(small ? 84 : 136));
+        np.topMargin = dp(small ? 8 : 12);
+        np.bottomMargin = dp(small ? 6 : 12);
         box.addView(noto, np);
         // breathing, slow and calm
         ScaleAnimation breathe = new ScaleAnimation(1f, 1.025f, 1f, 0.985f, Animation.RELATIVE_TO_SELF, 0.5f, Animation.RELATIVE_TO_SELF, 1f);
@@ -128,7 +131,7 @@ final class HabitLockScreen {
         noto.startAnimation(breathe);
 
         String[] words = HabitLock.lockWords(c, app, turn);
-        TextView title = text(words[0], 27, ink, true);
+        TextView title = text(words[0], small ? 23 : 27, ink, true);
         box.addView(title, wide(-2));
         TextView why = text(words[1], 16.5f, soft, false);
         why.setPadding(dp(4), dp(8), dp(4), 0);
@@ -139,7 +142,7 @@ final class HabitLockScreen {
         list.setOrientation(LinearLayout.VERTICAL);
         list.setBackground(chunky(card, line, 18));
         list.setPadding(dp(12), dp(6), dp(14), dp(10));
-        int shown = pending.size() > 3 ? 2 : pending.size();
+        int most = small ? 1 : 3, shown = pending.size() > most ? Math.max(1, most - 1) : pending.size();
         List<NotoWidget.Habit> all = NotoWidget.habits(c);
         for (int i = 0; i < shown; i++) list.addView(row(pending.get(i), all), wide(dp(54)));
         if (shown < pending.size()) {
@@ -149,12 +152,12 @@ final class HabitLockScreen {
         }
         list.setOnClickListener(v -> host.doNow());
         LinearLayout.LayoutParams lp = wide(-2);
-        lp.topMargin = dp(20);
+        lp.topMargin = dp(small ? 12 : 20);
         if (shown > 0) box.addView(list, lp);
         box.addView(space(1f));
 
         LinearLayout.LayoutParams bp = wide(dp(58));
-        bp.topMargin = dp(20);
+        bp.topMargin = dp(small ? 12 : 20);
         box.addView(button("Do " + (pending.size() == 1 ? "it" : "them") + " now", v -> host.doNow()), bp);
         LinearLayout.LayoutParams hp = wide(dp(46));
         hp.topMargin = dp(4);
@@ -223,7 +226,7 @@ final class HabitLockScreen {
         LinearLayout box = column();
         int left = HabitLock.cryosLeft(c), streak = HabitLock.streak(c);
         box.addView(space(1f));
-        FrameLayout disc = new FrameLayout(c);
+        FrameLayout disc = new FrameLayout(c); // (left out on a short screen)
         disc.setBackground(round("#131820".equals(bg) ? "#10314A" : "#DDF4FF", 99, null));
         ImageView flake = new ImageView(c);
         flake.setImageResource(R.drawable.ic_cryo);
@@ -231,13 +234,13 @@ final class HabitLockScreen {
         disc.addView(flake, fp);
         LinearLayout.LayoutParams dpz = new LinearLayout.LayoutParams(dp(68), dp(68));
         dpz.bottomMargin = dp(16);
-        box.addView(disc, dpz);
+        if (!small) box.addView(disc, dpz);
         box.addView(text("Before you use a Cryo", 25, ink, true), wide(-2));
 
         LinearLayout facts = new LinearLayout(c);
         facts.setOrientation(LinearLayout.VERTICAL);
         facts.setBackground(chunky(card, line, 18));
-        facts.setPadding(dp(18), dp(8), dp(18), dp(12));
+        facts.setPadding(dp(18), dp(small ? 4 : 8), dp(18), dp(small ? 8 : 12));
         facts.addView(fact("You give up today", streak > 0
                 ? "Your " + streak + "-day streak is saved, but today won\u2019t add to it, even if you finish later."
                 : "Today won\u2019t start a streak, even if you finish later."));
@@ -261,7 +264,7 @@ final class HabitLockScreen {
     private View fact(String head, String body) {
         LinearLayout f = new LinearLayout(c);
         f.setOrientation(LinearLayout.VERTICAL);
-        f.setPadding(0, dp(9), 0, dp(9));
+        f.setPadding(0, dp(small ? 6 : 9), 0, dp(small ? 6 : 9));
         TextView a = text(head, 16, ink, true), b = text(body, 14.5f, soft, false);
         a.setGravity(Gravity.START);
         b.setGravity(Gravity.START);
@@ -344,7 +347,7 @@ final class HabitLockScreen {
         LinearLayout box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
-        box.setPadding(dp(24), dp(48), dp(24), dp(20));
+        box.setPadding(dp(24), dp(small ? 30 : 48), dp(24), dp(small ? 10 : 20));
         box.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
         return box;
     }
