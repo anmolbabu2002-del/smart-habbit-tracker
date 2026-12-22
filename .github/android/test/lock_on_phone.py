@@ -49,8 +49,17 @@ def note(what, ok, got=''):
     if not ok:
         print('      in front:', front(), '| our windows:', [re.sub(r'\s+', ' ', ' '.join(re.findall(r'ty=\S+|isOnScreen=\S+|isVisible=\S+|mHasSurface=\S+|mViewVisibility=\S+|mForceHideNonSystemOverlayWindow=\S+', w))) for w in re.split(r'\n\s*Window #', sh('dumpsys window windows')) if PKG in w.split('\n')[0]], flush=True)
         print('      has the touch:', sh("dumpsys window | grep -E 'mCurrentFocus|mFocusedWindow|Not Responding'")[:600], flush=True)
+        touches()
         name = f'fail{len(results)}'
         sh(f'screencap -p /sdcard/{name}.png'); adb('pull', f'/sdcard/{name}.png', f'{name}.png')
+
+
+def touches():
+    """What really happened to the last taps: what the lock got, what Android dropped, what was busy"""
+    now = sh('date +%H:%M:%S.%N')[:12]
+    lines = [l for l in sh('logcat -d -v time').split('\n') if re.search(r'UltradianLock|InputDispatcher|InputReader|Skipped \d+ frames|not responding|ANR in|input tap|untrusted|occlud|Obscur|HIDE_NON_SYSTEM|setHidden', l)]
+    print('      now', now, '\n      ' + '\n      '.join(l[:260] for l in lines[-28:]), flush=True)
+    print('      windows:', re.sub(r'\s+', ' ', sh("dumpsys input | grep -A40 'Windows:' | grep -E 'name=' | cut -c1-330 | head -9"))[:3000], flush=True)
 
 
 def front():
@@ -64,8 +73,8 @@ def tap(words):
         seen = sh(f'dumpsys activity service {PKG}/.HabitLockService')
         for x, y, text in re.findall(r'button (\d+) (\d+) (.*)', seen):
             if any(w.lower() in text.lower() for w in words):
-                sh(f'input tap {x} {y}')
-                return f'{text.strip()} at {x},{y}'
+                said = sh(f'input tap {x} {y}')
+                return f'{text.strip()} at {x},{y}' + (f' ({said[:200]})' if said else '')
         time.sleep(0.5)
     print('      no button', words, 'in', seen[-500:], flush=True)
     return None
@@ -141,6 +150,29 @@ b = tap(LEAVE); t = wait(False, 6); note('the leave button goes home', b is not 
 start(LOCKED); t = wait(True, 8); note('straight back into it: covered', t is not None, t)
 note('and stays covered', stays(True, 8))
 
+# taps at every moment while the lock is still settling on top (it's put back there a few times): none may be lost
+home(); time.sleep(4)
+lost = []
+for i in range(12):
+    start(LOCKED)
+    if wait(True, 8) is None:
+        lost.append(f'{i}: no lock'); continue
+    if i == 0:
+        m = None
+        for _ in range(10):
+            m = re.search(r'button (\d+) (\d+) Close ', sh(f'dumpsys activity service {PKG}/.HabitLockService'))
+            if m: break
+            time.sleep(0.3)
+    time.sleep(0.2 * (i % 9))
+    if not m:
+        lost.append('no button'); break
+    sh(f'input tap {m.group(1)} {m.group(2)}')
+    if wait(False, 6) is None:
+        lost.append(f'{i}: tapped {0.2 * (i % 9):.1f} s in'); touches(); home(); time.sleep(2)
+    time.sleep(1)
+note('12 quick taps, none lost', not lost, lost or '')
+start(LOCKED); wait(True, 8)
+
 sh('input keyevent KEYCODE_SLEEP'); time.sleep(6); sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard')
 t = wait(True, 5); note('screen off and on: covered', t is not None and t < 1.5, t)
 
@@ -169,30 +201,6 @@ time.sleep(3); restart(); start(LOCKED); t = wait(True, 45)
 note('after a restart: covered', t is not None, t)
 b = tap(['gooo', 'giving up', 'got this', 'watch me', 'time to work', 'excuses', 'one more win', 'get it', 'show up', 'game on', 'not today', 'do it', 'lock in', 'make today', 'earn'])
 t = wait(False, 30); note('the big button opens Ultradian', front() == PKG and t is not None, f'{b}, {t}, {front()}')
-
-# taps at every moment while the lock is still settling on top (it's put back there a few times): none may be lost
-home(); time.sleep(4)
-lost = []
-for i in range(12):
-    start(LOCKED)
-    if wait(True, 8) is None:
-        lost.append(f'{i}: no lock'); continue
-    if i == 0:
-        m = None
-        for _ in range(10):
-            m = re.search(r'button (\d+) (\d+) Close ', sh(f'dumpsys activity service {PKG}/.HabitLockService'))
-            if m: break
-            time.sleep(0.3)
-    time.sleep(0.2 * (i % 9))
-    if not m:
-        lost.append('no button'); break
-    sh(f'input tap {m.group(1)} {m.group(2)}')
-    if wait(False, 6) is None:
-        lost.append(f'{i}: tapped {0.2 * (i % 9):.1f} s in'); home(); time.sleep(2)
-    time.sleep(1)
-note('12 quick taps, none lost', not lost, lost or '')
-if not all(results):
-    print('touches:', '\n'.join(l for l in sh('logcat -d').split('\n') if re.search('UltradianLock|InputDispatcher|Skipped .* frames|not responding', l))[-6000:])
 
 print('\nWhat the lock wrote down:\n' + sh(f'cat /data/data/{PKG}/shared_prefs/ultradian_diag.xml').replace('&#10;', '\n')[:9000])
 print(f'\n{sum(results)}/{len(results)} passed')
