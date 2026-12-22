@@ -87,6 +87,7 @@ export function Garden() {
   const td = daysBetween(week, now);
 
   const soon = next[0]; // the habit closest to a new plant
+  const [lit, setLit] = useState<string>(); // the plant on the island Noto is busy with: it moves too
   const facts = useMemo(() => factsOf(s, rows, cur, perfect, now), [s, rows, cur, perfect, now]); // what Noto has to go on
 
   return (
@@ -107,7 +108,7 @@ export function Garden() {
         <div className="gd-plot">
           {isles.map((set, i) => (
             <div className="gd-isle" key={week + i}>
-              <Island rows={set} today={cur ? td : -1} gold={perfect} lv={lv} picked={picked?.isle === i ? picked.key : undefined} onPick={pick(i)} opening={opening} />
+              <Island rows={set} today={cur ? td : -1} gold={perfect} lv={lv} picked={picked?.isle === i ? picked.key : undefined} lit={lit} onPick={pick(i)} opening={opening} />
               {picked?.isle === i && (
                 <div className="gd-bubble" style={{ left: `clamp(117px, ${(picked.x * 100).toFixed(1)}%, calc(100% - 117px))`, top: `${(picked.y * 100).toFixed(1)}%` }} onClick={() => setPicked(null)}>
                   <b>{picked.name}</b><span>{picked.text}</span>
@@ -118,7 +119,7 @@ export function Garden() {
         </div>
         <div className="gd-foot">
           <svg className="gd-grass" viewBox="0 0 360 44" preserveAspectRatio="none" aria-hidden="true"><path d="M0 13C60 3 110 16 170 11S290 2 360 11V44H0Z" fill="#a3e169" /><path d="M0 24C70 15 130 27 200 21S310 15 360 22V44H0Z" fill="#7fd05c" /></svg>
-          <GardenNoto facts={facts} look={picked?.key} cheer={opening.length > 0} />
+          <GardenNoto facts={facts} look={picked?.key} cheer={opening.length > 0} onAct={setLit} />
           <button type="button" className="gd-sign" onClick={() => { play('tap'); if (soon) setShelf(soon.h.id); else setAdding(true); }}>
             {!soon ? <span className="gd-sign-t"><b>Plant your first habit</b></span>
               : <><span className="gd-sign-t"><b>{soon.to ? `New plant in ${soon.to.at - soon.n} ${soon.to.at - soon.n === 1 ? 'tick' : 'ticks'}` : 'Every plant grown'}</b><small><HabitIcon icon={soon.h.icon} color={soon.h.color} size={15} /><i>{soon.h.name}</i></small></span>

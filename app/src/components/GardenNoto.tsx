@@ -330,15 +330,16 @@ export const storyLength = (s: Story) => SCENES[s].len;
 const BLEND = 0.28; // seconds from one pose into the next
 const mix = (a: Partial<Face>, b: Partial<Face>, u: number) => { const e = u * u * (3 - 2 * u), o: Partial<Face> = {}; for (const k in REST) { const n = k as keyof Face, x = a[n] ?? REST[n], y = b[n] ?? REST[n]; o[n] = k === 'eyeHappy' ? y : x + (y - x) * e; } return o; };
 
-export function GardenNoto({ facts, look, cheer, width = 122 }: { facts: Facts; look?: unknown; cheer?: boolean; width?: number }) {
+export function GardenNoto({ facts, look, cheer, onAct, width = 94 }: { facts: Facts; onAct?: (cell?: string) => void; look?: unknown; cheer?: boolean; width?: number }) {
   const [fr, setFr] = useState<Frame>(() => idle(0));
   const box = useRef<SVGSVGElement>(null);
-  const me = useRef({ act: null as Act | null, t: 0, life: 0, beat: -1, last: -1, next: 3, glance: 0, poke: 9, facts, from: null as Partial<Face> | null, blend: 1, pose: {} as Partial<Face>, open: 1.1 });
-  me.current.facts = facts;
+  const me = useRef({ act: null as Act | null, t: 0, life: 0, beat: -1, last: -1, next: 3, glance: 0, poke: 9, facts, from: null as Partial<Face> | null, blend: 1, pose: {} as Partial<Face>, open: 2.4, tell: onAct }); // (the garden comes first: he starts once it's up)
+  me.current.facts = facts; me.current.tell = onAct;
   const begin = (a: Act | null) => {
     if (!a) return;
     const m = me.current;
     m.act = a; m.t = 0; m.beat = -1; m.from = m.pose; m.blend = 0;
+    m.tell?.(a.cell);
   };
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   useEffect(() => {

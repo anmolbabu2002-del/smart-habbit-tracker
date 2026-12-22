@@ -1,6 +1,6 @@
 // One island of the garden: a slab of earth and grass drawn once (no live filters, so it scrolls
 // like a picture), with the week's plants standing on it as small ready-made pictures.
-import { memo, useId, useMemo, type CSSProperties } from 'react';
+import { memo, useEffect, useId, useMemo, useState, type CSSProperties } from 'react';
 import { HabitIcon } from './HabitIcon';
 import { FROST_PIC, PLANT, growth, plantPic, type Cell, type Row } from '../lib/weekGarden';
 
@@ -66,23 +66,25 @@ function land(id: string, count: number, kinds: string[], today: number, gold: b
 type Spot = { row: Row; c: Cell; q: number; x: number; y: number; w: number };
 /** Where each plant stands and how wide its picture is, back to front */
 function layout(rows: Row[]): Spot[] {
-  const { off, TW, P } = geo(rows.length);
+  const { off, TW, P } = geo(rows.length), room = [1.22, 1.22, 1.22, 1.16, 1.08][rows.length] ?? 1; // few habits: there's space for bigger plants
   return rows.flatMap((row, j) => row.cells.map((c, i): Spot => {
     const r = rng(i * 91 + j * 17 + 5), [x, y] = P(i + 0.5 + (r() - 0.5) * 0.08, j + off + 0.5 + (r() - 0.5) * 0.08);
     const big = c.kind === 'plant' ? PLANT[c.id!].size * growth(c.n!) * (PLANT[c.id!].low ? 0.78 : 1) : c.kind === 'bud' || c.kind === 'frost' ? 0.95 : 0;
-    return { row, c, q: j * N + i, x, y, w: TW * big };
+    return { row, c, q: j * N + i, x, y, w: TW * big * room };
   })).sort((a, b) => a.y - b.y);
 }
 
 export const cellKey = (row: Row, c: Cell) => row.h.id + c.day;
 
-export const Island = memo(function Island({ rows, today, gold, lv, picked, onPick, opening }: {
-  rows: Row[]; today: number; gold: boolean; lv: number; picked?: string; onPick?: (row: Row, c: Cell, at: { x: number; y: number }) => void; opening?: string[];
+export const Island = memo(function Island({ rows, today, gold, lv, picked, lit, onPick, opening }: {
+  rows: Row[]; today: number; gold: boolean; lv: number; picked?: string; lit?: string; onPick?: (row: Row, c: Cell, at: { x: number; y: number }) => void; opening?: string[];
 }) {
   const id = 'i' + useId().replace(/\W/g, ''), g = geo(rows.length), spots = useMemo(() => layout(rows), [rows]);
   const ground = useMemo(() => land(id, rows.length, rows.flatMap(r => r.cells.map(c => c.kind)), today, gold, lv, spots.filter(p => p.w).map(p => [p.x, p.y, p.w * 0.8])), [id, rows, today, gold, lv, spots]);
+  const [rise, setRise] = useState(true); // the week's plants come up day by day when it's opened
+  useEffect(() => { const t = setTimeout(() => setRise(false), 1300); return () => clearTimeout(t); }, []);
   const pc = (v: number, of: number) => `${((v / of) * 100).toFixed(2)}%`;
-  const box = (p: Spot): CSSProperties => ({ left: pc(p.x - p.w / 2, W), top: pc(p.y - p.w * 1.18, g.H), width: pc(p.w, W) }); // (the foot is at 236 of 260)
+  const box = (p: Spot): CSSProperties => ({ left: pc(p.x - p.w / 2, W), top: pc(p.y - p.w * 1.18, g.H), width: pc(p.w, W), ['--n' as string]: `${(p.q % N) * 0.07 + Math.floor(p.q / N) * 0.03}s` }); // (the foot is at 236 of 260)
   /** The plant under the finger, front ones first; else the spot of ground there */
   const hit = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!onPick) return;
@@ -93,10 +95,10 @@ export const Island = memo(function Island({ rows, today, gold, lv, picked, onPi
     if (p && p.c.kind !== 'future') onPick(p.row, p.c, { x: p.x / W, y: (p.y - p.w * (p.c.kind === 'plant' ? PLANT[p.c.id!].low ? 0.75 : 1.05 : 0.85)) / g.H });
   };
   return (
-    <div className="isl" style={{ aspectRatio: `${W} / ${g.H.toFixed(1)}` }} onClick={hit}>
+    <div className={'isl' + (rise ? ' rise' : '')} style={{ aspectRatio: `${W} / ${g.H.toFixed(1)}` }} onClick={hit}>
       <svg viewBox={`0 0 ${W} ${g.H.toFixed(1)}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: ground }} />
       {spots.map(p => {
-        const key = cellKey(p.row, p.c), nth = opening ? opening.indexOf(key) : -1, on = picked === key ? ' on' : '';
+        const key = cellKey(p.row, p.c), nth = opening ? opening.indexOf(key) : -1, on = picked === key ? ' on' : lit === key ? ' lit' : '';
         if (p.c.kind === 'plant') return nth < 0
           ? <img key={key} className={'isl-p' + on} style={box(p)} src={plantPic(p.c.id!, p.row.bed)} alt="" draggable={false} />
           : <span key={key} className="isl-p isl-open" style={{ ...box(p), ['--d' as string]: `${0.35 + nth * 0.45}s` }}>

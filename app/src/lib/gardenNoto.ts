@@ -10,13 +10,13 @@ import type { State } from './types';
 
 export type Story = 'admire' | 'sniff' | 'water' | 'measure' | 'wait' | 'peek' | 'unveil' | 'rake' | 'plant' | 'basket'
   | 'butterfly' | 'tea' | 'snail' | 'nap' | 'bird' | 'rain' | 'fireflies' | 'star' | 'hat' | 'cheer';
-/** pic: the real plant (or bud) that stands beside him; level: what he wears (hat: the new one) */
-export type Act = { story: Story; pic?: string; key: string };
+/** pic: the real plant (or bud) that stands beside him, cell: where it is on the island; level: what he wears (hat: the new one) */
+export type Act = { story: Story; pic?: string; key: string; cell?: string };
 export type Facts = {
   now: boolean;                          // this week, or a week that's over
-  done: { id: string; pic: string; isNew?: boolean }[]; // plants grown today (or in that past week)
-  buds: { id: string; pic: string }[];   // due today, still closed
-  near: { id: string; pic: string }[];   // still closed, and the next tick grows a new plant
+  done: { id: string; pic: string; cell?: string; isNew?: boolean }[]; // plants grown today (or in that past week)
+  buds: { id: string; pic: string; cell?: string }[];   // due today, still closed
+  near: { id: string; pic: string; cell?: string }[];   // still closed, and the next tick grows a new plant
   missed: boolean;                       // a bare spot from yesterday
   perfect: boolean; night: boolean; late: boolean; level: number;
 };
@@ -29,11 +29,11 @@ export function factsOf(s: State, rows: Row[], cur: boolean, perfect: boolean, n
   const h = nowDate().getHours(), done: Facts['done'] = [], buds: Facts['buds'] = [], near: Facts['near'] = [];
   let missed = false;
   for (const r of rows) r.cells.forEach((c, i) => {
-    if (c.kind === 'plant' && (!cur || c.day === now)) done.push({ id: r.h.id + c.day, pic: plantPic(c.id!, r.bed), isNew: cur && c.isNew });
+    if (c.kind === 'plant' && (!cur || c.day === now)) done.push({ id: r.h.id + c.day, cell: r.h.id + c.day, pic: plantPic(c.id!, r.bed), isNew: cur && c.isNew });
     if (c.kind === 'bud') {
-      buds.push({ id: r.h.id, pic: plantPic('bud', r.bed) });
+      buds.push({ id: r.h.id, cell: r.h.id + c.day, pic: plantPic('bud', r.bed) });
       const n = ticksOf(r.h).length, next = nextPlant(n);
-      if (next && next.at === n + 1) near.push({ id: r.h.id, pic: plantPic(next.id, bedOf(r.h)) });
+      if (next && next.at === n + 1) near.push({ id: r.h.id, cell: r.h.id + c.day, pic: plantPic(next.id, bedOf(r.h)) });
     }
     if (cur && c.kind === 'missed' && r.cells[i + 1]?.day === now) missed = true;
   });
@@ -53,7 +53,7 @@ const save = (m: Memo) => { try { localStorage.setItem(KEY, JSON.stringify(m)); 
 
 /** Everything that fits right now, and how much */
 function fitting(f: Facts): [Act, number][] {
-  const out: [Act, number][] = [], add = (story: Story, w: number, x?: { id: string; pic: string }) => out.push([{ story, pic: x?.pic, key: story + (x ? ':' + x.id : '') }, w]);
+  const out: [Act, number][] = [], add = (story: Story, w: number, x?: { id: string; pic: string; cell?: string }) => out.push([{ story, pic: x?.pic, cell: x?.cell, key: story + (x ? ':' + x.id : '') }, w]);
   for (const p of f.near) add('peek', 5, p);
   for (const p of f.done) for (const s of ['admire', 'sniff', 'water', 'measure'] as const) add(s, 4 / f.done.length, p);
   for (const p of f.buds) { add('wait', (f.late ? 6 : 3) / f.buds.length, p); add('snail', 1 / f.buds.length, p); }
@@ -72,7 +72,7 @@ export function nextAct(f: Facts, m: Memo, opened: boolean, now: number, rnd = M
   if (f.now && opened) {
     if (f.level > m.level) return done({ story: 'hat', key: 'hat' }, { level: f.level });
     const fresh = f.done.find(p => p.isNew && !m.keys.includes('unveil:' + p.id));
-    if (fresh) return done({ story: 'unveil', pic: fresh.pic, key: 'unveil:' + fresh.id });
+    if (fresh) return done({ story: 'unveil', pic: fresh.pic, cell: fresh.cell, key: 'unveil:' + fresh.id });
     if (now - m.last < QUIET_MS && now >= m.last) return { act: null, memo: m };
     if (m.n - m.rareAt >= RARE_GAP && rnd() < RARE) {
       const pool = (f.night ? ['fireflies', 'star'] : ['bird', 'rain']) as Story[], story = pool.filter(x => x !== m.rare)[Math.floor(rnd() * pool.filter(x => x !== m.rare).length)];

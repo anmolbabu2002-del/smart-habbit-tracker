@@ -2003,12 +2003,12 @@ button.bubble:active { transform: scale(0.985); }
 .gd-week b { font-weight: 900; font-size: 1.3rem; }
 .gd-week em { font-style: normal; font-weight: 900; font-size: 0.86rem; color: var(--yellow-edge); }
 .gd-plot { max-width: 440px; margin: -14px auto 0; }
-.gd-isle { position: relative; margin: 0 -8px; }
+.gd-isle { position: relative; margin: 0 -13px; }
 .gd-isle + .gd-isle { margin-top: -34px; }
 /* the foot of the card is a strip of garden: Noto with his watering can, and a wooden sign saying what grows next */
 .gd-foot { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 6px; margin: -6px -14px 0; padding: 0 16px 13px 10px; }
 .gd-grass { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 42px; }
-.gn-tap { appearance: none; position: relative; flex: none; padding: 0; border: 0; background: none; margin-top: -40px; cursor: pointer; }
+.gn-tap { appearance: none; position: relative; flex: none; padding: 0; border: 0; background: none; margin-top: -26px; cursor: pointer; }
 .gn { display: block; overflow: visible; }
 .gd-sign { appearance: none; position: relative; flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; margin-bottom: 13px; padding: 6px 8px 8px 13px; font: inherit; text-align: left; color: #54321d; cursor: pointer;
   background: linear-gradient(#eccb98, #e2bb82); border: 2px solid #b98451; border-bottom-width: 5px; border-radius: 15px 11px 16px 10px / 11px 15px 10px 14px; rotate: -1deg; }
@@ -2026,11 +2026,15 @@ button.bubble:active { transform: scale(0.985); }
 .isl-day.full circle { fill: var(--mint); opacity: 1; } .isl-day.full .e { fill: var(--mint-edge); }
 .isl-p { position: absolute; display: block; aspect-ratio: 200 / 260; pointer-events: none; transform-origin: 50% 91%; }
 .isl-p.on { animation: isl-nod 0.4s ease-out; }
+.isl-p.lit { animation: isl-lit 1.5s ease-in-out 0.7s 2; }
+.isl.rise .isl-p:not(.isl-open):not(.isl-bud) { animation: isl-rise 0.55s cubic-bezier(0.3, 1.4, 0.5, 1) var(--n) both; }
 .isl-bud { animation: isl-sway 3.6s ease-in-out infinite; }
 .isl-icon { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; width: 27px; height: 27px; border-radius: 9px; background: var(--card); box-shadow: 0 2.5px 0 var(--line-strong), 0 5px 10px -3px rgba(120, 50, 10, 0.35); pointer-events: none; }
 .isl-icon.sm { width: 23px; height: 23px; border-radius: 8px; }
 .isl-fly { position: absolute; pointer-events: none; animation: isl-fly 9s ease-in-out infinite alternate; } .isl-fly.late { animation-duration: 12s; animation-delay: -5s; }
 @keyframes isl-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg) scale(1.03); } }
+@keyframes isl-rise { 0% { transform: scale(0.3); opacity: 0; } 45% { opacity: 1; } 100% { transform: none; opacity: 1; } }
+@keyframes isl-lit { 0%, 100% { transform: none; } 25% { transform: rotate(-5deg) scale(1.1); } 70% { transform: rotate(4deg) scale(1.07); } }
 @keyframes isl-nod { 40% { transform: scale(1.1, 0.94); } 70% { transform: scale(0.97, 1.04); } }
 @keyframes isl-fly { 0% { transform: translate(0, 0) rotate(-14deg); } 35% { transform: translate(14px, -9px) rotate(6deg); } 70% { transform: translate(4px, 8px) rotate(-8deg); } 100% { transform: translate(20px, 2px) rotate(12deg); } }
 /* a bud opening: it swells and lets go, the plant springs up out of it, a few petals fly */
@@ -2072,7 +2076,7 @@ button.bubble:active { transform: scale(0.985); }
 .habit-spot.grew .habit-tile > * { animation: tile-dim 4.2s ease both; }
 @keyframes bloom-off { to { opacity: 0; transform: scale(0.8); } }
 @keyframes tile-dim { 0%, 92%, 100% { opacity: 1; } 8%, 88% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .isl-bud, .isl-p.on, .isl-fly, .isl-open > img, .burst > i, .gd-bubble { animation: none; } .isl-open > .b { display: none; } }
+@media (prefers-reduced-motion: reduce) { .isl.rise .isl-p:not(.isl-open):not(.isl-bud), .isl-p.lit, .isl-bud, .isl-p.on, .isl-fly, .isl-open > img, .burst > i, .gd-bubble { animation: none; } .isl-open > .b { display: none; } }
 
 /* Reflection's one question: six big taps, then the plan it makes, and Deal */
 .rf-ask-card { padding: 18px; margin-bottom: 14px; }
