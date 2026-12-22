@@ -436,6 +436,7 @@ public class HabitLockService extends Service {
     }
 
     private void tapped() {
+        android.util.Log.i("UltradianLock", openTried ? "open Ultradian" : "close the app");
         Diag.log(this, openTried ? "button: open Ultradian" : "button: close the app");
         tappedAt = SystemClock.elapsedRealtime();
         watch.tapped(System.currentTimeMillis());
@@ -621,17 +622,37 @@ public class HabitLockService extends Service {
         }, ms);
     }
 
-    /** What a lock screen stands on: it knows when it's being touched */
+    /** What a lock screen stands on. While a fresh copy takes over (showOverlay), a finger can still land on
+     *  the one underneath, and Android drops a press on a window that has just lost its focus. So that copy
+     *  passes the touch on to the fresh one, which looks exactly the same; and if that isn't laid out yet,
+     *  it presses the button itself. */
     private final class Screen extends android.widget.FrameLayout {
         boolean down = false, tapping = false;
+        private Screen to = null;       // where this touch goes: another copy
+        private boolean direct = false; // or: press the button here, by ourselves
+        private float x, y;
 
         Screen() { super(HabitLockService.this); }
 
         @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) {
             int act = e.getActionMasked();
             touchedAt = System.currentTimeMillis();
+            if (act == android.view.MotionEvent.ACTION_DOWN) {
+                boolean old = this != overlay && overlay instanceof Screen;
+                to = old && overlay.isLaidOut() && overlay.getWidth() == getWidth() && overlay.getHeight() == getHeight() ? (Screen) overlay : null;
+                direct = old && to == null;
+                x = e.getRawX();
+                y = e.getRawY();
+            }
             down = act != android.view.MotionEvent.ACTION_UP && act != android.view.MotionEvent.ACTION_CANCEL;
-            if (act != android.view.MotionEvent.ACTION_MOVE) android.util.Log.i("UltradianLock", "touch " + act + (this == overlay ? "" : " on the old copy"));
+            if (act != android.view.MotionEvent.ACTION_MOVE) android.util.Log.i("UltradianLock", "touch " + act + (to != null ? " passed on" : direct ? " direct" : ""));
+            if (to != null) return to.dispatchTouchEvent(e);
+            if (direct) {
+                float slop = 24 * getResources().getDisplayMetrics().density;
+                View b = act == android.view.MotionEvent.ACTION_UP && Math.abs(e.getRawX() - x) < slop && Math.abs(e.getRawY() - y) < slop ? buttonAt(this, x, y) : null;
+                if (b != null) b.performClick();
+                return true;
+            }
             boolean took = super.dispatchTouchEvent(e);
             if (act == android.view.MotionEvent.ACTION_UP) { // the button's action is now waiting in line; this comes right behind it
                 tapping = true;
@@ -639,6 +660,22 @@ public class HabitLockService extends Service {
             }
             return took;
         }
+    }
+
+    /** The button at this place on the screen, the front one first */
+    private static View buttonAt(View v, float x, float y) {
+        if (v.getVisibility() != View.VISIBLE) return null;
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = g.getChildCount() - 1; i >= 0; i--) {
+                View b = buttonAt(g.getChildAt(i), x, y);
+                if (b != null) return b;
+            }
+        }
+        if (!v.hasOnClickListeners()) return null;
+        int[] at = new int[2];
+        v.getLocationOnScreen(at);
+        return x >= at[0] && x < at[0] + v.getWidth() && y >= at[1] && y < at[1] + v.getHeight() ? v : null;
     }
 
     /** Takes the lock down (after a button a touch later, so what it sent you to is drawn by then) */
