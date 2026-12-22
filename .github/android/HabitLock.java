@@ -249,8 +249,10 @@ final class HabitLock {
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) c.startForegroundService(i);
                 else c.startService(i);
-            } catch (Exception ignored) {
-                // Android refused a background start; the next alarm tries again
+            } catch (Exception e) {
+                // Android refused a background start: an exact alarm may, so it tries again in seconds
+                Diag.log(c, "start refused: " + e.getClass().getSimpleName());
+                planBeat(c);
             }
         } else if (!active) {
             c.stopService(new Intent(c, HabitLockService.class));
@@ -286,6 +288,53 @@ final class HabitLock {
         }
     }
 
+    private static PendingIntent beatIntent(Context c) {
+        Intent i = new Intent(c, HabitLockReceiver.class).setAction(BEAT);
+        return PendingIntent.getBroadcast(c, ALARM_REQUEST + 4, i, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0));
+    }
+
+    static final String BEAT = "com.anmoljha.ultradian.HABIT_LOCK_BEAT";
+
+    /** The lock's safety catch: an alarm 25 s away that the running lock keeps pushing further. It only ever
+     *  rings when the phone has killed or frozen the lock, and brings it straight back. It never wakes a
+     *  sleeping phone: it rings when the phone is next used. */
+    static void planBeat(Context c) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        long at = android.os.SystemClock.elapsedRealtime() + 25_000;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) am.set(AlarmManager.ELAPSED_REALTIME, at, beatIntent(c));
+            else am.setExact(AlarmManager.ELAPSED_REALTIME, at, beatIntent(c));
+        } catch (Exception ignored) {
+            // the regular alarms still bring it back
+        }
+    }
+
+    static void cancelBeat(Context c) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (am != null) am.cancel(beatIntent(c));
+    }
+
+    /** The safety catch rang */
+    static void onBeat(Context c) {
+        if (!isLockActive(c)) return;
+        if (!HabitLockService.alive()) refresh(c);
+        planBeat(c); // and again, until the lock itself is back to push it on
+    }
+
+    /** When the trusted clock (which the lock goes by) next reads this many minutes past midnight, in the
+     *  phone's own clock time: they differ if the clock or time zone was changed by hand */
+    private static long nextAtMinute(int min, long now) {
+        Calendar cal = TrustedClock.calendar();
+        long t = cal.getTimeInMillis();
+        cal.set(Calendar.HOUR_OF_DAY, min / 60);
+        cal.set(Calendar.MINUTE, min % 60);
+        cal.set(Calendar.SECOND, 5);
+        cal.set(Calendar.MILLISECOND, 0);
+        if (cal.getTimeInMillis() <= t) cal.add(Calendar.DAY_OF_YEAR, 1);
+        return now + cal.getTimeInMillis() - t;
+    }
+
     static void scheduleNext(Context c) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
@@ -319,30 +368,11 @@ final class HabitLock {
             return;
         }
         // the lock time (today or tomorrow): the lock starts and Noto starts crying
-        Calendar cal = Calendar.getInstance();
-        int lockFrom = p.getInt("lockFrom", 16 * 60);
-        cal.set(Calendar.HOUR_OF_DAY, lockFrom / 60);
-        cal.set(Calendar.MINUTE, lockFrom % 60);
-        cal.set(Calendar.SECOND, 5);
-        cal.set(Calendar.MILLISECOND, 0);
-        if (cal.getTimeInMillis() <= now) cal.add(Calendar.DAY_OF_YEAR, 1);
-        long at = cal.getTimeInMillis();
+        long at = nextAtMinute(p.getInt("lockFrom", 16 * 60), now);
         // just after midnight: a new day, Noto goes back to normal
-        Calendar midnight = Calendar.getInstance();
-        midnight.add(Calendar.DAY_OF_YEAR, 1);
-        midnight.set(Calendar.HOUR_OF_DAY, 0);
-        midnight.set(Calendar.MINUTE, 0);
-        midnight.set(Calendar.SECOND, 30);
-        midnight.set(Calendar.MILLISECOND, 0);
-        at = Math.min(at, midnight.getTimeInMillis());
+        at = Math.min(at, nextAtMinute(0, now) + 25_000);
         // the end of the lock window (9 PM): the lock lifts
-        Calendar until = Calendar.getInstance();
-        int lockUntil = p.getInt("lockUntil", 21 * 60);
-        until.set(Calendar.HOUR_OF_DAY, lockUntil / 60);
-        until.set(Calendar.MINUTE, lockUntil % 60);
-        until.set(Calendar.SECOND, 5);
-        until.set(Calendar.MILLISECOND, 0);
-        if (until.getTimeInMillis() > now) at = Math.min(at, until.getTimeInMillis());
+        at = Math.min(at, nextAtMinute(p.getInt("lockUntil", 21 * 60), now));
         // the next habit reminder today (only while habits are left)
         long remind = HabitReminders.nextAt(c, now);
         if (remind > 0) at = Math.min(at, remind);

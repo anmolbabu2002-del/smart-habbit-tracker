@@ -7,8 +7,10 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.app.usage.UsageEvents;
 import android.app.usage.UsageStatsManager;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
@@ -17,9 +19,11 @@ import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Handler;
+import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -28,17 +32,17 @@ import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * Runs only while Habit Lock is on (from 4 PM until today's habits are done). About twice a
- * second it asks Android which app is in front (Usage access); if it's one of the blocked
- * apps, it covers it with a full-screen lock (Display over other apps). Nothing is stored
- * or sent: it only compares the app's package name with the blocked list.
+ * Runs only while Habit Lock is on (from 4 PM until today's habits are done). Four times a
+ * second it asks Android which apps opened and closed (Usage access); LockWatch judges whether
+ * one of the blocked apps is on screen, and it is covered with a full-screen lock (Display over
+ * other apps). Nothing is stored or sent: it only compares package names with the blocked list.
  */
 public class HabitLockService extends Service {
     static volatile boolean running = false;
@@ -51,20 +55,24 @@ public class HabitLockService extends Service {
     private WindowManager windowManager;
     private View overlay;
     private String overlayPackage;
-    private String foreground = "";
-    private long lastQuery = 0;
-    private long foregroundAt = 0;         // when the app in front was opened (event time)
-    private long seenEventAt = 0;          // the newest open event already handled
-    private long reassertUntil = 0;        // after a gesture: put the lock screen back on top until then
+    private long reassertUntil = 0;         // after a gesture: put the lock screen back on top until then
     private long lastAdded = 0;
-    private String stuck = null;            // the locked app the lock screen is holding
-    private long stuckSince = 0;            // when it started holding it
-    private long stuckOpenedAt = 0;         // that app's latest "opened" event
     private java.util.Set<String> homes = null;
-    /** Each activity's last lifecycle event: "pkg/class" -> {event type, time} */
-    private final Map<String, long[]> activities = new HashMap<>();
-    /** When the lock screen's own buttons sent the user away (the app's "stopped" can come late) */
-    private long sentAwayAt = 0;
+    private Set<String> blockedNow = java.util.Collections.emptySet();
+    private final Map<String, Boolean> floats = new HashMap<>();
+    private LockWatch watch;
+    private long seenEventAt = 0;           // the newest open event already handled
+    private String heldBefore = null;       // the app the lock was up for at the last look
+    private long tappedAt = 0;              // a button on the lock was tapped (elapsed time)
+    // reading the phone's record happens on its own thread: it can take a while, and the app shares the main one
+    private HandlerThread lookThread;
+    private Handler look;
+    private int lookId = 0;                 // looks that took too long are given up on
+    private long lastLook = 0, lastFullLook = 0; // elapsed time; 0 = look at the whole day again
+    private long clockGap = Long.MIN_VALUE; // wall clock minus the phone's own timer: a jump = the clock was changed
+    private long lastBeat = 0;
+    private static volatile long aliveAt = 0;
+    private BroadcastReceiver screen;
     private HabitLockScreen habitScreen;    // the Habit Lock screen that's up, if any
     private int turn = 0;                   // counts lock screens, so the reason is a different one each time
     private boolean warning = false;        // its Cryo warning is open
@@ -75,9 +83,25 @@ public class HabitLockService extends Service {
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
-            step();
+            try {
+                step();
+            } catch (Exception e) {
+                // one bad look must never end the lock
+                Diag.log(HabitLockService.this, "a look failed: " + e.getClass().getSimpleName());
+                next(TICK_MS);
+            }
         }
     };
+
+    private void next(long ms) {
+        handler.removeCallbacks(tick);
+        handler.postDelayed(tick, ms);
+    }
+
+    /** The lock is up and looking (not just a process that is asleep or stuck) */
+    static boolean alive() {
+        return running && SystemClock.elapsedRealtime() - aliveAt < 20_000;
+    }
 
     @Override
     public void onCreate() {
@@ -90,151 +114,175 @@ public class HabitLockService extends Service {
             NotificationManager nm = getSystemService(NotificationManager.class);
             if (nm != null) nm.createNotificationChannel(ch);
         }
+        watch = new LockWatch(getPackageName(), new LockWatch.Rules() {
+            @Override public boolean locked(String pkg) {
+                if (HabitLock.focusActive(HabitLockService.this) && HabitLock.focusStrict(HabitLockService.this)) return HabitLock.shouldBlock(HabitLockService.this, pkg);
+                return blockedNow.contains(pkg);
+            }
+            @Override public boolean home(String pkg) { return isHome(pkg); }
+            @Override public boolean floats(String pkg, String cls) { return canFloat(pkg, cls); }
+        });
+        lookThread = new HandlerThread("habit-lock-look");
+        lookThread.start();
+        look = new Handler(lookThread.getLooper());
+        // look again the moment the screen comes on, not at the next slow tick
+        screen = new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent i) {
+                if (!running) return;
+                reassertUntil = System.currentTimeMillis() + 1500;
+                next(0);
+            }
+        };
+        IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_ON);
+        f.addAction(Intent.ACTION_USER_PRESENT);
+        registerReceiver(screen, f);
+        // the phone killed the lock while it was on: note for how long (Settings, tap "Habit Lock" 5 times)
+        android.content.SharedPreferences p = HabitLock.prefs(this);
+        long gap = System.currentTimeMillis() - p.getLong("beatAt", 0);
+        if (p.getLong("beatAt", 0) > 0 && gap > 40_000) Diag.log(this, "the phone had stopped Habit Lock for " + (gap < 120_000 ? gap / 1000 + " s" : gap / 60_000 + " min"));
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         stopping = false;
         Notification n = buildNotification();
-        if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-        } else {
-            startForeground(NOTIFICATION_ID, n);
+        try {
+            if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            else startForeground(NOTIFICATION_ID, n);
+        } catch (Exception e) {
+            // brought back by Android at a moment it doesn't allow this: an exact alarm may, in a second
+            Diag.log(this, "start refused: " + e.getClass().getSimpleName());
+            HabitLock.reviveSoon(this);
+            stopSelf();
+            return START_NOT_STICKY;
         }
         lastNotified = System.currentTimeMillis();
-        if (!running) {
-            running = true;
-            lastQuery = 0;
-            handler.post(tick);
-        }
+        if (!running) lastLook = lastFullLook = 0;
+        running = true;
+        aliveAt = SystemClock.elapsedRealtime();
+        beat();
+        next(0); // (also gets a stuck lock going again)
         return START_STICKY;
     }
 
     private void step() {
+        long up = SystemClock.elapsedRealtime();
+        aliveAt = up;
         FocusDnd.sync(this);
         if (!HabitLock.isLockActive(this)) {
             stopEverything();
             HabitLock.scheduleNext(this);
             return;
         }
+        if (up - lastBeat > 8000) beat();
         PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
         if (pm != null && !pm.isInteractive()) {
-            hideOverlay();
-            handler.postDelayed(tick, 2000);
+            next(2000); // screen off: a lock screen that's up stays up, so it's there when the screen comes on
             return;
         }
-        String fg = currentForeground();
+        long gap = System.currentTimeMillis() - up;
+        if (clockGap != Long.MIN_VALUE && Math.abs(gap - clockGap) > 2000) { watch.clockMoved(System.currentTimeMillis()); lastLook = lastFullLook = 0; }
+        clockGap = gap;
+        // how far back: the whole day at first (an app opened hours ago is still open), then only what's
+        // new, and every 5 s the last 10 minutes, since some phones write their record seconds late
+        final boolean first = lastLook == 0, full = up - lastFullLook > 5000;
+        final long span = first ? 12 * 3600_000L : Math.min(12 * 3600_000L, (full ? 600_000L : 20_000L) + (up - lastLook));
+        if (full) lastFullLook = up;
+        final int id = ++lookId;
+        look.post(() -> {
+            final List<Object[]> seen = read(span);
+            handler.post(() -> {
+                if (id != lookId || !running) return;
+                if (seen != null) lastLook = SystemClock.elapsedRealtime();
+                try { decide(seen, first); } catch (Exception e) { Diag.log(this, "a look failed: " + e.getClass().getSimpleName()); }
+                next(TICK_MS);
+            });
+        });
+        next(3000); // if that look hangs, take another
+    }
+
+    /** The phone's record of screens opening and closing, oldest first (null: it couldn't be read) */
+    private List<Object[]> read(long span) {
+        try {
+            UsageStatsManager usm = (UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE);
+            long now = System.currentTimeMillis();
+            UsageEvents events = usm == null ? null : usm.queryEvents(now - span, now + 1000);
+            if (events == null) return null;
+            List<Object[]> out = new ArrayList<>();
+            UsageEvents.Event e = new UsageEvents.Event();
+            while (events.hasNextEvent()) {
+                events.getNextEvent(e);
+                int t = e.getEventType();
+                if (t == LockWatch.OPENED || t == LockWatch.PAUSED || t == LockWatch.STOPPED || t == LockWatch.GONE || t == LockWatch.SHUT_DOWN || t == LockWatch.STARTED_UP)
+                    out.add(new Object[] {e.getPackageName(), e.getClassName(), t, e.getTimeStamp()});
+            }
+            return out;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void decide(List<Object[]> seen, boolean first) {
+        blockedNow = HabitLock.blocked(this);
+        long now = System.currentTimeMillis();
+        if (seen != null) {
+            for (Object[] o : seen) {
+                String pkg = (String) o[0];
+                int type = (Integer) o[2];
+                long at = (Long) o[3];
+                if (watch.event(pkg, (String) o[1], type, at) && !first && type <= LockWatch.STOPPED && (blockedNow.contains(pkg) || isHome(pkg)))
+                    Diag.log(this, Diag.shortName(pkg) + " " + (type == 1 ? "opened" : type == 2 ? "paused" : "closed") + " at " + new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(new java.util.Date(at)) + (now - at > 3000 ? " (written " + ((now - at) / 1000) + " s late)" : ""));
+            }
+            watch.tidy(now);
+        }
         // any new open event (a swipe home, recents, sliding back): put the lock screen back on top a
         // few times over the next 2.5 s, since some phones hide floating windows during gestures
-        if (foregroundAt != seenEventAt) { seenEventAt = foregroundAt; reassertUntil = System.currentTimeMillis() + 2500; }
-        // a "this app is in front" from before a lock-screen button was tapped is stale
-        boolean fgFresh = foregroundAt >= sentAwayAt;
-        String target = null;
-        if (fgFresh && HabitLock.shouldBlock(this, fg)) {
-            target = fg;
-            if (!fg.equals(stuck)) { stuck = fg; stuckSince = System.currentTimeMillis(); turn++; warning = false; }
-            stuckOpenedAt = Math.max(stuckOpenedAt, foregroundAt);
-        } else if (stuck != null) {
-            // The lock screen stays until there's a clear reason to take it down. The home screen
-            // or a swipe gesture is never one: during a half swipe some phones log "home opened"
-            // but never log the locked app opening again, so going by events alone left it open.
-            String why = !HabitLock.shouldBlock(this, stuck) ? "lock over"
-                : sentAwayAt >= stuckSince ? "button tapped"
-                : getPackageName().equals(fg) ? "Ultradian opened"
-                : (!isHome(fg) && foregroundAt > stuckOpenedAt) ? Diag.shortName(fg) + " opened"
-                : null;
-            if (why != null) { Diag.log(this, "released " + Diag.shortName(stuck) + ": " + why); stuck = null; stuckOpenedAt = 0; }
-            else target = stuck;
-        }
-        // (no other way back: a locked app is held above; anything else in front stays open)
-        String was = overlayPackage;
+        if (watch.frontAt != seenEventAt) { seenEventAt = watch.frontAt; reassertUntil = now + 2500; }
+        String target = watch.target(now, MainActivity.inFront);
+        if (target != null && !target.equals(heldBefore)) { turn++; warning = false; }
+        if (target == null && heldBefore != null) Diag.log(this, "lock down for " + Diag.shortName(heldBefore) + ": " + watch.why);
+        else if (target != null && !target.equals(heldBefore)) Diag.log(this, "LOCK UP for " + Diag.shortName(target) + " (in front: " + Diag.shortName(watch.front) + ")");
+        heldBefore = target;
         if (target != null) showOverlay(target);
-        else hideOverlay();
-        if (target == null ? was != null : !target.equals(was))
-            Diag.log(this, target != null ? "LOCK UP for " + Diag.shortName(target) + " (in front: " + Diag.shortName(fg) + ")" : "lock down (in front: " + Diag.shortName(fg) + ")");
+        else if (overlay != null) letGo(SystemClock.elapsedRealtime() - tappedAt < 8000 ? 350 : 0);
+        // "Do it now" was tapped and Ultradian didn't open (some phones refuse): go home instead
+        if (target != null && openTried && SystemClock.elapsedRealtime() - tappedAt > 2500) { openTried = false; Diag.log(this, "Ultradian didn't open: going home"); goHome(); }
         if (System.currentTimeMillis() - lastNotified > 60_000) {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) nm.notify(NOTIFICATION_ID, buildNotification());
             lastNotified = System.currentTimeMillis();
         }
-        handler.postDelayed(tick, TICK_MS);
+    }
+    private boolean openTried = false;
+
+    /** Still here: pushes the "bring it back" alarm 25 s further away. If the phone kills the lock, that alarm rings */
+    private void beat() {
+        lastBeat = SystemClock.elapsedRealtime();
+        HabitLock.prefs(this).edit().putLong("beatAt", System.currentTimeMillis()).apply();
+        HabitLock.planBeat(this);
     }
 
-    /**
-     * The app in front, from usage events: always the last 10 minutes, taking the newest one by
-     * time. Some phones (Xiaomi and others) write these events seconds late, and a late event must
-     * still count (reading only "new since last time" missed them, so reopening a locked app from
-     * recent apps or the home screen slipped through).
-     */
-    private String currentForeground() {
-        UsageStatsManager usm = (UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE);
-        if (usm == null) return foreground;
-        Set<String> blockedNow = HabitLock.blocked(this);
-        long now = System.currentTimeMillis();
-        UsageEvents events;
-        long span = (lastQuery == 0 ? 60 : 10) * 60 * 1000L; // first look after (re)starting: the last hour
-        try { events = usm.queryEvents(now - span, now + 1000); } catch (Exception ex) { return foreground; }
-        UsageEvents.Event e = new UsageEvents.Event();
-        long newest = -1;
-        String pkg = null;
-        while (events != null && events.hasNextEvent()) {
-            events.getNextEvent(e);
-            int type = e.getEventType();
-            if (type == 1 && e.getTimeStamp() >= newest) { // ACTIVITY_RESUMED / MOVE_TO_FOREGROUND
-                newest = e.getTimeStamp();
-                pkg = e.getPackageName();
-            }
-            if (type == 1 || type == 2 || type == 23) { // resumed, paused, stopped
-                String key = e.getPackageName() + "/" + e.getClassName();
-                long[] last = activities.get(key);
-                if (last == null || e.getTimeStamp() >= last[1]) {
-                    if ((last == null || last[0] != type || last[1] != e.getTimeStamp()) && (blockedNow.contains(e.getPackageName()) || e.getPackageName().contains("home") || e.getPackageName().contains("launcher")))
-                        Diag.log(this, Diag.shortName(e.getPackageName()) + " " + (type == 1 ? "opened" : type == 2 ? "paused" : "closed") + " at " + new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(new java.util.Date(e.getTimeStamp())) + (now - e.getTimeStamp() > 3000 ? " (written " + ((now - e.getTimeStamp()) / 1000) + " s late)" : ""));
-                    activities.put(key, new long[] { type, e.getTimeStamp() });
-                }
-            } else if (type == 26 || type == 27) { // phone shut down / started: nothing is open any more
-                activities.clear();
-            }
+    /** Can this screen turn into a mini player? */
+    private boolean canFloat(String pkg, String cls) {
+        String key = pkg + "/" + cls;
+        Boolean known = floats.get(key);
+        if (known == null) {
+            known = false;
+            try { known = (getPackageManager().getActivityInfo(new android.content.ComponentName(pkg, cls), 0).flags & 0x400000) != 0; } catch (Exception ignored) { /* not visible to us: no */ }
+            floats.put(key, known);
         }
-        // forget activities that closed long ago
-        for (Iterator<long[]> it = activities.values().iterator(); it.hasNext();) {
-            long[] v = it.next();
-            if (v[0] == 23 && now - v[1] > span) it.remove();
-        }
-        if (pkg != null) { foreground = pkg; foregroundAt = newest; }
-        lastQuery = now;
-        return foreground;
-    }
-
-    /**
-     * A blocked app that never really left the screen. Half a swipe to the home screen and back
-     * makes the phone log "home screen opened", but the app itself never gets "stopped" (Android
-     * logs that only once you've truly left). So an app counts as open until it is stopped.
-     */
-    private String stillOpenBlocked() {
-        Set<String> blocked = HabitLock.blocked(this);
-        String best = null;
-        long bestTime = -1;
-        for (Map.Entry<String, long[]> en : activities.entrySet()) {
-            long[] v = en.getValue();
-            // before Android 10 there is no "stopped", so "paused" means it left
-            boolean open = v[0] == 1 || (v[0] == 2 && Build.VERSION.SDK_INT >= 29);
-            if (!open || v[1] < sentAwayAt) continue;
-            String p = en.getKey().substring(0, en.getKey().indexOf('/'));
-            if (!blocked.contains(p) || !HabitLock.shouldBlock(this, p)) continue;
-            if (v[1] > bestTime) { bestTime = v[1]; best = p; }
-        }
-        return best;
+        return known;
     }
 
     /** The home screen, recents or the system UI (not "another app") */
     private boolean isHome(String pkg) {
-        if (pkg == null || pkg.isEmpty() || "com.android.systemui".equals(pkg) || pkg.contains("launcher")) return true;
+        if (pkg == null || pkg.isEmpty() || "com.android.systemui".equals(pkg) || pkg.contains("launcher") || pkg.endsWith(".home")) return true; // (Xiaomi's is com.miui.home)
         if (homes == null) {
             homes = new java.util.HashSet<>();
             try {
                 for (android.content.pm.ResolveInfo r : getPackageManager().queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)) homes.add(r.activityInfo.packageName);
             } catch (Exception ignored) {}
+            homes.remove("com.android.settings"); // it has a stand-in home for the first seconds after a restart
         }
         return homes.contains(pkg);
     }
@@ -331,32 +379,40 @@ public class HabitLockService extends Service {
             @Override public void warning(boolean open) { warning = open; }
             @Override public boolean spendCryo() {
                 if (!HabitLock.spendCryo(HabitLockService.this)) return false;
-                sentAwayAt = System.currentTimeMillis();
-                handler.postDelayed(() -> letGo(0), 1400);
-                return true;
+                return true; // (the next look takes it down: nothing is locked any more)
             }
         };
     }
 
+    /** A button was tapped. The lock stays up until the phone shows that the app really left (LockWatch):
+     *  taking it down on the tap alone left the app open whenever the phone was slow, or refused, to switch. */
     private void openUltradian(String name) {
-        sentAwayAt = System.currentTimeMillis();
-        Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
-        if (open != null) {
+        tapped();
+        openTried = true;
+        try {
+            Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
+            if (open == null) return;
             open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
             open.putExtra(HabitLockPlugin.EXTRA_OPEN, true);
             open.putExtra("app", name);
             startActivity(open);
-        }
-        letGo(700);
+        } catch (Exception ignored) { /* the look above sends them home instead */ }
     }
 
     private void goHome() {
-        sentAwayAt = System.currentTimeMillis();
-        Intent h = new Intent(Intent.ACTION_MAIN);
-        h.addCategory(Intent.CATEGORY_HOME);
-        h.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        startActivity(h);
-        letGo(700);
+        tapped();
+        openTried = false;
+        try {
+            Intent h = new Intent(Intent.ACTION_MAIN);
+            h.addCategory(Intent.CATEGORY_HOME);
+            h.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(h);
+        } catch (Exception ignored) { /* the lock stays */ }
+    }
+
+    private void tapped() {
+        tappedAt = SystemClock.elapsedRealtime();
+        watch.tapped(System.currentTimeMillis());
     }
 
     /** A focus session's lock: the app's orange countdown screen (you chose it), white type, a chunky
@@ -529,12 +585,12 @@ public class HabitLockService extends Service {
         handler.postDelayed(() -> { try { windowManager.removeView(v); } catch (Exception ignored) { /* already gone */ } }, ms);
     }
 
-    /** A lock-screen button was tapped: it stays up a moment longer, until where it sends you is in front */
+    /** Takes the lock down (after a button a touch later, so what it sent you to is drawn by then) */
     private void letGo(long ms) {
         View v = overlay;
         overlay = null;
         overlayPackage = null;
-        stuck = null;
+        openTried = false;
         removeLater(v, ms);
     }
 
@@ -590,6 +646,8 @@ public class HabitLockService extends Service {
         hideOverlay();
         running = false;
         stopping = true;
+        HabitLock.prefs(this).edit().remove("beatAt").apply();
+        HabitLock.cancelBeat(this);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE);
         else stopForeground(true);
         stopSelf();
@@ -609,6 +667,9 @@ public class HabitLockService extends Service {
         running = false;
         // killed while the lock should be on (not stopped on purpose): restart in a moment
         if (!stopping && HabitLock.isLockActive(this)) HabitLock.reviveSoon(this);
+        else HabitLock.prefs(this).edit().remove("beatAt").apply();
+        try { unregisterReceiver(screen); } catch (Exception ignored) { /* never registered */ }
+        lookThread.quitSafely();
         super.onDestroy();
     }
 
