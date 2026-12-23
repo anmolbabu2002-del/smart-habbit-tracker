@@ -58,8 +58,8 @@ def note(what, ok, got=''):
 def touches():
     """What really happened to the last taps: what the lock got, what Android dropped, what was busy"""
     now = sh('date +%H:%M:%S.%N')[:12]
-    lines = [l for l in sh('logcat -d -v time').split('\n') if re.search(r'UltradianLock|InputDispatcher|InputReader|Skipped \d+ frames|not responding|ANR in|input tap|untrusted|occlud|Obscur|HIDE_NON_SYSTEM|setHidden', l)]
-    print('      now', now, '\n      ' + '\n      '.join(l[:260] for l in lines[-28:]), flush=True)
+    lines = [l for l in sh('logcat -d -v time').split('\n') if re.search(r'UltradianLock|ropping event|ViewRootImpl|VRI|InputDispatcher|InputReader|Skipped \d+ frames|not responding|ANR in|input tap|untrusted|occlud|Obscur|HIDE_NON_SYSTEM|setHidden', l)]
+    print('      now', now, '\n      ' + '\n      '.join(l[:260] for l in lines[-34:]), flush=True)
     print('      windows:', re.sub(r'\s+', ' ', sh("dumpsys input | grep -A40 'Windows:' | grep -E 'name=' | cut -c1-330 | head -9"))[:3000], flush=True)
 
 
@@ -191,7 +191,7 @@ note('and stays covered', stays(True, 8))
 # taps at every moment while the lock is still settling on top (it's put back there a few times): none may be lost
 home(); time.sleep(4)
 lost = []
-for i in range(12):
+for i in range(24):
     start(LOCKED)
     if wait(True, 8) is None:
         lost.append(f'{i}: no lock'); continue
@@ -201,14 +201,14 @@ for i in range(12):
             m = re.search(r'button (\d+) (\d+) Close ', sh(f'dumpsys activity service {PKG}/.HabitLockService'))
             if m: break
             time.sleep(0.3)
-    time.sleep(0.2 * (i % 9))
+    time.sleep(0.2 * (i % 9 if i < 12 else i % 4))  # (the second dozen: only in the first moments)
     if not m:
         lost.append('no button'); break
-    sh(f'input tap {m.group(1)} {m.group(2)}')
+    sh(f'log -p i -t UltradianLock "TAP {i} sent"; input tap {m.group(1)} {m.group(2)}; log -p i -t UltradianLock "TAP {i} over"')
     if wait(False, 6) is None:
-        lost.append(f'{i}: tapped {0.2 * (i % 9):.1f} s in'); touches(); home(); time.sleep(2)
+        lost.append(f'{i}: tapped soon after'); touches(); home(); time.sleep(2)
     time.sleep(1)
-note('12 quick taps, none lost', not lost, lost or '')
+note('24 quick taps, none lost', not lost, lost or '')
 start(LOCKED); wait(True, 8)
 
 sh('input keyevent KEYCODE_SLEEP'); time.sleep(6); sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard')
