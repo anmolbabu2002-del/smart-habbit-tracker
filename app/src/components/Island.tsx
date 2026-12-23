@@ -4,7 +4,7 @@ import { memo, useEffect, useId, useMemo, useState, type CSSProperties } from 'r
 import { HabitIcon } from './HabitIcon';
 import { FROST_PIC, PLANT, growth, plantPic, type Cell, type Row } from '../lib/weekGarden';
 
-const N = 7, W = 384, EDGE = 38, TOP = 92;
+const N = 7, W = 384, EDGE = 15, TOP = 92;
 const rng = (s: number) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const n1 = (v: number) => v.toFixed(1);
 type Pt = [number, number];
@@ -13,7 +13,7 @@ type Pt = [number, number];
 function geo(count: number) {
   const M = Math.max(3, count), off = (M - count) / 2, TW = (W - 22) / ((N + M) / 2), TH = TW * 0.62, CX = W / 2 + ((M - N) * TW) / 4;
   const P = (i: number, j: number): Pt => [CX + ((i - j) * TW) / 2, TOP + ((i + j) * TH) / 2];
-  return { M, off, TW, TH, P, H: TOP + ((N + M) * TH) / 2 + 54 };
+  return { M, off, TW, TH, P, H: TOP + ((N + M) * TH) / 2 + 46 };
 }
 
 const flower = (x: number, y: number, r: number, c: string, eye: string, stem = 0) => `<g transform="translate(${n1(x)} ${n1(y)})">${stem ? `<path d="M0,${stem}V0" stroke="#4fae4b" stroke-width="1.2" stroke-linecap="round"/>` : ''}${[0, 72, 144, 216, 288].map(a => `<ellipse cy="${n1(-r * 0.62)}" rx="${n1(r * 0.46)}" ry="${n1(r * 0.6)}" transform="rotate(${a})" fill="${c}"/>`).join('')}<circle r="${n1(r * 0.34)}" fill="${eye}"/></g>`;
@@ -30,23 +30,22 @@ function land(id: string, count: number, kinds: string[], today: number, gold: b
   bend(P(0, M - 0.62), P(0, M), P(0.62, M), 0.42, 1); for (let i = 1.1; i < N - 0.7; i += 0.42) ed.push(P(i, M)); bend(P(N - 0.62, M), P(N, M), P(N, M - 0.62), 0, 1); for (let i = M - 1.1; i > 0.7; i -= 0.42) ed.push(P(N, i)); bend(P(N, 0.62), P(N, 0), P(N - 0.62, 0), 0, 0.58);
   const pts = [ed[0]]; let acc = 0; for (let i = 1; i < ed.length; i++) { acc += Math.hypot(ed[i][0] - ed[i - 1][0], ed[i][1] - ed[i - 1][1]); if (acc > 13) { pts.push(ed[i]); acc = 0; } } pts.push(ed[ed.length - 1]);
   const m = pts.length - 1, w = (i: number) => Math.min(1, Math.min(i, m - i) / 2); let lip = `M${s(pts[0], -2)}`;
-  for (let i = 1; i <= m; i++) { const p = pts[i], q = pts[i - 1], k = (w(i) + w(i - 1)) / 2; lip += `Q${n1((p[0] + q[0]) / 2)},${n1((p[1] + q[1]) / 2 + (13 + R() * 9) * k)} ${s(p, 6.5 * w(i))}`; }
+  for (let i = 1; i <= m; i++) { const p = pts[i], q = pts[i - 1], k = (w(i) + w(i - 1)) / 2; lip += `Q${n1((p[0] + q[0]) / 2)},${n1((p[1] + q[1]) / 2 + (5 + R() * 3) * k)} ${s(p, 6.5 * w(i))}`; }
   lip += [...ed].reverse().map(p => `L${s(p, -3)}`).join('') + 'Z';
   const patch = (i: number, j: number, a: number) => { const c = [[i + a, j + a], [i + 1 - a, j + a], [i + 1 - a, j + 1 - a], [i + a, j + 1 - a]]; return c.map((q, k) => { const near = (b: number[]) => P((q[0] * 2 + b[0]) / 3, (q[1] * 2 + b[1]) / 3); return `${k ? 'L' : 'M'}${s(near(c[(k + 3) % 4]))}Q${s(P(q[0], q[1]))} ${s(near(c[(k + 1) % 4]))}`; }).join('') + 'Z'; };
   const lr = (n: string, a: string, b: string, c: string, d: string) => `<linearGradient id="${id}${n}" gradientUnits="userSpaceOnUse" x1="${n1(L)}" x2="${n1(Rr)}" y1="0" y2="0"><stop offset="0" stop-color="${a}"/><stop offset="${(turn - 0.04).toFixed(3)}" stop-color="${b}"/><stop offset="${(turn + 0.04).toFixed(3)}" stop-color="${c}"/><stop offset="1" stop-color="${d}"/></linearGradient>`;
   const soft = (n: string, c: string, o: number) => `<radialGradient id="${id}${n}"><stop offset="0" stop-color="${c}" stop-opacity="${o}"/><stop offset=".5" stop-color="${c}" stop-opacity="${o * 0.6}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`;
-  let o = `<defs><linearGradient id="${id}t" x1="0" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="#d8f790"/><stop offset=".5" stop-color="#a3e169"/><stop offset="1" stop-color="#6cc557"/></linearGradient>${lr('e', '#cf9160', '#c78857', '#a2673f', '#9a6039')}${lr('b', '#a86c40', '#a06539', '#7d4a2c', '#774527')}${lr('l', '#8ad75c', '#62bf4f', '#3f9f4c', '#2f8a4a')}<linearGradient id="${id}d" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#a86f45"/><stop offset="1" stop-color="#d9a974"/></linearGradient>${soft('s', '#175c3a', 0.5)}<clipPath id="${id}c"><path d="${slab()}"/></clipPath><clipPath id="${id}k">${Array.from({ length: 10 }, (_, k) => `<path d="${slab(0.025, EDGE - k * 4, 0.66)}"/>`).join('')}</clipPath></defs>`;
-  // its soft flat shadow, then the soil: two front faces over a darker bottom edge, chunky like the app's cards
+  let o = `<defs><linearGradient id="${id}t" x1="0" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="#dcefb0"/><stop offset=".5" stop-color="#b3db86"/><stop offset="1" stop-color="#86c26c"/></linearGradient>${lr('e', '#cf9160', '#c78857', '#a2673f', '#9a6039')}${lr('b', '#a86c40', '#a06539', '#7d4a2c', '#774527')}${lr('l', '#9ccb78', '#83b965', '#5f9d58', '#528f52')}<linearGradient id="${id}d" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#a86f45"/><stop offset="1" stop-color="#d9a974"/></linearGradient>${soft('s', '#175c3a', 0.5)}<clipPath id="${id}c"><path d="${slab()}"/></clipPath><clipPath id="${id}k">${Array.from({ length: 8 }, (_, k) => `<path d="${slab(0.025, EDGE - k * 2, 0.66)}"/>`).join('')}</clipPath></defs>`;
+  // its soft flat shadow, then the soil: a thin edge over a darker one, like the app's cards
   o += `<path d="${slab(0.02, EDGE + 13, 0.64)}" fill="#7a5a48" opacity=".13"/>`;
   for (let k = 3; k >= 0; k--) o += `<path d="${slab(0.02, EDGE + k * 2, 0.64)}" fill="url(#${id}b)"/>`;
-  for (let k = 0; k < 20; k++) o += `<path d="${slab(0.02, EDGE - k * 2, 0.64)}" fill="url(#${id}e)"/>`;
-  o += `<g clip-path="url(#${id}k)" fill="none" stroke="#5a2f2c"><path d="${slab(0, 10)}" stroke-width="13" opacity=".16"/></g>`;
+  for (let k = 0; k < 8; k++) o += `<path d="${slab(0.02, EDGE - k * 2, 0.64)}" fill="url(#${id}e)"/>`;
+  o += `<g clip-path="url(#${id}k)" fill="none" stroke="#5a2f2c"><path d="${slab(0, 10)}" stroke-width="4" opacity=".12"/></g>`;
   o += `<path d="${lip}" fill="url(#${id}l)"/><path d="${slab(0, 3)}" fill="url(#${id}l)"/><path d="${slab()}" fill="url(#${id}t)"/><g clip-path="url(#${id}c)">`;
-  for (let i = 0; i < N; i += 2) o += `<polygon points="${band(i)}" fill="#f4ffc4" opacity=".2"/>`;
   if (today >= 0) o += `<polygon points="${band(today)}" fill="#fffbd6" opacity=".55"/>`;
   kinds.forEach((k, q) => { if (k !== 'missed') return; const i = q % N, j = off + Math.floor(q / N); o += `<path d="${patch(i, j, 0.13)}" fill="#5e9c3f" transform="translate(0 1.6)" opacity=".5"/><path d="${patch(i, j, 0.14)}" fill="url(#${id}d)" stroke="#7f4c33" stroke-opacity=".35" stroke-width="1.6"/>`; });
   for (const [x, y, z] of shadows) o += `<ellipse cx="${n1(x + z * 0.2)}" cy="${n1(y + z * 0.05)}" rx="${n1(z * 0.46)}" ry="${n1(z * 0.17)}" transform="rotate(10 ${n1(x)} ${n1(y)})" fill="url(#${id}s)"/>`;
-  o += `</g><path d="${slab(0.035)}" fill="none" stroke="${gold ? '#ffd454' : '#f3ffc9'}" stroke-width="${gold ? 3 : 1.8}" opacity="${gold ? 1 : 0.8}"/>`;
+  o += `</g><path d="${slab(0.035)}" fill="none" stroke="${gold ? '#ffd86a' : '#f3ffd9'}" stroke-width="${gold ? 2.4 : 1.6}" opacity="${gold ? 1 : 0.8}"/>`;
   // tufts and wild flowers where nothing stands: more of them the more has ever been done
   const taken = (i: number, j: number) => { const r = j - off, q = Math.floor(r) * N + i; return r >= 0 && r < count && ['plant', 'bud', 'missed', 'frost'].includes(kinds[q]); };
   for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) {
@@ -57,7 +56,7 @@ function land(id: string, count: number, kinds: string[], today: number, gold: b
   }
   // the days, as round chips like the app's week: mint once everything due that day was done, white for today
   [...'MTWTFSS'].forEach((d, i) => {
-    const [px, py] = P(i + 0.6, M), x = px + 1, y = py + 26, col = kinds.filter((_, q) => q % N === i), full = col.includes('plant') && !col.some(k => k === 'missed' || k === 'bud' || k === 'frost'), c = full ? 'full' : i === today ? 'now' : '';
+    const [px, py] = P(i + 0.6, M), x = px + 1, y = py + 22, col = kinds.filter((_, q) => q % N === i), full = col.includes('plant') && !col.some(k => k === 'missed' || k === 'bud' || k === 'frost'), c = full ? 'full' : i === today ? 'now' : '';
     o += `<g class="isl-day ${c}"><circle cx="${n1(x)}" cy="${n1(y + 1.6)}" r="9" class="e"/><circle cx="${n1(x)}" cy="${n1(y)}" r="9"/><text x="${n1(x)}" y="${n1(y + 3.7)}" text-anchor="middle">${d}</text></g>`;
   });
   return o;
@@ -108,7 +107,7 @@ export const Island = memo(function Island({ rows, today, gold, lv, picked, lit,
         if (p.c.kind === 'frost') return <img key={key} className={'isl-p' + on} style={box(p)} src={FROST_PIC} alt="" draggable={false} />;
         return null;
       })}
-      {rows.map((r, j) => { const [x, y] = g.P(N, j + g.off + 0.5); return <span key={r.h.id} className={'isl-icon' + (rows.length > 5 ? ' sm' : '')} style={{ left: pc(x + 1, W), top: pc(y + 26, g.H) }}><HabitIcon icon={r.h.icon} color={r.h.color} size={rows.length > 5 ? 16 : 19} /></span>; })}
+      {rows.map((r, j) => { const [x, y] = g.P(N, j + g.off + 0.5); return <span key={r.h.id} className={'isl-icon' + (rows.length > 5 ? ' sm' : '')} style={{ left: pc(x + 1, W), top: pc(y + 24, g.H) }}><HabitIcon icon={r.h.icon} color={r.h.color} size={rows.length > 5 ? 16 : 19} /></span>; })}
       {lv > 2 && <><Butterfly x="13%" y="17%" c="#ff9a62" /><Butterfly x="84%" y="23%" c="#a98bff" late /></>}
     </div>
   );

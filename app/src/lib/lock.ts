@@ -22,7 +22,7 @@ const weekLabel = (h: import('./types').Habit) => { const s = scheduleOn(h); ret
 import { native, isNative, listenNative } from './native';
 import { getState, update } from './store';
 import { nowDate, realNow, setClockShift, today, weekOf } from './dates';
-import { bedOf, bloomOf } from './weekGarden';
+import { bedOf, bloomOf, picName } from './weekGarden';
 import type { Habit, State } from './types';
 
 // Days a Cryo saved count for the schedules (a times-a-week habit's missed time): see lib/schedule.ts
@@ -68,7 +68,7 @@ export const shownHabits = (s: State = getState(), day = today()) => s.habits.fi
 export const dayWon = (s: State = getState()) => s.perfectDays.includes(today()) || (requiredHabits(s).length > 0 && pendingHabits(s).length === 0);
 export const pendingHabits = (s: State = getState()) => requiredHabits(s).filter(h => !h.history.includes(today()));
 /** The widget's garden pictures for a habit: its bud, and the plant it opens into today (public/flora) */
-const floraOf = (h: Habit) => { const b = bedOf(h); return { bud: `bud-${b}`, plant: `${bloomOf(h)}-${b}` }; };
+const floraOf = (h: Habit) => { const b = bedOf(h); return { bud: picName('bud', b), plant: picName(bloomOf(h), b) }; };
 const label = (h: { name: string }) => h.name.trim();
 
 /** Habits are holding the apps locked right now */

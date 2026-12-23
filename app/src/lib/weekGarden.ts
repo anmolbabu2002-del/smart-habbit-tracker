@@ -18,62 +18,62 @@ import type { Color, GardenPast, Habit, State } from './types';
 
 export type PlantId = 'tulips' | 'daisies' | 'poppies' | 'lavender' | 'hydrangea' | 'oak' | 'pine' | 'roses' | 'birch' | 'dahlia' | 'lilies' | 'poplar' | 'foxglove' | 'fruit' | 'peonies' | 'cherry' | 'orchid' | 'palm' | 'lotus' | 'maple' | 'magnolia' | 'bonsai' | 'silk' | 'arch' | 'paradise' | 'weeping' | 'dragon' | 'lanterns' | 'crystal' | 'starlight' | 'golden' | 'galaxy' | 'sunflower' | 'bluebells' | 'allium' | 'iris' | 'hibiscus' | 'hearts' | 'toadstools' | 'cactus' | 'succulent' | 'protea' | 'bamboo' | 'topiary' | 'clematis' | 'umbrella' | 'baobab' | 'treehouse' | 'moon' | 'phoenix';
 /** size: how big it stands next to a full tree; low: kept for the low plants between the trees */
-export type Plant = { id: PlantId; name: string; size: number; low?: boolean };
+export type Plant = { id: PlantId; name: string; size: number; real: string; low?: boolean; rare?: boolean };
 /** A plant on a habit's path: at = how many times the habit must be done to grow it */
 export type Step = Plant & { at: number };
 
 /** Every plant (drawn by scripts/flora) */
 export const PLANTS: Plant[] = [
-  { id: 'tulips', name: 'Tulips', size: 0.84, low: true },
-  { id: 'daisies', name: 'Daisies', size: 0.84, low: true },
-  { id: 'poppies', name: 'Poppies', size: 0.84, low: true },
-  { id: 'lavender', name: 'Lavender', size: 0.86, low: true },
-  { id: 'hydrangea', name: 'Hydrangea', size: 0.95, low: true },
-  { id: 'oak', name: 'Oak', size: 0.98 },
-  { id: 'pine', name: 'Pine', size: 1 },
-  { id: 'roses', name: 'Rose bush', size: 0.98, low: true },
-  { id: 'birch', name: 'Birches', size: 1 },
-  { id: 'dahlia', name: 'Dahlias', size: 0.88, low: true },
-  { id: 'lilies', name: 'Lilies', size: 0.9, low: true },
-  { id: 'poplar', name: 'Poplar', size: 1.01 },
-  { id: 'foxglove', name: 'Foxglove', size: 0.88, low: true },
-  { id: 'fruit', name: 'Fruit tree', size: 1 },
-  { id: 'peonies', name: 'Peonies', size: 1, low: true },
-  { id: 'cherry', name: 'Blossom tree', size: 1.04 },
-  { id: 'orchid', name: 'Orchid', size: 0.94, low: true },
-  { id: 'palm', name: 'Palm', size: 1.02 },
-  { id: 'lotus', name: 'Lotus pond', size: 1, low: true },
-  { id: 'maple', name: 'Maple', size: 1.03 },
-  { id: 'magnolia', name: 'Magnolia', size: 1.03 },
-  { id: 'bonsai', name: 'Bonsai', size: 0.98, low: true },
-  { id: 'silk', name: 'Silk tree', size: 1.04 },
-  { id: 'arch', name: 'Rose arch', size: 1 },
-  { id: 'paradise', name: 'Bird of paradise', size: 0.96, low: true },
-  { id: 'weeping', name: 'Weeping cherry', size: 1.05 },
-  { id: 'dragon', name: 'Dragon tree', size: 1.04 },
-  { id: 'lanterns', name: 'Lantern tree', size: 1.06 },
-  { id: 'crystal', name: 'Crystal tree', size: 1.06 },
-  { id: 'starlight', name: 'Starlight tree', size: 1.08 },
-  { id: 'golden', name: 'Golden tree', size: 1.09 },
-  { id: 'galaxy', name: 'Galaxy tree', size: 1.1 },
-  { id: 'sunflower', name: 'Sunflowers', size: 0.98, low: true },
-  { id: 'bluebells', name: 'Bluebells', size: 0.92, low: true },
-  { id: 'allium', name: 'Alliums', size: 0.96, low: true },
-  { id: 'iris', name: 'Irises', size: 0.94, low: true },
-  { id: 'hibiscus', name: 'Hibiscus', size: 1, low: true },
-  { id: 'hearts', name: 'Bleeding hearts', size: 0.96, low: true },
-  { id: 'toadstools', name: 'Toadstools', size: 0.94, low: true },
-  { id: 'cactus', name: 'Flowering cactus', size: 0.98, low: true },
-  { id: 'succulent', name: 'Succulents', size: 1, low: true },
-  { id: 'protea', name: 'King protea', size: 1, low: true },
-  { id: 'bamboo', name: 'Bamboo', size: 1.04 },
-  { id: 'topiary', name: 'Topiary', size: 0.98 },
-  { id: 'clematis', name: 'Clematis tower', size: 1 },
-  { id: 'umbrella', name: 'Umbrella tree', size: 1.04 },
-  { id: 'baobab', name: 'Baobab', size: 1.05 },
-  { id: 'treehouse', name: 'Treehouse', size: 1.08 },
-  { id: 'moon', name: 'Moon tree', size: 1.09 },
-  { id: 'phoenix', name: 'Phoenix tree', size: 1.1 }
+  { id: 'tulips', name: 'Tulips', real: 'red yellow pink purple orange', size: 0.84, low: true },
+  { id: 'daisies', name: 'Daisies', real: 'green yellow pink', size: 0.84, low: true },
+  { id: 'poppies', name: 'Poppies', real: 'red orange yellow', size: 0.84, low: true },
+  { id: 'lavender', name: 'Lavender', real: 'purple', size: 0.86, low: true },
+  { id: 'hydrangea', name: 'Hydrangea', real: 'blue pink purple', size: 0.95, low: true },
+  { id: 'oak', name: 'Oak', real: 'green', size: 0.98 },
+  { id: 'pine', name: 'Pine', real: 'green', size: 1 },
+  { id: 'roses', name: 'Rose bush', real: 'red pink yellow green orange', size: 0.98, low: true },
+  { id: 'birch', name: 'Birches', real: 'yellow green', size: 1 },
+  { id: 'dahlia', name: 'Dahlias', real: 'orange red pink yellow purple', size: 0.88, low: true },
+  { id: 'lilies', name: 'Lilies', real: 'green pink orange yellow', size: 0.9, low: true },
+  { id: 'poplar', name: 'Poplar', real: 'green yellow', size: 1.01 },
+  { id: 'foxglove', name: 'Foxglove', real: 'purple pink', size: 0.88, low: true },
+  { id: 'fruit', name: 'Fruit tree', real: 'red orange yellow', size: 1 },
+  { id: 'peonies', name: 'Peonies', real: 'pink red green', size: 1, low: true },
+  { id: 'cherry', name: 'Blossom tree', real: 'pink green', size: 1.04 },
+  { id: 'orchid', name: 'Orchid', real: 'pink purple green', size: 0.94, low: true },
+  { id: 'palm', name: 'Palm', real: 'green', size: 1.02 },
+  { id: 'lotus', name: 'Lotus pond', real: 'pink green', size: 1, low: true },
+  { id: 'maple', name: 'Maple', real: 'orange red yellow green', size: 1.03 },
+  { id: 'magnolia', name: 'Magnolia', real: 'pink green', size: 1.03 },
+  { id: 'bonsai', name: 'Bonsai', real: 'green', size: 0.98, low: true },
+  { id: 'silk', name: 'Silk tree', real: 'pink', size: 1.04 },
+  { id: 'arch', name: 'Rose arch', real: 'red pink yellow green', size: 1 },
+  { id: 'paradise', name: 'Bird of paradise', real: 'orange', size: 0.96, low: true },
+  { id: 'weeping', name: 'Weeping cherry', real: 'pink green', size: 1.05 },
+  { id: 'dragon', name: 'Dragon tree', real: 'green', size: 1.04 },
+  { id: 'lanterns', name: 'Lantern tree', real: 'orange', size: 1.06, rare: true },
+  { id: 'crystal', name: 'Crystal tree', real: 'blue purple pink', size: 1.06, rare: true },
+  { id: 'starlight', name: 'Starlight tree', real: 'blue', size: 1.08, rare: true },
+  { id: 'golden', name: 'Golden tree', real: 'yellow', size: 1.09, rare: true },
+  { id: 'galaxy', name: 'Galaxy tree', real: 'purple', size: 1.1, rare: true },
+  { id: 'sunflower', name: 'Sunflowers', real: 'yellow', size: 0.98, low: true },
+  { id: 'bluebells', name: 'Bluebells', real: 'blue purple', size: 0.92, low: true },
+  { id: 'allium', name: 'Alliums', real: 'purple pink', size: 0.96, low: true },
+  { id: 'iris', name: 'Irises', real: 'purple blue yellow', size: 0.94, low: true },
+  { id: 'hibiscus', name: 'Hibiscus', real: 'red pink orange yellow', size: 1, low: true },
+  { id: 'hearts', name: 'Bleeding hearts', real: 'pink red', size: 0.96, low: true },
+  { id: 'toadstools', name: 'Toadstools', real: 'red orange', size: 0.94, low: true },
+  { id: 'cactus', name: 'Flowering cactus', real: 'pink yellow', size: 0.98, low: true },
+  { id: 'succulent', name: 'Succulents', real: 'green pink orange', size: 1, low: true },
+  { id: 'protea', name: 'King protea', real: 'pink red orange', size: 1, low: true },
+  { id: 'bamboo', name: 'Bamboo', real: 'green', size: 1.04 },
+  { id: 'topiary', name: 'Topiary', real: 'green pink', size: 0.98 },
+  { id: 'clematis', name: 'Clematis tower', real: 'purple pink green', size: 1 },
+  { id: 'umbrella', name: 'Umbrella tree', real: 'green', size: 1.04 },
+  { id: 'baobab', name: 'Baobab', real: 'green', size: 1.05 },
+  { id: 'treehouse', name: 'Treehouse', real: 'green', size: 1.08, rare: true },
+  { id: 'moon', name: 'Moon tree', real: 'purple', size: 1.09, rare: true },
+  { id: 'phoenix', name: 'Phoenix tree', real: 'red', size: 1.1, rare: true }
 ];
 export const PLANT = Object.fromEntries(PLANTS.map(p => [p.id, p])) as Record<PlantId, Plant>;
 const steps = (path: string): Step[] => path.split(' ').map(x => { const [id, at] = x.split(':'); return { ...PLANT[id as PlantId], at: +at }; });
@@ -110,8 +110,13 @@ function givePaths(s: State, now = today()) {
   }
 }
 
-/** A plant's picture (public/flora, drawn by scripts/flora) */
-export const plantPic = (id: PlantId | 'bud', bed: Bed) => `flora/${id}-${bed}.webp`;
+/** A plant's picture (public/flora, drawn by scripts/flora). A plant only comes in colours it really has
+ *  ('green' is a white flower, or a green tree): the habit's own if it's one of them, else one of the others. */
+export const picName = (id: PlantId | 'bud', bed: Bed) => {
+  const real = id === 'bud' ? [bed] : PLANT[id].real.split(' ');
+  return `${id}-${real.includes(bed) ? bed : real[BEDS.indexOf(bed) % real.length]}`;
+};
+export const plantPic = (id: PlantId | 'bud', bed: Bed) => `flora/${picName(id, bed)}.webp`;
 export const FROST_PIC = 'flora/frost.webp';
 
 // ── which plant each tick grew ──
@@ -123,10 +128,11 @@ export const ticksOf = (h: Kept) => { const pass = new Set(h.passDays || []); re
 
 const FLOWERS = 100; // the low plants up to here are flowers; later ones are special (a pond, a bonsai)
 /** What a habit done k times grows: two flowers for its beds (another two every 30 times once it has
- *  them all), its newest special plants, and its newest tree (two from 100 times on) */
+ *  them all), its newest special plants, and its newest tree (two from 100 times on, taking turns once it has them
+ *  all). Of the trees out of a story only the newest, so one stays a rare sight. */
 function grows(path: Step[], k: number) {
-  const open = path.filter(p => p.at <= k), low = open.filter(p => p.low), beds = low.filter(p => p.at < FLOWERS), t = Math.floor((k - FLOWERS) / 30) * 2;
-  return { beds: k < FLOWERS ? beds.slice(-2) : [beds[t % beds.length], beds[(t + 1) % beds.length]], special: low.filter(p => p.at >= FLOWERS).slice(-2), trees: open.filter(p => !p.low).slice(k < 100 ? -1 : -2) };
+  const open = path.filter(p => p.at <= k), low = open.filter(p => p.low), beds = low.filter(p => p.at < FLOWERS), wood = open.filter(p => !p.low && !p.rare), t = Math.floor((k - FLOWERS) / 30) * 2;
+  return { beds: k < FLOWERS ? beds.slice(-2) : [beds[t % beds.length], beds[(t + 1) % beds.length]], special: low.filter(p => p.at >= FLOWERS).slice(-2), trees: [...(k >= 100 && wood.length === path.filter(p => !p.low && !p.rare).length ? [wood[t % wood.length], wood[(t + 1) % wood.length]] : wood.slice(k < 100 ? -1 : -2)), ...open.filter(p => p.rare).slice(-1)] };
 }
 /** What a habit was growing from on a day: its own path, or before it had one the shared order */
 const wayOn = (h: Pick<Habit, 'path' | 'pathFrom'>, day: string) => h.path == null || (h.pathFrom && day < h.pathFrom) ? SHARED : pathOf(h);
@@ -205,6 +211,24 @@ export function weekRows(s: State, week: string, now = today()): Row[] {
     });
     return { h, bed: bedOf(h), cells };
   });
+}
+
+/** How much of what was due got done in the 30 days up to today and in the 30 before (a Cryo day wasn't
+ *  done; today counts once it is), and how many days that looks back on */
+export function shownUp(s: State, now = today()): { pct: number; days: number; before?: number } | null {
+  const frozen = frozenDays(s), done = [0, 0], due = [0, 0]; let days = 0;
+  for (const h of [...(s.gardenPast || []), ...s.habits]) {
+    const ticks = new Set(ticksOf(h)), until = (h as GardenPast).until as string | undefined;
+    for (let k = 0; k < 60; k++) {
+      const day = addDays(now, -k), p = k < 30 ? 0 : 1, did = ticks.has(day);
+      if (until && day >= until) continue;
+      if (!did && (k === 0 || day <= h.createdAt || h.history.includes(day) || s.streakLog?.days[day] === 'skip' && !frozen(day) || !isRequired(h as Habit, day, frozen))) continue;
+      due[p]++; if (did) done[p]++; if (!p) days = Math.max(days, k + 1);
+    }
+  }
+  if (!due[0]) return null;
+  const pct = (p: number) => Math.floor((100 * done[p]) / due[p]); // (100 only when nothing was missed)
+  return { pct: pct(0), days, before: due[1] >= 10 ? pct(1) : undefined };
 }
 
 /** Up to six habits stand on one island, so it never gets crowded; more spread over two or three */
