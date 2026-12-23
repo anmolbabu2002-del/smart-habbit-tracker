@@ -223,10 +223,14 @@ final class HabitLockScreen {
         box.setPivotY(size * 0.86f); // the feet
         ObjectAnimator wave = ObjectAnimator.ofFloat(arm, "rotation", 0, -16, 9, -14, 7, 0);
         wave.setDuration(1700);
-        wave.setStartDelay(350);
+        // Still at first: a new copy can take over a second or two after the lock goes up (showOverlay), and drawing
+        // the whole screen again and again in that busy moment can freeze a slow phone just as a finger lands
+        wave.setStartDelay(1000);
         ObjectAnimator breath = ObjectAnimator.ofFloat(box, "scaleY", 1f, 1.018f, 1f);
         breath.setDuration(4200);
         breath.setRepeatCount(ValueAnimator.INFINITE);
+        breath.setStartDelay(3000);
+        box.setLayerType(View.LAYER_TYPE_HARDWARE, null); // moved as one picture, not drawn again
         box.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override public void onViewAttachedToWindow(View v) { breath.start(); if (waved != turn) wave.start(); }
             @Override public void onViewDetachedFromWindow(View v) {
