@@ -1,6 +1,6 @@
 """Tries to get past Habit Lock on a real (emulated) Android phone: installs the app, turns the lock on, then
 opens a locked app in every way it might slip through. Run by the Android workflow on branch builds."""
-import base64, re, subprocess, sys, time
+import base64, html, json, os, re, subprocess, sys, time
 
 APK, PKG = sys.argv[1], 'com.anmoljha.ultradian'
 PREFS = f'/data/data/{PKG}/shared_prefs/ultradian_habit_lock.xml'
@@ -70,14 +70,14 @@ def phone():
     return f"screen {awake.group(1) if awake else '?'}, its own lock screen {keyguard.group(1) if keyguard else '?'}"
 
 
-def look():
+def look(name):
     """What the lock looks like, printed in the log (a small picture as text), to check the design on a phone"""
     time.sleep(3)
     sh('screencap -p /sdcard/look.png'); adb('pull', '/sdcard/look.png', 'look.png')
     subprocess.run(['convert', 'look.png', '-resize', '540x', '-quality', '82', 'look.jpg'], capture_output=True)
     try: text = base64.b64encode(open('look.jpg', 'rb').read()).decode()
     except OSError: return print('      no picture (convert is missing)')
-    for i in range(0, len(text), 4000): print('LOOK ' + text[i:i + 4000])
+    for i in range(0, len(text), 4000): print(f'LOOK-{name} ' + text[i:i + 4000])
 
 
 def settle():
@@ -142,16 +142,18 @@ def start(pkg, extra=''):
 
 def lock_on():
     day = sh('date +%Y-%m-%d')
+    habits = [{'id': 'read', 'name': 'Read', 'color': 'blue', 'who': 'a reader', 'votes': 12}, {'id': 'gym', 'name': 'Gym', 'color': 'orange', 'who': 'an athlete', 'votes': 30}]
     xml = f"""<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
 <map>
 <boolean name="enabled" value="true" /><int name="lockFrom" value="0" /><int name="lockUntil" value="1440" />
-<int name="habitCount" value="1" /><string name="day">{day}</string><string name="pending">[&quot;Read&quot;]</string>
-<string name="blocked">[&quot;{LOCKED}&quot;, &quot;{HIDER}&quot;]</string><string name="widget">[]</string><boolean name="reminders" value="false" />
+<int name="habitCount" value="2" /><int name="cryos" value="2" /><string name="day">{day}</string><string name="pending">[&quot;Read&quot;,&quot;Gym&quot;]</string>
+<string name="blocked">[&quot;{LOCKED}&quot;, &quot;{HIDER}&quot;]</string><string name="widget">{html.escape(json.dumps(habits))}</string><boolean name="reminders" value="false" />
 </map>"""
     open('p.xml', 'w').write(xml)
     adb('push', 'p.xml', '/data/local/tmp/p.xml')
+    for n in ['read', 'gym']: adb('push', os.path.join(os.path.dirname(__file__), f'tile_{n}.png'), f'/data/local/tmp/tile_{n}.png')
     uid = sh(f'stat -c %u /data/data/{PKG}')
-    sh(f'mkdir -p /data/data/{PKG}/shared_prefs; cp /data/local/tmp/p.xml {PREFS}; chown -R {uid}:{uid} /data/data/{PKG}/shared_prefs; restorecon -R /data/data/{PKG}')
+    sh(f'mkdir -p /data/data/{PKG}/shared_prefs /data/data/{PKG}/files/habit_art; cp /data/local/tmp/tile_read.png /data/data/{PKG}/files/habit_art/read.png; cp /data/local/tmp/tile_gym.png /data/data/{PKG}/files/habit_art/gym.png; cp /data/local/tmp/p.xml {PREFS}; chown -R {uid}:{uid} /data/data/{PKG}/shared_prefs /data/data/{PKG}/files; restorecon -R /data/data/{PKG}')
     print(sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.HABIT_LOCK_CHECK'))
 
 
@@ -178,7 +180,11 @@ for _ in range(4):
     start(OPEN); time.sleep(1); home(); time.sleep(1)
 start(OPEN); note('an allowed app is not covered', stays(False, 5)); home(); time.sleep(1)
 start(LOCKED); t = wait(True, 8); note('a locked app is covered', t is not None, t)
-look()
+look('lock')
+m = re.search(r'button (\d+) (\d+) Close ', sh(f'dumpsys activity service {PKG}/.HabitLockService'))
+if m: # the small Cryo button is just under it: its card, and back
+    sh(f'input tap {m.group(1)} {int(m.group(2)) + 118}'); look('cryo'); print('      back from the Cryo card:', tap(['nah']))
+    time.sleep(1)
 b = tap(LEAVE); t = wait(False, 6); note('the leave button goes home', b is not None and t is not None and front() != LOCKED, f'{b}, {t}, {front()}')
 start(LOCKED); t = wait(True, 8); note('straight back into it: covered', t is not None, t)
 note('and stays covered', stays(True, 8))
