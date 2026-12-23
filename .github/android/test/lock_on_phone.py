@@ -24,6 +24,18 @@ def covered():
     return False
 
 
+def touchable(seconds):
+    """Seconds until a finger can land on the lock: Android's own list of windows that get touches has it, and
+    not as one that isn't visible yet. (covered() is true a little earlier, before the first picture is there.)"""
+    t0 = time.time()
+    while time.time() - t0 < seconds:
+        for l in sh("dumpsys input | grep -E \"name='[0-9a-f]+ \"").split('\n'):
+            if re.search(r"^\s*\d+: name='[0-9a-f]+ " + re.escape(PKG) + "'", l) and not re.search(r'NOT_VISIBLE|NOT_TOUCHABLE', l):
+                return round(time.time() - t0, 1)
+        time.sleep(0.05)
+    return None
+
+
 def wait(want, seconds):
     """Seconds until the lock is up (or down), or None"""
     t0 = time.time()
@@ -190,7 +202,7 @@ note('and stays covered', stays(True, 8))
 
 # taps at every moment while the lock is still settling on top (it's put back there a few times): none may be lost
 home(); time.sleep(4)
-lost = []
+lost, seen = [], []
 for i in range(24):
     start(LOCKED)
     if wait(True, 8) is None:
@@ -201,6 +213,9 @@ for i in range(24):
             m = re.search(r'button (\d+) (\d+) Close ', sh(f'dumpsys activity service {PKG}/.HabitLockService'))
             if m: break
             time.sleep(0.3)
+    seen.append(touchable(6))  # (a tap before it can be seen is not a tap on it)
+    if seen[-1] is None:
+        lost.append(f'{i}: never seen'); touches(); home(); time.sleep(2); continue
     time.sleep(0.2 * (i % 9 if i < 12 else i % 4))  # (the second dozen: only in the first moments)
     if not m:
         lost.append('no button'); break
@@ -208,6 +223,7 @@ for i in range(24):
     if wait(False, 6) is None:
         lost.append(f'{i}: tapped soon after'); touches(); home(); time.sleep(2)
     time.sleep(1)
+print('      from there to seen, in seconds:', seen, flush=True)
 note('24 quick taps, none lost', not lost, lost or '')
 start(LOCKED); wait(True, 8)
 
