@@ -213,24 +213,6 @@ export function weekRows(s: State, week: string, now = today()): Row[] {
   });
 }
 
-/** How much of what was due got done in the 30 days up to today and in the 30 before (a Cryo day wasn't
- *  done; today counts once it is), and how many days that looks back on */
-export function shownUp(s: State, now = today()): { pct: number; days: number; before?: number } | null {
-  const frozen = frozenDays(s), done = [0, 0], due = [0, 0]; let days = 0;
-  for (const h of [...(s.gardenPast || []), ...s.habits]) {
-    const ticks = new Set(ticksOf(h)), until = (h as GardenPast).until as string | undefined;
-    for (let k = 0; k < 60; k++) {
-      const day = addDays(now, -k), p = k < 30 ? 0 : 1, did = ticks.has(day);
-      if (until && day >= until) continue;
-      if (!did && (k === 0 || day <= h.createdAt || h.history.includes(day) || s.streakLog?.days[day] === 'skip' && !frozen(day) || !isRequired(h as Habit, day, frozen))) continue;
-      due[p]++; if (did) done[p]++; if (!p) days = Math.max(days, k + 1);
-    }
-  }
-  if (!due[0]) return null;
-  const pct = (p: number) => Math.floor((100 * done[p]) / due[p]); // (100 only when nothing was missed)
-  return { pct: pct(0), days, before: due[1] >= 10 ? pct(1) : undefined };
-}
-
 /** Up to six habits stand on one island, so it never gets crowded; more spread over two or three */
 export function islands<T>(rows: T[]): T[][] {
   const n = Math.max(1, Math.ceil(rows.length / 6)), out: T[][] = [];

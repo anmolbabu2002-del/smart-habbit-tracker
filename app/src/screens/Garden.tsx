@@ -4,11 +4,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CaretLeft, CaretRight, Info } from '@phosphor-icons/react';
 import { useApp, update } from '../lib/store';
 import { addDays, daysBetween, parseYmd, prettyDay, today, weekOf } from '../lib/dates';
-import { FROST_PIC, PLANT, bedOf, cellCount, firstWeek, islands, nextPlant, pathOf, plantPic, plantsHad, richness, shownUp, ticksOf, weekPerfect, weekRows, type Bed, type Cell, type PlantId, type Row } from '../lib/weekGarden';
+import { FROST_PIC, PLANT, bedOf, cellCount, firstWeek, islands, nextPlant, pathOf, plantPic, plantsHad, richness, ticksOf, weekPerfect, weekRows, type Bed, type Cell, type PlantId, type Row } from '../lib/weekGarden';
 import { play } from '../lib/sound';
 import { haptic } from '../lib/native';
 import { HabitIcon } from '../components/HabitIcon';
 import { Island, cellKey } from '../components/Island';
+import { Scoreboard } from '../components/Scoreboard';
+import { recordOf, verdict } from '../lib/record';
 import { GardenNoto, gardenFrame } from '../components/GardenNoto';
 import { factsOf } from '../lib/gardenNoto';
 import { Sheet } from '../components/Sheet';
@@ -49,6 +51,7 @@ export function Garden() {
   const [week, setWeek] = useState(() => weekOf(now));
   const [picked, setPicked] = useState<Pick | null>(null);
   const [rules, setRules] = useState(false);
+  const [trend, setTrend] = useState(false);
   const [shelf, setShelf] = useState<string | null>(null); // whose plants are open
   const [adding, setAdding] = useState(false);
   const [opening, setOpening] = useState<string[]>([]);
@@ -85,8 +88,9 @@ export function Garden() {
     setPicked(p => p?.key === key ? null : { key, name: row.h.name, text: cellWords(c, now), isle, ...at });
   };
   const td = daysBetween(week, now);
-  const month = useMemo(() => shownUp(s, now), [s, now]); // this week shows the last 30 days; an earlier one, itself
-  const pct = cur ? month?.pct : all ? Math.floor((grew / all) * 100) : undefined, was = cur ? month?.before : undefined;
+  const rec = useMemo(() => recordOf(s, now), [s, now]); // this week shows the last 30 days; an earlier one, itself
+  const pct = cur ? rec?.pct : all ? Math.floor((grew / all) * 100) : undefined; // the number opens the last twelve weeks once there are two to compare
+  const deep = !!rec && rec.age >= 13, said = cur && rec ? verdict(rec) : null;
 
   const soon = next[0]; // the habit closest to a new plant
   const [lit, setLit] = useState<string>(); // the plant on the island Noto is busy with: it moves too
@@ -106,11 +110,12 @@ export function Garden() {
           <span className="gd-week"><b>{weekLabel(week, now)}</b>{perfect && <em>Perfect week</em>}</span>
           <button type="button" className="fh-step" aria-label="Later week" disabled={cur} onClick={() => go(1)}><CaretRight size={20} weight="bold" /></button>
         </div>
-        {pct !== undefined && <div className="gd-up">
+        {pct !== undefined && <button type="button" className="gd-up" disabled={!deep} onClick={() => { play('tap'); setTrend(true); }}>
           <b>{pct}<i>%</i></b>
-          <span><strong>You showed up</strong>{cur ? month!.days === 1 ? 'Today' : `Last ${month!.days} days` : `${grew} of ${all} that week`}
-            {was !== undefined && <em className={pct >= was ? 'good' : ''}>{pct > was ? `Up from ${was}%` : pct < was ? `It was ${was}% before` : 'Holding steady'}</em>}</span>
-        </div>}
+          <span><strong>You showed up</strong>{cur ? rec!.days === 1 ? 'Today' : `Last ${rec!.days} days` : `${grew} of ${all} that week`}
+            {said && <em className={said.good ? 'good' : ''}>{said.text}</em>}</span>
+          {deep && <CaretRight size={17} weight="bold" aria-hidden="true" />}
+        </button>}
         <div className="gd-plot">
           {isles.map((set, i) => (
             <div className="gd-isle" key={week + i}>
@@ -133,6 +138,9 @@ export function Garden() {
         </div>
       </section>
 
+      <Sheet open={trend && deep} onClose={() => setTrend(false)} title="Last 12 weeks" className="gd-sheet">
+        {rec && <Scoreboard r={rec} week={week} onWeek={w => { play('tap'); haptic.tap(); if (w !== week) { setPicked(null); setOpening([]); setWeek(w); } setTrend(false); }} />}
+      </Sheet>
       <Sheet open={rules} onClose={() => setRules(false)} title="How the garden grows" className="gd-sheet">
         <ul className="gd-rules">
           <li><Pic id="bud" bed="orange" size={44} /><span><b>Each habit gets a bud a day</b>Tick the habit and it opens. Each habit grows its own plants.</span></li>

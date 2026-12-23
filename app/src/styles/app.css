@@ -2036,10 +2036,24 @@ button.bubble:active { transform: scale(0.985); }
 .gd-isle { position: relative; margin: 0 -13px; }
 .gd-isle + .gd-isle { margin-top: -34px; }
 /* the one number that matters: how much of what was due got done */
-.gd-up { display: flex; align-items: center; gap: 14px; margin: 8px 4px 0; min-height: 62px; }
+.gd-up { appearance: none; border: 0; background: none; padding: 0; width: calc(100% - 8px); font: inherit; color: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 14px; margin: 8px 4px 0; min-height: 62px; }
 .gd-up > b { font-weight: 900; font-size: 3.4rem; line-height: 1; letter-spacing: -0.03em; } .gd-up i { font-style: normal; font-size: 1.6rem; color: var(--ink-soft); }
 .gd-up span { display: grid; font-weight: 800; font-size: 0.9rem; line-height: 1.3; color: var(--ink-soft); } .gd-up strong { font-weight: 900; font-size: 1.06rem; color: var(--ink); }
 .gd-up em { font-style: normal; font-weight: 900; } .gd-up em.good { color: var(--mint-edge); }
+.gd-up > svg { margin-left: auto; color: var(--ink-faint); } .gd-up:disabled { cursor: default; color: inherit; }
+/* behind the number: twelve weeks and the records */
+.sb { padding-bottom: 10px; }
+.sb-weeks { display: grid; grid-template-columns: repeat(12, 1fr); margin: 8px -3px 0; }
+.sb-weeks button { appearance: none; border: 0; background: none; padding: 0; min-width: 0; display: grid; gap: 5px; font: inherit; color: inherit; cursor: pointer; }
+.sb-weeks span { position: relative; display: flex; align-items: flex-end; height: 92px; padding: 22px 3px 0; box-sizing: border-box; border-bottom: 2px solid var(--line); }
+.sb-weeks span > i { display: block; width: 100%; height: max(3px, var(--h)); border-radius: 5px 5px 0 0; background: var(--mint); opacity: 0.5; } .sb-weeks .gold span > i { background: #f2b200; opacity: 0.6; }
+.sb-weeks .on span > i { opacity: 1; } .sb-weeks :disabled span > i { background: var(--line); opacity: 1; }
+.sb-weeks b { position: absolute; left: 50%; bottom: calc((100% - 22px) * 1 + 3px); translate: -50% 0; font-size: 0.8rem; font-weight: 900; white-space: nowrap; }
+.sb-weeks button:last-child b { left: auto; right: 0; translate: none; }
+.sb-weeks small { height: 15px; font-size: 0.72rem; font-weight: 800; color: var(--ink-soft); text-align: left; padding-left: 3px; white-space: nowrap; }
+.sb-best { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0 0; padding-top: 14px; border-top: 2px solid var(--line); }
+.sb-best div { display: flex; flex-direction: column; } .sb-best dd { margin: 0; font-size: 1.6rem; font-weight: 900; line-height: 1.1; letter-spacing: -0.02em; }
+.sb-best dt { font-size: 0.8rem; font-weight: 800; line-height: 1.25; color: var(--ink-soft); } .sb-best dt i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 3px; background: #f2b200; }
 /* the foot of the card: Noto, and what grows next */
 .gd-foot { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin: 4px -14px 0; padding: 0 14px 16px 10px; }
 .gn-tap { appearance: none; position: relative; flex: none; padding: 0; border: 0; background: none; margin-top: -26px; cursor: pointer; }
