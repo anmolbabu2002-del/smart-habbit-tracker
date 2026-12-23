@@ -74,9 +74,8 @@ def look(name):
     """What the lock looks like, printed in the log (a small picture as text), to check the design on a phone"""
     time.sleep(3)
     sh('screencap -p /sdcard/look.png'); adb('pull', '/sdcard/look.png', 'look.png')
-    subprocess.run(['convert', 'look.png', '-resize', '540x', '-quality', '82', 'look.jpg'], capture_output=True)
-    try: text = base64.b64encode(open('look.jpg', 'rb').read()).decode()
-    except OSError: return print('      no picture (convert is missing)')
+    try: text = base64.b64encode(open('look.png', 'rb').read()).decode()
+    except OSError: return print('      no picture')
     for i in range(0, len(text), 4000): print(f'LOOK-{name} ' + text[i:i + 4000])
 
 
