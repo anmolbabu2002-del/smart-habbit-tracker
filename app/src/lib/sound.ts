@@ -7,7 +7,8 @@ import { feel, type Feel } from './native';
 
 export type Sfx =
   | 'tap' | 'toggle' | 'add' | 'pop' | 'check' | 'habit' | 'combo' | 'allDone' | 'streak' | 'evolve'
-  | 'focusStart' | 'focusEnd' | 'feat' | 'locked' | 'error' | 'giveUp' | 'shutter' | 'whoosh' | 'pass' | 'tick' | 'bowl' | 'breath' | 'chimeIn' | 'chimeOut' | 'chimeHold' | 'rustle' | 'knock' | 'count' | 'fill' | 'pip' | 'land';
+  | 'focusStart' | 'focusEnd' | 'feat' | 'locked' | 'error' | 'giveUp' | 'shutter' | 'whoosh' | 'pass' | 'tick' | 'bowl' | 'breath' | 'chimeIn' | 'chimeOut' | 'chimeHold' | 'rustle' | 'knock' | 'count' | 'fill' | 'pip' | 'land'
+  | 'ground' | 'step' | 'glowstone' | 'wood' | 'plank' | 'spring' | 'float' | 'camp' | 'grow' | 'summit';
 
 let ctx: AudioContext | null = null;
 let dryBus: GainNode | null = null;
@@ -197,7 +198,7 @@ const SILENT: Sfx[] = ['tap', 'toggle'];
 const FEEL: Partial<Record<Sfx, Feel>> = {
   toggle: 'toggle', add: 'pop', pop: 'click', check: 'success', habit: 'rise', combo: 'success', allDone: 'party',
   streak: 'party', evolve: 'party', feat: 'party', count: 'success', fill: 'heavy', pip: 'tick', land: 'tick', focusStart: 'rise', focusEnd: 'success', pass: 'success',
-  locked: 'heavy', error: 'error', giveUp: 'warning', shutter: 'click', whoosh: 'tick', knock: 'click'
+  locked: 'heavy', error: 'error', giveUp: 'warning', shutter: 'click', whoosh: 'tick', knock: 'click', grow: 'success', camp: 'rise', summit: 'party'
 };
 
 /** `step` (some sounds): how far along you are, so each one lands a little higher than the last */
@@ -280,6 +281,22 @@ export function play(name: Sfx, step = 0) {
       pad(c, [55, 60, 64, 67], t + 0.2, 1.7, 0.05);
       break;
     }
+    // ── the climb: soft feet, wood and wind. Each ledge is one note higher than the last ──
+    case 'ground': thump(c, t, 0.12); noise(c, t, 0.07, { vol: 0.035, from: 700, to: 300, q: 0.5, type: 'lowpass', send: 0.05 }); break;
+    case 'step': { const n = [72, 74, 76, 79, 81, 84, 86, 88][Math.min(step, 7)]; key(c, n, t, 0.15, { dur: 0.7, send: 0.3 }); key(c, n - 12, t, 0.07, { dur: 0.5 }); break; }
+    case 'glowstone': key(c, [76, 79, 81, 84][Math.min(step, 3)], t, 0.09, { dur: 0.5, send: 0.4 }); break;
+    case 'wood': mallet(c, NOTE(60 + (step % 2) * 3), t, 0.09, { dur: 0.08, send: 0.06, bright: 0.2 }); break;
+    case 'plank': mallet(c, NOTE([55, 57, 60, 62, 64, 67, 69, 72, 74, 76][Math.min(step, 9)]), t, 0.1, { dur: 0.1, send: 0.1, bright: 0.25 }); break;
+    case 'spring': bubble(c, t, 180, 760, 0.24, 0.16); key(c, 67, t + 0.05, 0.1, { dur: 0.3 }); key(c, 79, t + 0.16, 0.12, { dur: 0.6, send: 0.3 }); break;
+    case 'float': pad(c, [60, 67, 72, 76], t, 1.9, 0.045, 0.6); [72, 76, 79, 84].forEach((n, i) => key(c, n, t + 0.2 + i * 0.32, 0.06, { dur: 0.9, send: 0.45, pan: -0.3 + i * 0.2 })); break;
+    case 'camp': // the lantern lights: a match, then a warm chord opening like a door
+      bubble(c, t, 200, 420, 0.1, 0.12); pad(c, [53, 60, 64, 69], t + 0.1, 2.4, 0.055, 0.5);
+      [65, 69, 72, 76].forEach((n, i) => key(c, n, t + 0.12 + i * 0.09, 0.12, { dur: 1.6, send: 0.4, pan: -0.2 + i * 0.13 })); break;
+    case 'grow': bubble(c, t, 220, 700, 0.18, 0.14); [67, 72, 76, 79].forEach((n, i) => key(c, n, t + 0.08 + i * 0.07, 0.14, { dur: 0.7, send: 0.3 })); break;
+    case 'summit': // the top: a slow breath in, then the biggest, warmest chord in the app and a tune over it
+      pad(c, [48, 55, 60], t, 1, 0.05, 0.4); [60, 64, 67, 72, 74, 76].forEach((n, i) => key(c, n, t + i * 0.12, 0.09 + i * 0.015, { dur: 0.4, send: 0.3 })); thump(c, t + 0.78, 0.34);
+      [48, 60, 64, 67, 72, 76, 79, 84].forEach((n, i) => key(c, n, t + 0.78 + i * 0.02, i ? 0.115 : 0.26, { dur: 2.2, send: 0.4, pan: -0.35 + i * 0.1 })); pad(c, [60, 64, 67, 72, 79], t + 0.78, 3, 0.06, 0.6);
+      ([[79, 1.3], [84, 1.48], [88, 1.66], [86, 1.94], [91, 2.12]] as const).forEach(([n, at], i) => key(c, n, t + at, 0.16, { dur: i > 3 ? 1.6 : 0.4, send: 0.4 })); break;
     case 'evolve': // something is being born: soft keys climbing, quicker and fuller, then a wide warm chord
       pad(c, [48, 55, 60], t, 1.4, 0.05, 0.4);
       [60, 62, 64, 67, 69, 72, 74, 76, 79, 81].forEach((n, i) => key(c, n, t + 1.2 * (1 - Math.pow(1 - i / 10, 1.35)), 0.07 + i * 0.01, { dur: 0.35, send: 0.35, pan: Math.sin(i) * 0.4 }));

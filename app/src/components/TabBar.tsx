@@ -1,12 +1,12 @@
-import { HouseSimple, Timer, Plant, SquaresFour } from '@phosphor-icons/react';
+import { HouseSimple, Timer, Mountains, SquaresFour } from '@phosphor-icons/react';
 import { haptic } from '../lib/native';
 
-export type Tab = 'today' | 'focus' | 'garden' | 'more';
+export type Tab = 'today' | 'focus' | 'climb' | 'more';
 
 const TABS: { id: Tab; label: string; Icon: typeof HouseSimple }[] = [
   { id: 'today', label: 'Today', Icon: HouseSimple },
   { id: 'focus', label: 'Focus', Icon: Timer },
-  { id: 'garden', label: 'Garden', Icon: Plant },
+  { id: 'climb', label: 'Climb', Icon: Mountains },
   { id: 'more', label: 'More', Icon: SquaresFour }
 ];
 

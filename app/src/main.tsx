@@ -6,6 +6,7 @@ import '@fontsource/nunito/900.css';
 import '@fontsource/lora/500-italic.css'; // the quote on Today
 import './styles/theme.css';
 import './styles/app.css';
+import './styles/climb.css';
 import { App } from './App';
 import { restoreIfWiped, getState, update } from './lib/store';
 import { migrateFromV1 } from './lib/migrate';
@@ -16,6 +17,7 @@ import { shownHabits } from './lib/lock';
 import { today } from './lib/dates';
 import { afterHabitsChanged } from './lib/actions';
 import { startLog } from './lib/streak';
+import { settleClimb } from './lib/climb';
 import { giveBeds } from './lib/weekGarden';
 import { dailyBackup } from './lib/backup';
 import { initSystemBars } from './lib/systemBars';
@@ -41,6 +43,7 @@ async function boot() {
   { const g = getState(); if (!g.hadHabits && (g.habits.length || g.perfectDays.length || g.bestStreak > 0)) update(d => { d.hadHabits = true; }); }
   if (!getState().streakLog) update(d => { startLog(d); }); // the streak's record, before anything shows it
   if (getState().habits.some(h => !h.bed || h.side == null || h.path == null)) update(giveBeds); // each habit's colour and plants in the garden
+  if (!getState().climb) update(d => settleClimb(d)); // every day done before there was a mountain counts too
   if (!getState().lockDefaulted) update(d => { d.lock.enabled = true; d.lockDefaulted = true; });
   document.documentElement.dataset.theme = getState().theme;
   createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
