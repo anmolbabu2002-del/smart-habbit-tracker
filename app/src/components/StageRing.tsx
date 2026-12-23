@@ -1,92 +1,110 @@
-// The growth ring around a habit's icon on Today: minimal, for people who want signal, not
-// decoration. A thick arc in the habit's colour, over a pale track of it, fills toward the plant's next garden stage (Seed 1,
-// Sprout 3, Sapling 7, Young 21, Grown 50, Flourishing 100, Golden 365 votes), over the ring
-// already earned. From Young the habit wears a small flat crown that matures with it: three
-// points and tilted (Young), with pearls and a band (Grown), five points and a stone (Flourishing),
-// then upright in gold on a gold ring (Golden). Nothing moves at rest; a vote glides the arc, and
-// a new stage closes the ring with one quiet pulse while the new crown settles on.
+// The ring around a habit's icon on Today, and the crown it earns (rules: lib/crown.ts). The arc fills by
+// a seventh with every tick; before the tick, a paler piece shows what today will add. Closing rings makes
+// the whole badge grow: a crown, a stronger ring, a tile in full colour, a second colour running in, and
+// gold after a year. It's drawn as a solid thing lit from above (a side wall under everything, light on the
+// upper edges), and stands taller as it grows. Nothing moves at rest.
 import { useEffect, useRef, useState, useId, type ReactNode } from 'react';
-import { stageOf } from '../lib/garden';
+import { ROUND, crownKit, pieces, roundOf } from '../lib/crown';
+import type { Habit } from '../lib/types';
 
 const BOX = 54, IN = 2, R = 16;
 const X0 = IN, Y0 = IN, X1 = BOX - IN, Y1 = BOX - IN, CX = BOX / 2;
 const PATH = `M${CX} ${Y0}H${X1 - R}A${R} ${R} 0 0 1 ${X1} ${Y0 + R}V${Y1 - R}A${R} ${R} 0 0 1 ${X1 - R} ${Y1}H${X0 + R}A${R} ${R} 0 0 1 ${X0} ${Y1 - R}V${Y0 + R}A${R} ${R} 0 0 1 ${X0 + R} ${Y0}Z`;
 
-// crowns, base on the ring's top edge: [shape, scale, tilt, tips, band half-width, gems]
-const C3 = 'M-4 0L-4.7-4.3L-2.1-2.1L0-5.4L2.1-2.1L4.7-4.3L4 0Z';
-const C5 = 'M-5.8 0L-6.3-4.4L-4.4-2.4L-3-5.4L-1.5-2.6L0-6.6L1.5-2.6L3-5.4L4.4-2.4L6.3-4.4L5.8 0Z';
-const T3: [number, number][] = [[-4.7, -4.3], [0, -5.4], [4.7, -4.3]];
-const T5: [number, number][] = [[-6.3, -4.4], [-3, -5.4], [0, -6.6], [3, -5.4], [6.3, -4.4]];
-const CROWNS = [
-  { d: C3, k: 1.25, r: -12, tips: [] as [number, number][], band: 0, gems: [] as number[] },
-  { d: C3, k: 1.4, r: -7, tips: T3, band: 4.1, gems: [] as number[] },
-  { d: C5, k: 1.3, r: -3, tips: T5, band: 5.9, gems: [0] },
-  { d: C5, k: 1.5, r: 0, tips: T5, band: 5.9, gems: [-3.3, 0, 3.3] }
-];
-const GEM = 'M0-1.5L1.15 0L0 1.5L-1.15 0Z';
-
-const ease = (x: number) => 1 - Math.pow(1 - x, 3);
+// the colour each habit colour runs into later on
+const SECOND: Record<string, string> = { red: '#ff9d3c', orange: '#ffc43a', yellow: '#ff9a57', mint: '#35bdf2', blue: '#8579ff', purple: '#ff74b8' };
+const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 const still = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const dash = (from: number, len: number) => ({ pathLength: 100, strokeDasharray: `${len * 100} 200`, strokeDashoffset: -from * 100 });
 
-export function StageRing({ votes, children }: { votes: number; children: ReactNode }) {
+export function StageRing({ votes, color, done = false, off = false, children }: { votes: number; color: Habit['color']; done?: boolean; off?: boolean; children: (solid: boolean) => ReactNode }) {
   const id = useId().replace(/:/g, '');
-  const target = stageOf(votes);
-  const [shown, setShown] = useState({ i: target.index, p: target.progress });
-  const [burst, setBurst] = useState(0);
+  const target = roundOf(votes, done);
+  const [shown, setShown] = useState({ votes, p: target }); // the crown so far, and how full the arc is
+  const [burst, setBurst] = useState(0); // the ring just closed
+  const [fresh, setFresh] = useState(false); // ...and the crown got a new piece
   const now = useRef(shown); now.current = shown;
   const last = useRef(votes);
   const run = useRef(0);
+  useEffect(() => () => { run.current++; }, []);
 
   useEffect(() => {
-    if (last.current === votes) return;
+    const before = last.current;
     last.current = votes;
-    const go = ++run.current, t = stageOf(votes);
-    const tween = (i: number, from: number, to: number, ms: number, then?: () => void) => {
-      const start = performance.now();
-      const step = (n: number) => {
-        if (go !== run.current) return;
-        const k = Math.min(1, (n - start) / ms);
-        setShown({ i, p: from + (to - from) * ease(k) });
-        if (k < 1) requestAnimationFrame(step); else then?.();
-      };
-      requestAnimationFrame(step);
+    const go = ++run.current, up = votes > before, p1 = target;
+    if (still() || before === votes) { setShown({ votes, p: p1 }); return; } // a new day, or no movement wanted
+    const p0 = up && now.current.p >= 1 ? 0 : now.current.p, start = performance.now();
+    if (!up) { setFresh(false); setBurst(0); }
+    const step = (t: number) => {
+      if (go !== run.current) return;
+      const k = Math.max(0, Math.min(1, (t - start) / 750));
+      if (k < 1) { setShown(s => ({ votes: up ? s.votes : votes, p: p0 + (p1 - p0) * ease(k) })); requestAnimationFrame(step); return; }
+      setShown({ votes, p: p1 });
+      if (up && p1 >= 1) { setBurst(b => b + 1); setFresh(pieces(votes) > pieces(before)); }
     };
-    const cur = now.current;
-    if (still()) { setShown({ i: t.index, p: t.progress }); return; }
-    if (t.index > cur.i) {
-      // a new stage: close this ring, pulse, then start the next from the top
-      tween(cur.i, cur.p, 1, 420, () => { setBurst(b => b + 1); setShown({ i: t.index, p: 0 }); setTimeout(() => tween(t.index, 0, t.progress, 520), 260); });
-    } else if (t.index < cur.i) {
-      tween(t.index, 1, t.progress, 420); // an undo back over a stage
-    } else tween(t.index, cur.p, t.progress, 650);
-  }, [votes]);
+    requestAnimationFrame(step);
+  }, [votes, target]);
 
-  const { i, p } = shown, gold = i >= 6;
-  const c = i >= 3 ? CROWNS[Math.min(3, i - 3)] : null;
+  const { p } = shown, kit = crownKit(shown.votes), solid = kit.tile >= 2;
+  const next = !done && !off && p < 1, arc = p < 1 ? dash(0, p) : {};
   return (
-    <span className={`sr s${i + 1}${burst ? ' up' : ''}`} key={burst ? `b${burst}` : undefined}>
-      {children}
+    <span className={'sr' + (kit.crown ? ' crowned' : '') + ` tile-${kit.tile}` + (kit.blend ? ' blend' : '') + (kit.goldRing ? ' gold-ring' : '') + (solid ? ' solid' : '') + (burst ? ' up' : '')} style={{ ['--h2' as string]: SECOND[color] || 'var(--hc)', ['--rw' as string]: kit.ring, ['--dp' as string]: `${kit.depth}px` }}>
+      {children(solid && !kit.gold)}
       <svg className="sr-svg" viewBox={`0 0 ${BOX} ${BOX}`} aria-hidden="true">
-        {gold && <defs>
-          <linearGradient id={`${id}au`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#f3d57a" /><stop offset="0.45" stopColor="#d9a21c" /><stop offset="0.7" stopColor="#f0cf6e" /><stop offset="1" stopColor="#b8860b" />
-          </linearGradient>
-        </defs>}
+        <defs>
+          <linearGradient id={`${id}a`} x1="0" y1="0" x2=".9" y2="1"><stop offset="0" className="t-l" /><stop offset=".45" className="t-m" /><stop offset="1" className="t-e" /></linearGradient>
+        </defs>
         <path className="sr-track" d={PATH} />
-        {gold ? <path className="sr-gold" d={PATH} stroke={`url(#${id}au)`} />
-          : i >= 0 && p > 0.002 && <path className="sr-arc" d={PATH} pathLength={100} strokeDasharray={`${p * 100} 100`} />}
-        {c && (
-          <g transform={`translate(${CX} ${IN - 2.2}) rotate(${c.r}) scale(${c.k})`}>
-            <g className={'sr-crown' + (burst ? ' new' : '')}>
-              <path d={c.d} style={gold ? { fill: `url(#${id}au)` } : undefined} />
-              {c.band > 0 && <path className="sr-band" d={`M${-c.band} 0H${c.band}V-1.5H${-c.band}Z`} />}
-              {c.gems.map((x, n) => <path key={n} className="sr-stone" d={GEM} transform={`translate(${x} -0.75) scale(.7)`} />)}
-              {c.tips.map(([x, y], n) => <circle key={n} className="sr-pearl" cx={x} cy={y} r={0.75} />)}
-            </g>
-          </g>
-        )}
-        {burst > 0 && <path className="sr-burst" d={PATH} />}
+        {next && <path className="sr-next" d={PATH} {...dash(p, 1 / ROUND)} />}
+        {p > 0.002 && <>
+          <path className="sr-wall" d={PATH} transform={`translate(0 ${kit.depth})`} {...arc} />
+          <path className="sr-wall" d={PATH} transform={`translate(0 ${kit.depth / 2})`} {...arc} />
+          <path className="sr-arc" d={PATH} stroke={`url(#${id}a)`} {...arc} />
+          <path className="sr-light" d={PATH} transform="translate(-.45 -.95)" {...arc} />
+        </>}
+        {burst > 0 && <path key={burst} className="sr-burst" d={PATH} />}
+        {kit.crown && <Crown key={fresh ? `n${burst}` : 'c'} kit={kit} id={id} fresh={fresh} />}
       </svg>
     </span>
+  );
+}
+
+type Pt = [number, number];
+
+/** Drawn round its own foot (0,0), then set down on the ring's top edge */
+function Crown({ kit: K, id, fresh }: { kit: ReturnType<typeof crownKit>; id: string; fresh: boolean }) {
+  const { h, side } = K, w = K.five ? 9.6 : 8.3, W = K.five ? 11.6 : 10;
+  const tips: Pt[] = K.five ? [[-W, -side], [-6.1, -h * 0.9], [0, -h], [6.1, -h * 0.9], [W, -side]] : [[-W, -side], [0, -h], [W, -side]];
+  const dips: Pt[] = (K.five ? [[-7.9, 0.42], [-3, 0.5], [3, 0.5], [7.9, 0.42]] : [[-4.9, 0.42], [4.9, 0.42]]).map(([x, k]) => [x, -side * k]);
+  let d = `M${-w} 0L${tips[0][0]} ${tips[0][1]}`;
+  dips.forEach(([vx, vy], i) => {
+    const [px, py] = tips[i], [x, y] = tips[i + 1];
+    d += `Q${(px + vx) / 2 + (vx - px) * 0.12} ${vy + (py - vy) * 0.28} ${vx} ${vy}Q${(x + vx) / 2 - (x - vx) * 0.12} ${vy + (y - vy) * 0.28} ${x} ${y}`;
+  });
+  d += `L${w} 0Q0 2.5 ${-w} 0Z`;
+  const pearls = K.pearls === 1 ? [tips[1]] : K.pearls === 3 ? (K.five ? [tips[0], tips[2], tips[4]] : tips) : K.pearls === 5 ? tips : [];
+  const stones: [number, number, number][] = K.stones === 3 ? [[0, 1.65, 1.05], [-5.4, 1.1, 0.8], [5.4, 1.1, 0.8]] : K.stones ? [[0, 1.65, 1.05]] : [];
+  const url = (n: string) => `url(#${id}${n})`;
+  return (
+    <g className={K.goldCrown ? 'sr-au' : 'sr-hc'} transform={`translate(${CX} ${K.band ? -1.4 : 0}) rotate(${K.tilt}) scale(${K.scale})`}>
+      <defs>
+        <linearGradient id={`${id}f`} x1="0" y1="0" x2=".25" y2="1"><stop offset="0" className="t-l" /><stop offset=".55" className="t-m" /><stop offset="1" className="t-d" /></linearGradient>
+        <linearGradient id={`${id}b`}><stop offset="0" className="t-l" /><stop offset=".3" className="t-h" /><stop offset=".6" className="t-m" /><stop offset="1" className="t-d" /></linearGradient>
+        <radialGradient id={`${id}p`} cx=".35" cy=".3" r=".8"><stop offset="0" stopColor="#fff" /><stop offset=".6" className="t-p" /><stop offset="1" className="t-h" /></radialGradient>
+      </defs>
+      <g className={'sr-crown' + (fresh ? ' new' : '')}>
+        <path className="sr-side" d={d} transform="translate(.3 1.7)" />
+        <path d={d} fill={url('f')} stroke={url('f')} strokeWidth=".9" />
+        {tips.map(([x, y], i) => { // the shaded half of each point
+          const [vx, vy] = dips[i] || [w, 0], foot = x * (w / W) * 0.86;
+          return <path key={i} className="sr-shade" d={`M${x} ${y}L${vx} ${vy}L${i < dips.length ? vx : w} .6L${foot} .9Z`} />;
+        })}
+        <path className="sr-shine" d={`M-.5 ${-h + 1.9}Q-1.5 ${-h * 0.56} -3 ${-side * 0.36}`} />
+        {K.band && <path d={`M${-w - 0.15} -.6Q0 2 ${w + 0.15} -.6L${w - 0.05} 1.5Q0 4.2 ${-w + 0.05} 1.5Z`} fill={url('b')} stroke={url('b')} strokeWidth=".7" />}
+        {stones.map(([x, y, z]) => <path key={x} className={'sr-stone' + (K.goldCrown ? ' lit' : '')} d="M0-1.7L1.45 0L0 1.7L-1.45 0Z" transform={`translate(${x} ${y}) scale(${z})`} />)}
+        {stones.map(([x, y, z]) => <path key={x} className="sr-cut" d="M0-1.7L1.45 0L0 1.7Z" transform={`translate(${x} ${y}) scale(${z})`} />)}
+        {pearls.map(([x, y]) => <circle key={x} className="sr-pearl" cx={x} cy={y - 0.7} r={x ? 1.55 : 1.9} fill={url('p')} />)}
+      </g>
+    </g>
   );
 }

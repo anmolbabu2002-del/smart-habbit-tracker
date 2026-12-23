@@ -23,7 +23,7 @@ self.addEventListener('fetch', e => {
   if (url.pathname.startsWith('/.netlify/')) return;                 // AI, book proxy: always live
 
   const put = (res) => { if (res && res.status === 200) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); } return res; };
-  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/media/') || url.pathname.startsWith('/vendor/')) {
+  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/media/') || url.pathname.startsWith('/vendor/') || url.pathname.startsWith('/flora/')) {
     e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(put)));
     return;
   }

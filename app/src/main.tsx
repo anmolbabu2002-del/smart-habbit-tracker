@@ -16,6 +16,7 @@ import { shownHabits } from './lib/lock';
 import { today } from './lib/dates';
 import { afterHabitsChanged } from './lib/actions';
 import { startLog } from './lib/streak';
+import { giveBeds } from './lib/weekGarden';
 import { dailyBackup } from './lib/backup';
 import { initSystemBars } from './lib/systemBars';
 import { isNative, native, tapHaptics } from './lib/native';
@@ -39,6 +40,7 @@ async function boot() {
   // remember that habits existed, so an empty list later reads as a clean slate
   { const g = getState(); if (!g.hadHabits && (g.habits.length || g.perfectDays.length || g.bestStreak > 0)) update(d => { d.hadHabits = true; }); }
   if (!getState().streakLog) update(d => { startLog(d); }); // the streak's record, before anything shows it
+  if (getState().habits.some(h => !h.bed || h.side == null)) update(giveBeds); // each habit's colour in the garden
   if (!getState().lockDefaulted) update(d => { d.lock.enabled = true; d.lockDefaulted = true; });
   document.documentElement.dataset.theme = getState().theme;
   createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

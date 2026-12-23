@@ -1,21 +1,23 @@
 // Focus sessions: a timer, on its own or tied to a habit, with social apps locked while it runs.
 // Time is kept as timestamps, so it stays right if the app is closed or the phone sleeps.
 import { getState, update, uid } from './store';
-import { addDays, today, weekOf } from './dates';
+import { addDays, dayOf, realNow, today, weekOf } from './dates';
 import { play } from './sound';
 import { haptic } from './native';
 import { party } from './celebrate';
 import { syncLock } from './lock';
 import { completeHabit, feat } from './actions';
+import { isShown } from './schedule';
+import { rescueDay } from './streak';
 import { proofOf } from './proof';
 import type { ActiveFocus, FocusRef, State } from './types';
 
-export const elapsedMs = (a: ActiveFocus, now = Date.now()) => Math.max(0, (a.pausedAt ?? now) - a.start - a.pausedMs);
-export const remainingMs = (a: ActiveFocus, now = Date.now()) => Math.max(0, a.planned * 60000 - elapsedMs(a, now));
+export const elapsedMs = (a: ActiveFocus, now = realNow()) => Math.max(0, (a.pausedAt ?? now) - a.start - a.pausedMs);
+export const remainingMs = (a: ActiveFocus, now = realNow()) => Math.max(0, a.planned * 60000 - elapsedMs(a, now));
 
 export function startFocus(o: { planned: number; label: string; icon: string; ref?: FocusRef; lock: boolean }) {
   update(s => {
-    s.focus.active = { start: Date.now(), planned: o.planned, label: o.label.trim() || 'Deep work', icon: o.icon, ref: o.ref, pausedMs: 0, lock: o.lock };
+    s.focus.active = { start: realNow(), planned: o.planned, label: o.label.trim() || 'Deep work', icon: o.icon, ref: o.ref, pausedMs: 0, lock: o.lock };
     s.focus.lastPlanned = o.planned;
     s.focus.lockApps = o.lock;
   });
@@ -25,7 +27,7 @@ export function startFocus(o: { planned: number; label: string; icon: string; re
 }
 
 export function pauseFocus() {
-  update(s => { if (s.focus.active && !s.focus.active.pausedAt) s.focus.active.pausedAt = Date.now(); });
+  update(s => { if (s.focus.active && !s.focus.active.pausedAt) s.focus.active.pausedAt = realNow(); });
   play('toggle');
   syncLock();
 }
@@ -33,7 +35,7 @@ export function pauseFocus() {
 export function resumeFocus() {
   update(s => {
     const a = s.focus.active;
-    if (a?.pausedAt) { a.pausedMs += Date.now() - a.pausedAt; delete a.pausedAt; }
+    if (a?.pausedAt) { a.pausedMs += realNow() - a.pausedAt; delete a.pausedAt; }
   });
   play('toggle');
   syncLock();
@@ -55,12 +57,27 @@ export function bestWeekMinutes(s: State = getState()) {
 }
 export const totalMinutes = (s: State = getState()) => s.focus.sessions.reduce((n, x) => n + x.minutes, 0);
 
+/** The day a session's timer ran out: not always the day the app is opened again */
+const endDay = (a: ActiveFocus) => { const d = dayOf(a.start + a.pausedMs + a.planned * 60000); return d < today() ? d : today(); };
+
+/** A session that ran out on an earlier day, with the app closed: its habit was done that day, not today.
+ *  Called before the days that are over are judged, so that day counts. */
+export function creditLateFocus() {
+  const a = getState().focus.active;
+  if (!a || a.pausedAt || remainingMs(a) > 0 || a.ref?.kind !== 'habit') return;
+  const day = endDay(a), h = getState().habits.find(x => x.id === a.ref!.id);
+  if (day >= today() || !h || proofOf(h.name).mode === 'photo' || h.history.includes(day) || !isShown(h, day)) return;
+  update(s => { s.habits.find(x => x.id === h.id)!.history.push(day); rescueDay(s, day); });
+}
+
 export function endFocus(finished: boolean) {
   const s = getState(), a = s.focus.active;
   if (!a) return;
+  if (finished) creditLateFocus();
+  const day = finished ? endDay(a) : today(), late = day < today();
   const minutes = finished ? a.planned : Math.floor(elapsedMs(a) / 60000);
   update(d => {
-    if (minutes >= 1) d.focus.sessions.push({ id: uid(), day: today(), start: a.start, minutes, planned: a.planned, label: a.label, icon: a.icon, ref: a.ref, finished });
+    if (minutes >= 1) d.focus.sessions.push({ id: uid(), day, start: a.start, minutes, planned: a.planned, label: a.label, icon: a.icon, ref: a.ref, finished });
     delete d.focus.active;
     // keep about a year of sessions
     if (d.focus.sessions.length > 3000) d.focus.sessions = d.focus.sessions.slice(-3000);
@@ -76,9 +93,9 @@ export function endFocus(finished: boolean) {
   const week = weekMinutes().reduce((n, x) => n + x.minutes, 0);
   // A full session on a habit: tick-habits are ticked off; photo habits still need their photo
   const habit = finished && a.ref?.kind === 'habit' ? getState().habits.find(h => h.id === a.ref!.id) : undefined;
-  const photo = habit && proofOf(habit.name).mode === 'photo' && !habit.history.includes(today());
+  const photo = habit && !late && proofOf(habit.name).mode === 'photo' && !habit.history.includes(today());
   party({ kind: 'focus', minutes, label: a.label, icon: a.icon, weekMinutes: week, finished, proveHabitId: photo ? habit!.id : undefined });
-  if (habit && !photo) setTimeout(() => completeHabit(habit.id, { x: innerWidth / 2, y: innerHeight / 2 }), 300);
+  if (habit && !photo && !late) setTimeout(() => completeHabit(habit.id), 300);
 
   // Milestones
   const all = getState();

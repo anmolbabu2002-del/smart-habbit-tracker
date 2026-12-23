@@ -20,6 +20,7 @@ export function FxLayer() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const parts = useRef<P[]>([]);
   const raf = useRef(0);
+  const over = useRef<HTMLDivElement>(null);
   const [words, setWords] = useState<{ id: number; x: number; y: number; text: string; color?: string }[]>([]);
 
   useEffect(() => {
@@ -98,6 +99,23 @@ export function FxLayer() {
         });
         drop();
       },
+      ring(x, y, color) {
+        if (reduced() || !over.current) return;
+        const e = document.createElement('i'); e.className = 'fx-ring'; e.style.cssText = `left:${x}px;top:${y}px;border-color:${color}`;
+        over.current.appendChild(e);
+        e.animate([{ transform: 'scale(0.8)', opacity: 0.9 }, { transform: 'scale(1.9)', opacity: 0 }], { duration: 520, easing: 'cubic-bezier(0.1, 0.7, 0.3, 1)' }).onfinish = () => e.remove();
+      },
+      spark(a, b, color, ms) {
+        if (reduced() || !over.current) return;
+        // a bright head and two smaller ones behind it, along a curve that swings out to the side
+        const cx = (a.x + b.x) / 2 + (a.x > innerWidth / 2 ? 46 : -46), cy = (a.y + b.y) / 2;
+        [1, 0.68, 0.42].forEach((s, k) => {
+          const e = document.createElement('i'); e.className = 'fx-spark'; e.style.setProperty('--c', color);
+          over.current!.appendChild(e);
+          const N = 16, kf = Array.from({ length: N + 1 }, (_, i) => { const u = i / N, v = u * u * (1.6 - 0.6 * u), w = 1 - v; return { transform: `translate3d(${w * w * a.x + 2 * w * v * cx + v * v * b.x}px, ${w * w * a.y + 2 * w * v * cy + v * v * b.y}px, 0) scale(${s * (1.15 - 0.45 * v)})`, opacity: i === 0 ? 0 : 1 }; });
+          e.animate(kf, { duration: ms, delay: k * 34, fill: 'backwards' }).onfinish = () => e.remove();
+        });
+      },
       praise(x, y, text, color) {
         const id = Date.now() + Math.random();
         setWords(w => [...w, { id, x: Math.max(70, Math.min(innerWidth - 70, x)), y, text, color }]);
@@ -110,6 +128,7 @@ export function FxLayer() {
   return (
     <>
       <canvas ref={canvas} className="fx-canvas" aria-hidden="true" />
+      <div ref={over} className="fx-over" aria-hidden="true" />
       {words.map(w => (
         <span key={w.id} className="praise" style={{ left: w.x, top: w.y, color: w.color }} aria-hidden="true">{w.text}</span>
       ))}

@@ -58,6 +58,8 @@ public class NotoWidget extends AppWidgetProvider {
 
     static final class Habit {
         String id, name, color;
+        String who = "";  // who it makes you: "a reader"
+        int votes = 0;    // times it was done
         String week = ""; // "1/3" for times-a-week habits
         boolean photo, done, req;
         boolean show = true;     // on today's list
@@ -65,6 +67,7 @@ public class NotoWidget extends AppWidgetProvider {
         boolean added;           // made today
         boolean alarm;           // ring an alarm at that time
         String nudge = "";       // the words for its reminder
+        String bud = "", plant = ""; // its garden pictures (assets/public/flora): today's closed bud, and the plant it opens into
         int times;               // times a week (its upcoming schedule), 0 = not a times-a-week habit
         int[] next;              // its weekdays from tomorrow (0 = Sunday); null = any day // req: counts today (a weekly habit can be on the list without being due yet)
     }
@@ -108,6 +111,8 @@ public class NotoWidget extends AppWidgetProvider {
                 h.done = fresh && o.optBoolean("done", false);
                 h.req = o.optBoolean("req", true);
                 h.week = o.optString("week", "");
+                h.who = o.optString("who", "");
+                h.votes = o.optInt("votes", 0);
                 h.show = o.optBoolean("show", true);
                 h.at = o.optInt("at", -1);
                 h.alarm = o.optBoolean("alarm", false);
@@ -121,6 +126,8 @@ public class NotoWidget extends AppWidgetProvider {
                 }
                 h.added = fresh && o.optBoolean("added", false);
                 h.nudge = o.optString("nudge", "");
+                h.bud = o.optString("bud", "");
+                h.plant = o.optString("plant", "");
                 h.times = o.optInt("times", 0);
                 JSONArray nd = o.optJSONArray("next");
                 if (nd != null) { h.next = new int[nd.length()]; for (int k = 0; k < nd.length(); k++) h.next[k] = nd.optInt(k); }
@@ -214,6 +221,18 @@ public class NotoWidget extends AppWidgetProvider {
         return order;
     }
 
+    /** A small picture of a bud or plant from the app's own files; null if there's none */
+    private static android.graphics.Bitmap flora(Context c, String name) {
+        if (name.isEmpty()) return null;
+        try (java.io.InputStream in = c.getAssets().open("public/flora/" + name + ".webp")) {
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inSampleSize = 4; // 80 x 104: sharp enough at this size, and light to send to the home screen
+            return android.graphics.BitmapFactory.decodeStream(in, null, o);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /** One row of the list (used by NotoWidgetService) */
     static RemoteViews row(Context c, Habit h) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.noto_widget_row);
@@ -240,6 +259,10 @@ public class NotoWidget extends AppWidgetProvider {
             v.setTextViewText(R.id.w_name, h.name);
             v.setTextColor(R.id.w_name, c.getResources().getColor(R.color.widget_ink));
         }
+        // the garden's bud, closed until the habit is ticked, then the plant that came out of it
+        android.graphics.Bitmap pic = flora(c, d ? h.plant : h.bud);
+        v.setViewVisibility(R.id.w_plant, pic == null ? View.GONE : View.VISIBLE);
+        if (pic != null) v.setImageViewBitmap(R.id.w_plant, pic);
         v.setInt(R.id.w_row, "setBackgroundResource", d ? R.drawable.widget_row_done : rowBg(h.color));
         v.setImageViewResource(R.id.w_btn, d ? R.drawable.widget_btn_done : h.photo ? camBtn(h.color) : tickBtn(h.color));
         // what a tap does: WidgetActionActivity reads these
@@ -272,14 +295,17 @@ public class NotoWidget extends AppWidgetProvider {
         // banner
         v.setImageViewResource(R.id.w_art, "done".equals(mood) ? R.drawable.widget_banner_done : "risk".equals(mood) ? R.drawable.widget_banner_risk : R.drawable.widget_banner_normal);
         v.setImageViewResource(R.id.w_noto, "done".equals(mood) ? R.drawable.widget_sticker_done : "risk".equals(mood) ? R.drawable.widget_sticker_risk : R.drawable.widget_sticker_normal);
-        String why = p.getString("why", "").trim();
-        try { why = new JSONObject(p.getString("whyDays", "{}")).optString(HabitLock.today(), why); } catch (Exception ignored) { /* keep the last one */ }
-        if (why.isEmpty()) why = "done".equals(mood) ? "Done is better than perfect." : "risk".equals(mood) ? "Two minutes. Just start." : "Start before the mood arrives.";
-        v.setTextViewText(R.id.w_why, "“" + why + "”");
-        v.setViewVisibility(R.id.w_why, p.getBoolean("whyOff", false) ? View.GONE : View.VISIBLE); // note to self turned off
         // the streak: its flame form and days; faded until today is done (it isn't extended yet)
         int streak = fresh && allDone ? p.getInt("streakIfDone", p.getInt("streak", 0)) : HabitLock.streak(c);
-        v.setTextViewText(R.id.w_status, status(c, all, total, done, rest, fresh, allDone, cryoDay, locked, lockOn, lockFrom, lockUntil, streak));
+        // your own line, if you wrote one, over the quiet status; otherwise the status is the headline
+        String own = p.getString("ownLine", "").trim(), now = status(c, all, total, done, rest, fresh, allDone, cryoDay, locked, lockOn, lockFrom, lockUntil, streak);
+        boolean mine = !own.isEmpty();
+        v.setTextViewText(R.id.w_why, "\u201C" + own + "\u201D");
+        v.setTextViewText(R.id.w_head, now);
+        v.setTextViewText(R.id.w_status, now);
+        v.setViewVisibility(R.id.w_why, mine ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.w_head, mine ? View.GONE : View.VISIBLE);
+        v.setViewVisibility(R.id.w_status, mine ? View.VISIBLE : View.GONE);
         if (streak > 0) {
             v.setViewVisibility(R.id.w_streak_pill, View.VISIBLE);
             v.setImageViewResource(R.id.w_flame, FLAMES[stageOf(streak)]);

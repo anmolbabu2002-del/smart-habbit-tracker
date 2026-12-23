@@ -1,7 +1,7 @@
-// Getting 1% better every day (Atomic Habits). Each evening Reflection shows one card:
+// Getting a little better every day (Atomic Habits). Each evening Reflection shows one card:
 //  - a habit slipped (due and not done, even if a cryo saved the streak: the cryo protects the
 //    streak, not the habit): never miss twice, so it gets a time and place for tomorrow (an
-//    implementation intention), shown on it in Today;
+//    implementation intention), shown on it in Today, shaped by what got in the way (lib/findings.ts);
 //  - a clean day and a habit steady for a week: raise the bar. Noto suggests three slightly better
 //    versions of it (only that habit's name is sent, and only on a tap) and the one picked becomes
 //    its name, so the new standard shows wherever the habit does. Names stay short (32 at most);
@@ -14,10 +14,12 @@ import { isRequired, scheduleOn, weekNeed } from './schedule';
 import { afterHabitsChanged } from './actions';
 import type { Habit, State } from './types';
 
-export type Plan = { habit: string; day: string; at?: number; place?: string; alarm?: boolean }; // alarm: a real alarm then, else a reminder
+export type Plan = { habit: string; day: string; at?: number; place?: string; alarm?: boolean; small?: boolean }; // alarm: a real alarm then, else a reminder; small: just the 2-minute version
+export type Why = 'tired' | 'time' | 'forgot' | 'phone' | 'mood' | 'life';
+export type Reason = { habit: string; day: string; why: Why }; // what got in the way that day (lib/findings.ts)
 export type StepKind = 'raise' | 'back';
 export type Step = { habit: string; day: string; kind: StepKind; from: string; to: string };
-export type Improve = { plans: Plan[]; steps: Step[]; snooze: Record<string, string>; checked?: string };
+export type Improve = { plans: Plan[]; steps: Step[]; snooze: Record<string, string>; checked?: string; reasons?: Reason[] };
 
 export const improveOf = (s: State = getState()): Improve => ({ plans: [], steps: [], snooze: {}, ...(s.improve || {}) });
 
@@ -107,15 +109,20 @@ export function offerFor(s: State, t = today()): Offer | null {
 
 // ── saving ──
 function save(f: (i: Improve) => void) {
-  update(s => { const i = improveOf(s); const next = { ...i, plans: [...i.plans], steps: [...i.steps], snooze: { ...i.snooze } }; f(next); s.improve = next; });
+  update(s => { const i = improveOf(s); const next = { ...i, plans: [...i.plans], steps: [...i.steps], snooze: { ...i.snooze }, reasons: [...(i.reasons || [])] }; f(next); s.improve = next; });
 }
-/** Tonight's plan for tomorrow: when (minutes after midnight) and where */
-export function planTomorrow(id: string, at: number | undefined, place: string, alarm = false) {
-  const day = addDays(today(), 1), t = today();
+/** What got in the way of a habit today (asked once a day; the last answer counts) */
+export function giveReason(id: string, why: Why, day = today()) {
+  save(i => { i.reasons = [...i.reasons!.filter(r => !(r.habit === id && r.day === day) && daysBetween(r.day, day) < 120), { habit: id, day, why }]; });
+}
+export const reasonOf = (s: State, id: string, day = today()) => improveOf(s).reasons?.find(r => r.habit === id && r.day === day)?.why;
+/** A plan for tomorrow (or another day): when (minutes after midnight) and where */
+export function planFor(id: string, day: string, at: number | undefined, place: string, alarm = false, small = false) {
+  const t = today();
   save(i => {
     // keep the last three months of plans
-    i.plans = [...i.plans.filter(p => !(p.habit === id && p.day === day) && daysBetween(p.day, t) < 92), { habit: id, day, at, place: place.trim().replace(/\s+/g, ' ').slice(0, 40) || undefined, alarm: at != null && alarm }];
-    i.checked = t;
+    i.plans = [...i.plans.filter(p => !(p.habit === id && p.day === day) && daysBetween(p.day, t) < 92), { habit: id, day, at, place: place.trim().replace(/\s+/g, ' ').slice(0, 40) || undefined, alarm: at != null && alarm, small: small || undefined }];
+    if (day === addDays(t, 1)) i.checked = t;
   });
 }
 function rename(id: string, from: string, to: string, kind: StepKind) {

@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react';
 
 export type Party =
-  | { kind: 'allDone'; streak: number; prev: number; best: boolean; evolvedTo?: number; freeze?: boolean; due?: boolean; thaw?: boolean } // freeze: this day earned a cryo; due: habits were due (not a rest day); thaw: the flame was in cryo
+  | { kind: 'allDone'; streak: number; prev: number; best: boolean; evolvedTo?: number; due?: boolean; thaw?: boolean } // due: habits were due (not a rest day); thaw: the flame was in cryo
   | { kind: 'fresh'; who: string[]; days: number; streak: number; counted: boolean } // the first day, or starting over: days finished before, the streak now (counted: it starts today, else it waits)
   | { kind: 'freezeUsed'; days: string[]; streak: number; left: number }
   | { kind: 'streakLost'; was: number; on: string; frozen: string[]; best: number }
@@ -23,12 +23,17 @@ export const useParty = () => useSyncExternalStore(f => { subs.add(f); return ()
 
 // ── Small effects ──
 export type BurstOpts = { x: number; y: number; count?: number; colors?: string[]; power?: number; shapes?: ('rect' | 'circle' | 'star')[] };
-type Fx = { burst: (o: BurstOpts) => void; rain: (ms?: number) => void; praise: (x: number, y: number, text: string, color?: string) => void };
+type XY = { x: number; y: number };
+type Fx = { burst: (o: BurstOpts) => void; rain: (ms?: number) => void; praise: (x: number, y: number, text: string, color?: string) => void; ring: (x: number, y: number, color: string) => void; spark: (from: XY, to: XY, color: string, ms: number) => void };
 let fx: Fx | null = null;
 export const registerFx = (f: Fx | null) => { fx = f; };
 export const burst = (o: BurstOpts) => fx?.burst(o);
 export const rain = (ms?: number) => fx?.rain(ms);
 export const praise = (x: number, y: number, text: string, color?: string) => fx?.praise(x, y, text, color);
+
+/** A ring of light running out of a point; a glowing spark flying from one place to another */
+export const ring = (x: number, y: number, color: string) => fx?.ring(x, y, color);
+export const spark = (from: XY, to: XY, color: string, ms: number) => fx?.spark(from, to, color, ms);
 
 /** Centre of an element (for bursts from a button) */
 export function centerOf(el: Element | null | undefined) {

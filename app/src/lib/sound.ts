@@ -1,13 +1,13 @@
 // Sound effects, synthesised live with Web Audio: no files to download, works offline, and every
-// sound is our own. Built from warm instruments, not bare beeps: marimba, glockenspiel, a plucked
-// string, a soft pad and a bubble pop, all in a small room (a light reverb) so they sound round
-// and finished. Happy moments climb a major scale; "no" moments are soft and low, never harsh.
+// sound is our own. Built from soft, round instruments, not bare beeps: a felt key, marimba, a warm
+// chime, a pad and a bubble pop, all in a small room (a light reverb) so they sound finished.
+// No strings, metal or hiss in the happy ones: a plucked string here once made them sound like steel. Happy moments climb a major scale; "no" moments are soft and low, never harsh.
 
 import { feel, type Feel } from './native';
 
 export type Sfx =
   | 'tap' | 'toggle' | 'add' | 'pop' | 'check' | 'habit' | 'combo' | 'allDone' | 'streak' | 'evolve'
-  | 'focusStart' | 'focusEnd' | 'feat' | 'locked' | 'error' | 'giveUp' | 'shutter' | 'whoosh' | 'pass' | 'tick' | 'bowl' | 'breath' | 'chimeIn' | 'chimeOut' | 'chimeHold' | 'rustle' | 'knock' | 'count' | 'fill';
+  | 'focusStart' | 'focusEnd' | 'feat' | 'locked' | 'error' | 'giveUp' | 'shutter' | 'whoosh' | 'pass' | 'tick' | 'bowl' | 'breath' | 'chimeIn' | 'chimeOut' | 'chimeHold' | 'rustle' | 'knock' | 'count' | 'fill' | 'pip' | 'land';
 
 let ctx: AudioContext | null = null;
 let dryBus: GainNode | null = null;
@@ -18,14 +18,14 @@ export function setSoundEnabled(on: boolean) { enabled = on; }
 export function soundEnabled() { return enabled; }
 
 /** A short stereo room: decaying noise, darker as it fades */
-function roomImpulse(c: AudioContext, seconds = 1.6) {
+function roomImpulse(c: AudioContext, seconds = 1.1) {
   const len = Math.floor(c.sampleRate * seconds), buf = c.createBuffer(2, len, c.sampleRate);
   for (let ch = 0; ch < 2; ch++) {
     const d = buf.getChannelData(ch);
     let lp = 0;
     for (let i = 0; i < len; i++) {
       const k = i / len, white = Math.random() * 2 - 1;
-      lp += (white - lp) * (0.55 - 0.45 * k); // the tail gets darker
+      lp += (white - lp) * (0.34 - 0.28 * k); // the tail gets darker
       d[i] = lp * Math.pow(1 - k, 2.6) * (i < c.sampleRate * 0.008 ? i / (c.sampleRate * 0.008) : 1);
     }
   }
@@ -41,7 +41,7 @@ function audio(): AudioContext | null {
       ctx = new AC();
       // voices → dry bus + reverb send → soft top-end roll-off → gentle compressor → speaker
       const master = ctx.createGain(); master.gain.value = 0.8;
-      const tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 9500; tone.Q.value = 0.3;
+      const tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 6000; tone.Q.value = 0.3;
       const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 3.5; comp.attack.value = 0.004; comp.release.value = 0.2;
       master.connect(tone).connect(comp).connect(ctx.destination);
       dryBus = ctx.createGain(); dryBus.connect(master);
@@ -112,14 +112,13 @@ function mallet(c: AudioContext, f: number, at: number, vol = 0.2, o: { dur?: nu
   const dur = o.dur ?? Math.min(0.9, 0.22 + 140 / f), bright = o.bright ?? 1;
   const bus = c.createGain(); out(c, bus, o.send ?? 0.18, o.pan ?? 0);
   sine(c, f, at, dur, vol, bus, 0.002);
-  sine(c, f * 4, at, dur * 0.28, vol * 0.22 * bright, bus, 0.001);
-  if (f * 9.2 < 14000) sine(c, f * 9.2, at, dur * 0.1, vol * 0.06 * bright, bus, 0.001);
+  sine(c, f * 4, at, dur * 0.22, vol * 0.1 * bright, bus, 0.002);
   // the knock
   const len = Math.floor(c.sampleRate * 0.012), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
   const src = c.createBufferSource(); src.buffer = buf;
-  const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = Math.min(6000, f * 3); bp.Q.value = 1.4;
-  const g = c.createGain(); g.gain.value = vol * 0.35;
+  const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = Math.min(2200, f * 2); bp.Q.value = 1.4;
+  const g = c.createGain(); g.gain.value = vol * 0.2;
   src.connect(bp).connect(g).connect(bus); src.start(at);
 }
 
@@ -132,23 +131,15 @@ function glock(c: AudioContext, f: number, at: number, vol = 0.1, o: { dur?: num
   [[1, 1, 1], [2, 0.22, 0.45], [3, 0.06, 0.25]].forEach(([k, v, d]) => sine(c, f * k, at, dur * d, vol * v * 1.2, bus, 0.006));
 }
 
-/** A plucked string (Karplus-Strong), made once per pitch and kept */
-const plucks = new Map<string, AudioBuffer>();
-function pluck(c: AudioContext, f: number, at: number, vol = 0.2, o: { dur?: number; send?: number; pan?: number } = {}) {
-  const dur = o.dur ?? 0.9, key = `${Math.round(f)}:${dur}`;
-  let buf = plucks.get(key);
-  if (!buf) {
-    const sr = c.sampleRate, len = Math.floor(sr * dur), N = Math.max(2, Math.round(sr / f));
-    buf = c.createBuffer(1, len, sr);
-    const y = buf.getChannelData(0);
-    let prev = 0;
-    for (let i = 0; i < N && i < len; i++) { const w = Math.random() * 2 - 1; prev = prev * 0.5 + w * 0.5; y[i] = prev; }
-    for (let i = N; i < len; i++) y[i] = 0.996 * 0.5 * (y[i - N] + y[i - N + 1 < i ? i - N + 1 : i - N]);
-    plucks.set(key, buf);
-  }
-  const src = c.createBufferSource(); src.buffer = buf;
-  const g = c.createGain(); g.gain.value = vol * 1.6;
-  src.connect(g); out(c, g, o.send ?? 0.22, o.pan ?? 0); src.start(at);
+/** A felt key: a round, bouncy note with almost nothing on top. The voice of every reward */
+function key(c: AudioContext, n: number, at: number, vol = 0.2, o: { dur?: number; send?: number; pan?: number } = {}) {
+  const f = NOTE(n), dur = o.dur ?? 0.7, bus = c.createGain(); out(c, bus, o.send ?? 0.2, o.pan ?? 0);
+  const v = (k: number, vol: number, d: number, attack: number) => {
+    const osc = c.createOscillator(); osc.type = 'sine';
+    osc.frequency.setValueAtTime(f * k * 0.97, at); osc.frequency.exponentialRampToValueAtTime(f * k, at + 0.03); // a tiny scoop up: it bounces
+    const g = env(c, at, vol, d, attack); osc.connect(g).connect(bus); osc.start(at); osc.stop(at + d + 0.05);
+  };
+  v(1, vol, dur, 0.008); v(2, vol * 0.24, dur * 0.45, 0.006); v(3, vol * 0.07, dur * 0.25, 0.005); v(0.5, vol * 0.16, dur * 0.7, 0.012);
 }
 
 /** A soft, warm chord that swells and fades (detuned triangles through a low-pass) */
@@ -196,8 +187,6 @@ function bell(c: AudioContext, freq: number, at: number, dur = 0.5, vol = 0.22) 
   sine(c, freq * 3.01, at, dur * 0.3, vol * 0.12, bus, 0.005);
 }
 
-let comboLevel = 0, comboAt = 0;
-
 // Plain taps, picking an option, tab switches and closing things make no sound (like the big
 // apps): sound is kept for moments that mean something, so it never gets tiring. The touch
 // still vibrates.
@@ -207,11 +196,12 @@ const SILENT: Sfx[] = ['tap', 'toggle'];
 // that repeat (timers, meditation bells) don't vibrate
 const FEEL: Partial<Record<Sfx, Feel>> = {
   toggle: 'toggle', add: 'pop', pop: 'click', check: 'success', habit: 'rise', combo: 'success', allDone: 'party',
-  streak: 'party', evolve: 'party', feat: 'party', count: 'success', fill: 'pop', focusStart: 'rise', focusEnd: 'success', pass: 'success',
+  streak: 'party', evolve: 'party', feat: 'party', count: 'success', fill: 'heavy', pip: 'tick', land: 'tick', focusStart: 'rise', focusEnd: 'success', pass: 'success',
   locked: 'heavy', error: 'error', giveUp: 'warning', shutter: 'click', whoosh: 'tick', knock: 'click'
 };
 
-export function play(name: Sfx) {
+/** `step` (some sounds): how far along you are, so each one lands a little higher than the last */
+export function play(name: Sfx, step = 0) {
   const f = FEEL[name];
   if (f) feel(f);
   if (SILENT.includes(name)) return;
@@ -246,57 +236,62 @@ export function play(name: Sfx) {
       mallet(c, NOTE(84), t + 0.085, 0.19); glock(c, NOTE(96), t + 0.085, 0.06, { dur: 0.8 });
       break;
     }
-    case 'habit': { // habit done: a rising major arpeggio, a step higher on quick combos
-      const now = performance.now();
-      comboLevel = now - comboAt < 6000 ? Math.min(comboLevel + 1, 5) : 0;
-      comboAt = now;
-      const base = 72 + comboLevel * 2;
-      [0, 4, 7, 12].forEach((s, i) => mallet(c, NOTE(base + s), t + i * 0.065, 0.2 - i * 0.012, { send: 0.22, pan: -0.3 + i * 0.2 }));
-      glock(c, NOTE(base + 24), t + 0.2, 0.07, { dur: 1.2 });
-      glock(c, NOTE(base + 19), t + 0.26, 0.04, { dur: 0.9 });
-      sparkle(c, t + 0.32, 4, 0.3, 0.025);
+    case 'habit': { // a habit done: "ba-ding!". The day is one tune: every habit starts it a step higher
+      const up = [67, 69, 72, 74, 76, 79], i = Math.min(step, 4), a = up[i], b = up[i + 1] + (i > 3 ? 5 : 3);
+      bubble(c, t, 260, 620, 0.13, 0.08);
+      key(c, a, t + 0.02, 0.2, { dur: 0.3 });
+      key(c, b, t + 0.13, 0.25, { dur: 0.85, send: 0.28 });
+      key(c, b - 12, t + 0.13, 0.08, { dur: 0.6 });
       break;
     }
+    case 'land': // the spark reaches the bar: a soft drop
+      bubble(c, t, 300, 560, 0.14, 0.1);
+      key(c, 72 + Math.min(step, 5) * 2, t + 0.04, 0.09, { dur: 0.4 });
+      break;
+    case 'pip': // today's habits stamped one by one, up the scale
+      bubble(c, t, 240, 520, 0.09, 0.07);
+      key(c, [67, 69, 72, 74, 76, 79, 81, 84][Math.min(step, 7)], t + 0.02, 0.15, { dur: 0.35 });
+      break;
     case 'combo':
       [79, 83, 86, 91, 95].forEach((n, i) => glock(c, NOTE(n), t + i * 0.045, 0.06, { dur: 0.6, pan: -0.4 + i * 0.2 }));
       break;
-    case 'allDone': { // every habit done: a bouncy little fanfare up to a big warm chord, a soft pop of confetti
-      [60, 64, 67, 72, 76].forEach((n, i) => mallet(c, NOTE(n + 12), t + i * 0.075, 0.2, { send: 0.28, pan: -0.4 + i * 0.2 }));
-      [72, 76, 79, 84].forEach(n => mallet(c, NOTE(n), t + 0.42, 0.13, { send: 0.35, dur: 0.9 }));
-      pad(c, [60, 64, 67, 72], t + 0.42, 1.9, 0.065);
-      pluck(c, NOTE(48), t + 0.42, 0.24, { dur: 1.4, send: 0.2 });
-      glock(c, NOTE(84), t + 0.42, 0.07, { dur: 1.4 });
-      noise(c, t + 0.4, 0.18, { vol: 0.05, from: 900, to: 2600, q: 0.8, send: 0.2 }); // the confetti cannons
-      sparkle(c, t + 0.6, 8, 0.8, 0.03);
+    case 'allDone': { // the day is done: "da da da DAA, da-DAAA!" on felt keys, over a big soft chord
+      ([[67, 0], [72, 0.12], [76, 0.24], [79, 0.36], [76, 0.62], [84, 0.76]] as const).forEach(([n, at], i) => key(c, n, t + at, i === 5 ? 0.26 : 0.2, { dur: i === 5 ? 1.5 : i === 3 ? 0.55 : 0.32, send: 0.26, pan: -0.25 + i * 0.1 }));
+      [60, 64, 67].forEach(n => key(c, n, t + 0.36, 0.08, { dur: 0.5 }));
+      [60, 64, 67, 72, 79].forEach(n => key(c, n, t + 0.76, 0.09, { dur: 1.7, send: 0.35 }));
+      key(c, 48, t + 0.36, 0.2, { dur: 0.45, send: 0.1 }); key(c, 48, t + 0.76, 0.26, { dur: 1.4, send: 0.1 });
+      pad(c, [60, 64, 67, 72], t + 0.76, 1.9, 0.045);
       break;
     }
-    case 'count': // the streak number rolls over: a round, bouncy double note
-      mallet(c, NOTE(79), t, 0.2, { send: 0.2 });
-      mallet(c, NOTE(84), t + 0.07, 0.22, { send: 0.25, dur: 0.6 });
-      glock(c, NOTE(84), t + 0.07, 0.05, { dur: 0.8 });
+    case 'count': // the streak number lands: a round, bouncy double note
+      thump(c, t, 0.16);
+      key(c, 79, t, 0.2, { dur: 0.3 });
+      key(c, 84, t + 0.09, 0.24, { dur: 0.8, send: 0.28 });
       break;
-    case 'fill': // today's circle fills in: a bubble, then a warm chord
-      bubble(c, t, 380, 980, 0.18, 0.1);
-      [72, 76, 79].forEach((n, i) => mallet(c, NOTE(n), t + 0.05 + i * 0.03, 0.12, { send: 0.3 }));
+    case 'fill': // today is stamped: a soft thud and a happy little turn
+      thump(c, t, 0.24);
+      [76, 79, 84].forEach((n, i) => key(c, n, t + 0.03 + i * 0.07, 0.15, { dur: 0.6, send: 0.28 }));
       break;
-    case 'streak': // the flame grows: a rising rush, a few crackles, a warm chord
-      noise(c, t, 0.5, { vol: 0.09, from: 300, to: 3200, q: 0.6, send: 0.25 });
-      for (let i = 0; i < 6; i++) noise(c, t + 0.08 + Math.random() * 0.4, 0.025, { vol: 0.06, from: 2500 + Math.random() * 2500, q: 3, send: 0.1, pan: Math.random() - 0.5 });
-      [67, 71, 74, 79].forEach((n, i) => mallet(c, NOTE(n), t + 0.42 + i * 0.04, 0.15, { send: 0.3 }));
-      pad(c, [55, 62, 67], t + 0.42, 1.2, 0.045);
-      glock(c, NOTE(91), t + 0.55, 0.06);
+    case 'streak': { // the flame catches: a low, soft "whoomph", then warmth opening up. No hiss, no crackle
+      noise(c, t, 0.5, { vol: 0.3, from: 260, to: 900, q: 0.5, type: 'lowpass', send: 0.2 });
+      const o = c.createOscillator(), g = env(c, t, 0.26, 0.5, 0.06); o.type = 'sine';
+      o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(330, t + 0.3); o.connect(g); out(c, g, 0.1); o.start(t); o.stop(t + 0.6);
+      [60, 64, 67, 72, 76].forEach((n, i) => key(c, n, t + 0.2 + i * 0.055, 0.13 + i * 0.012, { dur: 1.1, send: 0.35, pan: -0.3 + i * 0.15 }));
+      pad(c, [55, 60, 64, 67], t + 0.2, 1.7, 0.05);
       break;
-    case 'evolve': // something new is born: a rising shimmer, then a bright chord opens
-      pad(c, [60, 67, 72], t, 1.4, 0.04, 0.6);
-      for (let i = 0; i < 14; i++) glock(c, NOTE(72 + [0, 2, 4, 7, 9][i % 5] + 12 * Math.floor(i / 5)), t + i * 0.08, 0.035 + i * 0.002, { dur: 0.6, send: 0.5, pan: Math.sin(i) * 0.6 });
-      [72, 76, 79, 84, 88].forEach((n, i) => { mallet(c, NOTE(n), t + 1.2 + i * 0.03, 0.12, { send: 0.35 }); glock(c, NOTE(n + 12), t + 1.2 + i * 0.03, 0.04, { dur: 1.6 }); });
-      pluck(c, NOTE(48), t + 1.2, 0.25, { dur: 1.6 });
+    }
+    case 'evolve': // something is being born: soft keys climbing, quicker and fuller, then a wide warm chord
+      pad(c, [48, 55, 60], t, 1.4, 0.05, 0.4);
+      [60, 62, 64, 67, 69, 72, 74, 76, 79, 81].forEach((n, i) => key(c, n, t + 1.2 * (1 - Math.pow(1 - i / 10, 1.35)), 0.07 + i * 0.01, { dur: 0.35, send: 0.35, pan: Math.sin(i) * 0.4 }));
+      thump(c, t + 1.2, 0.3);
+      [60, 64, 67, 72, 76, 79, 84].forEach((n, i) => key(c, n, t + 1.2 + i * 0.025, 0.12, { dur: 1.9, send: 0.4, pan: -0.3 + i * 0.1 }));
+      key(c, 48, t + 1.2, 0.26, { dur: 1.6 });
       pad(c, [60, 64, 67, 72], t + 1.2, 2.0, 0.055);
       break;
-    case 'focusStart': // settle in: a soft low swell, then three calm plucked notes
+    case 'focusStart': // settle in: a soft low swell, then three calm notes
       thump(c, t, 0.18);
       pad(c, [55, 62], t, 0.9, 0.04, 0.5);
-      [67, 74, 79].forEach((n, i) => pluck(c, NOTE(n), t + 0.22 + i * 0.11, 0.16, { dur: 1.2, pan: -0.3 + i * 0.3 }));
+      [67, 74, 79].forEach((n, i) => key(c, n, t + 0.22 + i * 0.11, 0.15, { dur: 1.1, pan: -0.3 + i * 0.3 }));
       break;
     case 'focusEnd': // well done: a gentle arpeggio over a warm chord
       [72, 76, 79, 84].forEach((n, i) => glock(c, NOTE(n), t + i * 0.12, 0.08, { dur: 1.4, pan: -0.3 + i * 0.2 }));
@@ -304,11 +299,10 @@ export function play(name: Sfx) {
       pad(c, [60, 67, 72], t + 0.45, 1.8, 0.05);
       sparkle(c, t + 0.6, 8, 0.8, 0.025);
       break;
-    case 'feat': // a milestone: a short fanfare on marimba and bells
-      [76, 79, 84, 88].forEach((n, i) => mallet(c, NOTE(n), t + i * 0.07, 0.17, { send: 0.3, pan: -0.3 + i * 0.2 }));
-      glock(c, NOTE(91), t + 0.28, 0.08, { dur: 1.4 });
-      pad(c, [64, 67, 72], t + 0.28, 1.4, 0.045);
-      sparkle(c, t + 0.4, 8, 0.6, 0.03);
+    case 'feat': // a milestone: a short, proud fanfare on felt keys
+      ([[72, 0], [72, 0.11], [76, 0.22], [79, 0.36], [84, 0.52]] as const).forEach(([n, at], i) => key(c, n, t + at, 0.19 + i * 0.012, { dur: i > 3 ? 1.3 : 0.3, send: 0.28 }));
+      [60, 64, 67, 72].forEach(n => key(c, n, t + 0.52, 0.09, { dur: 1.5, send: 0.35 }));
+      pad(c, [60, 64, 67], t + 0.5, 1.5, 0.045);
       break;
     case 'pass': // a ticket stamped: a soft thud, then a bright two-note ding
       thump(c, t, 0.3);

@@ -45,16 +45,6 @@ function pick<T>(list: T[], now: Date) {
   return list[seed % list.length];
 }
 
-const DONE_LINES = [
-  'You kept your word to yourself today.',
-  'Small wins, every day. That’s how it’s built.',
-  'Discipline today, freedom tomorrow.',
-  'This is what showing up looks like.',
-  'The hard part’s done. Enjoy the rest of your day.',
-  'Future you is going to thank you for this.',
-  'Proof you can do hard things. Again.'
-];
-
 export function bubbleFor(c: BubbleCtx): Bubble | null {
   const nowMin = c.now.getHours() * 60 + c.now.getMinutes();
   const n = c.left.length;
@@ -101,8 +91,7 @@ export function bubbleFor(c: BubbleCtx): Bubble | null {
 
   // 2. All done: habits matter more than screen time, so no screen time here
   if (c.allDone) {
-    const lines = c.streak > 1 ? [...DONE_LINES, `That’s ${c.streak} days in a row. Keep it going.`] : DONE_LINES;
-    return { title: hi('All done for today'), line: pick(lines, c.now), mood: 'cheer', tappable: false };
+    return { title: hi('All done for today'), line: c.streak > 1 ? `That’s ${c.streak} days in a row. See you tomorrow.` : 'See you tomorrow.', mood: 'cheer', tappable: false };
   }
 
   // 3. Apps are locked right now

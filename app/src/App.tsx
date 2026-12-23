@@ -20,8 +20,9 @@ import { useApp, getState } from './lib/store';
 import { setSoundEnabled, play } from './lib/sound';
 import { setHapticsEnabled } from './lib/native';
 import { onBack } from './lib/back';
-import { onOpenHabits, syncLock, takeCryoUnlock } from './lib/lock';
-import { afterHabitsChanged, settleStreak, streakNews } from './lib/actions';
+import { onOpenHabits, syncLock } from './lib/lock';
+import { afterHabitsChanged, settleStreak, streakNews, takeCryoUnlock } from './lib/actions';
+import { creditLateFocus } from './lib/focus';
 import { today } from './lib/dates';
 import type { Habit } from './lib/types';
 
@@ -51,17 +52,20 @@ export function App() {
     // Something asked for a page under More (e.g. Noto's "Tonight's question is ready")
     const openPage = (e: Event) => { setTab('more'); setPage((e as CustomEvent).detail as MorePage); };
     window.addEventListener('ultradian:page', openPage);
+    // The garden's "buds still closed" goes to Today
+    const openTab = (e: Event) => { setTab((e as CustomEvent).detail as Tab); window.scrollTo({ top: 0 }); };
+    window.addEventListener('ultradian:tab', openTab);
     // A new day: refresh everything and tell Habit Lock
     let last = today();
-    // in order: the widget's ticks, then the days that are over (a missed day takes its Cryo first), then a Cryo spent on the lock screen today
-    const settle = () => takeWidgetTicks().catch(() => {}).then(() => settleStreak()).then(takeCryoUnlock).catch(() => {}).then(() => streakNews());
+    // in order: the widget's ticks, a Cryo spent on the lock screen (with the days before it), then the other days that are over
+    const settle = () => takeWidgetTicks().catch(() => {}).then(creditLateFocus).then(takeCryoUnlock).catch(() => {}).then(() => settleStreak()).then(() => streakNews());
     const tick = () => { const d = today(); if (d !== last) { last = d; setDay(d); settle().then(() => afterHabitsChanged()); } else { syncLock(); streakNews(); } };
     const iv = setInterval(tick, 30000);
     const vis = () => { if (!document.hidden) { settle().then(tick); } };
     settle();
     listenWidget();
     document.addEventListener('visibilitychange', vis);
-    return () => { off(); clearInterval(iv); document.removeEventListener('visibilitychange', vis); window.removeEventListener('ultradian:prove', prove); window.removeEventListener('ultradian:page', openPage); };
+    return () => { off(); clearInterval(iv); document.removeEventListener('visibilitychange', vis); window.removeEventListener('ultradian:prove', prove); window.removeEventListener('ultradian:page', openPage); window.removeEventListener('ultradian:tab', openTab); };
   }, []);
 
   const go = (t: Tab) => { if (t !== tab) { play('tap'); setTab(t); window.scrollTo({ top: 0 }); } };

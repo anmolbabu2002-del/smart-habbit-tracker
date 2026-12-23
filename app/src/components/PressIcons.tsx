@@ -32,12 +32,12 @@ export function Camera3D() {
 
 const TICK = 'M5.5 14l5 5L21 8';
 
-/** A raised tick: grey to tap, white on mint once done */
+/** A raised tick: grey to tap, mint once done */
 export function Tick3D({ done }: { done?: boolean }) {
   return (
     <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true" className="tick3d">
-      <path d={TICK} transform="translate(0 2)" fill="none" stroke={done ? 'rgba(8, 110, 85, 0.55)' : '#5b6374'} strokeWidth="5.2" strokeLinecap="round" strokeLinejoin="round" />
-      <path d={TICK} fill="none" stroke={done ? '#fff' : '#8a93a5'} strokeWidth="5.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d={TICK} className="t3-side" transform={`translate(0 ${done ? 1.4 : 2})`} fill="none" stroke="#5b6374" strokeWidth="5.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path className="t3-face" d={TICK} fill="none" stroke="#8a93a5" strokeWidth="5.2" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M7 13.3l3.4 3.4" stroke="#fff" strokeOpacity=".45" strokeWidth="1.4" strokeLinecap="round" />
     </svg>
   );

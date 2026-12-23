@@ -8,6 +8,8 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     /** The web app has drawn its first screen (set by HabitLockPlugin.appReady) */
     static volatile boolean webReady = false;
+    /** Ultradian is the app in front right now (known first hand, so Habit Lock needn't wait for the phone's record) */
+    static volatile boolean inFront = false;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -27,11 +29,13 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         AppIcon.appVisible = true;
+        inFront = true;
         FocusPin.onResume(this);
     }
 
     @Override
     public void onPause() {
+        inFront = false;
         FocusPin.onPause();
         super.onPause();
     }

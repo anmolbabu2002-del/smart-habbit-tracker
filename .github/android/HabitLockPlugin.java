@@ -108,14 +108,15 @@ public class HabitLockPlugin extends Plugin {
         e.putInt("streakIfDone", call.getInt("streakIfDone", call.getInt("streak", 0)));
         e.putString("streakEnds", call.getString("streakEnds", ""));
         e.putInt("cryos", call.getInt("cryos", 0));
+        e.putString("cryoWeek", call.getString("cryoWeek", "")); // the week they belong to: 2 new ones every Monday
+        e.putString("lockWords", call.getArray("lockWords", new JSArray()).toString()); // why the app waits (lib/lockWords.ts)
         e.putString("cryoSaves", call.getString("cryoSaves", "[]")); // days a Cryo saves if missed (lib/streak.ts cryoAhead)
         String cryoApp = call.getString("cryoDay", "");
         e.putString("cryoDayApp", cryoApp); // the app counted today's Cryo unlock
         if (!cryoApp.isEmpty()) e.putString("cryoDay", cryoApp);
         e.putString("lockApps", call.getArray("lockApps", new JSArray()).toString());
-        e.putString("why", call.getString("why", ""));
-        e.putString("whyDays", call.getString("whyDays", "{}")); // a new line every day
-        e.putBoolean("whyOff", call.getBoolean("whyOff", false));
+        e.putString("ownLine", call.getString("ownLine", ""));
+        e.remove("why").remove("whyDays").remove("whyOff"); // (the quotes of older versions)
         // the widget's habit list; ticks made on the widget and not yet taken stay ticked
         try {
             JSONArray w = call.getArray("widget", new JSArray());

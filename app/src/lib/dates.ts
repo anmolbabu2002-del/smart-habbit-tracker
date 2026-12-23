@@ -2,10 +2,16 @@ const pad = (n: number) => String(n).padStart(2, '0');
 
 // The app goes by the same trusted time as Habit Lock (see TrustedClock.java): if the phone's clock
 // or time zone was changed by hand, clockShift moves "now" back to the real time.
-let clockShift = 0;
-export const setClockShift = (ms: number) => { clockShift = Math.abs(ms) > 2 * 60000 ? ms : 0; };
+// zoneShift is the part of it that only comes from the time zone: moments (epoch ms) leave it out.
+let clockShift = 0, zoneShift = 0;
+const real = (ms: number) => (Math.abs(ms) > 2 * 60000 ? ms : 0);
+export const setClockShift = (clock: number, zone = 0) => { zoneShift = zone; clockShift = real(clock) + zone; };
 export const nowMs = () => Date.now() + clockShift;
 export const nowDate = () => new Date(nowMs());
+/** This moment (epoch ms) by the trusted clock: for timers, which a changed phone clock mustn't move */
+export const realNow = () => nowMs() - zoneShift;
+/** The day a moment (from realNow) falls on */
+export const dayOf = (ms: number) => ymd(new Date(ms + zoneShift));
 
 /** Local calendar day as "2026-11-25" */
 export const ymd = (d: Date = nowDate()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One habit in the widget's list: name and a round button (tick, camera, or done) -->
+<!-- One habit in the widget's list: its garden bud (or the plant it opened into), name and a round button (tick, camera, or done) -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_item"
     android:layout_width="match_parent"
@@ -12,9 +12,16 @@
         android:background="@drawable/widget_row_orange"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="11dp"
+        android:paddingStart="7dp"
         android:paddingEnd="5dp"
         android:paddingBottom="3dp">
+        <ImageView
+            android:id="@+id/w_plant"
+            android:layout_width="25dp"
+            android:layout_height="32dp"
+            android:layout_marginEnd="5dp"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter" />
         <TextView
             android:id="@+id/w_name"
             android:layout_width="0dp"

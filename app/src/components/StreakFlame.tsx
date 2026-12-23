@@ -130,10 +130,11 @@ export function StreakFlame({ stage, size = 40, still = false, locked = false, p
         {!lk && <>
           <g clipPath={url('clip')}><path d={SHADE} fill={P.deep} opacity=".32" /></g>
           <path d={B.d} fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth="3" clipPath={url('rim')} />
-          <g className="f-inner" transform="translate(60 110) scale(.64) translate(-60 -110)">
+          {/* the size sits on its own group: an animated transform on the same one would replace it */}
+          <g transform="translate(60 110) scale(.64) translate(-60 -110)"><g className="f-inner">
             <path d={B.d} fill={url('m')} />
             <g clipPath={url('clip')}><path d={SHADE} fill={P.lo} opacity=".3" /></g>
-          </g>
+          </g></g>
           <g className="f-core"><path d={F1} transform={`translate(60 112) scale(${k === 3 || k === 4 ? 0.52 : 0.38}) translate(-60 -110)`} fill={P.core} /></g>
           <path d="M44 66 C40 76 41 88 47 96" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" opacity=".5" />
         </>}

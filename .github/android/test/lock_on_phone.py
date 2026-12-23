@@ -1,0 +1,209 @@
+"""Tries to get past Habit Lock on a real (emulated) Android phone: installs the app, turns the lock on, then
+opens a locked app in every way it might slip through. Run by the Android workflow on branch builds."""
+import re, subprocess, sys, time
+
+APK, PKG = sys.argv[1], 'com.anmoljha.ultradian'
+PREFS = f'/data/data/{PKG}/shared_prefs/ultradian_habit_lock.xml'
+results = []
+
+
+def adb(*a, timeout=60):
+    r = subprocess.run(['adb', *a], capture_output=True, text=True, errors='replace', timeout=timeout)
+    return (r.stdout + r.stderr).strip()
+
+
+def sh(cmd, timeout=60):
+    return adb('shell', cmd, timeout=timeout)
+
+
+def covered():
+    """Is our lock screen on screen? (an overlay window of ours that is really being drawn)"""
+    for w in re.split(r'\n\s*Window #', sh('dumpsys window windows')):
+        if 'APPLICATION_OVERLAY' in w and PKG in w and re.search(r'isOnScreen=true', w) and re.search(r'isVisible=true|mHasSurface=true', w):
+            return True
+    return False
+
+
+def wait(want, seconds):
+    """Seconds until the lock is up (or down), or None"""
+    t0 = time.time()
+    while time.time() - t0 < seconds:
+        if covered() == want:
+            return round(time.time() - t0, 1)
+        time.sleep(0.15)
+    return None
+
+
+def stays(want, seconds):
+    t0 = time.time()
+    while time.time() - t0 < seconds:
+        if covered() != want:
+            return False
+        time.sleep(0.4)
+    return True
+
+
+def note(what, ok, got=''):
+    results.append(ok)
+    print(('PASS  ' if ok else 'FAIL  ') + what + (f'  [{got}]' if got != '' else ''), flush=True)
+    if not ok:
+        print('      in front:', front(), '| our windows:', [re.sub(r'\s+', ' ', ' '.join(re.findall(r'ty=\S+|isOnScreen=\S+|isVisible=\S+|mHasSurface=\S+|mViewVisibility=\S+|mForceHideNonSystemOverlayWindow=\S+', w))) for w in re.split(r'\n\s*Window #', sh('dumpsys window windows')) if PKG in w.split('\n')[0]], flush=True)
+        print('      has the touch:', sh("dumpsys window | grep -E 'mCurrentFocus|mFocusedWindow|Not Responding'")[:600], flush=True)
+        touches()
+        name = f'fail{len(results)}'
+        sh(f'screencap -p /sdcard/{name}.png'); adb('pull', f'/sdcard/{name}.png', f'{name}.png')
+
+
+def touches():
+    """What really happened to the last taps: what the lock got, what Android dropped, what was busy"""
+    now = sh('date +%H:%M:%S.%N')[:12]
+    lines = [l for l in sh('logcat -d -v time').split('\n') if re.search(r'UltradianLock|InputDispatcher|InputReader|Skipped \d+ frames|not responding|ANR in|input tap|untrusted|occlud|Obscur|HIDE_NON_SYSTEM|setHidden', l)]
+    print('      now', now, '\n      ' + '\n      '.join(l[:260] for l in lines[-28:]), flush=True)
+    print('      windows:', re.sub(r'\s+', ' ', sh("dumpsys input | grep -A40 'Windows:' | grep -E 'name=' | cut -c1-330 | head -9"))[:3000], flush=True)
+
+
+def front():
+    m = re.search(r'topResumedActivity=.*? u0 ([\w.]+)/', sh('dumpsys activity activities'))
+    return m.group(1) if m else '?'
+
+
+def tap(words):
+    """Taps a button of the lock screen"""
+    for _ in range(6):
+        seen = sh(f'dumpsys activity service {PKG}/.HabitLockService')
+        for x, y, text in re.findall(r'button (\d+) (\d+) (.*)', seen):
+            if any(w.lower() in text.lower() for w in words):
+                said = sh(f'input tap {x} {y}')
+                return f'{text.strip()} at {x},{y}' + (f' ({said[:200]})' if said else '')
+        time.sleep(0.5)
+    print('      no button', words, 'in', seen[-500:], flush=True)
+    return None
+
+
+def boot():
+    adb('wait-for-device', timeout=240)
+    for _ in range(120):
+        if sh('getprop sys.boot_completed') == '1':
+            break
+        time.sleep(2)
+    adb('root'); time.sleep(2); adb('wait-for-device')
+    time.sleep(30)  # (it's very busy just after starting)
+    sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'); home(); time.sleep(3)
+
+
+def allow():
+    sh(f'appops set {PKG} GET_USAGE_STATS allow; appops set {PKG} SYSTEM_ALERT_WINDOW allow; appops write-settings')
+
+
+def restart():
+    sh('appops write-settings; sync'); adb('reboot'); time.sleep(5); boot()
+
+
+def home():
+    sh('input keyevent KEYCODE_HOME')
+
+
+def start(pkg, extra=''):
+    act = sh(f'cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {pkg}').split('\n')[-1]
+    return sh(f'am start {extra} -n {act}')
+
+
+def lock_on():
+    day = sh('date +%Y-%m-%d')
+    xml = f"""<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+<boolean name="enabled" value="true" /><int name="lockFrom" value="0" /><int name="lockUntil" value="1440" />
+<int name="habitCount" value="1" /><string name="day">{day}</string><string name="pending">[&quot;Read&quot;]</string>
+<string name="blocked">[&quot;{LOCKED}&quot;, &quot;{HIDER}&quot;]</string><string name="widget">[]</string><boolean name="reminders" value="false" />
+</map>"""
+    open('p.xml', 'w').write(xml)
+    adb('push', 'p.xml', '/data/local/tmp/p.xml')
+    uid = sh(f'stat -c %u /data/data/{PKG}')
+    sh(f'mkdir -p /data/data/{PKG}/shared_prefs; cp /data/local/tmp/p.xml {PREFS}; chown -R {uid}:{uid} /data/data/{PKG}/shared_prefs; restorecon -R /data/data/{PKG}')
+    print(sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.HABIT_LOCK_CHECK'))
+
+
+boot()
+apps = sh('pm list packages')
+HIDER = 'com.android.settings'  # Android's own Settings hides every screen drawn over it
+LOCKED, OPEN = [p for p in ['com.google.android.contacts', 'com.google.android.apps.messaging', 'com.google.android.deskclock', 'com.android.chrome', 'com.google.android.calendar', 'com.google.android.dialer', 'com.google.android.apps.photos'] if f'package:{p}\n' in apps + '\n'][:2]
+print('locked:', LOCKED, ' allowed:', OPEN, ' Android', sh('getprop ro.build.version.release'))
+sh('settings put global enable_freeform_support 1; settings put global force_resizable_activities 1; settings put global auto_time 0')
+print(adb('install', '-r', '-g', APK, timeout=180))
+restart()  # (free windows need one)
+for p in re.findall(r'(android\.permission\.\w+): granted=false', sh(f'dumpsys package {LOCKED}')): sh(f'pm grant {LOCKED} {p}')
+allow()
+lock_on(); time.sleep(4)
+note('the lock is running', 'HabitLockService' in sh(f'dumpsys activity services {PKG}'))
+if not results[-1]:
+    print('pid', sh(f'pidof {PKG}'), '\naccess', sh(f'appops get {PKG} GET_USAGE_STATS; appops get {PKG} SYSTEM_ALERT_WINDOW'), '\nstate', sh(f'ls -lZ /data/data/{PKG}/shared_prefs; cat {PREFS}'), '\ntime', sh('date'))
+    print(sh(f'cat /data/data/{PKG}/shared_prefs/ultradian_diag.xml'), '\n', '\n'.join(l for l in sh('logcat -d').split('\n') if 'ltradian' in l)[-9000:])
+    sys.exit(1)
+LEAVE = ['close ']
+
+# an ordinary minute first
+for _ in range(4):
+    start(OPEN); time.sleep(1); home(); time.sleep(1)
+start(OPEN); note('an allowed app is not covered', stays(False, 5)); home(); time.sleep(1)
+start(LOCKED); t = wait(True, 8); note('a locked app is covered', t is not None, t)
+b = tap(LEAVE); t = wait(False, 6); note('the leave button goes home', b is not None and t is not None and front() != LOCKED, f'{b}, {t}, {front()}')
+start(LOCKED); t = wait(True, 8); note('straight back into it: covered', t is not None, t)
+note('and stays covered', stays(True, 8))
+
+# taps at every moment while the lock is still settling on top (it's put back there a few times): none may be lost
+home(); time.sleep(4)
+lost = []
+for i in range(12):
+    start(LOCKED)
+    if wait(True, 8) is None:
+        lost.append(f'{i}: no lock'); continue
+    if i == 0:
+        m = None
+        for _ in range(10):
+            m = re.search(r'button (\d+) (\d+) Close ', sh(f'dumpsys activity service {PKG}/.HabitLockService'))
+            if m: break
+            time.sleep(0.3)
+    time.sleep(0.2 * (i % 9))
+    if not m:
+        lost.append('no button'); break
+    sh(f'input tap {m.group(1)} {m.group(2)}')
+    if wait(False, 6) is None:
+        lost.append(f'{i}: tapped {0.2 * (i % 9):.1f} s in'); touches(); home(); time.sleep(2)
+    time.sleep(1)
+note('12 quick taps, none lost', not lost, lost or '')
+start(LOCKED); wait(True, 8)
+
+sh('input keyevent KEYCODE_SLEEP'); time.sleep(6); sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard')
+t = wait(True, 5); note('screen off and on: covered', t is not None and t < 1.5, t)
+
+pid = sh(f'pidof {PKG}'); sh(f'kill -9 {pid}'); t0 = time.time(); time.sleep(0.5)
+t = wait(True, 60); note('killed by the phone: back within 35 s', t is not None and t < 35, t)
+note('and it is a new lock', sh(f'pidof {PKG}') not in ('', pid))
+tap(LEAVE); wait(False, 6); time.sleep(1)
+start(HIDER); time.sleep(10); note('an app that hides the lock screen: sent home', front() != HIDER, front())
+tap(LEAVE) if covered() else home(); wait(False, 6); time.sleep(2)
+
+start(LOCKED); time.sleep(2); now = int(sh('date +%s'))
+sh(f'date @{now - 3600}'); time.sleep(3)
+note('clock set back an hour: still covered', covered())
+tap(LEAVE); wait(False, 8); start(LOCKED); t = wait(True, 8); note('and covered again after leaving', t is not None, t)
+sh(f'date @{int(sh("date +%s")) + 3600}'); time.sleep(3)
+tap(LEAVE); wait(False, 8)
+
+start(OPEN); time.sleep(2); print(start(LOCKED, '--windowingMode 5')); t = wait(True, 8)
+note('in a floating window: covered', t is not None, t)
+print(start(OPEN, '--windowingMode 5')); time.sleep(4)
+note('allowed app opened next to it: still covered', covered())
+tap(LEAVE); time.sleep(2); sh(f'am force-stop {LOCKED}; am force-stop {OPEN}')
+note('window closed: free again', wait(False, 8) is not None and stays(False, 10))
+
+time.sleep(3); restart(); start(LOCKED); t = wait(True, 45)
+note('after a restart: covered', t is not None, t)
+b = tap(['gooo', 'giving up', 'got this', 'watch me', 'time to work', 'excuses', 'one more win', 'get it', 'show up', 'game on', 'not today', 'do it', 'lock in', 'make today', 'earn'])
+t = wait(False, 30); note('the big button opens Ultradian', front() == PKG and t is not None, f'{b}, {t}, {front()}')
+
+print('\nWhat the lock wrote down:\n' + sh(f'cat /data/data/{PKG}/shared_prefs/ultradian_diag.xml').replace('&#10;', '\n')[:9000])
+print(f'\n{sum(results)}/{len(results)} passed')
+print('phone:', '\n'.join(l for l in sh('logcat -d').split('\n') if re.search('ultradian', l) and re.search('ActivityTaskManager|Background activity|ANR|Displayed|Choreographer', l))[-3500:])
+print('crashes:', sh('logcat -d -b crash')[-3000:] or 'none')
+sys.exit(0 if all(results) else 1)

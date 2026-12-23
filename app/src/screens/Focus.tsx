@@ -9,6 +9,7 @@ import { FocusSettings } from '../components/FocusSettings';
 import { useApp } from '../lib/store';
 import { doneToday } from '../lib/actions';
 import { fmtMinutes, today } from '../lib/dates';
+import { syncClock } from '../lib/lock';
 import { endFocus, remainingMs, startFocus, weekMinutes, elapsedMs, bestWeekMinutes } from '../lib/focus';
 import { needsPhoto } from '../lib/proof';
 import { isNative, haptic } from '../lib/native';
@@ -148,7 +149,9 @@ export function FocusRun({ a }: { a: ActiveFocus }) {
     return () => clearInterval(iv);
   }, []);
   useEffect(() => {
-    if (left <= 0 && !ended.current) { ended.current = true; endFocus(true); }
+    if (left > 0 || ended.current) return;
+    ended.current = true; // the phone's clock may just have been moved forward: ask the trusted one first
+    void syncClock().then(() => { if (remainingMs(a) <= 0) endFocus(true); else ended.current = false; });
   });
   useEffect(() => {
     const t = window.setTimeout(() => { setDesk(true); wake(); }, SETTLE_MS);

@@ -60,6 +60,20 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      - name: Habit Lock's rules (every known way around it)
+        working-directory: .github/android
+        run: |
+          javac -d "$RUNNER_TEMP/lw" LockWatch.java test/LockWatchTest.java
+          java -cp "$RUNNER_TEMP/lw" com.anmoljha.ultradian.LockWatchTest
+
+      # What Gradle downloads doesn't change between builds: keep it, so they're quicker
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-capacitor-7
+
       - name: Set up the Capacitor project
         working-directory: .
         run: |
@@ -194,3 +208,36 @@ jobs:
             Latest build: version 1.0.${{ github.run_number }} (commit ${{ github.sha }}).
             On your phone, download **Ultradian.apk** below and open it to install or update.
             Updates install over the old version and keep your data.
+
+  # Test builds only (never holds up a release): the real app on an emulated phone, trying to get past Habit Lock
+  lock-test:
+    needs: build
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Ultradian-apk
+      - name: Start a phone and try to get past the lock
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          image="system-images;android-34;google_apis;x86_64"
+          yes | sdkmanager --install "emulator" "platform-tools" "$image" > /dev/null
+          export ANDROID_AVD_HOME="$HOME/.android/avd" && mkdir -p "$ANDROID_AVD_HOME" # both tools must look in the same place
+          echo no | avdmanager create avd -n phone -k "$image" -d pixel_6
+          emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emulator.log 2>&1 &
+          python3 .github/android/test/lock_on_phone.py Ultradian.apk || { echo "--- emulator:"; tail -n 40 emulator.log; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lock-test
+          if-no-files-found: ignore
+          path: |
+            fail*.png
+            emulator.log
