@@ -44,10 +44,10 @@ export function crownKit(votes: number) {
     goldRing: g(210), // gold comes in from the outside: the ring, the crown, then all of it
     goldCrown: g(287),
     gold: g(364),
-    scale: five ? 0.98 : g(42) ? 1 : g(21) ? 0.96 : 0.9,
+    scale: five ? 0.86 : g(42) ? 0.9 : g(21) ? 0.88 : 0.84,
     tilt: g(364) ? 0 : five ? -2 : g(42) ? -4 : g(21) ? -7 : -10,
-    depth: g(210) ? 4 : g(105) ? 3.5 : g(56) ? 3 : g(28) ? 2.6 : g(14) ? 2 : 1.4, // how far it stands up from the card
-    ring: g(28) ? 4.8 : g(14) ? 4.4 : 3.4, // how thick
+    depth: g(210) ? 3 : g(105) ? 2.7 : g(56) ? 2.4 : g(28) ? 2.1 : g(14) ? 1.7 : 1.2, // how far it stands up from the card
+    ring: g(28) ? 4.4 : g(14) ? 4 : 3.2, // how thick
     blend: g(56), // the ring runs into a second colour
     tile: g(364) ? 5 : g(154) ? 4 : g(105) ? 3 : g(28) ? 2 : g(14) ? 1 : 0
   };

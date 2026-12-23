@@ -1739,20 +1739,21 @@ button.bubble:active { transform: scale(0.985); }
 .sr, .sr-hc { --rc: var(--hc); --rl: color-mix(in srgb, var(--rc) 76%, #fff); --rh: color-mix(in srgb, var(--rc) 45%, #fff); --rd: color-mix(in srgb, var(--rc) 80%, #3a1030); --rf: color-mix(in srgb, var(--rc) 68%, #2a0a28); --rp: color-mix(in srgb, var(--rc) 10%, #fff); }
 .sr { position: relative; isolation: isolate; display: grid; flex-shrink: 0; margin-right: 3px; }
 /* the plate it all stands on, with its own side wall and a soft shadow */
-.sr::before { content: ''; position: absolute; z-index: -1; inset: -5px; border-radius: 18px; background: color-mix(in srgb, var(--rc) 20%, var(--card)); box-shadow: 0 var(--dp) 0 color-mix(in srgb, var(--rc) 46%, var(--card)), 0 calc(var(--dp) + 3px) 6px color-mix(in srgb, var(--rd) 26%, transparent); }
-.sr.solid::before { background: color-mix(in srgb, var(--rc) 38%, var(--card)); }
-.sr.gold-ring, .sr-au { --rc: #f2b92f; --rl: #ffdf80; --rh: #fff3c4; --rd: #cf8d12; --rf: #b0750c; --rp: #fff6de; }
+.sr::before { content: ''; position: absolute; z-index: -1; inset: -5px; border-radius: 18px; background: color-mix(in srgb, var(--rc) 20%, var(--card)); box-shadow: 0 var(--dp) 0 color-mix(in srgb, var(--rc) 36%, var(--card)), 0 calc(var(--dp) + 1.5px) 3px rgba(40, 30, 60, 0.1); }
+.sr.solid::before { background: color-mix(in srgb, var(--rc) 26%, var(--card)); }
+.sr.gold-ring, .sr-au { --rc: #e9b84a; --rl: #f8dc92; --rh: #fdf0cb; --rd: #c48f2a; --rf: #a97a20; --rp: #fff6de; }
 /* the tile grows too: pale, tinted, full colour with a white icon, two colours, polished, gold */
 .sr .habit-tile { --te: color-mix(in srgb, var(--hc) 32%, var(--card)); --tl: 0.9; position: relative; z-index: 1; width: 42px; height: 40px; margin: 1px 1px 3px; border-radius: 12.5px; background: linear-gradient(170deg, var(--card), color-mix(in srgb, var(--hc) 14%, var(--card)));
   box-shadow: 0 2px 0 var(--te), inset 0 1.2px 0.6px rgba(255, 255, 255, var(--tl)), inset 0 -2px 2.5px color-mix(in srgb, var(--te) 60%, transparent); }
 :root[data-theme='dark'] .sr:not(.solid) .habit-tile { --tl: 0.14; }
 .sr.tile-1 .habit-tile { background: linear-gradient(170deg, color-mix(in srgb, var(--hs) 60%, var(--card)), color-mix(in srgb, var(--hc) 26%, var(--card))); }
 .sr .habit-tile > svg { filter: drop-shadow(0 1.6px 1px color-mix(in srgb, var(--he) 38%, transparent)); }
-.sr.solid .habit-tile { --te: color-mix(in srgb, var(--hc) 72%, #3a1030); --tl: 0.6; background: linear-gradient(170deg, color-mix(in srgb, var(--hc) 66%, #fff), var(--hc) 65%); }
+.sr.solid .habit-tile { --t1: color-mix(in srgb, var(--hc) 72%, var(--tm)); --t2: color-mix(in srgb, var(--hc) 86%, var(--tm)); --te: color-mix(in srgb, var(--hc) 78%, #3a1030); --tl: 0.35; background: linear-gradient(170deg, var(--t1), var(--t2) 65%); }
+.sr { --tm: #fff; } :root[data-theme='dark'] .sr { --tm: #7d8496; }
 .sr.solid .habit-tile > svg { filter: drop-shadow(0 1.3px 0 color-mix(in srgb, var(--hc) 55%, #5a2050)) drop-shadow(0 1.5px 1.2px rgba(40, 10, 40, 0.18)); }
-.sr:is(.tile-3, .tile-4) .habit-tile { background: linear-gradient(155deg, color-mix(in srgb, var(--hc) 78%, #fff), var(--hc) 40%, var(--h2)); }
-.sr.tile-4 .habit-tile { background: radial-gradient(85% 55% at 32% 4%, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0) 75%), linear-gradient(155deg, var(--hc) 30%, var(--h2)); }
-.sr.tile-5 .habit-tile { --te: #b87d10; --tl: 0.85; background: radial-gradient(85% 55% at 32% 4%, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0) 75%), linear-gradient(160deg, #ffe08a, #f0b02c); }
+.sr:is(.tile-3, .tile-4) .habit-tile { background: linear-gradient(160deg, var(--t1), var(--t2) 45%, color-mix(in srgb, var(--h2) 50%, var(--t2))); }
+.sr.tile-4 .habit-tile { background: radial-gradient(85% 55% at 32% 4%, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0) 75%), linear-gradient(160deg, var(--t2) 35%, color-mix(in srgb, var(--h2) 50%, var(--t2))); }
+.sr.tile-5 .habit-tile { --te: #c08a22; --tl: 0.6; background: radial-gradient(85% 55% at 32% 4%, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 75%), linear-gradient(160deg, #fbe09a, #ecbd57); }
 /* their own photo keeps its colours: small at first, the whole tile from 'Full colour', then polished, then edged in gold */
 .sr .habit-tile > .photo { width: 32px; height: 31px; border-radius: 9px !important; }
 .sr.solid .habit-tile > .photo { width: 42px; height: 40px; border-radius: 12.5px !important; }
@@ -1763,18 +1764,18 @@ button.bubble:active { transform: scale(0.985); }
 .sr.crowned { top: 1.5px; }
 .sr-svg { position: absolute; inset: -5px; width: 54px; height: 54px; overflow: visible; pointer-events: none; }
 .sr-svg .t-h { stop-color: var(--rh); } .sr-svg .t-l { stop-color: var(--rl); } .sr-svg .t-m { stop-color: var(--rc); }
-.sr-svg .t-d { stop-color: var(--rd); } .sr-svg .t-e { stop-color: color-mix(in srgb, var(--rc) 65%, var(--rd)); } .sr.blend:not(.gold-ring) > .sr-svg > defs .t-e { stop-color: var(--h2); } .sr-svg .t-p { stop-color: var(--rp); }
+.sr-svg .t-d { stop-color: var(--rd); } .sr-svg .t-e { stop-color: color-mix(in srgb, var(--rc) 65%, var(--rd)); } .sr.blend:not(.gold-ring) > .sr-svg > defs .t-e { stop-color: color-mix(in srgb, var(--h2) 60%, var(--hc)); } .sr-svg .t-p { stop-color: var(--rp); }
 .sr-track, .sr-next, .sr-arc, .sr-wall, .sr-light, .sr-burst { fill: none; stroke-width: var(--rw); stroke-linecap: round; }
-.sr-track { stroke: color-mix(in srgb, var(--rc) 24%, transparent); }
-.sr.gold-ring .sr-track { stroke: color-mix(in srgb, var(--rc) 50%, transparent); }
-.sr-next { stroke: color-mix(in srgb, var(--rc) 34%, transparent); }
-.sr-wall { stroke: var(--rd); }
-.sr-svg .sr-light { stroke: #fff; stroke-width: 1.15; stroke-opacity: 0.42; }
+.sr-track { stroke: color-mix(in srgb, var(--rc) 14%, transparent); }
+.sr.gold-ring .sr-track { stroke: color-mix(in srgb, var(--rc) 26%, transparent); }
+.sr-next { stroke: color-mix(in srgb, var(--rc) 24%, transparent); }
+.sr-wall { stroke: color-mix(in srgb, var(--rd) 72%, var(--rc)); }
+.sr-svg .sr-light { stroke: #fff; stroke-width: 1.15; stroke-opacity: 0.2; }
 .sr-crown .sr-side { fill: var(--rf); stroke: var(--rf); stroke-width: 0.9; }
 .sr-crown .sr-shade { fill: var(--rf); fill-opacity: 0.24; }
 .sr-crown .sr-cut { fill: var(--rc); fill-opacity: 0.3; }
 .sr-crown path { stroke-linejoin: round; stroke-linecap: round; }
-.sr-crown .sr-shine { fill: none; stroke: var(--rh); stroke-width: 0.85; stroke-opacity: 0.75; }
+.sr-crown .sr-shine { fill: none; stroke: var(--rh); stroke-width: 0.85; stroke-opacity: 0.4; }
 .sr-crown .sr-stone { fill: #fff; }
 .sr-crown .sr-stone.lit { fill: var(--hc); stroke: #fff; stroke-width: 0.35; }
 .sr-pearl { stroke: var(--rd); stroke-opacity: 0.35; stroke-width: 0.25; }
