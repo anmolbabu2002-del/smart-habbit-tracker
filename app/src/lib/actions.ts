@@ -248,7 +248,7 @@ export function deleteHabit(id: string) {
   const dodge = !!h && h.createdAt < day && isRequired(h, day) && !doneToday(h, day) && !was.perfectDays.includes(day) && streakOf(was) > 0;
   update(s => {
     // its plants stay in the garden's past weeks
-    if (h && h.history.length) s.gardenPast = [...(s.gardenPast || []), { id: h.id, name: h.name, icon: h.icon, color: h.color, bed: h.bed, side: h.side, createdAt: h.createdAt, history: [...h.history], ...(h.passDays ? { passDays: [...h.passDays] } : {}), ...(h.schedules ? { schedules: h.schedules } : {}), until: day }];
+    if (h && h.history.length) s.gardenPast = [...(s.gardenPast || []), { id: h.id, name: h.name, icon: h.icon, color: h.color, bed: h.bed, side: h.side, path: h.path, pathFrom: h.pathFrom, createdAt: h.createdAt, history: [...h.history], ...(h.passDays ? { passDays: [...h.passDays] } : {}), ...(h.schedules ? { schedules: h.schedules } : {}), until: day }];
     s.habits = s.habits.filter(x => x.id !== id);
     if (dodge) startLog(s, day).days[day] = 'skip';
   });

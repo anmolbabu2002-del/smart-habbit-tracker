@@ -17,13 +17,15 @@ export interface Habit {
   identity?: string;      // who it makes you, in the user's words (else from the icon, lib/identity.ts)
   side?: number;          // which days its row in the garden grows a tree (0 or 2, lib/weekGarden.ts)
   bed?: string;           // its colour in the garden (lib/weekGarden.ts)
+  path?: number;          // which order it grows the garden's plants in (lib/plantPaths.ts)
+  pathFrom?: string;      // the day that began, for a habit with older plants
   schedules?: { from: string; s: Schedule }[]; // schedule changes, each from a day on (none = every day)
   at?: number;            // its own time of day (minutes after midnight): a reminder then, if it isn't done
   alarm?: boolean;        // ring a real alarm at that time instead of just a notification
 }
 
 /** What the garden keeps of a deleted habit */
-export type GardenPast = Pick<Habit, 'id' | 'name' | 'icon' | 'color' | 'bed' | 'side' | 'createdAt' | 'history' | 'passDays' | 'schedules'> & { until: string };
+export type GardenPast = Pick<Habit, 'id' | 'name' | 'icon' | 'color' | 'bed' | 'side' | 'path' | 'pathFrom' | 'createdAt' | 'history' | 'passDays' | 'schedules'> & { until: string };
 
 export interface Task {
   id: string;
