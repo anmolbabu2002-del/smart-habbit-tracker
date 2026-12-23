@@ -187,7 +187,7 @@ final class HabitLockScreen {
         LinearLayout.LayoutParams hp = wide(dp(44));
         hp.topMargin = dp(10);
         hp.bottomMargin = dp(small ? 2 : 6);
-        TextView leave = quiet("Close " + app, 15, WHITE, v -> host.leave());
+        View leave = quiet("Close " + app, 15, WHITE, v -> host.leave());
         leave.setBackground(round("#2EFFFFFF", 18, null));
         box.addView(leave, hp);
 
