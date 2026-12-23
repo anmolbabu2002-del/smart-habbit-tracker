@@ -7,6 +7,7 @@ import { play } from './sound';
 import { haptic, isNative, native } from './native';
 import { party, toast } from './celebrate';
 import { tickFx } from './tickfx';
+import { dayOf, settleClimb } from './climb';
 import { PERFECT_START, PERFECT_WEEK, cryoUnlocked, dayDone, dayEarned, dayMark, freezesOf, habitStreak as habitStreakIn, inCryo, perfectRun, settleDays, spendCryoUnlock, stageIndex, startLog, streakOf } from './streak';
 import { syncLock, habitLocked, requiredHabits } from './lock';
 import { identityOf } from './identity';
@@ -84,7 +85,7 @@ export async function takeCryoUnlock() {
   const r = await native<{ day?: string }>('UltradianHabitLock', 'takeCryo').catch(() => null);
   if (!r?.day) return;
   settleStreak(r.day); // days missed before it take their Cryo first
-  update(s => { spendCryoUnlock(s, r.day!); });
+  update(s => { if (s.climb) { settleClimb(s, r.day!); s.climb.held = [r.day!, dayOf(s, r.day!)[0]]; } spendCryoUnlock(s, r.day!); }); // Noto waits where the Cryo was spent
   syncLock();
 }
 
@@ -131,6 +132,7 @@ export function afterHabitsChanged(undo = false) {
     soon(DAY_DONE_MS, () => { if (coming) coming.shown = true; party(p); });
   };
   const had = s.perfectDays.includes(day);
+  let evolved = false;
   if (perfect && !had) {
     const prev = streakOf(s), thaw = inCryo(s);
     update(d => { startLog(d, day); d.perfectDays.push(day); });
@@ -143,11 +145,13 @@ export function afterHabitsChanged(undo = false) {
     else if (first) {
       // the first spark is quiet: an evolution is for days kept up
       const st = stageIndex(streak), evolvedTo = st > 1 && st > stageIndex(prev) ? st : undefined;
+      evolved = evolvedTo !== undefined;
       soon(DAY_DONE_MS, () => {
         if (coming) coming.shown = true;
         party({ kind: 'allDone', streak, prev, best: best && streak >= PERFECT_START, evolvedTo, due, thaw });
         const h = nowDate().getHours();
-        if (due && streak >= PERFECT_START && h >= 4 && h < 12) feat('early-bird', 'sun', 'Early bird', 'Every habit done before noon.'); // queued after the party
+        // one thing after the streak at most: on a day with something bigger, this waits for another morning
+        if (due && streak >= PERFECT_START && h >= 4 && h < 12 && !evolvedTo && !getState().perfectWeeks?.includes(day)) feat('early-bird', 'sun', 'Early bird', 'Every habit done before noon.'); // queued after the party
       });
     }
   } else if (!had && !undo && cryoUnlocked(s, day) && dayDone(s, day) && s.celebratedDay !== day) {
@@ -167,7 +171,7 @@ export function afterHabitsChanged(undo = false) {
       d.perfectWeeks = (d.perfectWeeks || []).filter(x => x !== day);
     });
   }
-  perfectWeek(day, s.celebratedDay === day);
+  perfectWeek(day, s.celebratedDay === day || evolved); // the flame evolving on day 7 already says "a full week"
   syncLock();
 }
 
@@ -248,7 +252,7 @@ export function deleteHabit(id: string) {
   const dodge = !!h && h.createdAt < day && isRequired(h, day) && !doneToday(h, day) && !was.perfectDays.includes(day) && streakOf(was) > 0;
   update(s => {
     // its plants stay in the garden's past weeks
-    if (h && h.history.length) s.gardenPast = [...(s.gardenPast || []), { id: h.id, name: h.name, icon: h.icon, color: h.color, bed: h.bed, side: h.side, createdAt: h.createdAt, history: [...h.history], ...(h.passDays ? { passDays: [...h.passDays] } : {}), ...(h.schedules ? { schedules: h.schedules } : {}), until: day }];
+    if (h && h.history.length) s.gardenPast = [...(s.gardenPast || []), { id: h.id, name: h.name, icon: h.icon, color: h.color, bed: h.bed, side: h.side, path: h.path, pathFrom: h.pathFrom, createdAt: h.createdAt, history: [...h.history], ...(h.passDays ? { passDays: [...h.passDays] } : {}), ...(h.schedules ? { schedules: h.schedules } : {}), until: day }];
     s.habits = s.habits.filter(x => x.id !== id);
     if (dodge) startLog(s, day).days[day] = 'skip';
   });

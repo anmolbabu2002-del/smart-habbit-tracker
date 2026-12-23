@@ -600,6 +600,7 @@ public class HabitLockService extends Service {
             overlay = screen;
             overlayPackage = pkg;
             lastAdded = System.currentTimeMillis();
+            screen.sayWhenDrawn();
         } catch (Exception ignored) {
             overlay = old; // couldn't add a new one: keep the old one rather than nothing
             overlayPackage = old != null ? pkg : null;
@@ -618,6 +619,7 @@ public class HabitLockService extends Service {
                 // over a second): taking it away now would throw the tap away
                 if (v instanceof Screen && (((Screen) v).tapping || ((Screen) v).down && SystemClock.elapsedRealtime() < latest)) { handler.postDelayed(this, 100); return; }
                 try { windowManager.removeView(v); } catch (Exception ignored) { /* already gone */ }
+                android.util.Log.i("UltradianLock", "copy " + Integer.toHexString(v.hashCode()) + " gone");
             }
         }, ms);
     }
@@ -634,6 +636,19 @@ public class HabitLockService extends Service {
 
         Screen() { super(HabitLockService.this); }
 
+        /** For the phone test's log: when this copy went up, and when it could first be seen */
+        void sayWhenDrawn() {
+            final String me = "copy " + Integer.toHexString(hashCode());
+            android.util.Log.i("UltradianLock", me + " up");
+            getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+                @Override public boolean onPreDraw() {
+                    getViewTreeObserver().removeOnPreDrawListener(this);
+                    android.util.Log.i("UltradianLock", me + " drawn");
+                    return true;
+                }
+            });
+        }
+
         @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) {
             int act = e.getActionMasked();
             touchedAt = System.currentTimeMillis();
@@ -645,7 +660,7 @@ public class HabitLockService extends Service {
                 y = e.getRawY();
             }
             down = act != android.view.MotionEvent.ACTION_UP && act != android.view.MotionEvent.ACTION_CANCEL;
-            if (act != android.view.MotionEvent.ACTION_MOVE) android.util.Log.i("UltradianLock", "touch " + act + (to != null ? " passed on" : direct ? " direct" : ""));
+            if (act != android.view.MotionEvent.ACTION_MOVE) android.util.Log.i("UltradianLock", "touch " + act + " on " + Integer.toHexString(hashCode()) + (to != null ? " passed on" : direct ? " direct" : ""));
             if (to != null) return to.dispatchTouchEvent(e);
             if (direct) {
                 float slop = 24 * getResources().getDisplayMetrics().density;

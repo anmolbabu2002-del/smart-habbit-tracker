@@ -4,11 +4,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CaretLeft, CaretRight, Info } from '@phosphor-icons/react';
 import { useApp, update } from '../lib/store';
 import { addDays, daysBetween, parseYmd, prettyDay, today, weekOf } from '../lib/dates';
-import { FROST_PIC, PLANT, PLANTS, bedOf, cellCount, firstWeek, islands, nextPlant, openPlants, plantPic, richness, ticksOf, weekPerfect, weekRows, type Bed, type Cell, type PlantId, type Row } from '../lib/weekGarden';
+import { FROST_PIC, PLANT, bedOf, cellCount, firstWeek, islands, nextPlant, pathOf, plantPic, plantsHad, richness, ticksOf, weekPerfect, weekRows, type Bed, type Cell, type PlantId, type Row } from '../lib/weekGarden';
 import { play } from '../lib/sound';
 import { haptic } from '../lib/native';
 import { HabitIcon } from '../components/HabitIcon';
 import { Island, cellKey } from '../components/Island';
+import { Scoreboard } from '../components/Scoreboard';
+import { recordOf, verdict } from '../lib/record';
 import { GardenNoto, gardenFrame } from '../components/GardenNoto';
 import { factsOf } from '../lib/gardenNoto';
 import { Sheet } from '../components/Sheet';
@@ -49,6 +51,7 @@ export function Garden() {
   const [week, setWeek] = useState(() => weekOf(now));
   const [picked, setPicked] = useState<Pick | null>(null);
   const [rules, setRules] = useState(false);
+  const [trend, setTrend] = useState(false);
   const [shelf, setShelf] = useState<string | null>(null); // whose plants are open
   const [adding, setAdding] = useState(false);
   const [opening, setOpening] = useState<string[]>([]);
@@ -59,7 +62,7 @@ export function Garden() {
   const perfect = useMemo(() => weekPerfect(s, week, now), [s, week, now]);
   const lv = useMemo(() => richness(s, week), [s, week]);
   const grew = cellCount(rows, 'plant'), lost = cellCount(rows, 'missed') + cellCount(rows, 'frost'), buds = cellCount(rows, 'bud'), all = grew + lost + buds;
-  const next = useMemo(() => s.habits.map(h => { const n = ticksOf(h).length; return { h, n, to: nextPlant(n) }; }).sort((a, b) => (a.to ? a.to.at - a.n : 1e4) - (b.to ? b.to.at - b.n : 1e4)), [s.habits]);
+  const next = useMemo(() => s.habits.map(h => { const n = ticksOf(h).length; return { h, n, to: nextPlant(h) }; }).sort((a, b) => (a.to ? a.to.at - a.n : 1e4) - (b.to ? b.to.at - b.n : 1e4)), [s.habits]);
 
   // what was done today opens in front of you, once, one bud after another
   const seen = s.gardenSeen?.day === now ? s.gardenSeen.ids : [];
@@ -85,6 +88,9 @@ export function Garden() {
     setPicked(p => p?.key === key ? null : { key, name: row.h.name, text: cellWords(c, now), isle, ...at });
   };
   const td = daysBetween(week, now);
+  const rec = useMemo(() => recordOf(s, now), [s, now]); // this week shows the last 30 days; an earlier one, itself
+  const pct = cur ? rec?.pct : all ? Math.floor((grew / all) * 100) : undefined; // the number opens the last twelve weeks once there are two to compare
+  const deep = !!rec && rec.age >= 13, said = cur && rec ? verdict(rec) : null;
 
   const soon = next[0]; // the habit closest to a new plant
   const [lit, setLit] = useState<string>(); // the plant on the island Noto is busy with: it moves too
@@ -104,7 +110,12 @@ export function Garden() {
           <span className="gd-week"><b>{weekLabel(week, now)}</b>{perfect && <em>Perfect week</em>}</span>
           <button type="button" className="fh-step" aria-label="Later week" disabled={cur} onClick={() => go(1)}><CaretRight size={20} weight="bold" /></button>
         </div>
-        {all > 0 && <div className="hero-progress"><div className="progress"><i style={{ width: `${(grew / all) * 100}%` }} /></div><b>{grew}/{all}</b></div>}
+        {pct !== undefined && <button type="button" className="gd-up" disabled={!deep} onClick={() => { play('tap'); setTrend(true); }}>
+          <b>{pct}<i>%</i></b>
+          <span><strong>You showed up</strong>{cur ? rec!.days === 1 ? 'Today' : `Last ${rec!.days} days` : `${grew} of ${all} that week`}
+            {said && <em className={said.good ? 'good' : ''}>{said.text}</em>}</span>
+          {deep && <CaretRight size={17} weight="bold" aria-hidden="true" />}
+        </button>}
         <div className="gd-plot">
           {isles.map((set, i) => (
             <div className="gd-isle" key={week + i}>
@@ -118,19 +129,21 @@ export function Garden() {
           ))}
         </div>
         <div className="gd-foot">
-          <svg className="gd-grass" viewBox="0 0 360 44" preserveAspectRatio="none" aria-hidden="true"><path d="M0 13C60 3 110 16 170 11S290 2 360 11V44H0Z" fill="#a3e169" /><path d="M0 24C70 15 130 27 200 21S310 15 360 22V44H0Z" fill="#7fd05c" /></svg>
           <GardenNoto facts={facts} look={picked?.key} cheer={opening.length > 0} onAct={setLit} />
-          <button type="button" className="gd-sign" onClick={() => { play('tap'); if (soon) setShelf(soon.h.id); else setAdding(true); }}>
-            {!soon ? <span className="gd-sign-t"><b>Plant your first habit</b></span>
-              : <><span className="gd-sign-t"><b>{soon.to ? `New plant in ${soon.to.at - soon.n} ${soon.to.at - soon.n === 1 ? 'tick' : 'ticks'}` : 'Every plant grown'}</b><small><HabitIcon icon={soon.h.icon} color={soon.h.color} size={15} /><i>{soon.h.name}</i></small></span>
-                <Pic id={soon.to?.id || 'galaxy'} bed={bedOf(soon.h)} size={34} locked={!!soon.to} /></>}
+          <button type="button" className="gd-next" onClick={() => { play('tap'); if (soon) setShelf(soon.h.id); else setAdding(true); }}>
+            {!soon ? <span className="gd-next-t"><b>Plant your first habit</b></span>
+              : <><span className="gd-next-t"><b>{soon.to ? PLANT[soon.to.id].name : 'Every plant grown'}</b><small><HabitIcon icon={soon.h.icon} color={soon.h.color} size={15} /><i>{soon.h.name}</i>{soon.to && <u>{soon.to.at - soon.n} to go</u>}</small></span>
+                <Pic id={soon.to?.id || 'galaxy'} bed={bedOf(soon.h)} size={46} /></>}
           </button>
         </div>
       </section>
 
+      <Sheet open={trend && deep} onClose={() => setTrend(false)} title="Last 12 weeks" className="gd-sheet">
+        {rec && <Scoreboard r={rec} week={week} onWeek={w => { play('tap'); haptic.tap(); if (w !== week) { setPicked(null); setOpening([]); setWeek(w); } setTrend(false); }} />}
+      </Sheet>
       <Sheet open={rules} onClose={() => setRules(false)} title="How the garden grows" className="gd-sheet">
         <ul className="gd-rules">
-          <li><Pic id="bud" bed="orange" size={44} /><span><b>Each habit gets a bud a day</b>Tick the habit and it opens. Which plant is a surprise.</span></li>
+          <li><Pic id="bud" bed="orange" size={44} /><span><b>Each habit gets a bud a day</b>Tick the habit and it opens. Each habit grows its own plants.</span></li>
           <li><span className="gd-dry" /><span><b>Miss it and the spot stays bare</b>A new island starts every Monday.</span></li>
           <li><span className="gd-dry grass" /><span><b>Days off are just grass</b>A habit only gets a bud on the days it’s due.</span></li>
           <li><img className="gd-pic" src={FROST_PIC} width={44} height={57} alt="" /><span><b>A Cryo day freezes the bud</b>Your streak is safe, but nothing grows.</span></li>
@@ -146,18 +159,18 @@ export function Garden() {
   );
 }
 
-/** Every plant, for one habit at a time, in that habit's colour */
+/** Every plant, for one habit at a time, in the order it grows them */
 function Collection({ habits, start }: { habits: Habit[]; start: string }) {
   const [id, setId] = useState(start);
-  const h = habits.find(x => x.id === id) || habits[0], n = ticksOf(h).length, bed = bedOf(h), next = nextPlant(n), open = openPlants(n).length;
+  const h = habits.find(x => x.id === id) || habits[0], n = ticksOf(h).length, bed = bedOf(h), path = pathOf(h), had = plantsHad(h), next = nextPlant(h);
   return <>
     {habits.length > 1 && <div className="gd-tabs">{habits.map(x => (
       <button key={x.id} type="button" aria-label={x.name} aria-pressed={x.id === h.id} className={x.id === h.id ? 'on' : ''} onClick={() => { play('tap'); setId(x.id); }}><HabitIcon icon={x.icon} color={x.color} size={26} /></button>
     ))}</div>}
-    <div className="gd-who"><b>{h.name}</b><small>{open} of {PLANTS.length} plants · done {times(n)}</small></div>
-    <div className="gd-grid">{PLANTS.map(p => {
-      const got = p.at <= n;
-      return <figure key={p.id} className={p === next ? 'next' : undefined}><Pic id={p.id} bed={bed} size={70} locked={!got} /><figcaption>{got ? p.name : `At ${p.at}`}</figcaption></figure>;
+    <div className="gd-who"><b>{h.name}</b><small>{had.size} of {path.length} plants · done {times(n)}</small></div>
+    <div className="gd-grid">{path.map(p => {
+      const got = had.has(p.id);
+      return <figure key={p.id} className={p.id === next?.id ? 'next' : undefined}><Pic id={p.id} bed={bed} size={70} locked={!got} /><figcaption>{got ? p.name : `At ${p.at}`}</figcaption></figure>;
     })}</div>
   </>;
 }

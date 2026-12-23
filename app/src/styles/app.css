@@ -2032,28 +2032,43 @@ button.bubble:active { transform: scale(0.985); }
 .gd-week { display: grid; justify-items: center; line-height: 1.2; }
 .gd-week b { font-weight: 900; font-size: 1.3rem; }
 .gd-week em { font-style: normal; font-weight: 900; font-size: 0.86rem; color: var(--yellow-edge); }
-.gd-plot { max-width: 440px; margin: -14px auto 0; }
+.gd-plot { max-width: 440px; margin: -30px auto 0; }
 .gd-isle { position: relative; margin: 0 -13px; }
 .gd-isle + .gd-isle { margin-top: -34px; }
-/* the foot of the card is a strip of garden: Noto with his watering can, and a wooden sign saying what grows next */
-.gd-foot { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 6px; margin: -6px -14px 0; padding: 0 16px 13px 10px; }
-.gd-grass { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 42px; }
+/* the one number that matters: how much of what was due got done */
+.gd-up { appearance: none; border: 0; background: none; padding: 0; width: calc(100% - 8px); font: inherit; color: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 14px; margin: 8px 4px 0; min-height: 62px; }
+.gd-up > b { font-weight: 900; font-size: 3.4rem; line-height: 1; letter-spacing: -0.03em; } .gd-up i { font-style: normal; font-size: 1.6rem; color: var(--ink-soft); }
+.gd-up span { display: grid; font-weight: 800; font-size: 0.9rem; line-height: 1.3; color: var(--ink-soft); } .gd-up strong { font-weight: 900; font-size: 1.06rem; color: var(--ink); }
+.gd-up em { font-style: normal; font-weight: 900; } .gd-up em.good { color: var(--mint-edge); }
+.gd-up > svg { margin-left: auto; color: var(--ink-faint); } .gd-up:disabled { cursor: default; color: inherit; }
+/* behind the number: twelve weeks and the records */
+.sb { padding-bottom: 10px; }
+.sb-weeks { display: grid; grid-template-columns: repeat(12, 1fr); margin: 8px -3px 0; }
+.sb-weeks button { appearance: none; border: 0; background: none; padding: 0; min-width: 0; display: grid; gap: 5px; font: inherit; color: inherit; cursor: pointer; }
+.sb-weeks span { position: relative; display: flex; align-items: flex-end; height: 92px; padding: 22px 3px 0; box-sizing: border-box; border-bottom: 2px solid var(--line); }
+.sb-weeks span > i { display: block; width: 100%; height: max(3px, var(--h)); border-radius: 5px 5px 0 0; background: var(--mint); opacity: 0.5; } .sb-weeks .gold span > i { background: #f2b200; opacity: 0.6; }
+.sb-weeks .on span > i { opacity: 1; } .sb-weeks :disabled span > i { background: var(--line); opacity: 1; }
+.sb-weeks b { position: absolute; left: 50%; bottom: calc((100% - 22px) * 1 + 3px); translate: -50% 0; font-size: 0.8rem; font-weight: 900; white-space: nowrap; }
+.sb-weeks button:last-child b { left: auto; right: 0; translate: none; }
+.sb-weeks small { height: 15px; font-size: 0.72rem; font-weight: 800; color: var(--ink-soft); text-align: left; padding-left: 3px; white-space: nowrap; }
+.sb-best { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0 0; padding-top: 14px; border-top: 2px solid var(--line); }
+.sb-best div { display: flex; flex-direction: column; } .sb-best dd { margin: 0; font-size: 1.6rem; font-weight: 900; line-height: 1.1; letter-spacing: -0.02em; }
+.sb-best dt { font-size: 0.8rem; font-weight: 800; line-height: 1.25; color: var(--ink-soft); } .sb-best dt i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 3px; background: #f2b200; }
+/* the foot of the card: Noto, and what grows next */
+.gd-foot { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin: 4px -14px 0; padding: 0 14px 16px 10px; }
 .gn-tap { appearance: none; position: relative; flex: none; padding: 0; border: 0; background: none; margin-top: -26px; cursor: pointer; }
 .gn { display: block; overflow: visible; }
-.gd-sign { appearance: none; position: relative; flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; margin-bottom: 13px; padding: 6px 8px 8px 13px; font: inherit; text-align: left; color: #54321d; cursor: pointer;
-  background: linear-gradient(#eccb98, #e2bb82); border: 2px solid #b98451; border-bottom-width: 5px; border-radius: 15px 11px 16px 10px / 11px 15px 10px 14px; rotate: -1deg; }
-.gd-sign::before, .gd-sign::after { content: ''; position: absolute; z-index: -1; top: 100%; width: 9px; height: 17px; background: #a8713f; border-radius: 0 0 4px 4px; } .gd-sign::before { left: 20%; } .gd-sign::after { right: 20%; }
-.gd-sign:active { translate: 0 2px; }
-.gd-sign-t { min-width: 0; display: grid; gap: 1px; } .gd-sign-t b { font-weight: 900; font-size: 1rem; white-space: nowrap; }
-.gd-sign-t small { display: flex; align-items: center; gap: 5px; font-weight: 800; font-size: 0.82rem; min-width: 0; } .gd-sign-t small svg, .gd-sign-t small img { flex: none; } .gd-sign-t i { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 380px) { .gd-sign-t b { white-space: normal; line-height: 1.15; } }
-.gd-sign .gd-pic { margin: -5px 0; } :root .gd-foot .gd-sign .gd-pic.locked { filter: sepia(1) brightness(0.2); opacity: 0.4; }
-:root[data-theme='dark'] .gd-grass { filter: brightness(0.72); } :root[data-theme='dark'] .gd-sign { filter: brightness(0.9); }
+.gd-next { appearance: none; flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 14px; font: inherit; text-align: left; color: var(--ink); cursor: pointer;
+  background: var(--card); border: 2px solid var(--line); border-bottom-width: 4px; border-radius: 18px; }
+.gd-next:active { translate: 0 2px; }
+.gd-next-t { min-width: 0; display: grid; gap: 2px; } .gd-next-t b { font-weight: 900; font-size: 1.02rem; line-height: 1.15; }
+.gd-next-t small { display: flex; align-items: center; gap: 5px; font-weight: 800; font-size: 0.84rem; min-width: 0; color: var(--ink-soft); white-space: nowrap; } .gd-next-t small > :not(i) { flex: none; } .gd-next-t i { font-style: normal; overflow: hidden; text-overflow: ellipsis; } .gd-next-t u { text-decoration: none; } .gd-next-t u::before { content: '· '; }
+@media (max-width: 350px) { .gd-foot { gap: 0; } .gd-next { gap: 4px; padding-left: 10px; } .gd-next .gd-pic { width: 34px; height: 44px; } }
 .isl { position: relative; width: 100%; -webkit-user-select: none; user-select: none; }
 .isl > svg:first-child { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.isl-day { fill: #fff; } .isl-day circle { fill: #fff; opacity: 0.24; } .isl-day .e { opacity: 0; } .isl-day text { font: 900 10.5px var(--font); }
-.isl-day.now circle { opacity: 1; } .isl-day.now .e { fill: #5a2f2c; opacity: 0.55; } .isl-day.now text { fill: var(--orange-edge); }
-.isl-day.full circle { fill: var(--mint); opacity: 1; } .isl-day.full .e { fill: var(--mint-edge); }
+.isl-day { fill: var(--ink-soft); } .isl-day circle { fill: var(--line); } .isl-day .e { fill: var(--line-strong); } .isl-day text { font: 900 10.5px var(--font); }
+.isl-day.now circle { fill: var(--orange); } .isl-day.now .e { fill: var(--orange-edge); } .isl-day.now text { fill: #fff; }
+.isl-day.full { fill: #fff; } .isl-day.full circle { fill: var(--mint); } .isl-day.full .e { fill: var(--mint-edge); }
 .isl-p { position: absolute; display: block; aspect-ratio: 200 / 260; pointer-events: none; transform-origin: 50% 91%; }
 .isl-p.on { animation: isl-nod 0.4s ease-out; }
 .isl-p.lit { animation: isl-lit 1.5s ease-in-out 0.7s 2; }

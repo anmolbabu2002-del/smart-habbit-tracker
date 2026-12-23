@@ -34,7 +34,7 @@ export function factsOf(s: State, rows: Row[], cur: boolean, perfect: boolean, n
     if (c.kind === 'plant' && (!cur || c.day === now)) done.push({ id: r.h.id + c.day, cell: r.h.id + c.day, pic: plantPic(c.id!, r.bed), isNew: cur && c.isNew });
     if (c.kind === 'bud') {
       buds.push({ id: r.h.id, cell: r.h.id + c.day, pic: plantPic('bud', r.bed) });
-      const n = ticksOf(r.h).length, next = nextPlant(n);
+      const n = ticksOf(r.h).length, next = nextPlant(r.h);
       if (next && next.at === n + 1) near.push({ id: r.h.id, cell: r.h.id + c.day, pic: plantPic(next.id, bedOf(r.h)) });
     }
     if (cur && c.kind === 'missed' && r.cells[i + 1]?.day === now) missed = true;

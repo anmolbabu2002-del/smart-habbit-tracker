@@ -1,6 +1,6 @@
 """Tries to get past Habit Lock on a real (emulated) Android phone: installs the app, turns the lock on, then
 opens a locked app in every way it might slip through. Run by the Android workflow on branch builds."""
-import re, subprocess, sys, time
+import base64, html, json, os, re, subprocess, sys, time
 
 APK, PKG = sys.argv[1], 'com.anmoljha.ultradian'
 PREFS = f'/data/data/{PKG}/shared_prefs/ultradian_habit_lock.xml'
@@ -22,6 +22,18 @@ def covered():
         if 'APPLICATION_OVERLAY' in w and PKG in w and re.search(r'isOnScreen=true', w) and re.search(r'isVisible=true|mHasSurface=true', w):
             return True
     return False
+
+
+def touchable(seconds):
+    """Seconds until a finger can land on the lock: Android's own list of windows that get touches has it, and
+    not as one that isn't visible yet. (covered() is true a little earlier, before the first picture is there.)"""
+    t0 = time.time()
+    while time.time() - t0 < seconds:
+        for l in sh("dumpsys input | grep -E \"name='[0-9a-f]+ \"").split('\n'):
+            if re.search(r"^\s*\d+: name='[0-9a-f]+ " + re.escape(PKG) + "'", l) and not re.search(r'NOT_VISIBLE|NOT_TOUCHABLE', l):
+                return round(time.time() - t0, 1)
+        time.sleep(0.05)
+    return None
 
 
 def wait(want, seconds):
@@ -48,6 +60,7 @@ def note(what, ok, got=''):
     print(('PASS  ' if ok else 'FAIL  ') + what + (f'  [{got}]' if got != '' else ''), flush=True)
     if not ok:
         print('      in front:', front(), '| our windows:', [re.sub(r'\s+', ' ', ' '.join(re.findall(r'ty=\S+|isOnScreen=\S+|isVisible=\S+|mHasSurface=\S+|mViewVisibility=\S+|mForceHideNonSystemOverlayWindow=\S+', w))) for w in re.split(r'\n\s*Window #', sh('dumpsys window windows')) if PKG in w.split('\n')[0]], flush=True)
+        print('      the phone itself:', phone(), flush=True)
         print('      has the touch:', sh("dumpsys window | grep -E 'mCurrentFocus|mFocusedWindow|Not Responding'")[:600], flush=True)
         touches()
         name = f'fail{len(results)}'
@@ -57,9 +70,39 @@ def note(what, ok, got=''):
 def touches():
     """What really happened to the last taps: what the lock got, what Android dropped, what was busy"""
     now = sh('date +%H:%M:%S.%N')[:12]
-    lines = [l for l in sh('logcat -d -v time').split('\n') if re.search(r'UltradianLock|InputDispatcher|InputReader|Skipped \d+ frames|not responding|ANR in|input tap|untrusted|occlud|Obscur|HIDE_NON_SYSTEM|setHidden', l)]
-    print('      now', now, '\n      ' + '\n      '.join(l[:260] for l in lines[-28:]), flush=True)
+    lines = [l for l in sh('logcat -d -v time').split('\n') if re.search(r'UltradianLock|ropping event|ViewRootImpl|VRI|InputDispatcher|InputReader|Skipped \d+ frames|not responding|ANR in|input tap|untrusted|occlud|Obscur|HIDE_NON_SYSTEM|setHidden', l)]
+    print('      now', now, '\n      ' + '\n      '.join(l[:260] for l in lines[-34:]), flush=True)
     print('      windows:', re.sub(r'\s+', ' ', sh("dumpsys input | grep -A40 'Windows:' | grep -E 'name=' | cut -c1-330 | head -9"))[:3000], flush=True)
+
+
+def phone():
+    """Is the phone's screen on, and is the phone's own lock screen in the way?"""
+    awake = re.search(r'mWakefulness=(\w+)', sh('dumpsys power'))
+    keyguard = re.search(r'(?:isKeyguardShowing|mIsShowing|showing)=(\w+)', sh('dumpsys window policy'))
+    return f"screen {awake.group(1) if awake else '?'}, its own lock screen {keyguard.group(1) if keyguard else '?'}"
+
+
+def look(name):
+    """What the lock looks like, printed in the log (a small picture as text), to check the design on a phone"""
+    time.sleep(3)
+    sh('screencap -p /sdcard/look.png'); adb('pull', '/sdcard/look.png', 'look.png')
+    try: text = base64.b64encode(open('look.png', 'rb').read()).decode()
+    except OSError: return print('      no picture')
+    for i in range(0, len(text), 4000): print(f'LOOK-{name} ' + text[i:i + 4000])
+
+
+def settle():
+    """After a start the phone's own lock screen can come back late (its system screen restarts when busy): nobody
+    can open an app then, so unlock it and go on once it has stayed unlocked for 6 seconds"""
+    seen, calm = [], 0
+    for _ in range(40):
+        p = phone()
+        if not seen or seen[-1] != p: seen.append(p)
+        calm = calm + 1 if p == 'screen Awake, its own lock screen false' else 0
+        if calm >= 4: break
+        if not calm: sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard')
+        time.sleep(1.5)
+    print('      phone after the start:', ' > '.join(seen), flush=True)
 
 
 def front():
@@ -88,7 +131,7 @@ def boot():
         time.sleep(2)
     adb('root'); time.sleep(2); adb('wait-for-device')
     time.sleep(30)  # (it's very busy just after starting)
-    sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'); home(); time.sleep(3)
+    sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'); settle(); home(); time.sleep(3)
 
 
 def allow():
@@ -110,16 +153,18 @@ def start(pkg, extra=''):
 
 def lock_on():
     day = sh('date +%Y-%m-%d')
+    habits = [{'id': 'read', 'name': 'Read', 'color': 'blue', 'who': 'a reader', 'votes': 12}, {'id': 'gym', 'name': 'Gym', 'color': 'orange', 'who': 'an athlete', 'votes': 30}]
     xml = f"""<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
 <map>
 <boolean name="enabled" value="true" /><int name="lockFrom" value="0" /><int name="lockUntil" value="1440" />
-<int name="habitCount" value="1" /><string name="day">{day}</string><string name="pending">[&quot;Read&quot;]</string>
-<string name="blocked">[&quot;{LOCKED}&quot;, &quot;{HIDER}&quot;]</string><string name="widget">[]</string><boolean name="reminders" value="false" />
+<int name="habitCount" value="2" /><int name="cryos" value="2" /><string name="day">{day}</string><string name="pending">[&quot;Read&quot;,&quot;Gym&quot;]</string>
+<string name="blocked">[&quot;{LOCKED}&quot;, &quot;{HIDER}&quot;]</string><string name="widget">{html.escape(json.dumps(habits))}</string><boolean name="reminders" value="false" />
 </map>"""
     open('p.xml', 'w').write(xml)
     adb('push', 'p.xml', '/data/local/tmp/p.xml')
+    for n in ['read', 'gym']: adb('push', os.path.join(os.path.dirname(__file__), f'tile_{n}.png'), f'/data/local/tmp/tile_{n}.png')
     uid = sh(f'stat -c %u /data/data/{PKG}')
-    sh(f'mkdir -p /data/data/{PKG}/shared_prefs; cp /data/local/tmp/p.xml {PREFS}; chown -R {uid}:{uid} /data/data/{PKG}/shared_prefs; restorecon -R /data/data/{PKG}')
+    sh(f'mkdir -p /data/data/{PKG}/shared_prefs /data/data/{PKG}/files/habit_art; cp /data/local/tmp/tile_read.png /data/data/{PKG}/files/habit_art/read.png; cp /data/local/tmp/tile_gym.png /data/data/{PKG}/files/habit_art/gym.png; cp /data/local/tmp/p.xml {PREFS}; chown -R {uid}:{uid} /data/data/{PKG}/shared_prefs /data/data/{PKG}/files; restorecon -R /data/data/{PKG}')
     print(sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.HABIT_LOCK_CHECK'))
 
 
@@ -146,14 +191,19 @@ for _ in range(4):
     start(OPEN); time.sleep(1); home(); time.sleep(1)
 start(OPEN); note('an allowed app is not covered', stays(False, 5)); home(); time.sleep(1)
 start(LOCKED); t = wait(True, 8); note('a locked app is covered', t is not None, t)
+look('lock')
+m = re.search(r'button (\d+) (\d+) Close ', sh(f'dumpsys activity service {PKG}/.HabitLockService'))
+if m: # the small Cryo button is just under it: its card, and back
+    sh(f'input tap {m.group(1)} {int(m.group(2)) + 118}'); look('cryo'); print('      back from the Cryo card:', tap(['nah']))
+    time.sleep(1)
 b = tap(LEAVE); t = wait(False, 6); note('the leave button goes home', b is not None and t is not None and front() != LOCKED, f'{b}, {t}, {front()}')
 start(LOCKED); t = wait(True, 8); note('straight back into it: covered', t is not None, t)
 note('and stays covered', stays(True, 8))
 
 # taps at every moment while the lock is still settling on top (it's put back there a few times): none may be lost
 home(); time.sleep(4)
-lost = []
-for i in range(12):
+lost, seen = [], []
+for i in range(24):
     start(LOCKED)
     if wait(True, 8) is None:
         lost.append(f'{i}: no lock'); continue
@@ -163,14 +213,18 @@ for i in range(12):
             m = re.search(r'button (\d+) (\d+) Close ', sh(f'dumpsys activity service {PKG}/.HabitLockService'))
             if m: break
             time.sleep(0.3)
-    time.sleep(0.2 * (i % 9))
+    seen.append(touchable(6))  # (a tap before it can be seen is not a tap on it)
+    if seen[-1] is None:
+        lost.append(f'{i}: never seen'); touches(); home(); time.sleep(2); continue
+    time.sleep(0.2 * (i % 9 if i < 12 else i % 4))  # (the second dozen: only in the first moments)
     if not m:
         lost.append('no button'); break
-    sh(f'input tap {m.group(1)} {m.group(2)}')
+    sh(f'log -p i -t UltradianLock "TAP {i} sent"; input tap {m.group(1)} {m.group(2)}; log -p i -t UltradianLock "TAP {i} over"')
     if wait(False, 6) is None:
-        lost.append(f'{i}: tapped {0.2 * (i % 9):.1f} s in'); touches(); home(); time.sleep(2)
+        lost.append(f'{i}: tapped soon after'); touches(); home(); time.sleep(2)
     time.sleep(1)
-note('12 quick taps, none lost', not lost, lost or '')
+print('      from there to seen, in seconds:', seen, flush=True)
+note('24 quick taps, none lost', not lost, lost or '')
 start(LOCKED); wait(True, 8)
 
 sh('input keyevent KEYCODE_SLEEP'); time.sleep(6); sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard')

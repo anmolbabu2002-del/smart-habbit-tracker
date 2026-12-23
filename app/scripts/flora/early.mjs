@@ -2,9 +2,9 @@
 import { GREEN, SAGE, FERN, at, blade, blossomTile, clip, crown, f, ground, jig, lin, line, lit, limb, leaf, leafD, mix, pal, path, puff, rad, stem, tiny, trunk } from './kit.mjs';
 
 const TAU = Math.PI * 2;
-const shadowOn = (x, y, r) => `<ellipse cx="${f(x + r * 0.16)}" cy="${f(y + r * 0.3)}" rx="${f(r)}" ry="${f(r * 0.9)}" fill="#0f4a3c" opacity=".22"/>`;
+export const shadowOn = (x, y, r) => `<ellipse cx="${f(x + r * 0.16)}" cy="${f(y + r * 0.3)}" rx="${f(r)}" ry="${f(r * 0.9)}" fill="#0f4a3c" opacity=".22"/>`;
 /** Bent leaves growing up from the foot */
-const tuft = (R, P, n, w, h, wd = 5) => { const L = Array.from({ length: n }, (_, i) => { const q = (i + 0.5) / n * 2 - 1; return [q, h * (1 - Math.abs(q) * 0.42) * (0.82 + R() * 0.3)]; }).sort((a, b) => Math.abs(b[0]) - Math.abs(a[0])); return L.map(([q, l]) => blade(100 + q * 15, 238, q * w + (R() - 0.5) * 6, l, wd * (0.85 + R() * 0.3), P, 0.5 - q * 0.14 + (R() - 0.5) * 0.12)).join(''); };
+export const tuft = (R, P, n, w, h, wd = 5) => { const L = Array.from({ length: n }, (_, i) => { const q = (i + 0.5) / n * 2 - 1; return [q, h * (1 - Math.abs(q) * 0.42) * (0.82 + R() * 0.3)]; }).sort((a, b) => Math.abs(b[0]) - Math.abs(a[0])); return L.map(([q, l]) => blade(100 + q * 15, 238, q * w + (R() - 0.5) * 6, l, wd * (0.85 + R() * 0.3), P, 0.5 - q * 0.14 + (R() - 0.5) * 0.12)).join(''); };
 
 // ── flower heads ──
 export function tulip(x, y, s, a, P) {
@@ -53,10 +53,10 @@ export function peony(x, y, r, a, P, eye, R) {
   return shadowOn(x, y, r * 0.95) + at(x, y, a, [1, 0.9], s + `<circle r="${f(r * 0.2)}" fill="${lit(P, 0.3)}"/>${h}`);
 }
 
-const bed = (R, heads, draw, P, w = 3.6) => heads.map(([x, y, k], i) => { const X = x + (R() - 0.5) * 5, Y = y + (R() - 0.5) * 4; return stem(100 + (X - 100) * 0.28, 237, X, Y + 8 * k, P, w * k, (X - 100) * 0.12) + draw(X, Y, k, (X - 100) * 0.26 + (R() - 0.5) * 8, i); }).join('');
+export const bed = (R, heads, draw, P, w = 3.6) => heads.map(([x, y, k], i) => { const X = x + (R() - 0.5) * 5, Y = y + (R() - 0.5) * 4; return stem(100 + (X - 100) * 0.28, 237, X, Y + 8 * k, P, w * k, (X - 100) * 0.12) + draw(X, Y, k, (X - 100) * 0.26 + (R() - 0.5) * 8, i); }).join('');
 
 /** A low bush: leafy balls, then heads of flowers placed on it */
-const bush = (R, P, o = {}) => crown(jig(o.balls || [[62, 196, 27], [138, 196, 27], [82, 176, 29], [120, 175, 29], [100, 196, 33], [74, 213, 22], [127, 213, 22]], R, 2), P, R, { sq: 0.88, len: 10, wid: 3.8, step: 6.4, ...o });
+export const bush = (R, P, o = {}) => crown(jig(o.balls || [[62, 196, 27], [138, 196, 27], [82, 176, 29], [120, 175, 29], [100, 196, 33], [74, 213, 22], [127, 213, 22]], R, 2), P, R, { sq: 0.88, len: 10, wid: 3.8, step: 6.4, ...o });
 
 export const EARLY = {
   tulips: (R, F) => tuft(R, SAGE, 9, 62, 92, 6.4) + bed(R, [[58, 128, 0.94], [140, 124, 0.96], [84, 100, 1.05], [121, 96, 1.08], [66, 162, 0.86], [136, 160, 0.86], [101, 126, 1.2]], (x, y, k, a, i) => tulip(x, y - 2, k * 1.18, a, i % 3 === 1 ? F.fb : F.fa), SAGE, 4.2) + tuft(R, SAGE, 5, 46, 56, 6) + ground(R, F, 24, { flowers: 0 }),

@@ -11,12 +11,14 @@ import { ProofCamera } from './components/ProofCamera';
 import { Today } from './screens/Today';
 import { FocusSetup, FocusRun } from './screens/Focus';
 import { More, type MorePage } from './screens/More';
-import { Garden } from './screens/Garden';
+import { Climb } from './climb/Climb';
+import { ClimbHost } from './climb/ClimbHost';
+import { settleClimb } from './lib/climb';
 const Reflection = lazy(() => import('./screens/more/Reflection').then(m => ({ default: m.Reflection })));
 const NotoTalk = lazy(() => import('./screens/more/NotoTalk').then(m => ({ default: m.NotoTalk })));
 const Meditate = lazy(() => import('./screens/more/Meditate').then(m => ({ default: m.Meditate })));
 const Settings = lazy(() => import('./screens/more/Settings').then(m => ({ default: m.Settings })));
-import { useApp, getState } from './lib/store';
+import { useApp, getState, update } from './lib/store';
 import { setSoundEnabled, play } from './lib/sound';
 import { setHapticsEnabled } from './lib/native';
 import { onBack } from './lib/back';
@@ -29,7 +31,7 @@ import type { Habit } from './lib/types';
 export function App() {
   const s = useApp();
   const q = new URLSearchParams(location.search);
-  const [tab, setTab] = useState<Tab>((['today', 'focus', 'garden', 'more'].includes(q.get('tab') || '') ? q.get('tab') as Tab : '') || (q.get('page') ? 'more' : 'today'));
+  const [tab, setTab] = useState<Tab>((['today', 'focus', 'climb', 'more'].includes(q.get('tab') || '') ? q.get('tab') as Tab : '') || (q.get('page') ? 'more' : 'today'));
   const [proving, setProving] = useState<Habit | null>(null);
   const [page, setPage] = useState<MorePage | null>((q.get('page') as MorePage) || null);
   const closePage = useCallback(() => setPage(null), []);
@@ -52,13 +54,13 @@ export function App() {
     // Something asked for a page under More (e.g. Noto's "Tonight's question is ready")
     const openPage = (e: Event) => { setTab('more'); setPage((e as CustomEvent).detail as MorePage); };
     window.addEventListener('ultradian:page', openPage);
-    // The garden's "buds still closed" goes to Today
+    // A habit tapped in Climb goes to Today, the small climb on Today opens Climb
     const openTab = (e: Event) => { setTab((e as CustomEvent).detail as Tab); window.scrollTo({ top: 0 }); };
     window.addEventListener('ultradian:tab', openTab);
     // A new day: refresh everything and tell Habit Lock
     let last = today();
     // in order: the widget's ticks, a Cryo spent on the lock screen (with the days before it), then the other days that are over
-    const settle = () => takeWidgetTicks().catch(() => {}).then(creditLateFocus).then(takeCryoUnlock).catch(() => {}).then(() => settleStreak()).then(() => streakNews());
+    const settle = () => takeWidgetTicks().catch(() => {}).then(creditLateFocus).then(takeCryoUnlock).catch(() => {}).then(() => settleStreak()).then(() => { update(d => settleClimb(d)); streakNews(); });
     const tick = () => { const d = today(); if (d !== last) { last = d; setDay(d); settle().then(() => afterHabitsChanged()); } else { syncLock(); streakNews(); } };
     const iv = setInterval(tick, 30000);
     const vis = () => { if (!document.hidden) { settle().then(tick); } };
@@ -77,7 +79,7 @@ export function App() {
       <div key={tab} className="tab-in">
         {tab === 'today' && <Today onProve={setProving} />}
         {tab === 'focus' && <FocusSetup />}
-        {tab === 'garden' && <Garden />}
+        {tab === 'climb' && <Climb />}
         {tab === 'more' && <More open={setPage} />}
       </div>
       <TabBar active={tab} onChange={go} />
@@ -92,6 +94,7 @@ export function App() {
       <DeleteHabitConfirm />
       <WidgetPrompt />
       <Toasts />
+      <ClimbHost tab={tab} busy={!!proving || !!page || !!s.focus.active} />
       <CelebrationHost />
       <FxLayer />
     </div>

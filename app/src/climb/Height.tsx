@@ -1,0 +1,9 @@
+import { useEffect, useRef, useState } from 'react';
+
+function useHeight(to: number, ms = 700) {
+  const [n, set] = useState(to), from = useRef(to);
+  useEffect(() => { const a = from.current, t0 = performance.now(); if (a === to) return; let r = 0; const go = (t: number) => { const u = Math.min(1, (t - t0) / ms), v = a + (to - a) * (1 - (1 - u) ** 3); from.current = v; set(v); if (u < 1) r = requestAnimationFrame(go); }; r = requestAnimationFrame(go); return () => cancelAnimationFrame(r); }, [to, ms]);
+  return Math.round(n);
+}
+/** A height that climbs while Noto does (its own small piece, so nothing else redraws while it counts) */
+export function Height({ to, ms }: { to: number; ms?: number }) { return <>{useHeight(to, ms).toLocaleString('en')}</>; }
