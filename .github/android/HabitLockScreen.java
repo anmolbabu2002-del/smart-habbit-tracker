@@ -1,7 +1,6 @@
 package com.anmoljha.ultradian;
 
 import android.animation.ObjectAnimator;
-import android.animation.PropertyValuesHolder;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -34,7 +33,7 @@ import android.widget.TextView;
 import java.util.List;
 
 /**
- * What Habit Lock looks like: loud on purpose. The app's orange, full screen, a fired-up Noto, one short line (app/src/lib/lockWords.ts), the habits still open and one big
+ * What Habit Lock looks like: loud on purpose. The app's orange, full screen, a kind, calm Noto, one short line (app/src/lib/lockWords.ts), the habits still open and one big
  * button whose words change every time. On the user's side, never cross.
  *
  * "Use a Cryo" is a small chip at the very bottom. It opens a small card first (what it costs), and
@@ -81,7 +80,7 @@ final class HabitLockScreen {
     View build(boolean warning) {
         root = new FrameLayout(c);
         root.setClickable(true); // swallow touches meant for the app underneath
-        root.setBackground(new Glow(dp(small ? 128 : 226)));
+        root.setBackground(new Glow(dp(small ? 128 : 206)));
         ScrollView page = new ScrollView(c);
         page.setFillViewport(true);
         page.setVerticalScrollBarEnabled(false);
@@ -149,25 +148,10 @@ final class HabitLockScreen {
         pill.addView(until);
         box.addView(pill, new LinearLayout.LayoutParams(-2, -2));
 
-        ImageView noto = new ImageView(c);
-        noto.setImageResource(R.drawable.noto_go);
-        int size = dp(small ? 112 : 208);
+        int size = dp(small ? 112 : 188);
         LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(size, size);
-        np.topMargin = dp(small ? 6 : 30);
-        box.addView(noto, np);
-        // up for it: two quick hops, then a breath
-        noto.setPivotX(size / 2f);
-        noto.setPivotY(size);
-        ObjectAnimator hop = ObjectAnimator.ofPropertyValuesHolder(noto,
-                PropertyValuesHolder.ofFloat("translationY", 0, 0, -dp(14), 0, -dp(8), 0, 0, 0),
-                PropertyValuesHolder.ofFloat("scaleY", 1f, 0.93f, 1.04f, 0.95f, 1.02f, 0.97f, 1f, 1f),
-                PropertyValuesHolder.ofFloat("scaleX", 1f, 1.05f, 0.98f, 1.03f, 0.99f, 1.02f, 1f, 1f));
-        hop.setDuration(1700);
-        hop.setRepeatCount(ValueAnimator.INFINITE);
-        noto.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            @Override public void onViewAttachedToWindow(View v) { hop.start(); }
-            @Override public void onViewDetachedFromWindow(View v) { hop.cancel(); }
-        });
+        np.topMargin = dp(small ? 6 : 24);
+        box.addView(noto(size), np);
 
         String[] words = HabitLock.lockWords(c, app, turn);
         TextView title = text(words[0], small ? 25 : words[0].length() > 19 ? 32 : 38, WHITE, true);
@@ -217,6 +201,37 @@ final class HabitLockScreen {
             cryo.setOnClickListener(v -> show(true));
             box.addView(cryo, new LinearLayout.LayoutParams(-2, dp(34)));
         } else box.addView(text("No Cryos left until Monday", 13, "#CCFFFFFF", false), wide(dp(34)));
+        return box;
+    }
+
+    private static int waved = -1; // the opening Noto has already waved at (the screen can be put back a few times)
+
+    /** Noto, kind and calm: one small wave hello, then only slow breathing. Nobody likes being shouted or jumped at */
+    private View noto(int size) {
+        FrameLayout box = new FrameLayout(c);
+        ImageView arm = new ImageView(c), body = new ImageView(c);
+        arm.setImageResource(R.drawable.noto_lock_arm); // (its own picture, behind the body, so it can move)
+        body.setImageResource(R.drawable.noto_lock);
+        box.addView(arm, new FrameLayout.LayoutParams(size, size));
+        box.addView(body, new FrameLayout.LayoutParams(size, size));
+        arm.setPivotX(size * 0.75f); // the shoulder
+        arm.setPivotY(size * 0.57f);
+        box.setPivotX(size / 2f);
+        box.setPivotY(size * 0.86f); // the feet
+        ObjectAnimator wave = ObjectAnimator.ofFloat(arm, "rotation", 0, -16, 9, -14, 7, 0);
+        wave.setDuration(1700);
+        wave.setStartDelay(350);
+        ObjectAnimator breath = ObjectAnimator.ofFloat(box, "scaleY", 1f, 1.018f, 1f);
+        breath.setDuration(4200);
+        breath.setRepeatCount(ValueAnimator.INFINITE);
+        box.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { breath.start(); if (waved != turn) wave.start(); }
+            @Override public void onViewDetachedFromWindow(View v) {
+                breath.cancel();
+                if (wave.getAnimatedFraction() > 0.5f) waved = turn;
+                wave.cancel();
+            }
+        });
         return box;
     }
 

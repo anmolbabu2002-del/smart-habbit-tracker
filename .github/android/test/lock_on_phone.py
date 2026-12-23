@@ -1,6 +1,6 @@
 """Tries to get past Habit Lock on a real (emulated) Android phone: installs the app, turns the lock on, then
 opens a locked app in every way it might slip through. Run by the Android workflow on branch builds."""
-import re, subprocess, sys, time
+import base64, re, subprocess, sys, time
 
 APK, PKG = sys.argv[1], 'com.anmoljha.ultradian'
 PREFS = f'/data/data/{PKG}/shared_prefs/ultradian_habit_lock.xml'
@@ -68,6 +68,16 @@ def phone():
     awake = re.search(r'mWakefulness=(\w+)', sh('dumpsys power'))
     keyguard = re.search(r'(?:isKeyguardShowing|mIsShowing|showing)=(\w+)', sh('dumpsys window policy'))
     return f"screen {awake.group(1) if awake else '?'}, its own lock screen {keyguard.group(1) if keyguard else '?'}"
+
+
+def look():
+    """What the lock looks like, printed in the log (a small picture as text), to check the design on a phone"""
+    time.sleep(3)
+    sh('screencap -p /sdcard/look.png'); adb('pull', '/sdcard/look.png', 'look.png')
+    subprocess.run(['convert', 'look.png', '-resize', '540x', '-quality', '82', 'look.jpg'], capture_output=True)
+    try: text = base64.b64encode(open('look.jpg', 'rb').read()).decode()
+    except OSError: return print('      no picture (convert is missing)')
+    for i in range(0, len(text), 4000): print('LOOK ' + text[i:i + 4000])
 
 
 def settle():
@@ -168,6 +178,7 @@ for _ in range(4):
     start(OPEN); time.sleep(1); home(); time.sleep(1)
 start(OPEN); note('an allowed app is not covered', stays(False, 5)); home(); time.sleep(1)
 start(LOCKED); t = wait(True, 8); note('a locked app is covered', t is not None, t)
+look()
 b = tap(LEAVE); t = wait(False, 6); note('the leave button goes home', b is not None and t is not None and front() != LOCKED, f'{b}, {t}, {front()}')
 start(LOCKED); t = wait(True, 8); note('straight back into it: covered', t is not None, t)
 note('and stays covered', stays(True, 8))
