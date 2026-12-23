@@ -7,6 +7,7 @@ import { play } from './sound';
 import { haptic, isNative, native } from './native';
 import { party, toast } from './celebrate';
 import { tickFx } from './tickfx';
+import { dayOf, settleClimb } from './climb';
 import { PERFECT_START, PERFECT_WEEK, cryoUnlocked, dayDone, dayEarned, dayMark, freezesOf, habitStreak as habitStreakIn, inCryo, perfectRun, settleDays, spendCryoUnlock, stageIndex, startLog, streakOf } from './streak';
 import { syncLock, habitLocked, requiredHabits } from './lock';
 import { identityOf } from './identity';
@@ -84,7 +85,7 @@ export async function takeCryoUnlock() {
   const r = await native<{ day?: string }>('UltradianHabitLock', 'takeCryo').catch(() => null);
   if (!r?.day) return;
   settleStreak(r.day); // days missed before it take their Cryo first
-  update(s => { spendCryoUnlock(s, r.day!); });
+  update(s => { if (s.climb) { settleClimb(s, r.day!); s.climb.held = [r.day!, dayOf(s, r.day!)[0]]; } spendCryoUnlock(s, r.day!); }); // Noto waits where the Cryo was spent
   syncLock();
 }
 

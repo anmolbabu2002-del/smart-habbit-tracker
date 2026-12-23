@@ -36,7 +36,7 @@ export function Climb() {
     return () => clearTimeout(x);
   }, [ready, party, parts, t.done, map]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const look = LOOKS[WORLDS[t.world].id], next = nextPeak(m), up = thirtyDays(s), full = fullDay(t), left = t.of - t.done, night = full && at >= all;
+  const look = LOOKS[WORLDS[t.world].id], next = nextPeak(m), up = thirtyDays(s), full = fullDay(t), left = t.left, night = full && at >= all;
   // a finger looks around: up at what's coming, down at the days behind you
   const y = useRef<number | null>(null), moved = useRef(0);
   const drag = { onPointerDown: (e: React.PointerEvent) => { y.current = e.clientY; moved.current = 0; e.currentTarget.setPointerCapture(e.pointerId); }, onPointerMove: (e: React.PointerEvent) => { if (y.current == null) return; const d = e.clientY - y.current; y.current = e.clientY; moved.current += Math.abs(d); scene.current?.drag(d); }, onPointerUp: () => { if (y.current == null) return; y.current = null; if (moved.current < 6) scene.current?.busy() && scene.current.hurry(); else { scene.current?.fling(); setTimeout(() => setAway(!!scene.current?.away()), 350); } }, onPointerCancel: () => { y.current = null; } };
@@ -55,7 +55,7 @@ export function Climb() {
     {away && <button type="button" className="climb-home" onClick={() => { scene.current?.home(); setAway(false); }} aria-label="Back to Noto"><ArrowDown size={20} weight="bold" /></button>}
     <section className="climb-card">
       {empty ? <button type="button" className="btn big block cta" onClick={() => { play('tap'); toToday(); }}><Plus size={18} weight="bold" /> Add a habit to start</button> : <>
-        <div className="climb-line"><b>{full ? 'Camp reached' : !t.of ? 'A rest day' : left === 1 ? 'One more to camp' : `${left} more to camp`}</b>{next && <span>{next.name} in {meters(next.m - m)}</span>}</div>
+        <div className="climb-line"><b>{full ? 'Camp reached' : t.mark === 'cryo' ? 'A Cryo day' : t.mark === 'wait' ? 'The climb goes on tomorrow' : t.mark === 'rest' ? (t.habits.some(h => h.createdAt < t.day && !h.history.includes(t.day)) ? 'Any one gets you to camp' : 'A day off') : left === 1 ? 'One more to camp' : `${left} more to camp`}</b>{next && <span>{next.name} in {meters(next.m - m)}</span>}</div>
         {t.habits.length > 0 && <div className="climb-row">{t.habits.map(h => { const done = h.history.includes(today()); return <button key={h.id} type="button" className={done ? 'on' : ''} disabled={done} onClick={() => { play('tap'); toToday(); }} aria-label={done ? `${h.name}, done` : `${h.name}, do it on Today`}><HabitIcon icon={h.icon} color={h.color} size={26} />{done && <i><Check size={11} weight="bold" /></i>}</button>; })}</div>}
       </>}
     </section>
