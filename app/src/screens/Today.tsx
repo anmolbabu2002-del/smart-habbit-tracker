@@ -6,12 +6,11 @@ import { HabitRow } from '../components/Rows';
 import { StreakFlame } from '../components/StreakFlame';
 import { CryoFlame } from '../components/Cryo';
 import { EmptyHabits } from '../components/EmptyHabits';
-import { EarnedLine, WhyLine } from '../components/Why';
+import { WhyLine } from '../components/Why';
 import { HabitCalendar } from '../components/HabitCalendar';
 import { HabitEditor } from '../components/HabitEditor';
 import { StreakSheet } from '../components/StreakSheet';
 import { useApp } from '../lib/store';
-import { useParty } from '../lib/celebrate';
 import { doneToday } from '../lib/actions';
 import { barOnScreen, SPARK_MS } from '../lib/tickfx';
 import { requiredHabits, pendingHabits, shownHabits, lockHours, lockedAppNames, lockStatus, openUsageAccess, openOverlay, type LockStatus } from '../lib/lock';
@@ -41,9 +40,9 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
   // every tick is a small win, seen: the spark from its button lands here, the bar jumps and Noto cheers
   // with where you are now (the big show is for finishing the day)
   const did = shownHabits(s).filter(h => doneToday(h)).length;
-  const [bar, setBar] = useState(done), [fed, setFed] = useState(0), before = useRef<{ did: number; done: number; party?: boolean }>({ did, done });
+  const [bar, setBar] = useState(done), [fed, setFed] = useState(0), before = useRef({ did, done });
   useEffect(() => {
-    const was = before.current; before.current = { did, done, party: false };
+    const was = before.current; before.current = { did, done };
     if (did <= was.did) { setBar(done); setFed(0); return; }
     const t: number[] = [], here = barOnScreen() && !document.querySelector('.party');
     t.push(window.setTimeout(() => { setBar(done); if (here) { setFed(n => n + 1); if (done > was.done) play('land', done); } }, here && done > was.done ? SPARK_MS : 0));
@@ -51,16 +50,6 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
     return () => { t.forEach(clearTimeout); setBar(done); };
   }, [did, done]);
   const cheer = fed > 0 ? (required.length > 1 && done > 0 ? left === 0 ? 'That’s all of them!' : left === 1 ? 'Just one left!' : done === 1 ? 'First one done!' : done * 2 === required.length ? 'Halfway there!' : `${done} down, ${left} to go!` : 'Nice one!') : '';
-  // the day's line: there once everything is done, after the celebration has had its moment
-  const onStage = !!useParty();
-  const [earned, setEarned] = useState(allDone);
-  useEffect(() => {
-    if (!allDone) { setEarned(false); return; }
-    if (onStage || earned) return;
-    const t = setTimeout(() => setEarned(true), before.current.party ? 250 : 2400);
-    return () => clearTimeout(t);
-  }, [allDone, onStage]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (onStage) before.current.party = true;
   const streak = streakOf(s);
   // the flame is grey until today counts, then it lights up
   const lit = litToday(s);
@@ -108,10 +97,10 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
     <main className="screen today-screen">
       <div className="today-wash" aria-hidden="true" />
       <header className="today-head">
-        {s.whyOff || (!s.why?.trim() && !earned) ? <div><small className="today-date">{nowDate().toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long' })}</small><h1 className="today-title">Today</h1></div> : (
+        {s.whyOff || !s.why?.trim() ? <div><small className="today-date">{nowDate().toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long' })}</small><h1 className="today-title">Today</h1></div> : (
           <div className="today-why">
             <h1 className="sr-only">Today</h1>
-            {earned ? <EarnedLine /> : <WhyLine />}
+            <WhyLine />
           </div>
         )}
         <button type="button" className={'streak-pill' + (streak ? '' : ' cold') + (cryo ? ' ice' : lit ? '' : ' wait') + (gold ? ' gold' : '') + (ignite ? ' ignite' : '')} onClick={() => { play('tap'); setStreakOpen(true); }} aria-label={`${streak} day streak${cryo ? ', in cryo' : lit ? '' : ', not extended yet today'}`}>

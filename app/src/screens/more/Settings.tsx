@@ -82,14 +82,14 @@ export function Settings({ onBack }: { onBack: () => void }) {
           <span className="set-text"><b>Dark mode</b></span>
           <Switch on={s.theme === 'dark'} />
         </button>
-        <button type="button" className="set-row" onClick={() => { const off = !s.whyOff; update(d => { d.whyOff = off; }); syncLock(); play('toggle'); }}>
+        {!!s.why?.trim() && <button type="button" className="set-row" onClick={() => { const off = !s.whyOff; update(d => { d.whyOff = off; }); syncLock(); play('toggle'); }}>
           <span className="set-ico yellow"><Quotes size={22} weight="fill" /></span>
           <span className="set-text"><b>Note to self</b><small>Your own line, on Today and the widget</small></span>
           <Switch on={!s.whyOff} />
-        </button>
-        {!s.whyOff && <button type="button" className="set-row" onClick={() => { play('tap'); setWhy(true); }}>
+        </button>}
+        {(!s.whyOff || !s.why?.trim()) && <button type="button" className="set-row" onClick={() => { play('tap'); setWhy(true); }}>
           <span className="set-ico yellow"><PencilSimple size={22} weight="fill" /></span>
-          <span className="set-text"><b>{s.why?.trim() ? 'Edit your line' : 'Write your line'}</b><small>{s.why?.trim() || 'What pulls you forward, in your own words'}</small></span>
+          <span className="set-text"><b>{s.why?.trim() ? 'Edit your line' : 'Note to self'}</b><small>{s.why?.trim() || 'Write your own line for Today and the widget'}</small></span>
           <CaretRight size={18} weight="bold" />
         </button>}
         {isNative && <WidgetRow />}

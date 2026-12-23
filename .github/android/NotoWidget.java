@@ -295,14 +295,17 @@ public class NotoWidget extends AppWidgetProvider {
         // banner
         v.setImageViewResource(R.id.w_art, "done".equals(mood) ? R.drawable.widget_banner_done : "risk".equals(mood) ? R.drawable.widget_banner_risk : R.drawable.widget_banner_normal);
         v.setImageViewResource(R.id.w_noto, "done".equals(mood) ? R.drawable.widget_sticker_done : "risk".equals(mood) ? R.drawable.widget_sticker_risk : R.drawable.widget_sticker_normal);
-        String why = p.getString("why", "").trim();
-        try { why = new JSONObject(p.getString("whyDays", "{}")).optString(HabitLock.today(), why); } catch (Exception ignored) { /* keep the last one */ }
-        if (why.isEmpty()) why = "done".equals(mood) ? "Done is better than perfect." : "risk".equals(mood) ? "Two minutes. Just start." : "Start before the mood arrives.";
-        v.setTextViewText(R.id.w_why, "“" + why + "”");
-        v.setViewVisibility(R.id.w_why, p.getBoolean("whyOff", false) ? View.GONE : View.VISIBLE); // note to self turned off
         // the streak: its flame form and days; faded until today is done (it isn't extended yet)
         int streak = fresh && allDone ? p.getInt("streakIfDone", p.getInt("streak", 0)) : HabitLock.streak(c);
-        v.setTextViewText(R.id.w_status, status(c, all, total, done, rest, fresh, allDone, cryoDay, locked, lockOn, lockFrom, lockUntil, streak));
+        // your own line, if you wrote one, over the quiet status; otherwise the status is the headline
+        String own = p.getString("ownLine", "").trim(), now = status(c, all, total, done, rest, fresh, allDone, cryoDay, locked, lockOn, lockFrom, lockUntil, streak);
+        boolean mine = !own.isEmpty();
+        v.setTextViewText(R.id.w_why, "\u201C" + own + "\u201D");
+        v.setTextViewText(R.id.w_head, now);
+        v.setTextViewText(R.id.w_status, now);
+        v.setViewVisibility(R.id.w_why, mine ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.w_head, mine ? View.GONE : View.VISIBLE);
+        v.setViewVisibility(R.id.w_status, mine ? View.VISIBLE : View.GONE);
         if (streak > 0) {
             v.setViewVisibility(R.id.w_streak_pill, View.VISIBLE);
             v.setImageViewResource(R.id.w_flame, FLAMES[stageOf(streak)]);

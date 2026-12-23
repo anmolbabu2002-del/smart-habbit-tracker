@@ -1,16 +1,11 @@
-// "Your why": the user's own words, on Today (until the day is done) and the widget. Once every habit is done, the
-// day's line takes its place: a small thing earned. No words of their own yet: just the date until then. Nowhere else:
-// on a lock screen or a 'give up?' moment it would read as pressure.
-import { Fragment, useState } from 'react';
+// "Your why": the user's own words, on Today and the widget, only if they wrote some. The app has no quotes of
+// its own: anyone's words but yours turn into wallpaper. Nowhere else either: on a lock screen or a 'give up?'
+// moment it would read as pressure.
+import { useState } from 'react';
 import { Sheet } from './Sheet';
 import { useApp, update } from '../lib/store';
-import { earnedFor } from '../lib/quotes';
-import { today } from '../lib/dates';
 import { syncLock } from '../lib/lock';
 import { play } from '../lib/sound';
-
-/** Sentences, so each stays on one line if it fits */
-const parts = (line: string) => (line.match(/[^.?!]+[.?!]+/g) || [line]).map(t => t.trim());
 
 /** Your own line on Today, small and quiet beside the streak: tap to edit */
 export function WhyLine() {
@@ -28,16 +23,6 @@ export function WhyLine() {
   );
 }
 
-/** The day's line, once every habit is done: a different one each day, about what you just did */
-export function EarnedLine() {
-  return (
-    <div className="why earned">
-      <span className="why-mark" aria-hidden="true">“</span>
-      <span className="why-text">{parts(earnedFor(today())).map((t, i) => <Fragment key={i}>{i > 0 && ' '}<span className="why-part">{t}</span></Fragment>)}</span>
-    </div>
-  );
-}
-
 export function WhyEditor({ open, onClose }: { open: boolean; onClose: () => void }) {
   const s = useApp();
   const [text, setText] = useState(s.why || '');
@@ -45,7 +30,7 @@ export function WhyEditor({ open, onClose }: { open: boolean; onClose: () => voi
   if (open !== wasOpen) { setWasOpen(open); if (open) setText(s.why || ''); }
   const save = (value: string) => {
     play('pop');
-    update(d => { d.why = value.trim().replace(/\s+/g, ' ').slice(0, 120); });
+    update(d => { d.why = value.trim().replace(/\s+/g, ' ').slice(0, 120); if (d.why) d.whyOff = false; });
     syncLock();
     onClose();
   };
