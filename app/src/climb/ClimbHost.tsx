@@ -1,29 +1,34 @@
-// Makes the climb happen by itself, wherever you ticked: a small window on Today shows Noto climbing
-// that part (and, after the last one, the tent and its light). A place reached gets its party. Nothing to press.
+// The climb on Today. One moment at a time: a tick only gives its vote, and Noto's height goes up quietly.
+// When the day is finished, the streak has its show first, and then at most one more thing: a place reached,
+// or (most days) a small window where Noto climbs up to the tent. If the day already had a second big moment
+// (the flame evolved, a perfect week), the climb waits for the next time the app is opened. Nothing to press.
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useApp } from '../lib/store';
 import { partAt, reached } from '../lib/climb';
-import { party, useParty } from '../lib/celebrate';
+import { party, useParty, type Party } from '../lib/celebrate';
 import type { Tab } from '../components/TabBar';
 import { ClimbScene, type SceneRef } from './ClimbScene';
 import { Height } from './Height';
 import { fullDay, sawToday, seenToday, startAt, takeReached, useClimb } from './useClimb';
 
 export function ClimbHost({ tab, busy }: { tab: Tab; busy: boolean }) {
-  const s = useApp(), { t } = useClimb(s), shown = useParty(), [peek, setPeek] = useState(false), was = useRef(false), [, wake] = useState(0);
-  useEffect(() => { const v = () => wake(n => n + 1); document.addEventListener('visibilitychange', v); return () => document.removeEventListener('visibilitychange', v); }, []);
-  const seen = seenToday(s), parts = partAt(t.done, t.of), saw = partAt(Math.min(seen, t.of), t.of), full = fullDay(t), got = s.climb ? reached(s).length : 0;
+  const s = useApp(), { t } = useClimb(s), shown = useParty(), [peek, setPeek] = useState(false), was = useRef<Party | undefined>(undefined), big = useRef(0), [opened, open] = useState(0);
+  useEffect(() => { const v = () => { if (document.hidden) big.current = 0; else open(n => n + 1); }; document.addEventListener('visibilitychange', v); return () => document.removeEventListener('visibilitychange', v); }, []);
+  useEffect(() => { big.current = 0; }, [t.done]); // counts the big moments since the last tick
+  const seen = seenToday(s), parts = partAt(t.done, t.of), saw = partAt(Math.min(seen, t.of), t.of), full = fullDay(t), got = s.climb ? reached(s) : [];
+  const places = got.length, ripe = full || got.some(p => p.m <= t.start); // reached in the middle of a day: celebrated when the day is finished (or the next day)
   useEffect(() => {
-    const after = was.current; was.current = !!shown;
+    const after = !!was.current; if (shown && shown !== was.current) big.current += shown.kind === 'allDone' && shown.evolvedTo !== undefined ? 2 : 1; was.current = shown;
     if (shown || busy || document.hidden || !s.climb || peek) return;
     if (t.done < seen) { sawToday(t.done); return; } // undone
-    let x = 0;
-    if (tab === 'today' && parts > saw) x = window.setTimeout(() => setPeek(true), after ? 250 : full ? 2600 : 1500); // once the bar has jumped and Noto cheered; a finished day's own show comes first (at 1.35 s)
-    else if (got && parts === saw) x = window.setTimeout(() => { const r = takeReached(); if (r) party({ kind: 'summit', ...r }); }, after ? 120 : 700);
-    return () => clearTimeout(x);
-  }, [shown, busy, tab, parts, saw, seen, t.done, got, peek, full, s.climb]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (tab !== 'today') setPeek(false); }, [tab]);
+    if (big.current >= 2) return;
+    const later = (f: () => void) => { const x = window.setTimeout(f, after ? 250 : full ? 2600 : 900); return () => clearTimeout(x); }; // a finished day's own show opens at 1.35 s
+    if (tab === 'today' && places && ripe) return later(() => { sawToday(t.done); const r = takeReached(); if (r) party({ kind: 'summit', ...r }); });
+    if (tab === 'today' && full && parts > saw) return later(() => setPeek(true));
+    if (tab === 'climb' && places && parts === saw) return later(() => { const r = takeReached(); if (r) party({ kind: 'summit', ...r }); });
+  }, [shown, busy, tab, parts, saw, seen, t.done, places, ripe, peek, full, s.climb, opened]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (tab !== 'today' || !full) setPeek(false); }, [tab, full]); // left Today, or took the last tick back
   return <AnimatePresence>{peek && !shown && !busy && <Peek key={t.day + t.of} from={startAt(saw, parts)} onDone={() => setPeek(false)} />}</AnimatePresence>;
 }
 

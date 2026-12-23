@@ -131,6 +131,7 @@ export function afterHabitsChanged(undo = false) {
     soon(DAY_DONE_MS, () => { if (coming) coming.shown = true; party(p); });
   };
   const had = s.perfectDays.includes(day);
+  let evolved = false;
   if (perfect && !had) {
     const prev = streakOf(s), thaw = inCryo(s);
     update(d => { startLog(d, day); d.perfectDays.push(day); });
@@ -143,11 +144,13 @@ export function afterHabitsChanged(undo = false) {
     else if (first) {
       // the first spark is quiet: an evolution is for days kept up
       const st = stageIndex(streak), evolvedTo = st > 1 && st > stageIndex(prev) ? st : undefined;
+      evolved = evolvedTo !== undefined;
       soon(DAY_DONE_MS, () => {
         if (coming) coming.shown = true;
         party({ kind: 'allDone', streak, prev, best: best && streak >= PERFECT_START, evolvedTo, due, thaw });
         const h = nowDate().getHours();
-        if (due && streak >= PERFECT_START && h >= 4 && h < 12) feat('early-bird', 'sun', 'Early bird', 'Every habit done before noon.'); // queued after the party
+        // one thing after the streak at most: on a day with something bigger, this waits for another morning
+        if (due && streak >= PERFECT_START && h >= 4 && h < 12 && !evolvedTo && !getState().perfectWeeks?.includes(day)) feat('early-bird', 'sun', 'Early bird', 'Every habit done before noon.'); // queued after the party
       });
     }
   } else if (!had && !undo && cryoUnlocked(s, day) && dayDone(s, day) && s.celebratedDay !== day) {
@@ -167,7 +170,7 @@ export function afterHabitsChanged(undo = false) {
       d.perfectWeeks = (d.perfectWeeks || []).filter(x => x !== day);
     });
   }
-  perfectWeek(day, s.celebratedDay === day);
+  perfectWeek(day, s.celebratedDay === day || evolved); // the flame evolving on day 7 already says "a full week"
   syncLock();
 }
 
