@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { Check, X } from '@phosphor-icons/react';
-import { PEAKS, WORLDS, gearAt, heightOf } from '../lib/climb';
+import { PEAKS, WORLDS, heightOf } from '../lib/climb';
 import { addDays, today } from '../lib/dates';
 import { play } from '../lib/sound';
 import { onBack } from '../lib/back';
@@ -45,8 +45,8 @@ export function Mountain({ s, m, onClose }: { s: State; m: number; onClose: () =
           return <div key={p.m} className={'mtn-peak' + (on ? ' on' : '') + (left ? ' l' : ' r') + (L.dark ? ' dark' : '')} style={{ left: `${x / 3.9}%`, top: `${Y(i) / H * 100}%` }}>
             <svg viewBox="0 0 240 240" style={on ? undefined : { filter: 'grayscale(.85) brightness(1.12)', opacity: 0.5 }} dangerouslySetInnerHTML={{ __html: landmark(p.m).svg }} />
             <span><b>{p.name}</b><small>{on && <i><Check size={10} weight="bold" /></i>}{meters(p.m)}</small></span></div>; })}
-        {g && !near && <div className="mtn-you ghost" style={{ left: `${g[0] / 3.9}%`, top: `${g[1] / H * 100}%` }}><NotoArt f={{ ...REST, blush: 0 }} size={50} kit={gearAt(ghost!)} /><span>You, 30 days ago</span></div>}
-        <div className="mtn-you" style={{ left: `${nx / 3.9}%`, top: `${ny / H * 100}%` }}><NotoArt f={{ ...REST, blush: 0, gazeY: -0.6 }} size={66} kit={gearAt(m)} /><span>You, {meters(m)}</span></div>
+        {g && !near && <div className="mtn-you ghost" style={{ left: `${g[0] / 3.9}%`, top: `${g[1] / H * 100}%` }}><NotoArt f={{ ...REST, blush: 0 }} size={50} kit /><span>You, 30 days ago</span></div>}
+        <div className="mtn-you" style={{ left: `${nx / 3.9}%`, top: `${ny / H * 100}%` }}><NotoArt f={{ ...REST, blush: 0, gazeY: -0.6 }} size={66} kit /><span>You, {meters(m)}</span></div>
         <div className="mtn-foot" style={{ background: `linear-gradient(180deg, transparent, ${mix(LOOKS.valley.top, '#2f8f5a', 0.3)} 45%)` }} />
       </div>
     </div>

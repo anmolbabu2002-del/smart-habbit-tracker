@@ -1,13 +1,13 @@
 // The climb as one picture that can climb: used full screen in Climb, small on Today after a tick, and
 // for the evening camp. The layers here never re-render while Noto moves; the engine slides them.
-import { forwardRef, memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { WORLDS, campLevel, gearAt, partAt, FRIENDS, type Today } from '../lib/climb';
+import { forwardRef, memo, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { WORLDS, partAt, type Today } from '../lib/climb';
 import { REST } from '../lib/noto/face';
 import { NotoArt } from '../components/NotoArt';
 import { HabitIcon } from '../components/HabitIcon';
 import type { Habit } from '../lib/types';
 import { LOOKS } from './look';
-import { routeOf } from './route';
+import { routeOf, type Node } from './route';
 import { cloudArt, farArt } from './far';
 import { Climber, type Pose } from './engine';
 
@@ -22,9 +22,6 @@ export const ClimbScene = memo(forwardRef<SceneRef, Props>(function ClimbScene({
   const w = WORLDS[t.world], look = LOOKS[w.id], box = useRef<HTMLDivElement>(null), eng = useRef<Climber | null>(null), [ready, setReady] = useState(false);
   const key = `${t.day}|${t.of}|${w.id}|${past.length}`;
   const route = useMemo(() => routeOf(t, past, ['stones', 'ladder', 'bridge', 'rope', 'trail']), [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const kit = gearAt(t.start), pals = (n: number) => FRIENDS.filter(f => n >= f.at).length;
-  const start = useRef(from); // where Noto stands when the picture is made
-  if (!eng.current) start.current = from;
   // the icons of what got Noto here, one on each ledge (the one just ticked is the last)
   const icons = useMemo(() => {
     const out: { h: Habit; i: number }[] = [], done = t.habits.filter(h => h.history.includes(t.day)).sort((a, b) => +(a.id === last) - +(b.id === last));
@@ -35,29 +32,22 @@ export const ClimbScene = memo(forwardRef<SceneRef, Props>(function ClimbScene({
     let off = false; setReady(false); const el = box.current!, q = (n: string) => el.querySelector<HTMLElement>('[data-l="' + n + '"]')!;
     void Promise.resolve().then(() => {
       if (off || !el.clientWidth) return;
-      const camps = route.nodes.filter(n => n.camp && n.lit !== false);
-      const campAt = (n: typeof camps[0]): [number, number] => {
-        if (n.day > t.day) return [0, 0]; // tomorrow's camp is only a lantern
-        if (n.day === t.day) return start.current >= route.of && t.of && t.done >= t.of ? [campLevel(t.camps + 1), pals(t.camps + 1)] : [0, 0]; // it is set up tonight
-        const back = camps.length - 1 - camps.indexOf(n) - camps.filter(c => c.day >= t.day && c.day !== 'start').length, had = t.camps - back;
-        return n.lit ? [campLevel(had), pals(had)] : [0, 0];
-      };
-      eng.current = new Climber({ box: el, inner: q('inner'), far: q('far'), clouds: q('clouds'), world: q('world'), props: q('props'), chips: q('chips'), lights: q('lights'), hero: q('hero'), body: q('body') }, { look, route, campAt, from: start.current, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, aim });
-      if (start.current >= route.of && t.of && t.done >= t.of) eng.current.night();
+      const set = (n: Node) => n.day === t.day ? from >= route.of && t.of > 0 && t.done >= t.of : n.day < t.day || n.day === 'start' ? n.lit !== false && past.length > 0 : false; // a tent wherever a day was finished
+      eng.current = new Climber({ box: el, inner: q('inner'), far: q('far'), clouds: q('clouds'), world: q('world'), props: q('props'), chips: q('chips'), lights: q('lights'), hero: q('hero'), body: q('body') }, { look, route, set, from: from, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, aim });
+      if (from >= route.of && t.of && t.done >= t.of) eng.current.night();
       setReady(true); onReady?.();
     });
     const ro = new ResizeObserver(() => eng.current?.fit()); ro.observe(el);
     return () => { off = true; ro.disconnect(); eng.current?.destroy(); eng.current = null; delete el.dataset.eve; delete el.dataset.still; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { start.current = partAt(t.done, t.of); }, [t.done, t.of]);
 
   useImperativeHandle(ref, () => ({
     climb: async (n, f) => { await eng.current?.climb(n, f); },
-    evening: async () => { await eng.current?.evening(campLevel(t.camps + 1), pals(t.camps + 1), [0, pals(t.camps)]); },
+    evening: async () => { await eng.current?.evening(); },
     night: () => eng.current?.night(), hurry: () => eng.current?.hurry(), home: () => eng.current?.home(), drag: d => eng.current?.drag(d), fling: () => eng.current?.fling(), away: () => !!eng.current?.away, busy: () => !!eng.current?.busy
   }), [t]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const notos = useMemo(() => (Object.keys(POSES) as Pose[]).map(p => <span key={p} data-p={p} className={p === 'stand' ? 'on' : ''}><NotoArt f={{ ...REST, blush: 0, ...POSES[p] }} size={78} kit={kit} /></span>), [kit]);
+  const notos = useMemo(() => (Object.keys(POSES) as Pose[]).map(p => <span key={p} data-p={p} className={p === 'stand' ? 'on' : ''}><NotoArt f={{ ...REST, blush: 0, ...POSES[p] }} size={78} kit /></span>), []);
   const G = (c: string[], a = '180deg') => `linear-gradient(${a},${c.join(',')})`;
   return <div ref={box} className={`cl w-${w.id} ${ready ? 'ready' : ''} ${className}`} style={{ background: G(look.sky), ['--mist' as string]: look.sky[0] }} aria-hidden>
     <div data-l="inner" className="cl-in">
@@ -68,7 +58,7 @@ export const ClimbScene = memo(forwardRef<SceneRef, Props>(function ClimbScene({
       <div className="cl-far-dusk" />
       <div data-l="world" className="cl-l cl-world" />
       <div data-l="props" className="cl-l cl-props" />
-      <div data-l="chips" className="cl-l">{icons.map(({ h, i }) => { const n = route.nodes[i], s = n.x < 195 ? -1 : 1; return <span key={h.id} className={'cl-chip' + (i - route.base > (eng.current ? eng.current.at - route.base : start.current) ? ' soon' : '')} data-part={i - route.base} style={{ left: n.x - s * n.w * 0.35, top: n.y + 9 }}><HabitIcon icon={h.icon} color={h.color} size={19} /></span>; })}</div>
+      <div data-l="chips" className="cl-l">{icons.map(({ h, i }) => { const n = route.nodes[i], s = n.x < 195 ? -1 : 1; return <span key={h.id} className={'cl-chip' + (i - route.base > (eng.current ? eng.current.at - route.base : from) ? ' soon' : '')} data-part={i - route.base} style={{ left: n.x - s * n.w * 0.35, top: n.y + 9 }}><HabitIcon icon={h.icon} color={h.color} size={19} /></span>; })}</div>
       <div className="cl-shade" />
       <div data-l="lights" className="cl-l cl-lights" />
       <div className="cl-l cl-heroes">

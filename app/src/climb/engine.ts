@@ -11,7 +11,7 @@ import { haptic } from '../lib/native';
 const W = 390, SLICE = 480, PAD = 60;
 export type Pose = 'stand' | 'hop' | 'pull' | 'calm' | 'run' | 'rest';
 type Refs = Record<'box' | 'inner' | 'far' | 'clouds' | 'world' | 'props' | 'chips' | 'lights' | 'hero' | 'body', HTMLElement>;
-export type Setup = { look: Look; route: Route; campAt: (n: Node) => [level: number, pals: number]; from: number; calm: boolean; aim?: number };
+export type Setup = { look: Look; route: Route; set: (n: Node) => boolean; from: number; calm: boolean; aim?: number };
 
 export class Climber {
   at: number; private cam = 0; private fx = 195; private vh = 600; private k = 1; private raf = 0; private dead = false; private fast = 1;
@@ -21,14 +21,14 @@ export class Climber {
     this.at = s.route.base + s.from;
     this.top = s.route.nodes[Math.min(s.route.nodes.length - 1, s.route.base + s.route.of + 2)].y; this.low = s.route.nodes[0].y;
     const n = s.route.nodes;
-    r.props.innerHTML = n.map((b, i) => i ? wayUp(s.look, n[i - 1], b, i <= this.at).replace('<svg', `<svg data-i="${i}"`) : '').reverse().join('') + n.map(b => b.camp ? campArt(s.look, b, ...s.campAt(b), !!b.lit) : '').join('');
+    r.props.innerHTML = n.map((b, i) => i ? wayUp(s.look, n[i - 1], b, i <= this.at).replace('<svg', `<svg data-i="${i}"`) : '').reverse().join('') + n.map(b => b.camp ? campArt(b, s.set(b)) : '').join('');
     this.ways = new Map([...r.props.querySelectorAll<SVGElement>('[data-i]')].map(e => [+e.dataset.i!, e]));
     this.lights(); this.fit(); this.place(); this.prepare();
   }
   private ways: Map<number, SVGElement>;
   private lights() {
     const n = this.s.route.nodes.filter(b => b.camp);
-    this.r.lights.innerHTML = n.map(b => { const s = b.x < 195 ? -1 : 1; return `<i data-day="${b.day}" class="${b.lit ? 'on' : ''}" style="left:${b.x - s * 58}px;top:${b.y - 41}px"></i><i class="fire" data-day="${b.day}f" style="left:${b.x - s * 43}px;top:${b.y - 6}px"></i>`; }).join('');
+    this.r.lights.innerHTML = n.map(b => { const s = b.x < 195 ? -1 : 1; return `<i data-day="${b.day}" class="${this.s.set(b) ? 'on' : ''}" style="left:${b.x - s * 58}px;top:${b.y - 41}px"></i><i class="fire" data-day="${b.day}f" style="left:${b.x - s * 43}px;top:${b.y - 6}px"></i>`; }).join('');
   }
 
   // ── the camera ──
@@ -144,22 +144,15 @@ export class Climber {
   }
 
   // ── the evening ──
-  /** The day is finished: the lantern, the fire, the animals, the lights of the days before.
-   *  grow: the camp becomes this level tonight; pals: how many animals live here from tonight */
-  async evening(grow: number, pals: number, was: [number, number]) {
-    this.busy = true; const n = this.node(), day = n.day, camp = [...this.r.props.querySelectorAll('.camp')][this.s.route.nodes.filter(x => x.camp).indexOf(n)] as SVGElement, light = (d: string) => this.r.lights.querySelector(`[data-day="${d}"]`);
-    this.r.box.dataset.eve = '1'; play('camp'); camp?.classList.add('on'); light(day)?.classList.add('on'); this.pose('rest'); await this.wait(720);
-    light(day + 'f')?.classList.add('on'); await this.wait(560);
-    if (grow > was[0] || pals > was[1]) {
-      const hx = n.x + (n.x < 195 ? -50 : 50), house = camp?.querySelector('.house'); if (grow > was[0] && was[0] > 0) { void this.anim(house, [{ transform: 'none' }, { transform: 'scale(1.1,.7)', offset: 0.5 }, { transform: 'scale(.2)', opacity: 0 }], 360, 'ease-in'); await this.wait(330); }
-      const t = document.createElement('div'); t.innerHTML = campArt(this.s.look, n, grow, pals, true); const next = t.firstElementChild!; camp?.replaceWith(next); play('grow'); haptic.success(); this.dust([hx, n.y], 7, 1.7); this.dust([hx, n.y - 26], 7, 1.5);
-      if (grow > was[0]) void this.anim(next.querySelector('.house'), [{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1.12,1.18)', opacity: 1, offset: 0.55 }, { transform: 'scale(.97)', offset: 0.78 }, { transform: 'none', opacity: 1 }], 640, 'ease-out');
-      if (pals > was[1]) { const p = next.querySelectorAll('.pal')[pals - 1]; void this.anim(p?.firstElementChild?.parentElement, [{ opacity: 0, translate: '0 -40px' }, { opacity: 1, translate: '0 0', offset: 0.6 }, { translate: '0 -7px', offset: 0.8 }, { translate: '0 0' }], 700, 'ease-out'); }
-      await this.wait(760);
-    }
-    this.busy = false;
+  /** The day is finished: the tent goes up, the lantern lights, then the fire */
+  async evening() {
+    this.busy = true; const n = this.node(), light = (d: string) => this.r.lights.querySelector(`[data-day="${d}"]`)?.classList.add('on');
+    const t = document.createElement('div'); t.innerHTML = campArt(n, true); const camp = t.firstElementChild!; camp.classList.remove('on'); this.camp()?.replaceWith(camp); play('grow'); haptic.success();
+    this.dust([n.x + (n.x < 195 ? -50 : 50), n.y], 7, 1.4); void this.anim(camp.querySelector('.house'), [{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1.1,1.16)', opacity: 1, offset: 0.55 }, { transform: 'scale(.98)', offset: 0.78 }, { transform: 'none', opacity: 1 }], 560, 'ease-out'); await this.wait(620);
+    this.r.box.dataset.eve = '1'; play('camp'); camp.classList.add('on'); light(n.day); this.pose('rest'); await this.wait(700); light(n.day + 'f'); await this.wait(700); this.busy = false;
   }
+  private camp() { return this.r.props.querySelectorAll('.camp')[this.s.route.nodes.filter(x => x.camp).indexOf(this.node())]; }
   /** It was already evening here (opened again after the day was done) */
-  night() { this.r.box.dataset.eve = this.r.box.dataset.still = '1'; const n = this.node(), i = this.s.route.nodes.filter(x => x.camp).indexOf(n); this.r.props.querySelectorAll('.camp')[i]?.classList.add('on'); this.r.lights.querySelectorAll(`[data-day="${n.day}"],[data-day="${n.day}f"]`).forEach(e => e.classList.add('on')); this.pose('rest'); }
+  night() { this.r.box.dataset.eve = this.r.box.dataset.still = '1'; const n = this.node(); this.camp()?.classList.add('on'); this.r.lights.querySelectorAll(`[data-day="${n.day}"],[data-day="${n.day}f"]`).forEach(e => e.classList.add('on')); this.pose('rest'); }
 }
 const line = (fn: (u: number) => P, n = 26, e = (u: number) => u): P[] => Array.from({ length: n + 1 }, (_, i) => fn(e(i / n)));

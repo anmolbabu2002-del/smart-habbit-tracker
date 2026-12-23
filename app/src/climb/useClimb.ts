@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { climbToday, heightOf, lastPeak, nextPeak, pastDays, PEAKS, reached, worldAt, DAY_M, type Today } from '../lib/climb';
-import { addDays, daysBetween, today } from '../lib/dates';
+import { climbToday, heightOf, nextPeak, pastDays, PEAKS, reached, worldAt, DAY_M, type Today } from '../lib/climb';
+import { addDays, today } from '../lib/dates';
 import { getState, update } from '../lib/store';
 import type { State } from '../lib/types';
 
@@ -9,6 +9,8 @@ export function useClimb(s: State) { const now = today(); return useMemo(() => (
 /** How much of today's climb was already shown */
 export const seenToday = (s: State, day = today()) => { const v = s.climb?.seen; return v?.[0] === day ? v[1] : 0; };
 export const sawToday = (done: number, day = today()) => { const v = getState().climb?.seen; if (v?.[0] === day && v[1] === done) return; update(d => { if (d.climb) d.climb.seen = [day, done]; }); };
+/** Where Noto starts from: what was already shown, but never more than three ledges back (a long catch-up gets boring) */
+export const startAt = (saw: number, parts: number) => Math.max(Math.min(saw, parts), parts - 3);
 export const fullDay = (t: Today) => t.of > 0 && t.done >= t.of;
 export const meters = (n: number) => Math.round(n).toLocaleString('en') + ' m';
 
@@ -30,4 +32,3 @@ export function takeReached(): { m: number; world?: number } | null {
   const m = got.at(-1)!.m, before = PEAKS.filter(p => p.m < got[0].m).at(-1)?.m ?? 0, w = worldAt(m);
   return { m, world: w > worldAt(before) ? w : undefined };
 }
-export { lastPeak, nextPeak, daysBetween };

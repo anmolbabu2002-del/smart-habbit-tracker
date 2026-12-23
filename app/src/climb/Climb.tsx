@@ -2,7 +2,7 @@
 // (a tick from the widget, the days you didn't look) climbs in front of you when you open it.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, Check, MapTrifold, Plus } from '@phosphor-icons/react';
-import { useApp, update } from '../lib/store';
+import { useApp } from '../lib/store';
 import { WORLDS, nextPeak, partAt } from '../lib/climb';
 import { today } from '../lib/dates';
 import { useParty } from '../lib/celebrate';
@@ -11,14 +11,14 @@ import { HabitIcon } from '../components/HabitIcon';
 import { LOOKS } from './look';
 import { ClimbScene, type SceneRef } from './ClimbScene';
 import { Mountain } from './Mountain';
-import { Height } from './CampNight';
-import { fullDay, meters, sawToday, seenToday, thirtyDays, useClimb } from './useClimb';
+import { Height } from './Height';
+import { fullDay, meters, sawToday, seenToday, startAt, thirtyDays, useClimb } from './useClimb';
 
 const toToday = () => window.dispatchEvent(new CustomEvent('ultradian:tab', { detail: 'today' }));
 
 export function Climb() {
   const s = useApp(), { t, past } = useClimb(s), party = useParty(), scene = useRef<SceneRef>(null);
-  const parts = partAt(t.done, t.of), all = partAt(t.of, t.of) || 1, saw = Math.min(partAt(seenToday(s), t.of), parts);
+  const parts = partAt(t.done, t.of), all = partAt(t.of, t.of) || 1, saw = startAt(partAt(seenToday(s), t.of), parts);
   const [at, setAt] = useState(saw), [ready, setReady] = useState(false), [map, setMap] = useState(false), [away, setAway] = useState(false), run = useRef(false), here = useRef(saw);
   const m = t.start + Math.round((t.now - t.start) * (parts ? Math.min(1, at / parts) : 1));
   const key = `${t.day}|${t.of}`;
@@ -29,14 +29,14 @@ export function Climb() {
     const x = setTimeout(async () => {
       if (parts > here.current) {
         run.current = true; const n = parts - here.current; await scene.current?.climb(n, left => { here.current = parts - left; setAt(parts - left); });
-        run.current = false; if (fullDay(t) && s.climb?.camp !== t.day) { await scene.current?.evening(); update(d => { if (d.climb) d.climb.camp = t.day; }); }
+        if (fullDay(t)) await scene.current?.evening(); run.current = false;
       }
       sawToday(t.done);
     }, 520);
     return () => clearTimeout(x);
   }, [ready, party, parts, t.done, map]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const look = LOOKS[WORLDS[t.world].id], next = nextPeak(m), up = thirtyDays(s), full = fullDay(t), left = t.of - t.done, night = full && at >= all && s.climb?.camp === t.day;
+  const look = LOOKS[WORLDS[t.world].id], next = nextPeak(m), up = thirtyDays(s), full = fullDay(t), left = t.of - t.done, night = full && at >= all;
   // a finger looks around: up at what's coming, down at the days behind you
   const y = useRef<number | null>(null), moved = useRef(0);
   const drag = { onPointerDown: (e: React.PointerEvent) => { y.current = e.clientY; moved.current = 0; e.currentTarget.setPointerCapture(e.pointerId); }, onPointerMove: (e: React.PointerEvent) => { if (y.current == null) return; const d = e.clientY - y.current; y.current = e.clientY; moved.current += Math.abs(d); scene.current?.drag(d); }, onPointerUp: () => { if (y.current == null) return; y.current = null; if (moved.current < 6) scene.current?.busy() && scene.current.hurry(); else { scene.current?.fling(); setTimeout(() => setAway(!!scene.current?.away()), 350); } }, onPointerCancel: () => { y.current = null; } };

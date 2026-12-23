@@ -3,7 +3,7 @@
 //     day climbs the same, and nobody gets higher by adding habits they don't need.
 //   - A missed day climbs nothing. You never fall: a day that's over is written down and stays, even
 //     if a habit is deleted later.
-//   - The higher you are, the better it gets: new worlds, new ways up, a bigger camp, better gear.
+//   - The higher you are, the more beautiful the view. That's all of it: no points, no gear, nothing to collect.
 import type { GardenPast, Habit, State } from './types';
 import { addDays, today } from './dates';
 import { isRequired, isShown } from './schedule';
@@ -15,8 +15,6 @@ export type Climb = {
   upTo: string;            // days up to this one are written down
   hit: number[];           // heights already celebrated
   seen?: [day: string, done: number]; // how much of today has been shown climbing
-  camp?: string;           // the last day whose camp was shown
-  met?: boolean;           // the first look at the climb was shown
 };
 
 // ── places on the way ──
@@ -44,7 +42,6 @@ export const PEAKS: Peak[] = [
   { m: 100000, name: 'The edge of space', kind: 'sky' }
 ];
 export const nextPeak = (m: number) => PEAKS.find(p => p.m > m);
-export const lastPeak = (m: number) => PEAKS.filter(p => p.m <= m).at(-1);
 
 export type WorldId = 'valley' | 'blossom' | 'autumn' | 'pines' | 'snow' | 'clouds' | 'aurora' | 'stars';
 export const WORLDS: { id: WorldId; from: number; name: string }[] = [
@@ -96,10 +93,6 @@ export function heightOf(s: State, day = today()): number {
   if (day >= today() && !c?.log[today()]) m += metres(dayOf(s, today()));
   return m;
 }
-/** Days that ended in a lit camp, before today */
-export const campsOf = (s: State, now = today()) => Object.entries(s.climb?.log || {}).filter(([d, [a, b]]) => d < now && a === b).length;
-/** Days with something climbed (today too, once something is done) */
-export const daysOf = (s: State, now = today()) => Object.keys(s.climb?.log || {}).filter(d => d < now).length + (dayOf(s, now)[0] ? 1 : 0);
 
 // ── the way a day is drawn ──
 /** The parts of a day's climb. Few habits: each tick climbs more parts, so one habit is still a whole journey. */
@@ -107,21 +100,15 @@ export function partsOf(of: number) { return of <= 1 ? 3 : of === 2 ? 4 : Math.m
 /** How many of those parts so many ticks have climbed */
 export const partAt = (done: number, of: number) => of ? Math.min(partsOf(of), Math.floor(done * partsOf(of) / of)) : 0;
 
-export type Today = { day: string; done: number; of: number; start: number; now: number; world: number; camps: number; habits: Habit[] };
+export type Today = { day: string; done: number; of: number; start: number; now: number; world: number; habits: Habit[] };
 /** Everything the picture needs */
 export function climbToday(s: State, now = today()): Today {
   const [done, of] = dayOf(s, now), start = heightOf(s, addDays(now, -1));
   const habits = s.habits.filter(h => h.history.includes(now) || isRequired(h, now) || (!of && isShown(h, now)));
-  return { day: now, done, of, start, now: start + metres([done, of]), world: worldAt(start), camps: campsOf(s, now), habits };
+  return { day: now, done, of, start, now: start + metres([done, of]), world: worldAt(start), habits };
 }
 /** The last few days that climbed something, the latest first */
 export const pastDays = (s: State, n: number, now = today()) => Object.entries(s.climb?.log || {}).filter(([d]) => d < now).sort((a, b) => a[0] < b[0] ? 1 : -1).slice(0, n).map(([day, [done, of]]) => ({ day, done, of }));
 
 /** Places reached today and not celebrated yet */
 export const reached = (s: State) => { const m = heightOf(s); return PEAKS.filter(p => p.m <= m && !s.climb?.hit.includes(p.m)); };
-/** What Noto wears, better the higher you are: 1 a hat, 2 a backpack, 3 goggles, 4 a gold hat */
-export const gearAt = (m: number) => [50, 330, 2228, 8849].filter(x => m >= x).length;
-/** The camp grows with every full day: a blanket, a tent, lights, a cabin, a lodge with a star-gazing dome */
-export const CAMP_AT = [1, 3, 10, 30, 90];
-export const campLevel = (camps: number) => CAMP_AT.filter(x => camps >= x).length;
-export const FRIENDS = [{ id: 'owl', at: 7 }, { id: 'fox', at: 20 }] as const;

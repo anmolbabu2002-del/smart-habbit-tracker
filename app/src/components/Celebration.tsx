@@ -15,7 +15,6 @@ import { HabitIcon } from './HabitIcon';
 import { Mascot } from './Mascot';
 import { WeekTrack } from './WeekTrack';
 import { daysBetween, parseYmd, today } from '../lib/dates';
-import { CampNight } from '../climb/CampNight';
 import { Summit } from '../climb/Summit';
 
 export function CelebrationHost() {
@@ -38,7 +37,6 @@ export function CelebrationHost() {
           {p.kind === 'evolve' && <Evolve from={p.from} to={p.to} onDone={nextParty} />}
           {p.kind === 'gaveup' && <GaveUp p={p} />}
           {p.kind === 'perfectWeek' && <PerfectWeek p={p} />}
-          {p.kind === 'camp' && <CampNight p={p} onDone={nextParty} />}
           {p.kind === 'summit' && <Summit p={p} onDone={nextParty} />}
           {p.kind === 'freezeUsed' && <FreezeUsed p={p} />}
           {p.kind === 'streakLost' && <StreakLost p={p} />}
