@@ -69,7 +69,7 @@ function layout(rows: Row[]): Spot[] {
   const { off, TW, P } = geo(rows.length), room = [1.22, 1.22, 1.22, 1.16, 1.08][rows.length] ?? 1; // few habits: there's space for bigger plants
   return rows.flatMap((row, j) => row.cells.map((c, i): Spot => {
     const r = rng(i * 91 + j * 17 + 5), [x, y] = P(i + 0.5 + (r() - 0.5) * 0.08, j + off + 0.5 + (r() - 0.5) * 0.08);
-    const big = c.kind === 'plant' ? PLANT[c.id!].size * growth(c.n!) * (PLANT[c.id!].low ? 0.78 : 1) : c.kind === 'bud' || c.kind === 'frost' ? 0.95 : 0;
+    const big = c.kind === 'plant' ? PLANT[c.id!].size * growth(c.n!) * (PLANT[c.id!].low ? 0.62 : 0.95) : c.kind === 'bud' || c.kind === 'frost' ? 0.95 : 0;
     return { row, c, q: j * N + i, x, y, w: TW * big * room };
   })).sort((a, b) => a.y - b.y);
 }

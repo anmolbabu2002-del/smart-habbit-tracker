@@ -100,11 +100,11 @@ export function giveBeds(s: State) {
 }
 /** Give every habit without one its own path: the one least like what the others grow now and next */
 function givePaths(s: State, now = today()) {
-  const grows = (path: number, n: number) => new Set([1, 12, 30].flatMap(d => newest(WAYS[path], n + d).map(p => p.id)));
+  const will = (path: number, n: number) => new Set([1, 12, 30].flatMap(d => Object.values(grows(WAYS[path], n + d)).flat().map(p => p.id)));
   for (const h of s.habits) {
     if (h.path != null) continue;
     const n = ticksOf(h).length, others = s.habits.filter(x => x !== h && x.path != null);
-    const alike = WAYS.map((_, w) => { const mine = grows(w, n); return others.reduce((sum, x) => sum + (x.path === w ? 3 : 0) + [...grows(x.path!, ticksOf(x).length)].filter(id => mine.has(id)).length, 0); });
+    const alike = WAYS.map((_, w) => { const mine = will(w, n); return others.reduce((sum, x) => sum + (x.path === w ? 3 : 0) + [...will(x.path!, ticksOf(x).length)].filter(id => mine.has(id)).length, 0); });
     h.path = alike.indexOf(Math.min(...alike));
     if (n) h.pathFrom = h.history.includes(now) ? addDays(now, 1) : now; // what it grew before stays as it is
   }
@@ -121,26 +121,34 @@ type Kept = Pick<Habit, 'id' | 'side' | 'path' | 'pathFrom' | 'history' | 'passD
 /** The days a habit was really done, oldest first */
 export const ticksOf = (h: Kept) => { const pass = new Set(h.passDays || []); return [...new Set(h.history)].filter(d => !pass.has(d)).sort(); };
 
-/** What a habit done k times can grow: its newest two low plants and its newest tree (two from 100
- *  times on). So a young row is flowers, and an old one is only the grand ones. */
-function newest(path: Step[], k: number, low = 2, tree = k < 100 ? 1 : 2) {
-  const open = path.filter(p => p.at <= k);
-  return [...open.filter(p => p.low).slice(-low), ...open.filter(p => !p.low).slice(-tree)];
+const FLOWERS = 100; // the low plants up to here are flowers; later ones are special (a pond, a bonsai)
+/** What a habit done k times grows: two flowers for its beds (another two every 30 times once it has
+ *  them all), its newest special plants, and its newest tree (two from 100 times on) */
+function grows(path: Step[], k: number) {
+  const open = path.filter(p => p.at <= k), low = open.filter(p => p.low), beds = low.filter(p => p.at < FLOWERS), t = Math.floor((k - FLOWERS) / 30) * 2;
+  return { beds: k < FLOWERS ? beds.slice(-2) : [beds[t % beds.length], beds[(t + 1) % beds.length]], special: low.filter(p => p.at >= FLOWERS).slice(-2), trees: open.filter(p => !p.low).slice(k < 100 ? -1 : -2) };
 }
 /** What a habit was growing from on a day: its own path, or before it had one the shared order */
 const wayOn = (h: Pick<Habit, 'path' | 'pathFrom'>, day: string) => h.path == null || (h.pathFrom && day < h.pathFrom) ? SHARED : pathOf(h);
 /** The plants a habit grows on these days (its ticks, oldest first). The same days always give the
- *  same plants, so undoing and ticking again never rolls for another. Every fourth day is a tree,
- *  and every other row is two days ahead, so trees never stand side by side or right behind each other. */
+ *  same plants, so undoing and ticking again never rolls for another. The garden
+ *  stays calm: a row is a bed of flowers with about one tree and one special plant a week in it. */
 export function plantsOf(h: Omit<Kept, 'history' | 'passDays'>, days: string[]): PlantId[] {
   const out: PlantId[] = [];
   days.forEach((day, i) => {
     const k = i + 1, path = wayOn(h, day), shared = path === SHARED;
     const news = k > 1 && path.find(p => p.at === k && (shared || !out.includes(p.id)));
     if (news) { out.push(news.id); return; }
-    const can = shared ? newest(path, k, 4, 3) : newest(path, k), low = (daysBetween('2024-01-01', day) + (h.side || 0)) % 4 !== 0;
-    const pick = (l: boolean, n: number) => can.filter(p => !!p.low === l && !out.slice(-n).includes(p.id));
-    const pool = [shared ? pick(low, 3) : [], pick(low, 1), pick(!low, 1), shared ? path.filter(p => p.at <= k) : can].find(l => l.length)!; // never the same one twice in a row
+    const gone = daysBetween('2024-01-01', day), not = (l: Plant[], n: number) => l.filter(p => !out.slice(-n).includes(p.id));
+    let pools: Plant[][];
+    if (shared) { // (as it was until December 2026)
+      const open = path.filter(p => p.at <= k), low = (gone + (h.side || 0)) % 4 !== 0, kind = (l: boolean) => open.filter(p => !!p.low === l).slice(l ? -4 : -3);
+      pools = [not(kind(low), 3), not(kind(low), 1), not(kind(!low), 1), open];
+    } else {
+      const { beds, special, trees } = grows(path, k), turn = (gone + h.path!) % 6; // (another day in each row)
+      pools = [turn === 0 ? not(trees, 1) : turn === 3 ? not(special, 1) : [], not(beds, 1), beds];
+    }
+    const pool = pools.find(l => l.length)!; // never the same one twice in a row
     out.push(pool[Math.floor(hash(`${h.id}.${k}`) * pool.length)].id);
   });
   return out;
@@ -148,7 +156,7 @@ export function plantsOf(h: Omit<Kept, 'history' | 'passDays'>, days: string[]):
 /** Is the plant of the k-th tick (from 1) a new one, unlocked that day? */
 const isNew = (h: Kept, days: string[], plants: PlantId[], k: number) => k > 1 && plants.indexOf(plants[k - 1]) === k - 1 && wayOn(h, days[k - 1]).some(p => p.at === k && p.id === plants[k - 1]);
 /** Plants stand taller the longer a habit has been kept: full size at 100 times */
-export const growth = (n: number) => 0.78 + 0.22 * Math.min(1, n / 100);
+export const growth = (n: number) => 0.86 + 0.14 * Math.min(1, n / 100);
 
 /** The plants a habit has: those on its path so far, and any it grew before it had its own path */
 export const plantsHad = (h: Kept): Set<PlantId> => { const t = ticksOf(h); return new Set([...pathOf(h).filter(p => p.at <= t.length).map(p => p.id), ...plantsOf(h, t)]); };
