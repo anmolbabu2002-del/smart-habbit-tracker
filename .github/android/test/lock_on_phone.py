@@ -48,6 +48,7 @@ def note(what, ok, got=''):
     print(('PASS  ' if ok else 'FAIL  ') + what + (f'  [{got}]' if got != '' else ''), flush=True)
     if not ok:
         print('      in front:', front(), '| our windows:', [re.sub(r'\s+', ' ', ' '.join(re.findall(r'ty=\S+|isOnScreen=\S+|isVisible=\S+|mHasSurface=\S+|mViewVisibility=\S+|mForceHideNonSystemOverlayWindow=\S+', w))) for w in re.split(r'\n\s*Window #', sh('dumpsys window windows')) if PKG in w.split('\n')[0]], flush=True)
+        print('      the phone itself:', phone(), flush=True)
         print('      has the touch:', sh("dumpsys window | grep -E 'mCurrentFocus|mFocusedWindow|Not Responding'")[:600], flush=True)
         touches()
         name = f'fail{len(results)}'
@@ -60,6 +61,27 @@ def touches():
     lines = [l for l in sh('logcat -d -v time').split('\n') if re.search(r'UltradianLock|InputDispatcher|InputReader|Skipped \d+ frames|not responding|ANR in|input tap|untrusted|occlud|Obscur|HIDE_NON_SYSTEM|setHidden', l)]
     print('      now', now, '\n      ' + '\n      '.join(l[:260] for l in lines[-28:]), flush=True)
     print('      windows:', re.sub(r'\s+', ' ', sh("dumpsys input | grep -A40 'Windows:' | grep -E 'name=' | cut -c1-330 | head -9"))[:3000], flush=True)
+
+
+def phone():
+    """Is the phone's screen on, and is the phone's own lock screen in the way?"""
+    awake = re.search(r'mWakefulness=(\w+)', sh('dumpsys power'))
+    keyguard = re.search(r'(?:isKeyguardShowing|mIsShowing|showing)=(\w+)', sh('dumpsys window policy'))
+    return f"screen {awake.group(1) if awake else '?'}, its own lock screen {keyguard.group(1) if keyguard else '?'}"
+
+
+def settle():
+    """After a start the phone's own lock screen can come back late (its system screen restarts when busy): nobody
+    can open an app then, so unlock it and go on once it has stayed unlocked for 6 seconds"""
+    seen, calm = [], 0
+    for _ in range(40):
+        p = phone()
+        if not seen or seen[-1] != p: seen.append(p)
+        calm = calm + 1 if p == 'screen Awake, its own lock screen false' else 0
+        if calm >= 4: break
+        if not calm: sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard')
+        time.sleep(1.5)
+    print('      phone after the start:', ' > '.join(seen), flush=True)
 
 
 def front():
@@ -88,7 +110,7 @@ def boot():
         time.sleep(2)
     adb('root'); time.sleep(2); adb('wait-for-device')
     time.sleep(30)  # (it's very busy just after starting)
-    sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'); home(); time.sleep(3)
+    sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'); settle(); home(); time.sleep(3)
 
 
 def allow():
