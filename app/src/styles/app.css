@@ -1267,9 +1267,11 @@ button.bubble:active { transform: scale(0.985); }
 /* dark: a lighter dome, so the charcoal camera still stands out */
 :root[data-theme='dark'] .habit-go { --lip: color-mix(in srgb, var(--ink) 30%, var(--card)); border-color: color-mix(in srgb, var(--ink) 26%, var(--card));
   background: radial-gradient(circle at 35% 28%, color-mix(in srgb, var(--ink) 62%, var(--card)) 0 38%, color-mix(in srgb, var(--ink) 48%, var(--card)) 80%); }
-.check-done { background: radial-gradient(circle at 35% 28%, #5ff0c0 0 30%, var(--mint) 75%);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 5px 0 var(--mint-edge), 0 11px 14px -8px var(--mint-edge); }
-.check-done:active { translate: 0 5px; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 0 0 var(--mint-edge); }
+/* done: a quiet, pale mint key that has sunk a little, so the eye goes to what's still left */
+.check-done { --dm: color-mix(in srgb, var(--mint) 17%, var(--card)); --lip: color-mix(in srgb, var(--mint) 38%, var(--card));
+  background: var(--dm); border: 2px solid color-mix(in srgb, var(--mint) 28%, var(--card)); box-shadow: 0 3px 0 var(--lip); translate: 0 1px; }
+.check-done:active { translate: 0 4px; box-shadow: 0 0 0 var(--lip); }
+.check-done .t3-face { stroke: var(--mint); } .check-done .t3-side { stroke: color-mix(in srgb, var(--mint-edge) 75%, var(--card)); }
 .habit.done { background: var(--card); border-color: var(--line); --ce: var(--line-strong); }
 .habit.done .habit-text b { color: var(--ink-soft); }
 .habit-text small svg { flex-shrink: 0; }
