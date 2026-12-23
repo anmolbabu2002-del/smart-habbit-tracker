@@ -5,7 +5,7 @@ import type { JSX } from 'react';
 import type { Color } from '../lib/types';
 import { classify } from '../lib/proofDictionary';
 
-type Pal = { c: string; e: string; s: string };
+type Pal = { c: string; e: string; s: string; w?: string }; // w: what's drawn on top of the icon's own colour (white, unless the icon itself is white)
 const W = '#ffffff', K = '#2f3542', GOLD = '#ffc800', LEAF = '#12c79b', LEAF2 = '#0c9e7a', NO = '#ff4b4b';
 
 export const PALETTES: Record<Color, Pal> = {
@@ -243,19 +243,19 @@ const ICONS: Record<string, (p: Pal) => JSX.Element> = {
     <path d="M20 21 L24 25 L28 21 M24 25 V33" fill="none" stroke={W} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" opacity=".8" />
     {glint(17, 14, 2.4)}
   </>,
-  code: ({ c, e }) => <>
+  code: ({ c, e, w = W }) => <>
     <rect x="3" y="7" width="42" height="34" rx="7" fill={c} />
     <rect x="3" y="7" width="42" height="9" rx="7" fill={e} />
     <rect x="3" y="12" width="42" height="4" fill={e} />
-    <circle cx="9" cy="11.5" r="1.7" fill={W} opacity=".8" /><circle cx="14" cy="11.5" r="1.7" fill={W} opacity=".8" />
-    <path d="M18 22 L12 28 L18 34 M30 22 L36 28 L30 34" fill="none" stroke={W} strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M26.5 20.5 L21.5 35.5" stroke={W} strokeWidth="3" strokeLinecap="round" opacity=".7" />
+    <circle cx="9" cy="11.5" r="1.7" fill={w} opacity=".8" /><circle cx="14" cy="11.5" r="1.7" fill={w} opacity=".8" />
+    <path d="M18 22 L12 28 L18 34 M30 22 L36 28 L30 34" fill="none" stroke={w} strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M26.5 20.5 L21.5 35.5" stroke={w} strokeWidth="3" strokeLinecap="round" opacity=".7" />
   </>,
-  target: ({ c, e }) => <>
+  target: ({ c, e, w = W }) => <>
     <circle cx="23" cy="26" r="17" fill={c} />
-    <circle cx="23" cy="26" r="11.5" fill={W} />
+    <circle cx="23" cy="26" r="11.5" fill={w} />
     <circle cx="23" cy="26" r="6.5" fill={c} />
-    <circle cx="23" cy="26" r="2.4" fill={W} />
+    <circle cx="23" cy="26" r="2.4" fill={w} />
     <path d="M23 26 L41 8" stroke={e} strokeWidth="3.2" strokeLinecap="round" />
     <path d="M36 6 L42 6 L42 12 M39 3.5 L44.5 3.5 L44.5 9" fill="none" stroke={e} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
   </>,
@@ -287,11 +287,11 @@ const ICONS: Record<string, (p: Pal) => JSX.Element> = {
     <path d="M7 19.5 L15 27.3 L12.5 40 L24 33.7 L35.5 40 L33 27.3 L41 19.5 L31 28 L33 36 L24 30.5 L15 36 L17 28Z" fill={e} opacity=".4" />
     {glint(19, 18)}
   </>,
-  speech: ({ c, e }) => <>
+  speech: ({ c, e, w = W }) => <>
     <path d="M7 7 H35 C38.3 7 41 9.7 41 13 V27 C41 30.3 38.3 33 35 33 H19 L11 40 V33 H7 C4.8 33 3 31.2 3 29 V11 C3 8.8 4.8 7 7 7Z" fill={c} />
     <path d="M3 26 V29 C3 31.2 4.8 33 7 33 H11 V40 L19 33 H35 C38.3 33 41 30.3 41 27 V26 C40 28.5 38 30 35 30 H7 C5 30 3.5 28.5 3 26Z" fill={e} opacity=".45" />
-    <path d="M10 26 L15 13 L20 26 M11.8 21.5 H18.2" stroke={W} strokeWidth="2.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M25 16 H34 M25 21.5 H31" stroke={W} strokeWidth="2.8" strokeLinecap="round" opacity=".85" />
+    <path d="M10 26 L15 13 L20 26 M11.8 21.5 H18.2" stroke={w} strokeWidth="2.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M25 16 H34 M25 21.5 H31" stroke={w} strokeWidth="2.8" strokeLinecap="round" opacity=".85" />
     {twinkle(42, 40, 4.5, GOLD)}
   </>,
   mic: ({ c, e }) => <>
@@ -471,11 +471,11 @@ const ICONS: Record<string, (p: Pal) => JSX.Element> = {
     <ellipse cx="12.5" cy="27" rx="3" ry="2" fill="#ff9fb3" opacity=".8" /><ellipse cx="35.5" cy="27" rx="3" ry="2" fill="#ff9fb3" opacity=".8" />
     {glint(14, 12)}
   </>,
-  home: ({ c, e }) => <>
+  home: ({ c, e, w = W }) => <>
     <path d="M7 22 L24 8 L41 22 V39 C41 40.7 39.7 42 38 42 H10 C8.3 42 7 40.7 7 39Z" fill={c} />
     <path d="M3.5 23 L24 6 L44.5 23" stroke={e} strokeWidth="4.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-    <rect x="19" y="28" width="10" height="14" rx="2" fill={W} />
-    <path d="M24 22.5 C22 20 18.5 21 18.5 23.5 C18.5 25.5 21 27 24 28.5 C27 27 29.5 25.5 29.5 23.5 C29.5 21 26 20 24 22.5Z" fill={W} transform="translate(0 -6) scale(1)" />
+    <rect x="19" y="28" width="10" height="14" rx="2" fill={w} />
+    <path d="M24 22.5 C22 20 18.5 21 18.5 23.5 C18.5 25.5 21 27 24 28.5 C27 27 29.5 25.5 29.5 23.5 C29.5 21 26 20 24 22.5Z" fill={w} transform="translate(0 -6) scale(1)" />
   </>,
   calendar: ({ c, e, s }) => <>
     <rect x="5" y="10" width="38" height="33" rx="6" fill={e} />
@@ -575,19 +575,23 @@ const ICON_COLOR: Record<string, Color> = {
 };
 export const colorFor = (icon: string): Color => (isCustom(icon) ? parseCustom(icon).color : ICON_COLOR[icon] || 'orange');
 
-export function HabitIcon({ icon, color = 'orange', size = 32 }: { icon: string; color?: Color; size?: number }) {
+/** The icon for a tile in full colour: white, with its shaded parts in a tint of the tile */
+const lightOf = (p: Pal): Pal => ({ ...p, c: '#ffffff', w: p.c, e: `color-mix(in srgb, ${p.c} 38%, #fff)` });
+
+export function HabitIcon({ icon, color = 'orange', size = 32, light }: { icon: string; color?: Color; size?: number; light?: boolean }) {
+  const colours = PALETTES[color] || PALETTES.orange, palette = light ? lightOf(colours) : colours;
   if (isCustom(icon)) {
     const art = artOf(icon), { kind } = parseCustom(icon);
     if (kind === 'img' && art) return <img src={art} width={size} height={size} alt="" className="hicon photo" style={{ borderRadius: size * 0.28 }} />;
     if (kind === 'ph' && art) {
-      const pal = PALETTES[color] || PALETTES.orange;
+      const pal = palette;
       return <svg width={size} height={size} viewBox="-24 -24 304 304" aria-hidden="true" className="hicon" fill={pal.c} style={{ filter: `drop-shadow(0 ${Math.max(1, size / 22)}px 0 ${pal.e})` }} dangerouslySetInnerHTML={{ __html: art }} />;
     }
   }
   const draw = ICONS[icon] || ICONS.star;
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" className="hicon">
-      {draw(PALETTES[color] || PALETTES.orange)}
+      {draw(palette)}
     </svg>
   );
 }

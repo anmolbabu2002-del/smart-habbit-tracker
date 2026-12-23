@@ -10,6 +10,7 @@ import { addDays, daysBetween, today, weekOf } from '../lib/dates';
 import { clockText } from '../lib/nudge';
 import { WeekStrip } from './WeekStrip';
 import { StageRing } from './StageRing';
+import { pieceAt } from '../lib/crown';
 import { proofOf } from '../lib/proof';
 import { play } from '../lib/sound';
 import { HabitIcon } from './HabitIcon';
@@ -61,6 +62,8 @@ export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen
   // and today's bud opens over its icon: the plant now standing in the garden
   const grew = left > 0 ? plantToday(h) : null, bed = bedOf(h);
   useEffect(() => { if (off || done) return; for (const id of ['bud' as const, bloomOf(h)]) new Image().src = plantPic(id, bed); }, [off, done, h.id, bed]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the tick that gave the icon's badge its next look: the plant stays in the garden, so nothing covers it
+  const piece = left > 0 ? pieceAt(votes) : undefined, bloom = piece ? null : grew;
   const hasLine = voted || strip || week || timed || votesText || offText || planText;
 
   return (
@@ -70,11 +73,11 @@ export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen
     ]}>
     <motion.div layout data-habit={off ? undefined : h.id} className={'card habit' + (done ? ' done' : '') + (off ? ' off' : '')} style={{ ['--hc' as string]: `var(--${h.color})`, ['--hs' as string]: `var(--${h.color}-soft)`, ['--he' as string]: `var(--${h.color}-edge)` }}>
       <div className="habit-main" role="button" tabIndex={0} onClick={() => { if (onView) { play('tap'); onView(); } }}>
-        <span className={'habit-spot' + (grew ? ' grew' : '')}><StageRing votes={votes}><span className="habit-tile" style={{ background: `var(--${h.color}-soft)` }}><HabitIcon icon={h.icon} color={h.color} size={30} /></span></StageRing>
-          {grew && <span key={h.doneAt} className="row-bloom isl-open" style={{ ['--d' as string]: '0.12s' }} aria-hidden="true"><img className="b" src={plantPic('bud', bed)} alt="" /><img className="f" src={plantPic(grew.id, bed)} alt="" /><Burst bed={bed} /></span>}</span>
+        <span className={'habit-spot' + (bloom ? ' grew' : '')}><StageRing votes={votes} color={h.color} done={done} off={off}>{solid => <span className="habit-tile"><HabitIcon icon={h.icon} color={h.color} size={solid ? 27 : 30} light={solid} /></span>}</StageRing>
+          {bloom && <span key={h.doneAt} className="row-bloom isl-open" style={{ ['--d' as string]: '0.12s' }} aria-hidden="true"><img className="b" src={plantPic('bud', bed)} alt="" /><img className="f" src={plantPic(bloom.id, bed)} alt="" /><Burst bed={bed} /></span>}</span>
         {/* just ticked: for a few seconds the vote takes the name's place, then the name comes back */}
         {voted ? <motion.span key="voted" className="habit-text row-voted" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: 'easeOut' }}>
-          {grew?.isNew ? <><b>New plant: {PLANT[grew.id].name}</b><small>unlocked by doing it {grew.n} times</small></> : <><b>+1 vote</b><small>for being {identityOf(h)}</small></>}
+          {piece ? <><b>{piece.name}</b><small>{grew?.isNew ? `and a new plant: ${PLANT[grew.id].name}` : `earned by doing it ${piece.at} times`}</small></> : grew?.isNew ? <><b>New plant: {PLANT[grew.id].name}</b><small>unlocked by doing it {grew.n} times</small></> : <><b>+1 vote</b><small>for being {identityOf(h)}</small></>}
         </motion.span> : <span className="habit-text">
           <b>{h.name}</b>
           {hasLine && <small>
