@@ -10,6 +10,9 @@ public class NotoNudgeTest {
         NotoNudge n = new NotoNudge();
         n.now = now; n.total = total; n.done = done; n.streak = streak; n.lockOn = (flags & 1) > 0; n.lockFrom = 960; n.lockUntil = 1260; n.ends = (flags & 2) > 0; n.cryos = (flags & 2) > 0 ? 0 : 1;
         n.cryo = (flags & 4) > 0; n.quiet = quiet; n.first = name; n.votes = streak * 2; n.who = (flags & 1) > 0 ? "a reader" : ""; n.peak = "Mount Kosciuszko"; n.peakDays = quiet % 5;
+        // what your own days say, in every mix
+        n.weekday = quiet % 7; n.usual = (flags & 2) > 0 ? now + 20 : -1; n.weak = (flags & 4) > 0; n.step = (flags & 1) > 0 ? "Shoes on, bag packed. Getting there is the hard part." : ""; n.best = streak + flags % 3; n.app = (flags & 4) > 0 ? "Instagram" : "";
+        if ((flags & 6) == 6) n.votes = 99;
         return n;
     }
     public static void main(String[] a) {
@@ -32,6 +35,10 @@ public class NotoNudgeTest {
                 check(!s.contains("Only one left") || total - done == 1, "one left", s);
                 check(!s.contains(" ink ") || quiet > 0 || slot == NotoNudge.Slot.AWAY, "fades without a reason", s);
                 check(!s.contains("lock") || n.lockOn, "a lock that's off", s);
+                check(!s.contains("record") || streak >= n.best && streak >= 5, "a record that isn't", s);
+                check(!s.contains("this week") || n.perfect() >= 3 && streak >= n.perfect(), "a perfect week that isn't", s);
+                check(!s.contains("slips most") || n.weak, "a weak day that isn't", s);
+                check(!s.contains("Instagram") || !n.app.isEmpty(), "an app that isn't open", s);
                 check(!s.contains("Yesterday") || quiet == 1, "yesterday", s);
                 if (name.equals("Gym")) all.add(String.format("%-7s%-10s%-9s%s", slot, m.id, m.scene, s));
             }
@@ -49,11 +56,26 @@ public class NotoNudgeTest {
         check(repeats == 0, "the same two days in a row", repeats + " times");
         check(variety.size() >= 6, "variety", String.valueOf(variety));
         check(liked >= early && liked >= 4, "learns what works", early + " then " + liked);
+        // two months of ordinary days: Noto isn't on every card, never twice in a row, and the words keep changing
+        n = day(780, 3, 0, 20, 0, 0, "Gym"); n.votes = 40; n.peakDays = 0; n.best = 60; n.step = "Just get to the gym."; n.who = "an athlete"; n.usual = 430;
+        List<String> withNoto = Arrays.asList("wave", "flex", "run", "star", "fade"); int noto = 0, sent = 0, twice = 0; Map<String, Integer> how = new TreeMap<>();
+        for (int d = 0; d < 60; d++) for (NotoNudge.Slot slot : new NotoNudge.Slot[]{NotoNudge.Slot.START, NotoNudge.Slot.MID, NotoNudge.Slot.EVE, NotoNudge.Slot.LAST}) {
+            n.today = 20000 + d; n.weekday = d % 7; n.streak = 20; n.now = slot == NotoNudge.Slot.START ? 430 : slot == NotoNudge.Slot.MID ? 840 : slot == NotoNudge.Slot.EVE ? 1110 : 1260;
+            NotoNudge.Msg m = n.pick(slot); sent++; how.merge(m.id, 1, Integer::sum);
+            boolean has = withNoto.contains(m.scene); if (has) noto++; if (has && withNoto.contains(n.lastScene)) twice++;
+            NotoNudge.Log l = n.log.computeIfAbsent(m.id, k -> new NotoNudge.Log()); l.last = (int) n.today; l.sent++; n.lastScene = m.scene;
+        }
+        check(noto * 100 / sent <= 35 && noto > 0, "Noto on too many", noto + " of " + sent);
+        check(twice * 100 / sent <= 3, "Noto twice in a row", twice + " of " + sent);
+        check(how.size() >= 14, "variety in a day", how.toString());
+        System.out.println("60 days: " + sent + " sent, " + how.size() + " kinds, Noto on " + noto + ", twice in a row " + twice);
+        check(NotoNudge.choose(430, new int[]{-1, 1200, 440}, new boolean[]{true, false, false}) == 2 && NotoNudge.choose(430, new int[]{-1, 1200}, new boolean[]{false, true}) == 1 && NotoNudge.choose(430, new int[]{-1}, new boolean[]{false}) == 0, "which habit", "");
         // the times: always in order, with room between them, at least three before the evening
         for (int lock = 0; lock < 2; lock++) for (int from = 9 * 60; from <= 20 * 60; from += 30) for (int usual = -1; usual < 1440; usual += 17) {
-            int[] t = NotoNudge.times(lock == 1, from, usual);
-            check(t.length == 3 && t[0] >= 300 && (t[1] - t[0] >= 60 && t[2] - t[1] >= 60 || from < 11 * 60 && lock == 1), "times", Arrays.toString(t) + " lock " + lock + " from " + from + " usual " + usual);
-        }
+            for (int other = usual < 0 ? -1 : 300; other < 1400; other += 53) {
+            int[] t = NotoNudge.times(lock == 1, from, usual, new int[]{usual, other, -1});
+            check(t.length == 3 && t[0] >= 300 && (t[1] - t[0] >= 60 && t[2] - t[1] >= 60 || from < 11 * 60 && lock == 1), "times", Arrays.toString(t) + " lock " + lock + " from " + from + " usual " + usual + " and " + other);
+        }}
         if (a.length > 0) for (String s : all) System.out.println(s);
         System.out.println(ran + " situations, " + ids.size() + " messages, longest title " + longT + ", text " + longX + ", " + (bad == 0 ? "all fine" : bad + " wrong"));
         if (bad > 0) System.exit(1);

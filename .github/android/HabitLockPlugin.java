@@ -109,6 +109,7 @@ public class HabitLockPlugin extends Plugin {
         e.putString("streakEnds", call.getString("streakEnds", ""));
         e.putString("lastTick", call.getString("lastTick", "")); // the last day anything was done (for Noto's fading ink)
         e.putInt("usualAt", call.getInt("usualAt", -1)); // when the first habit is mostly done: the first reminder comes then
+        e.putInt("best", call.getInt("best", 0)); // the longest streak so far
         e.putString("peak", call.getString("peak", "")); // the mountain being climbed, and finished days to its top
         e.putInt("peakDays", call.getInt("peakDays", 0));
         e.putInt("cryos", call.getInt("cryos", 0));

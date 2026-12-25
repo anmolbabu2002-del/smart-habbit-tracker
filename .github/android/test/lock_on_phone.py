@@ -283,7 +283,7 @@ sh(f'am force-stop {PKG}'); day = sh('date +%Y-%m-%d')
 lock_on(f'<boolean name="done" value="true" /><string name="doneDay">{day}</string><int name="streak" value="12" />'); time.sleep(6); now = icon()
 note('the day done: a happier icon, still just one', len(now) == 1 and now != was, f'{was} > {now}')
 start(PKG); time.sleep(6); note('and the app opens from it', front() == PKG, front()); home(); time.sleep(3)
-for scene in ['flame', 'mountain', 'lock']:
+for scene in ['flame', 'trophy', 'phone']:
     sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.SHOW_CARD --es scene {scene}')
     card(f'pop-{scene}', 1.6)
     if scene == 'flame': note('a reminder pops up', bool(re.search(re.escape(PKG), sh('dumpsys notification --noredact | grep -A3 NotificationRecord'))) and 'habit_popups_v2' in sh('dumpsys notification --noredact'))

@@ -40,6 +40,9 @@ const START: Record<string, string[]> = {
 };
 const ANY = ['Start with two minutes. Starting is the whole trick.', 'Do it now and it’s done for the day.', 'Just begin. You’ll be glad in ten minutes.'];
 
+/** The first small steps for this habit, short enough for a notification: it picks another one each day */
+export const stepsFor = (h: Habit) => ((c => (c && START[c]) || ANY)(classify(h.name).category)).filter(x => x.length <= 58);
+
 export function nudgeFor(h: Habit) {
   const cat = classify(h.name).category;
   const lines = (cat && START[cat]) || ANY;

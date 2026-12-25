@@ -20,7 +20,7 @@ public class NotoMoodTest {
             check(exist.contains(f), "no such picture", n);
             check(f.equals("done") == n.allDone, "the tick goes with a finished day, and only the tick", n);
             check(f.equals("locked") == n.lockedNow(), "the padlock goes with the lock", n);
-            check(!Arrays.asList("fade", "ghost", "dark").contains(f) || (quiet > 0 && done == 0 && total > 0), "fades without a reason", n);
+            check(!Arrays.asList("fade", "away", "dark").contains(f) || (quiet > 0 && done == 0 && total > 0), "fades without a reason", n);
             check(!f.equals("ember") || (streak >= 3 && n.ends && now >= 1260), "the last flame", n);
             check(!f.equals("risk") || (now >= 1260 && done < total), "cries early", n);
             check(!f.equals("soon") || (n.lockOn && now >= 900 && now < 960), "before the lock", n);

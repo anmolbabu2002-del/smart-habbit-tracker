@@ -69,6 +69,9 @@ public class NotoWidget extends AppWidgetProvider {
         String nudge = "";       // the words for its reminder
         String bud = "", plant = ""; // its garden pictures (assets/public/flora): today's closed bud, and the plant it opens into
         int times;               // times a week (its upcoming schedule), 0 = not a times-a-week habit
+        int usual = -1;          // when it is mostly done (minutes), -1 = not known
+        int[] weak = {};         // weekdays it slips most (0 = Sunday)
+        String[] steps = {};     // small first steps, for its reminders
         int[] next;              // its weekdays from tomorrow (0 = Sunday); null = any day // req: counts today (a weekly habit can be on the list without being due yet)
     }
 
@@ -129,6 +132,10 @@ public class NotoWidget extends AppWidgetProvider {
                 h.bud = o.optString("bud", "");
                 h.plant = o.optString("plant", "");
                 h.times = o.optInt("times", 0);
+                h.usual = o.optInt("usual", -1);
+                JSONArray wk = o.optJSONArray("weak"), st = o.optJSONArray("steps");
+                if (wk != null) { h.weak = new int[wk.length()]; for (int k = 0; k < h.weak.length; k++) h.weak[k] = wk.optInt(k, -1); }
+                if (st != null) { h.steps = new String[st.length()]; for (int k = 0; k < h.steps.length; k++) h.steps[k] = st.optString(k); }
                 JSONArray nd = o.optJSONArray("next");
                 if (nd != null) { h.next = new int[nd.length()]; for (int k = 0; k < nd.length(); k++) h.next[k] = nd.optInt(k); }
                 if (fresh) { if (!h.show) continue; }
@@ -293,6 +300,7 @@ public class NotoWidget extends AppWidgetProvider {
         d.cryos = HabitLock.cryosLeft(c);
         d.ends = HabitLock.streakEndsTonight(c);
         d.quiet = quiet(c, today);
+        d.best = Math.max(p.getInt("best", 0), d.streak);
         for (Habit h : ordered(c)) if (!h.done && h.req) { d.first = h.name; d.votes = h.votes; d.who = h.who; d.at = h.at; break; }
         // the mountain: days to its top as the app last counted them, one less if that day was finished since
         d.peak = p.getString("peak", "");

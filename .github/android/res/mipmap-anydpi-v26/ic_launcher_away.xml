@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@mipmap/noto_bg_ghost" />
-    <foreground android:drawable="@mipmap/noto_fg_ghost" />
+    <background android:drawable="@mipmap/noto_bg_away" />
+    <foreground android:drawable="@mipmap/noto_fg_away" />
 </adaptive-icon>

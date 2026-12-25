@@ -6,10 +6,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * What a notification says and shows. It works the way Duolingo has written about theirs:
+ * What a notification says and shows. It knows how you do things (all counted on this phone, never sent): when a habit
+ * is mostly done, the weekday it slips, your longest streak, round numbers, and the app you're in right now. It works the way Duolingo has written about theirs:
  *   - a message is only in the running when it's true for you right now (a streak line needs a streak)
  *   - one you saw lately steps back, so it stays fresh
  *   - the ones you act on (a habit ticked within two hours) come more often, all counted on this phone only
+ *   - most show the thing it's about; Noto turns up only now and then, never twice in a row
  * The tone is Noto's: short, on your side, never blaming.
  * No Android in here. Tested in every situation: test/NotoNudgeTest.java
  */
@@ -31,6 +33,24 @@ final class NotoNudge extends NotoDay {
     String lastScene = "";
     final Map<String, Log> log = new HashMap<>();
     private List<Msg> out;
+
+    static final int[] ROUND = {10, 25, 50, 75, 100, 150, 200, 250, 300, 365, 400, 500, 600, 700, 730, 800, 900, 1000};
+    private static final java.util.Set<String> NOTO = new java.util.HashSet<>(java.util.Arrays.asList("wave", "flex", "run", "star", "fade"));
+
+    /** What your own days say. The rarer it is, the more it counts */
+    private void yours(Slot slot, String it, boolean one) {
+        boolean open = quiet == 0 && !cryo;
+        for (int r : ROUND) if (votes + 1 == r) add(true, "y.round", "medal", "Number " + r, "That’s how often you’ll have done " + it + ".", .7);
+        add(open && best >= 5 && streak == best, "y.record", "trophy", "Today is a record", "Finish it: " + (streak + 1) + " days, your longest ever.", .65);
+        add(open && best >= 5 && streak == best - 1, "y.tie", "trophy", "One day from your best", "Finish today and you’re level at " + best + " days.", .5);
+        add(open && perfect() >= 3, "y.week", "week" + perfect(), perfect() + " for " + perfect() + " this week", "Keep it perfect: " + it, .3);
+        if (slot == Slot.LAST) return;
+        add(!app.isEmpty(), "y.app", "phone", it.length() + app.length() <= 21 ? it + ", then " + app : "First this, then " + app, it.length() + app.length() <= 21 ? "Do it first. Enjoy it after." : it, .6);
+        add(weak && slot != Slot.EVE, "y.weak", "page", DAYS[weekday] + "s are tricky", it + " slips most today. Do it early.", .55);
+        add(usualNow(), "y.usual", "clock", "Your usual time", "You mostly do this around " + NotoLine.clock(Math.round(usual / 30f) * 30 % 1440) + ": " + it, .35);
+        add(!step.isEmpty(), "y.step", "habit", it, step, .2);
+    }
+    private static final String[] DAYS = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
 
     private void add(boolean fits, String id, String scene, String title, String text, double extra) {
         if (fits) out.add(new Msg(id, scene, title, text, extra));
@@ -61,6 +81,7 @@ final class NotoNudge extends NotoDay {
         add(back && quiet >= 2, "back.small", "page", "No catching up needed", "Only today matters: " + it, .35);
         add(back && quiet >= 2, "back.here", "wave", "Your page is still here", "Start small: " + it, .35);
         boolean near = peakDays >= 1 && peakDays <= 4 && !peak.isEmpty() && !cryo;
+        if (slot == Slot.START || slot == Slot.MID || slot == Slot.EVE || slot == Slot.LAST) yours(slot, it, one);
         switch (slot) {
             case START:
                 add(streak >= 1, "s.day", "sunrise", "Day " + (streak + 1) + " starts here", "First: " + it, 0);
@@ -122,6 +143,7 @@ final class NotoNudge extends NotoDay {
                 if (ago < 7) v -= .9 * Math.pow(.72, Math.max(0, ago));
             }
             if (m.scene.equals(lastScene)) v -= .15;
+            if (NOTO.contains(m.scene)) v -= NOTO.contains(lastScene) ? .5 : .05;
             v += Math.floorMod((m.id + today).hashCode() * 31, 100) / 100.0 * .2; // a little luck, the same all day
             if (v > top) { top = v; best = m; }
         }
@@ -131,14 +153,32 @@ final class NotoNudge extends NotoDay {
     // ── when ──
 
     /** The day's times (minutes) for habits without their own. usual: when you mostly do your first one, -1 = not known yet */
-    static int[] times(boolean lockOn, int lockFrom, int usual) {
+    static int[] times(boolean lockOn, int lockFrom, int usual) { return times(lockOn, lockFrom, usual, new int[0]); }
+    /** all: when each habit is mostly done. The later ones move towards those, so they come when you would do it anyway */
+    static int[] times(boolean lockOn, int lockFrom, int usual, int[] all) {
         int start = usual < 0 || usual > 12 * 60 ? 10 * 60 + 30 : Math.max(8 * 60, usual - 10);
         int eve = lockOn ? lockFrom - 30 : 18 * 60 + 30;          // with the lock: the countdown to it
         int mid = lockOn ? 13 * 60 : 14 * 60;
         if (eve < start + 180) start = Math.max(7 * 60, eve - 300); // an early lock: everything moves up
-        mid = Math.max(start + 90, Math.min(mid, eve - 90));
+        int near = nearest(all, mid, start + 120, eve - 90);
+        mid = Math.max(start + 90, Math.min(near >= 0 ? near : mid, eve - 90));
+        if (!lockOn) { near = nearest(all, eve, Math.max(mid + 120, 16 * 60 + 30), 20 * 60); if (near >= 0) eve = near; }
         return new int[] {start, mid, eve};
     }
+    private static int nearest(int[] all, int to, int from, int until) {
+        int best = -1;
+        for (int u : all) { int t = u - 10; if (u >= 0 && t >= from && t <= until && (best < 0 || Math.abs(t - to) < Math.abs(best - to))) best = t; }
+        return best;
+    }
+
+    /** One of the open habits to talk about: the one mostly done around now, else the one that slips today, else the first */
+    static int choose(int now, int[] usual, boolean[] weak) {
+        int at = -1;
+        for (int i = 0; i < usual.length; i++) if (usual[i] >= 0 && Math.abs(usual[i] - now) <= 50 && (at < 0 || Math.abs(usual[i] - now) < Math.abs(usual[at] - now))) at = i;
+        for (int i = 0; i < weak.length && at < 0; i++) if (weak[i]) at = i;
+        return Math.max(0, at);
+    }
+
     /** Only on nights a streak really ends */
     static final int SAVER_AT = 22 * 60 + 15;
 }

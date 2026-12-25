@@ -26,6 +26,16 @@ class NotoDay {
     String peak = "";          // the mountain being climbed
     int peakDays;              // finished days still needed to its top, today's included (0 = not known)
 
+    int usual = -1;            // when that habit is mostly done (minutes), -1 = not known
+    boolean weak;              // today is the weekday it slips most
+    String step = "";          // a small first step for it: "Shoes on and out the door."
+    int best;                  // the longest streak so far
+    String app = "";           // the app that eats time and is open right now: "Instagram"
+
+    /** Whole days of this week behind us (Monday = 0), if every one of them counts in the streak; else 0 */
+    final int perfect() { int d = (weekday + 6) % 7; return streak >= d ? d : 0; }
+    /** Within the hour and a half around the time that habit is mostly done */
+    final boolean usualNow() { return usual >= 0 && Math.abs(usual - now) <= 50; }
     final int left() { return total - done; }
     final boolean lockedNow() { return lockOn && !allDone && !cryo && total > 0 && now >= lockFrom && now < lockUntil; }
     /** When the evening is late: the lock has lifted (not before 8 PM), or 9 PM without one */

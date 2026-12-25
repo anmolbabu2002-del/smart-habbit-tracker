@@ -33,55 +33,62 @@ const FLAME = 'M0 0C-9 0 -14 -6.4 -14 -13.6C-14 -20 -10 -23.4 -8.4 -29C-5.6 -27 
 const flame = (x, y, s, r = 0, a = '#ffb62e', b = '#ff5a1f') => { const g = lin(a, b); return `<defs>${g.def}</defs><g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><path d="${FLAME}" fill="${g.id}"/><path d="${FLAME}" transform="translate(.4 0) scale(.52)" fill="#ffe680"/></g>`; };
 const full = c => `<rect width="108" height="108" fill="${c}"/>`;
 
+// big eyes that hold their own on a strong colour: white, with the app's own pupils. gx, gy: where they look; only: one of the two
+const L2 = 39.4, R2 = 68.6;
+const look = (gx, gy, o = {}) => [L2, R2].filter((_, i) => o.only == null || o.only === i).map(x => `<ellipse cx="${x}" cy="61.6" rx="12" ry="13.2" fill="#fff"/><ellipse cx="${x + gx}" cy="${62 + gy}" rx="8.3" ry="9.8" fill="${o.ink || INK}"/><circle cx="${x + gx + 3}" cy="${58.4 + gy}" r="3.3" fill="#fff"/><circle cx="${x + gx - 3}" cy="${66.2 + gy}" r="1.5" fill="#fff" opacity=".8"/>`).join('');
 const BLUE = ['#3cc3ff', '#129be0'], WHITE = ['#ffffff', '#eef3f9'];
 const MOODS = {
-  // the everyday face, and three others that take turns so the eye never gets used to it
+  // an ordinary day: calm, so the others can stand out
   normal: () => [pad(BLUE, WHITE), rings() + cheeks() + eyes() + smile()],
-  star: () => [pad(['#b98bff', '#8447e6'], ['#ffffff', '#f3ecff']), rings() + cheeks() + star(EL, 62.6, 9, '#ffb800') + star(ER, 62.6, 9, '#ffb800') + spark(EL - 2.4, 59.4, 2.6) + spark(ER - 2.4, 59.4, 2.6) + grin(73, 9.5, 11)],
-  soon: () => {
-    const a = lin('#ffd24d', '#ff9f1a');
-    return [pad(['#ffc02e', '#f58a07'], ['#ffffff', '#fff4d9']),
-      rings() + cheeks('#ffab9f') + `<ellipse cx="40" cy="62" rx="7.6" ry="8.8" fill="#fff" stroke="${INK}" stroke-width="3"/><ellipse cx="66" cy="62" rx="7.6" ry="8.8" fill="#fff" stroke="${INK}" stroke-width="3"/><circle cx="43.4" cy="64.4" r="4.2" fill="${INK}"/><circle cx="69.4" cy="64.4" r="4.2" fill="${INK}"/><circle cx="44.6" cy="62.8" r="1.4" fill="#fff"/><circle cx="70.6" cy="62.8" r="1.4" fill="#fff"/>`
-      + brows(49.8, 1.6) + line('M40 77q3.2 -3.4 6.2 0t6.2 0', 3.6) + drop(29.4, 54, .8)
-      + `<defs>${a.def}</defs><circle cx="69.6" cy="78" r="11.6" fill="#fff"/><circle cx="69.6" cy="78" r="9.4" fill="${a.id}"/><circle cx="69.6" cy="78" r="6.8" fill="#fff"/>` + line('M69.6 74.2v3.8l2.8 1.8', 2, '#e02b3a')];
-  },
-  // a padlock with Noto's face: your apps are waiting
+  // ── The ones that call for you ──
+  // The same Noto, never a different creature: one strong colour over the whole tile (on a full home screen that's
+  // what the eye catches), big eyes straight at you, and one thing that isn't as it should be, so you look twice.
+  // one left: a star in the eye
+  star: () => [pad(['#5a1fd6', '#4614b8'], ['#a04bff', '#7a2cf5']), rings({ edge: '#33108a' }) + look(0, 0, { only: 0 })
+    + star(R2, 62, 14.4, '#ff9d00') + star(R2, 61, 13, '#ffd21f') + star(R2 - 1, 60, 6, '#fff0a0') + line('M31.4 46.4q7 -4.6 14.6 -1.6', 3.8, '#fff') + grin(77.4, 9.6, 9.6)],
+  // the hour before the lock: one eye is on the time
+  soon: () => [pad(['#ff5a1f', '#ea430c'], ['#ffd81f', '#ffb80a']), rings({ edge: '#7c2606' }) + look(3, 0, { only: 0 })
+    + `<circle cx="${R2}" cy="61.8" r="16" fill="${INK}"/><circle cx="${R2}" cy="61.8" r="12.6" fill="#fff"/>` + [0, 90, 180, 270].map(a => `<rect x="${R2 - 1}" y="51" width="2" height="3.4" rx="1" fill="#9aa4b8" transform="rotate(${a} ${R2} 61.8)"/>`).join('')
+    + line(`M${R2} 61.8l5 3`, 3.6) + line(`M${R2} 61.8v-8.4`, 3.2, '#ff2d3f') + `<circle cx="${R2}" cy="61.8" r="2.4" fill="${INK}"/>` + line('M31.6 45.6q7 -3.6 14 -.6', 3.8) + line('M43.6 82h14', 4.8)],
+  // the apps are locked, and Noto is the lock: a light shines through the keyhole
   locked: () => {
-    const b = lin('#ff9a3d', '#f4591c'), s = lin('#ffffff', '#ffe9da'), k = lin('#dfe6f1', '#a9b4c8');
-    return [`<defs>${b.def}</defs>${full(b.id)}<circle cx="54" cy="54" r="44" fill="#fff" opacity=".1"/>`,
-      `<defs>${s.def}${k.def}</defs><path d="M39 50V40a15 15 0 0 1 30 0v10" fill="none" stroke="#7d3310" stroke-opacity=".35" stroke-width="10.6" transform="translate(0 2.4)"/><path d="M39 50V40a15 15 0 0 1 30 0v10" fill="none" stroke="${k.id}" stroke-width="9"/><path d="M36.4 47V40a17.6 17.6 0 0 1 9 -15.4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".8"/>
-      <rect x="27" y="48" width="54" height="40" rx="12" fill="#a83a0c" opacity=".55"/><rect x="27" y="45" width="54" height="40" rx="12" fill="${s.id}"/>`
-      + eye(43, 61.6, 5, 6.8) + eye(65, 61.6, 5, 6.8) + `<ellipse cx="35.6" cy="70.6" rx="4" ry="2.6" fill="#ffab8f"/><ellipse cx="72.4" cy="70.6" rx="4" ry="2.6" fill="#ffab8f"/>` + `<circle cx="54" cy="71" r="4.2" fill="${INK}"/><path d="M52.2 72h3.6l1.4 8h-6.4z" fill="${INK}"/>`];
+    const g = glow('#fff27a', .95);
+    return [pad(['#e8380c', '#c92a04'], ['#ff7a24', '#ff5410']), `<defs>${g.def}</defs>` + rings({ edge: '#6e1a03' }) + look(0, .6)
+      + brows(44.6, 2.2, 3.8) + `<ellipse cx="54" cy="81" rx="20" ry="17" fill="${g.id}"/><path d="M54 70.4a5.6 5.6 0 0 1 3 10.3l1.8 6.7h-9.6l1.8 -6.7a5.6 5.6 0 0 1 3 -10.3z" fill="#fff59b" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>`];
   },
-  risk: () => [pad(['#ff6b6b', '#e02b3a'], ['#fff4f4', '#ffdcdc']), rings() + cheeks('#ff9fb4', 74) + brows(50, 3.4)
-    + eyes({ rx: 7, ry: 8.4 }) + `<path d="M34.6 65.6q6.6 5 13.2 0v2q-6.6 5.8 -13.2 0z" fill="#6fd0ff"/><path d="M60.2 65.6q6.6 5 13.2 0v2q-6.6 5.8 -13.2 0z" fill="#6fd0ff"/>` + line('M38 70q-1.4 9 .8 17', 4.4, '#6fd0ff') + line('M70 70q1.4 9 -.8 17', 4.4, '#6fd0ff')
-    + line('M47 80q3.4 -3.8 7 -.8q3.6 -3 7 .8', 3.6)],
-  // the streak's little flame, sheltered at night
+  // late, and still open: about to cry
+  risk: () => [pad(['#c20f33', '#a00828'], ['#ff4058', '#f01f42']), rings({ edge: '#5e0618' }) + look(0, -1)
+    + [L2, R2].map(x => `<path d="M${x - 11.4} 66.6q5.6 -3.4 11.4 0t11.4 0q-2.6 8.4 -11.4 8.4t-11.4 -8.4z" fill="#7fdcff"/>`).join('') + line('M32 74q-2.4 8.6 -.6 17', 6, '#7fdcff') + line('M76 74q2.4 8.6 .6 17', 6, '#7fdcff')
+    + brows(43.4, 4, 4, '#fff') + line('M46.4 83.4q3.8 -5.4 7.6 -2t7.6 2', 4.6, '#fff')],
+  // the streak really ends tonight: its last flame, and Noto's eyes on nothing else
   ember: () => {
-    const g = glow('#ffb04a', .95), g2 = glow('#ffd98a', .9);
-    return [pad(['#5a4bd6', '#33268f'], ['#3a3380', '#1d1a4a']) + `<defs>${g.def}${g2.def}</defs><circle cx="54" cy="84" r="46" fill="${g.id}"/>`,
-      rings({ fill: '#e9e6ff', edge: '#1d1a4a' }) + `<circle cx="54" cy="80" r="20" fill="${g2.id}"/>` + eye(39, 59, 6.6, 8.2, 1.2, 1.4, '#fff').replace(/fill="#fff"\/><circle/g, 'fill="#fff"/><circle').replace(/<circle[^>]*>/g, '') + eye(69, 59, 6.6, 8.2, -1.2, 1.4, '#fff').replace(/<circle[^>]*>/g, '')
-      + `<circle cx="41.8" cy="62.6" r="4.2" fill="#1d1a4a"/><circle cx="66.2" cy="62.6" r="4.2" fill="#1d1a4a"/><circle cx="43.2" cy="61.2" r="1.5" fill="#ffd98a"/><circle cx="67.6" cy="61.2" r="1.5" fill="#ffd98a"/>` + brows(47.4, 2.6, 3.2, '#fff') + flame(54, 87.6, .66)];
+    const g = glow('#ff8a2b', .95), h = glow('#ffd27a', .9);
+    return [pad(['#1a1440', '#120d30'], ['#251c58', '#120d30']) + `<defs>${g.def}${h.def}</defs><circle cx="54" cy="84" r="50" fill="${g.id}"/><circle cx="54" cy="80" r="26" fill="${h.id}"/>`,
+      rings({ fill: '#ff9a4a', edge: '#0c0824' }) + look(0, 1.6, { ink: '#120d30' }).replace(/<circle[^>]*\/>/g, '') + flame(L2 + 1, 71.6, .36) + flame(R2 - 1, 71.6, .36) + brows(44.8, 3, 3.8, '#fff') + flame(54, 95, .86)];
   },
-  // a Cryo day: frozen, but safe
+  // a Cryo day: frozen stiff
   ice: () => {
-    const g = lin('#ffffff', '#bfe9ff');
-    return [pad(['#a6ecff', '#4fbdf0'], ['#f4fcff', '#c4ebff']),
-      rings({ fill: '#f2fbff', edge: '#3f8fc0' }) + `<defs>${g.def}</defs><path d="M12 41h84v3q-3 9 -6 9t-5 -7q-2 -3 -4.6 0q-2.6 14 -5.4 14t-4.6 -12q-2.4 -4 -5 0q-2 6 -4 6t-4 -6q-3 -4 -6 0q-1.6 5 -3.6 5t-3.6 -5q-3 -4 -5 0q-2.4 15 -5 15t-5 -14q-3 -4 -5 0q-2 8 -5 8t-6 -10z" fill="${g.id}" stroke="#8fd6f7" stroke-width="1.4"/>`
-      + eyes({ y: 67, rx: 5.6, ry: 6.8, c: '#1f5f8c' }) + cheeks('#8ecbff', 77) + line('M45 79.6l3.6 -3l3.6 3l3.6 -3l3.6 3l3.6 -3', 3.4, '#1f5f8c') + spark(28, 62, 4, '#fff') + spark(81, 64, 3.2, '#fff')];
+    const g = lin('#ffffff', '#c9f1ff');
+    return [pad(['#0c7be0', '#0a66c4'], ['#4fd0ff', '#15a0f2']), rings({ edge: '#063c80' }) + look(0, 1.4)
+      + `<defs>${g.def}</defs><path d="M10 40.6h88v8q-3 5 -7 1.4q-2.4 7.4 -5.4 7.4t-5 -8q-4 -3 -7.6 .6q-3.6 3.4 -7.4 -.6q-2.6 9.6 -5.4 9.6t-5.2 -9.6q-4 -3 -8 .4q-4 3 -7.6 -.8q-2.4 6.4 -5 6.4t-4.8 -6.4q-3.4 -3 -6.6 .4q-2 8.4 -4.8 8.4t-4.8 -8.4q-5 2 -9.4 -1.4z" fill="${g.id}"/>`
+      + line('M43 82.4l3.8 -3.6l3.7 3.6l3.7 -3.6l3.7 3.6l3.7 -3.6l3.6 3.6', 4, '#fff')];
   },
-  // nobody writes, so the ink fades: a day, a few days, longer
-  fade: () => [pad(['#a9c9dd', '#83a7bf'], ['#ffffff', '#eef1f5']), rings({ edge: '#93a3b5', hole: .18 }) + `<g opacity=".62">` + brows(51, 3, 3.2, '#6b7a90') + eyes({ rx: 6, ry: 7.6, gy: 1, c: '#6b7a90' }) + line('M47 78.6q7 -6 14 0', 4, '#6b7a90') + `</g>`
-    + line('M26 87h20M52 87h10', 2.6, '#c9d3df')],
-  ghost: () => [pad(['#cfd8e2', '#b4c0cd'], ['#fbfcfd', '#e6eaf0']), rings({ edge: '#aeb9c7', hole: .12 })
-    + `<g fill="none" stroke="#8b99ac" stroke-width="2.8" stroke-linecap="round" stroke-dasharray="3.4 5.2"><ellipse cx="${EL}" cy="63" rx="6.6" ry="8.4"/><ellipse cx="${ER}" cy="63" rx="6.6" ry="8.4"/><path d="M46 79.6q8 -7 16 0"/></g>`
-    + `<circle cx="${EL}" cy="65" r="2.6" fill="#8b99ac"/><circle cx="${ER}" cy="65" r="2.6" fill="#8b99ac"/>`
-    + `<g fill="none" stroke="#a9b4c2" stroke-width="1.5" stroke-linecap="round"><path d="M90 43L68 47M90 43L74 60M90 43L86 68M79.6 45q-1 5 2.2 6.6q3 1.6 6.6 4.8M73.4 46.2q-.6 8 5.4 9.2q6 1 8.4 7.6"/></g>`],
+  // a day missed: Noto looks up over the edge for you, in a colour that's never there otherwise
+  fade: () => { const p = lin('#ffffff', '#e9f3fb'), t = lin('#3cc3ff', '#0f93dc'), b = lin('#ffe11f', '#ffb400');
+    return [`<defs>${b.def}</defs>${full(b.id)}`, `<defs>${p.def}${t.def}</defs><path d="M22 108V50a10 10 0 0 1 10 -10h44a10 10 0 0 1 10 10v58z" fill="#a85b00" opacity=".35" transform="translate(0 -2.4)"/><path d="M22 108V50a10 10 0 0 1 10 -10h44a10 10 0 0 1 10 10v58z" fill="${p.id}"/><path d="M22 58.4V50a10 10 0 0 1 10 -10h44a10 10 0 0 1 10 10v8.4z" fill="${t.id}"/>`
+      + [35, 47.7, 60.3, 73].map(x => `<rect x="${x - 2.9}" y="33" width="5.8" height="14" rx="2.9" fill="#fff" stroke="#4d5670" stroke-width="2"/>`).join('') + eye(41, 74.6, 9.4, 11.8, 0, -.8) + eye(67, 74.6, 9.4, 11.8, 0, -.8)]; },
+  // three days: hanging upside down to be seen
+  away: () => { const b = lin('#ff5fa8', '#f0247a');
+    const [p, f] = MOODS.normal(); const id = 'c' + ++N;
+    return [`<defs>${b.def}</defs>${full(b.id)}`, `<clipPath id="${id}"><rect x="21" y="20" width="66" height="96" rx="13"/></clipPath><g transform="rotate(180 54 54) translate(0 5) rotate(-5 54 90)"><rect x="21" y="18" width="66" height="96" rx="13" fill="#8a0a42" opacity=".45"/><g clip-path="url(#${id})">${p}</g>${rings()}`
+      + cheeks('#ff9fb4', 74) + eye(40, 60.6, 8.2, 10.4, 0, 1.4) + eye(68, 60.6, 8.2, 10.4, 0, 1.4) + smile(7, 7, 77.4) + '</g>']; },
+  // a week: Noto left a light on for you
   dark: () => {
-    const g = lin('#2b3560', '#10142c'), h = glow('#6f8cff', .5);
-    return [`<defs>${g.def}${h.def}</defs>${full(g.id)}<circle cx="54" cy="60" r="44" fill="${h.id}"/>`,
-      [35, 47.7, 60.3, 73].map(x => `<rect x="${x - 3}" y="25.5" width="6" height="14" rx="3" fill="none" stroke="#5a68a8" stroke-width="2" opacity=".55"/>`).join('')
-      + `<ellipse cx="41" cy="60" rx="9.4" ry="11.4" fill="#fff"/><ellipse cx="67" cy="60" rx="9.4" ry="11.4" fill="#fff"/><circle cx="43" cy="58" r="5.6" fill="#10142c"/><circle cx="69" cy="58" r="5.6" fill="#10142c"/><circle cx="45" cy="55.8" r="2" fill="#fff"/><circle cx="71" cy="55.8" r="2" fill="#fff"/>` + brows(43.4, 2.6, 3.2, '#8fa0e6') + line('M48.6 78.4q5.4 -3.6 10.8 0', 3.6, '#8fa0e6')];
+    const n = (d, c, w = 3.4) => line(d, w * 2.6, c, 'opacity=".2"') + line(d, w * 1.6, c, 'opacity=".35"') + line(d, w, c) + line(d, w * .36, '#fff', 'opacity=".85"');
+    const g = glow('#19d3ff', .34), o = (x, y, rx, ry) => `M${x - rx} ${y}a${rx} ${ry} 0 1 0 ${rx * 2} 0a${rx} ${ry} 0 1 0 ${-rx * 2} 0`;
+    return [`${full('#0b0a1c')}<defs>${g.def}</defs><circle cx="54" cy="58" r="48" fill="${g.id}"/>`,
+      n('M36 30H72a8 8 0 0 1 8 8V78a8 8 0 0 1 -8 8H36a8 8 0 0 1 -8 -8V38a8 8 0 0 1 8 -8z', '#19d3ff', 3) + n('M41 24.6v9.6M54 24.6v9.6M67 24.6v9.6', '#ff3fa4', 3) + n('M29.6 42.6h48.8', '#19d3ff', 2)
+      + n(o(43.4, 57.6, 4.6, 6.4), '#ffe14d', 3) + n(o(64.6, 57.6, 4.6, 6.4), '#ffe14d', 3) + n('M46.4 73.4q7.6 5.4 15.2 0', '#ff3fa4', 3)];
   },
   // won
   done: () => [pad(['#3fe8b8', '#0bae86'], ['#ffffff', '#ecfaf4']), rings() + cheeks('#ff9fb4', 74) + happy() + line('M43.8 74.4l7 7l14 -13.4', 5.9, '#0bae86')],

@@ -4,7 +4,8 @@
 import { DAY_M, goalOf, heightOf } from './climb';
 import { LOCK_WORDS } from './lockWords';
 import { identityOf, votesOf } from './identity';
-import { nudgeFor } from './nudge';
+import { nudgeFor, stepsFor } from './nudge';
+import { bestRun, usualOf, weakDays } from './patterns';
 import { cryoAhead, cryoUnlocked, freezesOf, streakOf } from './streak';
 import { syncHabitArt } from './habitArt';
 import { needsPhoto } from './proof';
@@ -86,7 +87,7 @@ export function focusLockUntil(s: State = getState()) {
 /** The last day anything was done (nothing yet: the day before the first habit was made). Noto's ink fades from there. */
 const lastTick = (s: State) => s.habits.reduce((m, h) => h.history.reduce((a, d) => d > a && d <= today() ? d : a, m), '') || (s.habits.length ? addDays(s.habits.map(h => h.createdAt).sort()[0], -1) : '');
 /** When the first habit of the day is mostly ticked (minutes after midnight), -1 while that isn't known */
-const usualAt = (s: State) => Math.min(...s.habits.filter(h => (h.times?.length ?? 0) >= 4).map(h => { const t = [...h.times!].sort((a, b) => a - b); return t[t.length >> 1]; }), 9999) % 9999 || -1;
+const usualAt = (s: State) => { const l = s.habits.map(usualOf).filter(m => m >= 0); return l.length ? Math.min(...l) : -1; };
 /** The mountain being climbed, and how many finished days it is to its top (today's the first of them) */
 const peak = (s: State) => { const m = heightOf(s, addDays(today(), -1)), p = goalOf(s, m).peak; return { peak: p.name, peakDays: Math.max(0, Math.ceil((p.m - m) / DAY_M)) }; };
 
@@ -113,8 +114,9 @@ export function syncLock() {
       focusPin: !!a && s.focus.wholePhone !== false && !!s.focus.fullLock,
       focusDnd: !!s.focus.silence,
       reminders: s.remind !== false,
-      lastTick: lastTick(s), // these four choose what Noto's reminders say, and the app icon
+      lastTick: lastTick(s), // these choose what Noto's reminders say, and the app icon
       usualAt: usualAt(s),
+      best: bestRun(s), // the longest streak so far
       ...peak(s),
       streak: streakOf(s),
       streakIfDone: streakOf({ ...s, perfectDays: s.perfectDays.includes(today()) ? s.perfectDays : [...s.perfectDays, today()] }), // for the widget, when its tick finishes the day
@@ -129,7 +131,7 @@ export function syncLock() {
       focusAlarms: !!s.focus.silence && !!s.focus.blockCalls && !!s.focus.blockAlarms,
       // every habit: 'show' = on today's list; 'next' = its days from tomorrow (null = any day), so the
       // widget can show the right list after midnight even before the app is opened
-      widget: s.habits.map(h => { const n = upcomingSchedule(h); return { id: h.id, name: label(h), color: h.color, photo: needsPhoto(h.name), done: h.history.includes(today()), req: isRequired(h), show: isShown(h), week: weekLabel(h), who: identityOf(h), votes: votesOf(h), next: n.kind === 'days' ? n.days : null, times: n.kind === 'weekly' ? n.times : 0, ...timesOf(s, h), added: h.createdAt === today(), nudge: (planOf(s, h.id)?.at ?? h.at) != null ? nudgeFor(h) : '' }; })
+      widget: s.habits.map(h => { const n = upcomingSchedule(h); return { id: h.id, name: label(h), color: h.color, photo: needsPhoto(h.name), done: h.history.includes(today()), req: isRequired(h), show: isShown(h), week: weekLabel(h), who: identityOf(h), votes: votesOf(h), next: n.kind === 'days' ? n.days : null, times: n.kind === 'weekly' ? n.times : 0, ...timesOf(s, h), usual: usualOf(h), weak: weakDays(h), steps: stepsFor(h), added: h.createdAt === today(), nudge: (planOf(s, h.id)?.at ?? h.at) != null ? nudgeFor(h) : '' }; })
     }).catch(e => console.warn('Habit Lock: update failed', e));
     syncHabitArt(s.habits).catch(() => {});
   }, 250);
