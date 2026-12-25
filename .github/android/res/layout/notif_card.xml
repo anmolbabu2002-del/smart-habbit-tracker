@@ -2,9 +2,9 @@
 <!-- A notification as it pops up on screen (phones give it 88 dp). The picture stands at the end of the card (tools/notify-art); a few scenes move (card_moving) -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/card"
     android:layout_width="match_parent" android:layout_height="84dp" android:background="@drawable/card_wave">
-    <ImageView android:id="@+id/card_art" android:layout_width="112dp" android:layout_height="84dp"
+    <ImageView android:id="@+id/card_art" android:layout_width="100dp" android:layout_height="75dp"
         android:layout_gravity="end|bottom" android:layout_marginEnd="2dp" android:scaleType="fitEnd" android:contentDescription="@null" />
-    <ViewFlipper android:id="@+id/card_moving" android:layout_width="112dp" android:layout_height="84dp"
+    <ViewFlipper android:id="@+id/card_moving" android:layout_width="100dp" android:layout_height="75dp"
         android:layout_gravity="end|bottom" android:layout_marginEnd="2dp" android:autoStart="true" android:flipInterval="260" android:visibility="gone">
         <ImageView android:id="@+id/anim_0" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitEnd" />
         <ImageView android:id="@+id/anim_1" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitEnd" />
@@ -14,7 +14,7 @@
     <ImageView android:id="@+id/card_icon" android:layout_width="56dp" android:layout_height="56dp"
         android:layout_gravity="end|center_vertical" android:layout_marginEnd="14dp" android:scaleType="fitCenter" android:visibility="gone" android:contentDescription="@null" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
-        android:gravity="center_vertical" android:paddingStart="14dp" android:paddingEnd="114dp">
+        android:gravity="center_vertical" android:paddingStart="14dp" android:paddingEnd="101dp">
         <TextView android:id="@+id/card_title" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:fontFamily="sans-serif-black" android:textSize="17sp" android:textColor="#FFFFFF" android:includeFontPadding="false"
             android:maxLines="2" android:ellipsize="end" />

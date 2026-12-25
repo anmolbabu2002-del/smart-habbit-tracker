@@ -70,7 +70,7 @@ final class NotoNudge extends NotoDay {
                 add(!who.isEmpty(), "s.who", "flex", "Be " + who + " today", "It starts with: " + it, .05);
                 add(weekday == 1, "s.week", "page", "A clean new week", "Make the first mark: " + it, .25);
                 add(now < 11 * 60, "s.early", "sunrise", "Win the morning", it + ", before anything else.", 0);
-                add(near && peakDays == 1, "peak.one", "mountain", "The top is today", "Finish your day and you’re on " + peak + ".", .5);
+                add(near && peakDays == 1, "peak.one", "mountain", "The top is today", "Finish today and you’re on " + peak + ".", .5);
                 add(near && peakDays > 1, "peak.near", "mountain", peakDays + " days to the top", peak + ". Today brings you closer.", .2);
                 break;
             case MID:
@@ -82,7 +82,7 @@ final class NotoNudge extends NotoDay {
                 add(now >= 12 * 60 && now < 15 * 60, "m.half", "clock", "Half the day is still yours", "Use a little for: " + it, 0);
                 add(lockOn && now < lockFrom, "m.lock", "lock", "Done before " + NotoLine.clock(lockFrom) + "?", "Then your apps don’t lock today.", .1);
                 add(streak >= 3, "m.streak", "flame", streak + " days strong", "Finish today and it’s " + (streak + 1) + ".", .1);
-                add(near && peakDays == 1, "peak.one", "mountain", "The top is today", "Finish your day and you’re on " + peak + ".", .4);
+                add(near && peakDays == 1, "peak.one", "mountain", "The top is today", "Finish today and you’re on " + peak + ".", .4);
                 break;
             case EVE:
                 add(true, "e.open", "clock", "The evening is still open", "A little time for: " + it, 0);
