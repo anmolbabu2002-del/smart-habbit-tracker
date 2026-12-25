@@ -36,7 +36,7 @@ export function WidgetPrompt() {
             <ul className="wp-list">
               <li><HandTap size={18} weight="fill" /> Tick habits without opening the app</li>
               <li><Camera size={18} weight="fill" /> Photo habits jump straight to the camera</li>
-              <li><CheckCircle size={18} weight="fill" /> Your why, right on your home screen</li>
+              <li><CheckCircle size={18} weight="fill" /> A line from Noto about your day</li>
             </ul>
             <button type="button" className="btn big block" onClick={add}>Add widget</button>
             <button type="button" className="coach-no" onClick={notNow}>Not now</button>

@@ -3,7 +3,6 @@
 // locked until the timer ends. The blocking itself is native (.github/android/HabitLock*.java).
 import { LOCK_WORDS } from './lockWords';
 import { identityOf, votesOf } from './identity';
-import { ownLine } from './why';
 import { nudgeFor } from './nudge';
 import { cryoAhead, cryoUnlocked, freezesOf, streakOf } from './streak';
 import { syncHabitArt } from './habitArt';
@@ -117,7 +116,6 @@ export function syncLock() {
       lockApps: lockedAppNames(s),
       focusCalls: !!s.focus.silence && !!s.focus.blockCalls,
       focusAlarms: !!s.focus.silence && !!s.focus.blockCalls && !!s.focus.blockAlarms,
-      ownLine: ownLine(),
       // every habit: 'show' = on today's list; 'next' = its days from tomorrow (null = any day), so the
       // widget can show the right list after midnight even before the app is opened
       widget: s.habits.map(h => { const n = upcomingSchedule(h); return { id: h.id, name: label(h), color: h.color, photo: needsPhoto(h.name), done: h.history.includes(today()), req: isRequired(h), show: isShown(h), week: weekLabel(h), who: identityOf(h), votes: votesOf(h), next: n.kind === 'days' ? n.days : null, times: n.kind === 'weekly' ? n.times : 0, ...timesOf(s, h), added: h.createdAt === today(), nudge: (planOf(s, h.id)?.at ?? h.at) != null ? nudgeFor(h) : '' }; })

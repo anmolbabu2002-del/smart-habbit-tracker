@@ -66,6 +66,12 @@ jobs:
           javac -d "$RUNNER_TEMP/lw" LockWatch.java test/LockWatchTest.java
           java -cp "$RUNNER_TEMP/lw" com.anmoljha.ultradian.LockWatchTest
 
+      - name: What Noto says on the widget, in every situation
+        working-directory: .github/android
+        run: |
+          javac -encoding UTF-8 -d "$RUNNER_TEMP/nl" NotoLine.java test/NotoLineTest.java
+          java -cp "$RUNNER_TEMP/nl" com.anmoljha.ultradian.NotoLineTest
+
       # What Gradle downloads doesn't change between builds: keep it, so they're quicker
       - uses: actions/cache@v4
         with:

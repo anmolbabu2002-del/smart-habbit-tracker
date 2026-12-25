@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Today at a glance: what's next, big, on Noto's banner (or your own line, with that underneath); every habit to tick. -->
+<!-- Today at a glance: one line from Noto on the banner; every habit to tick. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
     android:layout_width="match_parent"
@@ -20,48 +20,27 @@
             android:scaleType="fitXY"
             android:src="@drawable/widget_banner_normal" />
         <TextView
-            android:id="@+id/w_why"
+            android:id="@+id/w_head"
+            android:text="Good to see you."
             android:layout_width="match_parent"
             android:layout_height="40dp"
             android:layout_marginStart="12dp"
             android:layout_marginTop="6dp"
-            android:layout_marginEnd="60dp"
+            android:layout_marginEnd="62dp"
             android:autoSizeMaxTextSize="17sp"
             android:autoSizeMinTextSize="10sp"
             android:autoSizeStepGranularity="0.5sp"
             android:autoSizeTextType="uniform"
-            android:fontFamily="serif"
-            android:gravity="top|start"
-            android:lineSpacingMultiplier="1.0"
+            android:ellipsize="end"
+            android:gravity="center_vertical|start"
             android:maxLines="3"
             android:shadowColor="#33000000"
             android:shadowDy="2"
             android:shadowRadius="0.01"
             android:textColor="#FFFFFF"
             android:textSize="17sp"
-            android:textStyle="bold|italic" />
-        <TextView
-            android:id="@+id/w_head"
-            android:layout_width="match_parent"
-            android:layout_height="40dp"
-            android:layout_marginStart="12dp"
-            android:layout_marginTop="6dp"
-            android:layout_marginEnd="62dp"
-            android:autoSizeMaxTextSize="18sp"
-            android:autoSizeMinTextSize="11sp"
-            android:autoSizeStepGranularity="0.5sp"
-            android:autoSizeTextType="uniform"
-            android:ellipsize="end"
-            android:gravity="center_vertical|start"
-            android:maxLines="2"
-            android:shadowColor="#33000000"
-            android:shadowDy="2"
-            android:shadowRadius="0.01"
-            android:textColor="#FFFFFF"
-            android:textSize="18sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
-        <!-- the streak (flame in its current form + days) and a quiet status line -->
+            android:textStyle="bold" />
+        <!-- the streak: its flame in its current form, and the days -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -101,16 +80,6 @@
                     android:textSize="11sp"
                     android:textStyle="bold" />
             </LinearLayout>
-            <TextView
-                android:id="@+id/w_status"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:gravity="center_vertical"
-                android:maxLines="1"
-                android:textColor="#CCFFFFFF"
-                android:textSize="9sp"
-                android:textStyle="bold" />
         </LinearLayout>
         <ImageView
             android:id="@+id/w_noto"

@@ -1010,12 +1010,6 @@ button.voice-row > span, .voice-pick > span { flex: 1; display: grid; }
 .eh-btn:active { animation: none; }
 @media (prefers-reduced-motion: reduce) { .eh-ring, .eh-sprout, .eh-dot, .eh-btn { animation: none; } }
 
-/* ── Note to self ── */
-.why-help { margin: 0; color: var(--ink-soft); font-weight: 700; font-size: 0.92rem; line-height: 1.4; }
-.field.why-field { font: italic 500 1.2rem/1.35 Lora, Georgia, 'Noto Serif', serif; }
-.why-big { display: block; quotes: '“' '”'; font-style: italic; font-weight: 900; line-height: 1.35; }
-.why-big.on-dark { margin-bottom: 8px; font-size: 1.05rem; color: #fff; }
-.why-big.in-card { width: 100%; margin: 2px 0 6px; padding: 10px 14px; border-radius: 14px; background: var(--orange-soft); color: var(--ink); font-size: 0.98rem; }
 
 /* ── Noto's bubble (tappable when there's screen time to show) ── */
 button.bubble { appearance: none; font: inherit; color: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -1243,17 +1237,6 @@ button.bubble:active { transform: scale(0.985); }
 .today-title { margin: 0; }
 .today-date { display: block; font-weight: 800; font-size: 0.86rem; color: var(--ink-soft); }
 .today-date + .today-title { padding-top: 0; line-height: 1.15; }
-.why { display: block; width: 100%; margin: -2px 0 18px; padding: 0 4px 0 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; color: var(--ink); -webkit-tap-highlight-color: transparent; }
-/* the line of the day: orange quote marks, then a small italic serif beside the streak. Quiet, two lines, never more than three. */
-.why-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font: italic 500 1.02rem/1.36 Lora, Georgia, 'Noto Serif', serif; overflow-wrap: anywhere; text-wrap: balance; color: color-mix(in srgb, var(--ink) 82%, var(--ink-soft)); }
-.why.long .why-text { font-size: 0.9rem; text-wrap: wrap; }
-.today-head:has(.today-why) { align-items: center; }
-.why-mark { display: block; height: 22px; margin: 0 0 3px -1px; overflow: hidden; font: italic 700 3rem/1.02 Lora, Georgia, 'Noto Serif', serif; color: var(--orange); }
-.why .nowrap { white-space: nowrap; }
-.why-pen { display: inline-block; margin-left: 6px; vertical-align: -0.08em; color: var(--orange-edge); }
-.today-why { flex: 1; }
-.today-why .why { margin: 0; }
-.why:active .why-text { opacity: 0.6; }
 
 /* the habit's button: a domed 2.5D key that presses down onto its edge, the same on every habit (the habit's
    colour stays on its tile); mint once done. translate, not transform, so it adds to the pop-in scale */

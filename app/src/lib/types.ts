@@ -100,8 +100,6 @@ export interface State {
   tasksDone: number;      // lifetime count, for milestones
   migrated: boolean;
   lockDefaulted?: boolean; // Habit Lock was switched on by default once
-  why?: string; // the "note to self" at the top of Today (stored as why)
-  whyOff?: boolean; // the note to self turned off in Settings
   gardenPast?: GardenPast[]; // deleted habits, kept only so the garden's past weeks stay as they were
   climb?: import('./climb').Climb; // the mountain: the days climbed, what was already celebrated
   gardenSeen?: { day: string; ids: string[] }; // today's plants already seen opening in the garden

@@ -115,8 +115,7 @@ public class HabitLockPlugin extends Plugin {
         e.putString("cryoDayApp", cryoApp); // the app counted today's Cryo unlock
         if (!cryoApp.isEmpty()) e.putString("cryoDay", cryoApp);
         e.putString("lockApps", call.getArray("lockApps", new JSArray()).toString());
-        e.putString("ownLine", call.getString("ownLine", ""));
-        e.remove("why").remove("whyDays").remove("whyOff"); // (the quotes of older versions)
+        e.remove("ownLine").remove("why").remove("whyDays").remove("whyOff"); // (the quotes of older versions)
         // the widget's habit list; ticks made on the widget and not yet taken stay ticked
         try {
             JSONArray w = call.getArray("widget", new JSArray());

@@ -6,7 +6,6 @@ import { HabitRow } from '../components/Rows';
 import { StreakFlame } from '../components/StreakFlame';
 import { CryoFlame } from '../components/Cryo';
 import { EmptyHabits } from '../components/EmptyHabits';
-import { WhyLine } from '../components/Why';
 import { HabitCalendar } from '../components/HabitCalendar';
 import { HabitEditor } from '../components/HabitEditor';
 import { StreakSheet } from '../components/StreakSheet';
@@ -97,12 +96,7 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
     <main className="screen today-screen">
       <div className="today-wash" aria-hidden="true" />
       <header className="today-head">
-        {s.whyOff || !s.why?.trim() ? <div><small className="today-date">{nowDate().toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long' })}</small><h1 className="today-title">Today</h1></div> : (
-          <div className="today-why">
-            <h1 className="sr-only">Today</h1>
-            <WhyLine />
-          </div>
-        )}
+        <div><small className="today-date">{nowDate().toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long' })}</small><h1 className="today-title">Today</h1></div>
         <button type="button" className={'streak-pill' + (streak ? '' : ' cold') + (cryo ? ' ice' : lit ? '' : ' wait') + (gold ? ' gold' : '') + (ignite ? ' ignite' : '')} onClick={() => { play('tap'); setStreakOpen(true); }} aria-label={`${streak} day streak${cryo ? ', in cryo' : lit ? '' : ', not extended yet today'}`}>
           {cryo ? <span key={done} className="cryo-hit"><CryoFlame stage={stageIndex(streak)} size={30} cracks={cracks} /></span>
             : <StreakFlame stage={stageIndex(streak)} size={28} progress={stageProgress(streak)} still={!lit} gold={gold} />}

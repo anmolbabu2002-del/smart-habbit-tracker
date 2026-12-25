@@ -11,7 +11,6 @@ import { App } from './App';
 import { restoreIfWiped, getState, update } from './lib/store';
 import { migrateFromV1 } from './lib/migrate';
 import { askNotifications, clearOldReminders, syncClock, syncLock } from './lib/lock';
-import { importOldQuote } from './lib/why';
 import { backgroundDownload, needsPhoto, release, warmUp } from './lib/proof';
 import { shownHabits } from './lib/lock';
 import { today } from './lib/dates';
@@ -50,7 +49,7 @@ async function boot() {
   // first screen drawn: Android's launch screen (the app icon) can go
   if (isNative) requestAnimationFrame(() => requestAnimationFrame(() => { native('UltradianHabitLock', 'appReady').catch(() => {}); }));
   afterHabitsChanged();
-  importOldQuote().finally(syncLock);
+  syncLock();
   clearOldReminders();
   setTimeout(askNotifications, 1500);
   setTimeout(dailyBackup, 8000);
