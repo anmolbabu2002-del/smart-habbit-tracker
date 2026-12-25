@@ -1,7 +1,7 @@
 // A habit's calendar: done days filled in its colour, missed days quietly marked,
 // and insights read from its real history.
 import { useMemo, useState } from 'react';
-import { CaretLeft, CaretRight, Check, X, Snowflake, TrendUp, TrendDown, Warning, Trophy, PencilSimple, LockSimpleOpen } from '@phosphor-icons/react';
+import { CaretLeft, CaretRight, Check, X, Snowflake, TrendUp, TrendDown, Warning, Trophy, PencilSimple } from '@phosphor-icons/react';
 import { Sheet } from './Sheet';
 import { ReminderChip, ReminderSheet } from './Reminder';
 import { HabitIcon } from './HabitIcon';
@@ -9,13 +9,13 @@ import { addDays, parseYmd, today, weekOf, ymd } from '../lib/dates';
 import { identityOf, autoIdentity, votesOf } from '../lib/identity';
 import { setIdentity } from '../lib/actions';
 import { getState, useApp } from '../lib/store';
-import { cryoUnlocked, frozenDays, habitStreak } from '../lib/streak';
+import { frozenDays, habitStreak } from '../lib/streak';
 import { describe, doneThisWeek, isRequired, isShown, scheduleOn, upcomingSchedule, weekNeed, weekTarget } from '../lib/schedule';
 import { play } from '../lib/sound';
 import type { Habit } from '../lib/types';
 
 const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-type Cell = { day: string; kind: 'done' | 'pass' | 'missed' | 'off' | 'today' | 'future' | 'before'; now?: boolean; unlock?: boolean };
+type Cell = { day: string; kind: 'done' | 'pass' | 'missed' | 'off' | 'today' | 'future' | 'before'; now?: boolean };
 
 /** Times a Cryo covered for the habit between two days: due, not done, and the day saved by a Cryo */
 function covered(h: Habit, from: string, to: string) {
@@ -82,7 +82,6 @@ export function HabitCalendar({ habit, onClose }: { habit: Habit | null; onClose
   const t = today(), done = new Set(habit.history), pass = new Set(habit.passDays || []), free = frozenDays(getState());
   const first = ymd(month), lead = (month.getDay() + 6) % 7, daysIn = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const cells: (Cell | null)[] = [...Array(lead).fill(null)];
-  const st = getState();
   for (let i = 0; i < daysIn; i++) {
     const d = addDays(first, i);
     const due = d <= t && d >= habit.createdAt && isRequired(habit, d);
@@ -90,7 +89,7 @@ export function HabitCalendar({ habit, onClose }: { habit: Habit | null; onClose
       : due && free(d) ? 'pass' // a Cryo saved it (a missed day, or one a Cryo opened Habit Lock on)
       : d === t ? (due || (wk && isShown(habit, d)) ? 'today' : 'off') // a day off stays a day off, even today
       : due && !wk ? 'missed' : 'off'; // a times-a-week habit is judged by its week (the score on the right)
-    cells.push({ day: d, kind, now: d === t, unlock: kind === 'pass' && cryoUnlocked(st, d) });
+    cells.push({ day: d, kind, now: d === t });
   }
   const canNext = new Date(month.getFullYear(), month.getMonth() + 1, 1) <= new Date();
   const go = (n: number) => { play('tap'); setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1)); };
@@ -136,8 +135,7 @@ export function HabitCalendar({ habit, onClose }: { habit: Habit | null; onClose
         {wk && <span className="cal-wd">Week</span>}
         {(wk ? withWeekScores(cells, habit) : cells).map((c, i) => c && 'score' in c ? <WeekScore key={'s' + c.start} {...c} /> : !c ? <span key={'e' + i} /> : (
           <span key={c.day} className={'cal-day ' + c.kind + (c.now ? ' now' : '')} style={c.kind === 'done' ? { ['--hc' as string]: `var(--${habit.color})` } : undefined}>
-            {c.kind === 'done' ? <Check size={16} weight="bold" /> : c.kind === 'pass' ? <Snowflake size={16} weight="bold" /> : c.kind === 'missed' ? <Scribble /> : <i>{parseYmd(c.day).getDate()}</i>}
-            {c.unlock && <em className="cal-lock"><LockSimpleOpen size={9} weight="bold" /></em>}
+            {c.kind === 'done' ? <Check size={16} weight="bold" /> : c.kind === 'pass' ? <Snowflake size={16} weight="bold" /> : c.kind === 'missed' ? <X size={18} weight="bold" aria-label="Missed" /> : <i>{parseYmd(c.day).getDate()}</i>}
           </span>
         ))}
       </div>
@@ -157,17 +155,6 @@ export function HabitCalendar({ habit, onClose }: { habit: Habit | null; onClose
       )}
       {tip && <p className={'ins ' + tip.tone}>{tip.icon}{tip.text}</p>}
     </Sheet>
-  );
-}
-
-/** A missed day, crossed out by hand like in a notebook: two rough ink strokes */
-function Scribble() {
-  return (
-    <svg className="cal-x" viewBox="0 0 24 24" aria-label="Missed" fill="none" stroke="currentColor" strokeLinecap="round">
-      <path d="M5 5.2c4.6 4 9.2 8.7 14 14" strokeWidth="3.6" />
-      <path d="M19.2 4.6C14.6 9 10 13.8 5.2 19" strokeWidth="3.6" />
-      <path d="M6.6 4.2c4.4 3.6 8.3 7.6 12.4 12.3" strokeWidth="1.2" opacity=".55" />
-    </svg>
   );
 }
 

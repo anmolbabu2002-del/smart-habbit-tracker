@@ -8,7 +8,7 @@ import { feel, type Feel } from './native';
 export type Sfx =
   | 'tap' | 'toggle' | 'add' | 'pop' | 'check' | 'habit' | 'combo' | 'allDone' | 'streak' | 'evolve'
   | 'focusStart' | 'focusEnd' | 'feat' | 'locked' | 'error' | 'giveUp' | 'shutter' | 'whoosh' | 'pass' | 'tick' | 'bowl' | 'breath' | 'chimeIn' | 'chimeOut' | 'chimeHold' | 'rustle' | 'knock' | 'count' | 'fill' | 'pip' | 'land'
-  | 'ground' | 'step' | 'glowstone' | 'wood' | 'plank' | 'spring' | 'float' | 'camp' | 'grow' | 'summit';
+  | 'float' | 'camp' | 'grow' | 'summit' | 'hold';
 
 let ctx: AudioContext | null = null;
 let dryBus: GainNode | null = null;
@@ -19,18 +19,18 @@ export function setSoundEnabled(on: boolean) { enabled = on; }
 export function soundEnabled() { return enabled; }
 
 /** A short stereo room: decaying noise, darker as it fades */
-function roomImpulse(c: AudioContext, seconds = 1.1) {
-  const len = Math.floor(c.sampleRate * seconds), buf = c.createBuffer(2, len, c.sampleRate);
-  for (let ch = 0; ch < 2; ch++) {
-    const d = buf.getChannelData(ch);
-    let lp = 0;
-    for (let i = 0; i < len; i++) {
+function roomImpulse(c: AudioContext, done: (b: AudioBuffer) => void, seconds = 1.1) {
+  const len = Math.floor(c.sampleRate * seconds), buf = c.createBuffer(2, len, c.sampleRate), PART = 6000; let ch = 0, i = 0, lp = 0, d = buf.getChannelData(0);
+  const part = () => { // a little at a time, so it never holds up what's on the screen
+    for (const end = Math.min(len, i + PART); i < end; i++) {
       const k = i / len, white = Math.random() * 2 - 1;
       lp += (white - lp) * (0.34 - 0.28 * k); // the tail gets darker
       d[i] = lp * Math.pow(1 - k, 2.6) * (i < c.sampleRate * 0.008 ? i / (c.sampleRate * 0.008) : 1);
     }
-  }
-  return buf;
+    if (i >= len) { if (ch) { done(buf); return; } ch = 1; i = 0; lp = 0; d = buf.getChannelData(1); }
+    setTimeout(part, 16);
+  };
+  setTimeout(part, 60);
 }
 
 function audio(): AudioContext | null {
@@ -46,7 +46,7 @@ function audio(): AudioContext | null {
       const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 3.5; comp.attack.value = 0.004; comp.release.value = 0.2;
       master.connect(tone).connect(comp).connect(ctx.destination);
       dryBus = ctx.createGain(); dryBus.connect(master);
-      const verb = ctx.createConvolver(); verb.buffer = roomImpulse(ctx);
+      const verb = ctx.createConvolver(); roomImpulse(ctx, b => { verb.buffer = b; });
       const verbOut = ctx.createGain(); verbOut.gain.value = 0.55;
       wetBus = ctx.createGain(); wetBus.connect(verb).connect(verbOut).connect(master);
     }
@@ -198,7 +198,7 @@ const SILENT: Sfx[] = ['tap', 'toggle'];
 const FEEL: Partial<Record<Sfx, Feel>> = {
   toggle: 'toggle', add: 'pop', pop: 'click', check: 'success', habit: 'rise', combo: 'success', allDone: 'party',
   streak: 'party', evolve: 'party', feat: 'party', count: 'success', fill: 'heavy', pip: 'tick', land: 'tick', focusStart: 'rise', focusEnd: 'success', pass: 'success',
-  locked: 'heavy', error: 'error', giveUp: 'warning', shutter: 'click', whoosh: 'tick', knock: 'click', grow: 'success', camp: 'rise', summit: 'party'
+  locked: 'heavy', error: 'error', giveUp: 'warning', shutter: 'click', whoosh: 'tick', knock: 'click', grow: 'success', camp: 'rise', summit: 'party', hold: 'tick'
 };
 
 /** `step` (some sounds): how far along you are, so each one lands a little higher than the last */
@@ -212,6 +212,12 @@ export function play(name: Sfx, step = 0) {
   switch (name) {
     case 'tap': // a soft wooden tock
       mallet(c, NOTE(91), t, 0.06, { dur: 0.07, send: 0.04, bright: 0.4 });
+      break;
+    case 'hold': // a hand, an axe or a boot on the mountain, barely there. step: rock, hill, ash, snow, ice, Mars
+      if (step === 0) mallet(c, NOTE(76), t, 0.045, { dur: 0.05, send: 0.05, bright: 0.2 });
+      else if (step === 4) mallet(c, NOTE(88), t, 0.04, { dur: 0.05, send: 0.18, bright: 0.25 });
+      else if (step === 5) sine(c, 92, t, 0.2, 0.09, dryBus!, 0.012);
+      else noise(c, t, step === 3 ? 0.13 : 0.09, { vol: step === 1 ? 0.022 : 0.032, from: step === 3 ? 900 : 520, to: step === 3 ? 420 : 260, q: 0.5, type: 'lowpass', send: 0.04 });
       break;
     case 'tick':
       mallet(c, NOTE(98), t, 0.035, { dur: 0.04, send: 0, bright: 0.3 });
@@ -281,15 +287,9 @@ export function play(name: Sfx, step = 0) {
       pad(c, [55, 60, 64, 67], t + 0.2, 1.7, 0.05);
       break;
     }
-    // ── the climb: soft feet, wood and wind. Each ledge is one note higher than the last ──
-    case 'ground': thump(c, t, 0.12); noise(c, t, 0.07, { vol: 0.035, from: 700, to: 300, q: 0.5, type: 'lowpass', send: 0.05 }); break;
-    case 'step': { const n = [72, 74, 76, 79, 81, 84, 86, 88][Math.min(step, 7)]; key(c, n, t, 0.15, { dur: 0.7, send: 0.3 }); key(c, n - 12, t, 0.07, { dur: 0.5 }); break; }
-    case 'glowstone': key(c, [76, 79, 81, 84][Math.min(step, 3)], t, 0.09, { dur: 0.5, send: 0.4 }); break;
-    case 'wood': mallet(c, NOTE(60 + (step % 2) * 3), t, 0.09, { dur: 0.08, send: 0.06, bright: 0.2 }); break;
-    case 'plank': mallet(c, NOTE([55, 57, 60, 62, 64, 67, 69, 72, 74, 76][Math.min(step, 9)]), t, 0.1, { dur: 0.1, send: 0.1, bright: 0.25 }); break;
-    case 'spring': bubble(c, t, 180, 760, 0.24, 0.16); key(c, 67, t + 0.05, 0.1, { dur: 0.3 }); key(c, 79, t + 0.16, 0.12, { dur: 0.6, send: 0.3 }); break;
+    // ── the climb ──
     case 'float': pad(c, [60, 67, 72, 76], t, 1.9, 0.045, 0.6); [72, 76, 79, 84].forEach((n, i) => key(c, n, t + 0.2 + i * 0.32, 0.06, { dur: 0.9, send: 0.45, pan: -0.3 + i * 0.2 })); break;
-    case 'camp': // the lantern lights: a match, then a warm chord opening like a door
+    case 'camp': // the day's climb: a small breath, then a warm chord opening like a door
       bubble(c, t, 200, 420, 0.1, 0.12); pad(c, [53, 60, 64, 69], t + 0.1, 2.4, 0.055, 0.5);
       [65, 69, 72, 76].forEach((n, i) => key(c, n, t + 0.12 + i * 0.09, 0.12, { dur: 1.6, send: 0.4, pan: -0.2 + i * 0.13 })); break;
     case 'grow': bubble(c, t, 220, 700, 0.18, 0.14); [67, 72, 76, 79].forEach((n, i) => key(c, n, t + 0.08 + i * 0.07, 0.14, { dur: 0.7, send: 0.3 })); break;

@@ -55,22 +55,17 @@ final class HabitLock {
         return false;
     }
 
+    /** Nothing can save it any more (no day off, no Cryo): undone today, the streak ends at midnight */
+    static boolean streakEndsTonight(Context c) {
+        String ends = prefs(c).getString("streakEnds", "");
+        return streak(c) > 0 && !ends.isEmpty() && today().compareTo(ends) >= 0 && !streakUnsure(c) && !cryoToday(c);
+    }
+
     /** The streak in days; 0 once it has ended */
     static int streak(Context c) {
         String ends = prefs(c).getString("streakEnds", "");
         if (!ends.isEmpty() && today().compareTo(ends) > 0 && !streakUnsure(c)) return 0;
         return prefs(c).getInt("streak", 0);
-    }
-
-    /** What missing today does to the streak, in a line ("" = no streak). last: the last call of the day */
-    static String streakLine(Context c, boolean last) {
-        int n = streak(c);
-        if (n <= 0 || cryoToday(c)) return "";
-        String ends = prefs(c).getString("streakEnds", ""), it = "your " + n + "-day streak";
-        if (streakUnsure(c)) return "Keep " + it + " going.";
-        if (!ends.isEmpty() && today().compareTo(ends) < 0)
-            return last ? "Miss today and a cryo gets used to save " + it + "." : "Finish today and keep your cryo.";
-        return last ? "Your " + n + "-day streak ends at midnight." : "Your " + n + "-day streak is on the line.";
     }
 
     static int minutesNow() {
@@ -242,6 +237,10 @@ final class HabitLock {
     /** Start or stop the blocking service to match the current state, then plan the next check. */
     static void refresh(Context c) {
         FocusDnd.sync(c); // Do Not Disturb on for a focus session, back to the user's own after
+        // since when there are no habits: Noto's icon looks out for someone who hasn't begun
+        SharedPreferences sp = prefs(c);
+        boolean empty = sp.getString("widget", "[]").trim().length() <= 2;
+        if (empty != sp.contains("emptySince")) { if (empty) sp.edit().putLong("emptySince", System.currentTimeMillis()).apply(); else sp.edit().remove("emptySince").apply(); }
         HabitReminders.check(c); // 10:30, 1 and 3:30 while habits are left
         boolean active = isLockActive(c);
         if (active && hasUsageAccess(c) && canDrawOverlays(c)) {
@@ -365,7 +364,7 @@ final class HabitLock {
             // the regular check below also rings it
         }
         // any habit at all, due today or not (on a day off, tomorrow's reminders still need the check)
-        boolean hasHabits = p.getInt("habitCount", 0) > 0 || p.getString("widget", "[]").length() > 2;
+        boolean hasHabits = p.getInt("habitCount", 0) > 0 || p.getString("widget", "[]").length() > 2 || p.contains("emptySince");
         if (!p.getBoolean("enabled", false) && !focus && !hasHabits) {
             am.cancel(pi);
             return;
@@ -379,6 +378,8 @@ final class HabitLock {
         // the next habit reminder today (only while habits are left)
         long remind = HabitReminders.nextAt(c, now);
         if (remind > 0) at = Math.min(at, remind);
+        // when Noto's icon may change its face (NotoMood)
+        for (int m : new int[] {p.getInt("lockFrom", 16 * 60) - 60, 18 * 60, 21 * 60}) at = Math.min(at, nextAtMinute(m, now));
         if (focus) {
             // wake right after the session ends (or in 15 minutes, whichever is first)
             at = Math.min(at, Math.min(focusUntil(c) + 1500L, now + 15 * 60 * 1000L));

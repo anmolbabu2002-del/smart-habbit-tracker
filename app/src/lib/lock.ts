@@ -1,10 +1,11 @@
 // Habit Lock (Android app only): from 4 to 9 PM (the same for everyone, not changeable) until every
 // habit of the day is done, the 5 social apps below (always) and any apps the user added are covered by a lock screen. During a focus session with "Lock social apps" on, they are
 // locked until the timer ends. The blocking itself is native (.github/android/HabitLock*.java).
+import { DAY_M, goalOf, heightOf } from './climb';
 import { LOCK_WORDS } from './lockWords';
 import { identityOf, votesOf } from './identity';
-import { ownLine } from './why';
-import { nudgeFor } from './nudge';
+import { nudgeFor, stepsFor } from './nudge';
+import { bestRun, usualOf, weakDays } from './patterns';
 import { cryoAhead, cryoUnlocked, freezesOf, streakOf } from './streak';
 import { syncHabitArt } from './habitArt';
 import { needsPhoto } from './proof';
@@ -20,8 +21,9 @@ function timesOf(s: State, h: import('./types').Habit) {
 }
 const weekLabel = (h: import('./types').Habit) => { const s = scheduleOn(h); return s.kind === 'weekly' ? `${doneThisWeek(h)}/${weekTarget(h)}` : ''; };
 import { native, isNative, listenNative } from './native';
+import { heardNeeds, type Need } from './needs';
 import { getState, update } from './store';
-import { nowDate, realNow, setClockShift, today, weekOf } from './dates';
+import { addDays, nowDate, realNow, setClockShift, today, weekOf } from './dates';
 import type { State } from './types';
 
 // Days a Cryo saved count for the schedules (a times-a-week habit's missed time): see lib/schedule.ts
@@ -83,13 +85,20 @@ export function focusLockUntil(s: State = getState()) {
   return a.pausedAt ? end + (realNow() - a.pausedAt) + 15 * 60000 : end;
 }
 
+/** The last day anything was done (nothing yet: the day before the first habit was made). Noto's ink fades from there. */
+const lastTick = (s: State) => s.habits.reduce((m, h) => h.history.reduce((a, d) => d > a && d <= today() ? d : a, m), '') || (s.habits.length ? addDays(s.habits.map(h => h.createdAt).sort()[0], -1) : '');
+/** When the first habit of the day is mostly ticked (minutes after midnight), -1 while that isn't known */
+const usualAt = (s: State) => { const l = s.habits.map(usualOf).filter(m => m >= 0); return l.length ? Math.min(...l) : -1; };
+/** The mountain being climbed, and how many finished days it is to its top (today's the first of them) */
+const peak = (s: State) => { const m = heightOf(s, addDays(today(), -1)), p = goalOf(s, m).peak; return { peak: p.name, peakDays: Math.max(0, Math.ceil((p.m - m) / DAY_M)) }; };
+
 let timer = 0;
 export function syncLock() {
   if (!isNative) return;
   clearTimeout(timer);
   timer = window.setTimeout(() => {
     const s = getState(), left = pendingHabits(s), a = s.focus.active, ahead = cryoAhead(s);
-    native(PLUGIN, 'update', {
+    native<{ needs?: Need[] }>(PLUGIN, 'update', {
       enabled: s.lock.enabled,
       lockFrom: lockHours().start,
       lockUntil: lockHours().end,
@@ -106,6 +115,10 @@ export function syncLock() {
       focusPin: !!a && s.focus.wholePhone !== false && !!s.focus.fullLock,
       focusDnd: !!s.focus.silence,
       reminders: s.remind !== false,
+      lastTick: lastTick(s), // these choose what Noto's reminders say, and the app icon
+      usualAt: usualAt(s),
+      best: bestRun(s), // the longest streak so far
+      ...peak(s),
       streak: streakOf(s),
       streakIfDone: streakOf({ ...s, perfectDays: s.perfectDays.includes(today()) ? s.perfectDays : [...s.perfectDays, today()] }), // for the widget, when its tick finishes the day
       streakEnds: ahead.ends, // so reminders know whether missing today really ends it
@@ -117,11 +130,10 @@ export function syncLock() {
       lockApps: lockedAppNames(s),
       focusCalls: !!s.focus.silence && !!s.focus.blockCalls,
       focusAlarms: !!s.focus.silence && !!s.focus.blockCalls && !!s.focus.blockAlarms,
-      ownLine: ownLine(),
       // every habit: 'show' = on today's list; 'next' = its days from tomorrow (null = any day), so the
       // widget can show the right list after midnight even before the app is opened
-      widget: s.habits.map(h => { const n = upcomingSchedule(h); return { id: h.id, name: label(h), color: h.color, photo: needsPhoto(h.name), done: h.history.includes(today()), req: isRequired(h), show: isShown(h), week: weekLabel(h), who: identityOf(h), votes: votesOf(h), next: n.kind === 'days' ? n.days : null, times: n.kind === 'weekly' ? n.times : 0, ...timesOf(s, h), added: h.createdAt === today(), nudge: (planOf(s, h.id)?.at ?? h.at) != null ? nudgeFor(h) : '' }; })
-    }).catch(e => console.warn('Habit Lock: update failed', e));
+      widget: s.habits.map(h => { const n = upcomingSchedule(h); return { id: h.id, name: label(h), color: h.color, photo: needsPhoto(h.name), done: h.history.includes(today()), req: isRequired(h), show: isShown(h), week: weekLabel(h), who: identityOf(h), votes: votesOf(h), next: n.kind === 'days' ? n.days : null, times: n.kind === 'weekly' ? n.times : 0, ...timesOf(s, h), usual: usualOf(h), weak: weakDays(h), steps: stepsFor(h), added: h.createdAt === today(), nudge: (planOf(s, h.id)?.at ?? h.at) != null ? nudgeFor(h) : '' }; })
+    }).then(r => heardNeeds(r?.needs)).catch(e => console.warn('Habit Lock: update failed', e));
     syncHabitArt(s.habits).catch(() => {});
   }, 250);
 }

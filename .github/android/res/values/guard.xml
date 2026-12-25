@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guard_name">Noto uninstall protection</string>
+    <string name="guard_about">Keeps Noto from being uninstalled until you turn this off.</string>
+    <string name="guard_why">This only keeps Noto from being uninstalled on a weak day. Noto gets no other control of your phone. You can turn it off again.</string>
+</resources>

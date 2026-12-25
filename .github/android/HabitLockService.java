@@ -246,14 +246,14 @@ public class HabitLockService extends Service {
         // few times over the next 2.5 s, since some phones hide floating windows during gestures
         if (watch.frontAt != seenEventAt) { seenEventAt = watch.frontAt; reassertUntil = now + 2500; }
         String target = watch.target(now, MainActivity.inFront);
-        if (target != null && !target.equals(heldBefore)) { turn++; warning = false; holdSince = SystemClock.elapsedRealtime(); hadFocus = false; }
+        if (target != null && !target.equals(heldBefore)) { turn++; warning = false; holdSince = SystemClock.elapsedRealtime(); hadFocus = false; forgiven = 0; }
         if (target == null && heldBefore != null) Diag.log(this, "lock down for " + Diag.shortName(heldBefore) + ": " + watch.why);
         else if (target != null && !target.equals(heldBefore)) Diag.log(this, "LOCK UP for " + Diag.shortName(target) + " (in front: " + Diag.shortName(watch.front) + ")");
         heldBefore = target;
         if (target != null) showOverlay(target);
         else if (overlay != null) letGo(SystemClock.elapsedRealtime() - tappedAt < 8000 ? 350 : 0);
         // "Do it now" was tapped and Ultradian didn't open (some phones refuse): go home instead
-        if (target != null && openTried && SystemClock.elapsedRealtime() - tappedAt > 2500) { openTried = false; Diag.log(this, "Ultradian didn't open: going home"); goHome(); }
+        if (target != null && openTried && SystemClock.elapsedRealtime() - tappedAt > 2500) { openTried = false; Diag.log(this, "Noto didn't open: going home"); goHome(); }
         if (System.currentTimeMillis() - lastNotified > 60_000) {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) nm.notify(NOTIFICATION_ID, buildNotification());
@@ -358,6 +358,8 @@ public class HabitLockService extends Service {
         return h12 + (m > 0 ? String.format(java.util.Locale.US, ":%02d", m) : "") + (h < 12 ? " AM" : " PM");
     }
 
+    private long lastShow = 0, forgiven = 0; // the last look with a lock up; frozen time not counted (below)
+
     private void showOverlay(String pkg) {
         if (!HabitLock.canDrawOverlays(this) || windowManager == null) return;
         // Already showing for this app, and really on screen? Some phones (Xiaomi) quietly take overlay
@@ -370,9 +372,18 @@ public class HabitLockService extends Service {
         // it has been in charge there's a little longer: the notification shade takes over for a moment too.)
         long up = SystemClock.elapsedRealtime();
         android.app.KeyguardManager kg = (android.app.KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+        // A phone that froze (just after a restart, say) couldn't tell us either: that time doesn't count, up to 5 s
+        long frozen = lastShow == 0 ? 0 : up - lastShow;
+        lastShow = up;
+        if (frozen > 1000 && forgiven < 5000) {
+            long more = Math.min(frozen, 5000 - forgiven);
+            forgiven += more;
+            holdSince = Math.min(up, holdSince + more);
+        }
         if (visible && pkg.equals(overlayPackage) && overlay.hasWindowFocus()) {
             hadFocus = true;
             holdSince = up;
+            forgiven = 0;
             if (!HabitLock.prefs(this).getBoolean("lockLeads", false)) HabitLock.prefs(this).edit().putBoolean("lockLeads", true).apply();
         } else if (kg != null && kg.isKeyguardLocked()) {
             holdSince = up;
@@ -436,8 +447,8 @@ public class HabitLockService extends Service {
     }
 
     private void tapped() {
-        android.util.Log.i("UltradianLock", openTried ? "open Ultradian" : "close the app");
-        Diag.log(this, openTried ? "button: open Ultradian" : "button: close the app");
+        android.util.Log.i("UltradianLock", openTried ? "open Noto" : "close the app");
+        Diag.log(this, openTried ? "button: open Noto" : "button: close the app");
         tappedAt = SystemClock.elapsedRealtime();
         watch.tapped(System.currentTimeMillis());
     }
@@ -606,11 +617,13 @@ public class HabitLockService extends Service {
             overlayPackage = old != null ? pkg : null;
             return;
         }
-        removeLater(old, 300); // (once the new one is drawn)
+        removeLater(old, 300, screen);
     }
 
-    /** Takes a lock screen down (now, or once what it's sending you to is in front) */
-    private void removeLater(final View v, long ms) {
+    /** Takes a lock screen down (now, or once what it's sending you to is in front). With a fresh copy taking
+     *  over: only when that one is really on the screen, however long a busy phone needs for it. Until then a
+     *  finger lands on this one; taken away too early, the tap would land on nothing. */
+    private void removeLater(final View v, long ms, final Screen fresh) {
         if (v == null || windowManager == null) return;
         final long latest = SystemClock.elapsedRealtime() + ms + 2000;
         handler.postDelayed(new Runnable() {
@@ -618,6 +631,7 @@ public class HabitLockService extends Service {
                 // A finger is on this copy, or its tap hasn't been carried out yet (a busy phone can take
                 // over a second): taking it away now would throw the tap away
                 if (v instanceof Screen && (((Screen) v).tapping || ((Screen) v).down && SystemClock.elapsedRealtime() < latest)) { handler.postDelayed(this, 100); return; }
+                if (fresh != null && overlay != null && !fresh.onScreen() && SystemClock.elapsedRealtime() < latest) { handler.postDelayed(this, 50); return; }
                 try { windowManager.removeView(v); } catch (Exception ignored) { /* already gone */ }
                 android.util.Log.i("UltradianLock", "copy " + Integer.toHexString(v.hashCode()) + " gone");
             }
@@ -633,8 +647,20 @@ public class HabitLockService extends Service {
         private Screen to = null;       // where this touch goes: another copy
         private boolean direct = false; // or: press the button here, by ourselves
         private float x, y;
+        private long leads = 0;         // since when Android has it as the window in charge (only ever one it shows)
 
         Screen() { super(HabitLockService.this); }
+
+        @Override public void onWindowFocusChanged(boolean has) {
+            super.onWindowFocusChanged(has);
+            if (has && leads == 0) {
+                leads = SystemClock.elapsedRealtime();
+                android.util.Log.i("UltradianLock", "copy " + Integer.toHexString(hashCode()) + " leads");
+            }
+        }
+
+        /** It's shown, and touches have had a moment to find their way to it */
+        boolean onScreen() { return leads > 0 && SystemClock.elapsedRealtime() - leads >= 100; }
 
         /** For the phone test's log: when this copy went up, and when it could first be seen */
         void sayWhenDrawn() {
@@ -699,7 +725,7 @@ public class HabitLockService extends Service {
         overlay = null;
         overlayPackage = null;
         openTried = false;
-        removeLater(v, ms);
+        removeLater(v, ms, null);
     }
 
     private void hideOverlay() {
@@ -733,7 +759,7 @@ public class HabitLockService extends Service {
                 .setStyle(new Notification.BigTextStyle().bigText(text + "\nYour locked apps stay locked until then."))
                 .setOngoing(true)
                 .setShowWhen(false);
-        int icon = getResources().getIdentifier("ic_stat_habit", "drawable", getPackageName());
+        int icon = R.drawable.ic_stat_noto;
         b.setSmallIcon(icon != 0 ? icon : android.R.drawable.ic_lock_lock);
         if (pi != null) b.setContentIntent(pi);
         return b.build();

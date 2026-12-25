@@ -70,9 +70,26 @@ public class HabitLockPlugin extends Plugin {
         r.put("overlay", HabitLock.canDrawOverlays(c));
         r.put("locked", HabitLock.isLockActive(c));
         r.put("running", HabitLockService.running);
+        r.put("popups", HabitReminders.popsUp(c));
+        r.put("needs", new JSArray(NotoNeeds.off(c)));
+        r.put("guard", NotoGuard.on(c));
         r.put("dnd", FocusDnd.granted(c));
         r.put("maker", android.os.Build.MANUFACTURER == null ? "" : android.os.Build.MANUFACTURER.toLowerCase());
         call.resolve(r);
+    }
+
+    /** Uninstall protection: Android asks the user itself, and only they can say yes */
+    @PluginMethod
+    public void guardAsk(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("asked", NotoGuard.ask(getActivity()));
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void guardOff(PluginCall call) {
+        NotoGuard.off(getContext());
+        call.resolve();
     }
 
     /** Saves today's state from the web app and starts or stops the lock to match. */
@@ -107,6 +124,11 @@ public class HabitLockPlugin extends Plugin {
         e.putInt("streak", call.getInt("streak", 0));
         e.putInt("streakIfDone", call.getInt("streakIfDone", call.getInt("streak", 0)));
         e.putString("streakEnds", call.getString("streakEnds", ""));
+        e.putString("lastTick", call.getString("lastTick", "")); // the last day anything was done (for Noto's fading ink)
+        e.putInt("usualAt", call.getInt("usualAt", -1)); // when the first habit is mostly done: the first reminder comes then
+        e.putInt("best", call.getInt("best", 0)); // the longest streak so far
+        e.putString("peak", call.getString("peak", "")); // the mountain being climbed, and finished days to its top
+        e.putInt("peakDays", call.getInt("peakDays", 0));
         e.putInt("cryos", call.getInt("cryos", 0));
         e.putString("cryoWeek", call.getString("cryoWeek", "")); // the week they belong to: 2 new ones every Monday
         e.putString("lockWords", call.getArray("lockWords", new JSArray()).toString()); // why the app waits (lib/lockWords.ts)
@@ -115,8 +137,7 @@ public class HabitLockPlugin extends Plugin {
         e.putString("cryoDayApp", cryoApp); // the app counted today's Cryo unlock
         if (!cryoApp.isEmpty()) e.putString("cryoDay", cryoApp);
         e.putString("lockApps", call.getArray("lockApps", new JSArray()).toString());
-        e.putString("ownLine", call.getString("ownLine", ""));
-        e.remove("why").remove("whyDays").remove("whyOff"); // (the quotes of older versions)
+        e.remove("ownLine").remove("why").remove("whyDays").remove("whyOff"); // (the quotes of older versions)
         // the widget's habit list; ticks made on the widget and not yet taken stay ticked
         try {
             JSONArray w = call.getArray("widget", new JSArray());
@@ -151,6 +172,15 @@ public class HabitLockPlugin extends Plugin {
         FocusPin.soon(0);
         JSObject r = new JSObject();
         r.put("locked", HabitLock.isLockActive(getContext()));
+        r.put("needs", new JSArray(NotoNeeds.off(getContext())));
+        call.resolve(r);
+    }
+
+    /** The phone's page for one of the settings Noto needs, or its own page there ("app") */
+    @PluginMethod
+    public void openNeed(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("opened", NotoNeeds.open(getContext(), call.getString("id", "app")));
         call.resolve(r);
     }
 
@@ -178,6 +208,22 @@ public class HabitLockPlugin extends Plugin {
             call.reject("Couldn't save the habit pictures");
             return;
         }
+        call.resolve();
+    }
+
+    /** One reminder right now, so you can see that they pop up */
+    @PluginMethod
+    public void tryReminder(PluginCall call) {
+        HabitReminders.show(getContext(), call.getString("scene", ""));
+        JSObject r = new JSObject();
+        r.put("popsUp", HabitReminders.popsUp(getContext()));
+        call.resolve(r);
+    }
+
+    /** The phone's own page for these pop-ups (some makers keep them off until you allow them there) */
+    @PluginMethod
+    public void openPopups(PluginCall call) {
+        HabitReminders.openPopups(getContext());
         call.resolve();
     }
 

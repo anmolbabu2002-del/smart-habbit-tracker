@@ -983,8 +983,6 @@ button.voice-row > span, .voice-pick > span { flex: 1; display: grid; }
 .cal-day.done { color: #fff; background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.45), transparent 45%), var(--hc);
   box-shadow: 0 3px 0 var(--he), 0 6px 12px -6px var(--he); }
 .cal-day.pass { color: var(--blue); background: var(--blue-soft); border: 1.5px solid color-mix(in srgb, var(--blue) 45%, transparent); }
-.cal-day.missed { color: var(--red); background: repeating-linear-gradient(135deg, rgba(255, 75, 75, 0.08) 0 4px, transparent 4px 8px), var(--bg);
-  border: 1.5px solid color-mix(in srgb, var(--red) 35%, transparent); filter: saturate(0.8); }
 .cal-day.today { border: 2px dashed var(--orange); color: var(--orange-edge); }
 .cal-day.future { opacity: 0.35; }
 .cal-day.before { opacity: 0.25; }
@@ -1010,12 +1008,6 @@ button.voice-row > span, .voice-pick > span { flex: 1; display: grid; }
 .eh-btn:active { animation: none; }
 @media (prefers-reduced-motion: reduce) { .eh-ring, .eh-sprout, .eh-dot, .eh-btn { animation: none; } }
 
-/* ── Note to self ── */
-.why-help { margin: 0; color: var(--ink-soft); font-weight: 700; font-size: 0.92rem; line-height: 1.4; }
-.field.why-field { font: italic 500 1.2rem/1.35 Lora, Georgia, 'Noto Serif', serif; }
-.why-big { display: block; quotes: '“' '”'; font-style: italic; font-weight: 900; line-height: 1.35; }
-.why-big.on-dark { margin-bottom: 8px; font-size: 1.05rem; color: #fff; }
-.why-big.in-card { width: 100%; margin: 2px 0 6px; padding: 10px 14px; border-radius: 14px; background: var(--orange-soft); color: var(--ink); font-size: 0.98rem; }
 
 /* ── Noto's bubble (tappable when there's screen time to show) ── */
 button.bubble { appearance: none; font: inherit; color: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -1243,17 +1235,6 @@ button.bubble:active { transform: scale(0.985); }
 .today-title { margin: 0; }
 .today-date { display: block; font-weight: 800; font-size: 0.86rem; color: var(--ink-soft); }
 .today-date + .today-title { padding-top: 0; line-height: 1.15; }
-.why { display: block; width: 100%; margin: -2px 0 18px; padding: 0 4px 0 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; color: var(--ink); -webkit-tap-highlight-color: transparent; }
-/* the line of the day: orange quote marks, then a small italic serif beside the streak. Quiet, two lines, never more than three. */
-.why-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font: italic 500 1.02rem/1.36 Lora, Georgia, 'Noto Serif', serif; overflow-wrap: anywhere; text-wrap: balance; color: color-mix(in srgb, var(--ink) 82%, var(--ink-soft)); }
-.why.long .why-text { font-size: 0.9rem; text-wrap: wrap; }
-.today-head:has(.today-why) { align-items: center; }
-.why-mark { display: block; height: 22px; margin: 0 0 3px -1px; overflow: hidden; font: italic 700 3rem/1.02 Lora, Georgia, 'Noto Serif', serif; color: var(--orange); }
-.why .nowrap { white-space: nowrap; }
-.why-pen { display: inline-block; margin-left: 6px; vertical-align: -0.08em; color: var(--orange-edge); }
-.today-why { flex: 1; }
-.today-why .why { margin: 0; }
-.why:active .why-text { opacity: 0.6; }
 
 /* the habit's button: a domed 2.5D key that presses down onto its edge, the same on every habit (the habit's
    colour stays on its tile); mint once done. translate, not transform, so it adds to the pop-in scale */
@@ -1293,7 +1274,6 @@ button.bubble:active { transform: scale(0.985); }
 .cal-stats { grid-template-columns: repeat(3, 1fr); margin-top: 14px; }
 .cal-sheet .ins { margin-top: 10px; }
 .cal-day.done { background: var(--hc); }
-.cal-day.missed { background: none; border: 1.5px solid color-mix(in srgb, var(--red) 30%, transparent); color: color-mix(in srgb, var(--red-edge) 70%, transparent); }
 .rp-note svg { vertical-align: -2px; margin-right: 2px; }
 
 /* coach: the style is one quiet line, picked in a small sheet */
@@ -1826,14 +1806,17 @@ button.bubble:active { transform: scale(0.985); }
 .cal-day { position: relative; }
 .cal-day.now:not(.today) { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--orange) 55%, transparent); }
 .cal-day.off.now { opacity: 0.7; }
-.cal-lock { position: absolute; right: -3px; top: -3px; width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--blue); color: #fff; box-shadow: 0 0 0 2px var(--card, #fff); }
 .cal-score.met svg { flex: none; }
 
-/* a day missed with no Cryo: crossed out by hand in red ink, a little crooked */
-.cal-day.missed { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--red) 10%, transparent) 0 3px, transparent 3px 7px), var(--red-soft);
-  border: 2px solid color-mix(in srgb, var(--red) 60%, transparent); transform: rotate(-3deg); }
-.cal-x { width: 70%; height: 70%; color: #D61F2C; filter: drop-shadow(0 1.5px 0 color-mix(in srgb, var(--red-edge) 35%, transparent)); }
+/* a day missed with no Cryo: you see it at once and it stings a little, but it doesn't shout */
+.cal-day.missed { background: color-mix(in srgb, var(--red) 15%, var(--card)); border: 1.5px solid color-mix(in srgb, var(--red) 32%, transparent); color: var(--red); }
+.cal-sheet .cal-score.missed { background: color-mix(in srgb, var(--red) 15%, var(--card)); color: var(--red-edge); }
+
+/* uninstall protection: Noto with a shield */
+.gp-art { position: relative; display: grid; place-items: center; margin-top: 2px; }
+.gp-art > svg:last-child { position: absolute; right: -14px; bottom: -4px; color: var(--mint); filter: drop-shadow(0 0 0 #fff) drop-shadow(0 3px 4px rgba(20, 24, 33, 0.18)); }
+.gp .wp-list svg { color: var(--mint-edge); }
+.gp-next { color: var(--ink-soft); font-weight: 700; font-size: 0.8rem; }
 
 /* streak sheet: a tiny "i" that pops the rules out as a small card */
 .streak-sheet.calm { position: relative; }
@@ -2214,3 +2197,28 @@ html.covered #root main.screen, html.covered #root nav { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .hero.fed * { animation: none !important; } }
 
 /* the day's line: only there once the day is done */
+
+/* ── Noto is paused: a phone setting it needs is off (components/Paused.tsx) ── */
+.paused { position: relative; isolation: isolate; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 460px; margin: 0 auto; padding: calc(var(--safe-top) + 26px) 20px calc(var(--safe-bottom) + 18px); }
+.paused::before { content: ''; position: fixed; inset: 0 0 auto; height: 340px; z-index: -1; background: radial-gradient(120% 100% at 50% 0, color-mix(in srgb, var(--orange) 26%, transparent), transparent 72%); }
+.pz-top { display: grid; justify-items: center; margin-top: clamp(0px, 4vh, 44px); }
+.pz-top svg { display: block; }
+.pz-switch { width: 92px; height: 48px; border-radius: 99px; margin-top: -4px; padding: 5px; background: var(--line-strong); box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.1); transition: background 0.35s; }
+.pz-switch i { display: block; width: 38px; height: 38px; border-radius: 50%; background: #fff; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.16); transition: transform 0.45s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.paused.on .pz-switch { background: var(--mint); }
+.paused.on .pz-switch i { transform: translateX(44px); }
+.paused h1 { margin: 18px 0 6px; font-size: 1.65rem; font-weight: 900; }
+.paused > p { margin: 0 0 18px; color: var(--ink-soft); font-weight: 700; line-height: 1.4; max-width: 330px; text-wrap: balance; }
+.pz-list { list-style: none; width: 100%; margin: 0 0 auto; padding: 4px 14px; text-align: left; }
+.pz-list li { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+.pz-list li + li { border-top: 1.5px solid var(--line); }
+.pz-list .set-text { flex: 1; display: grid; }
+.pz-tick { width: 26px; height: 26px; flex-shrink: 0; border-radius: 50%; border: 2.5px solid var(--line-strong); display: grid; place-items: center; color: #fff; transition: background 0.3s, border-color 0.3s; }
+.pz-list .ok .pz-tick { background: var(--mint); border-color: var(--mint); }
+.pz-list .next .pz-tick { border-color: var(--orange); }
+.pz-foot { width: 100%; display: grid; justify-items: center; gap: 10px; padding-top: 20px; }
+.pz-foot small { color: var(--ink-soft); font-weight: 700; font-size: 0.86rem; }
+.pz-foot .pz-private { color: var(--ink-faint); font-size: 0.8rem; }
+.pz-help { display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px 12px; border-radius: 14px; background: var(--yellow-soft); font-weight: 700; font-size: 0.86rem; line-height: 1.35; }
+@media (max-height: 700px) { .pz-top svg { width: 116px; height: 116px; } .paused h1 { margin-top: 10px; } }
+@media (prefers-reduced-motion: reduce) { .pz-switch, .pz-switch i { transition: none; } }

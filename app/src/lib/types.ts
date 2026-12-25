@@ -100,13 +100,12 @@ export interface State {
   tasksDone: number;      // lifetime count, for milestones
   migrated: boolean;
   lockDefaulted?: boolean; // Habit Lock was switched on by default once
-  why?: string; // the "note to self" at the top of Today (stored as why)
-  whyOff?: boolean; // the note to self turned off in Settings
   gardenPast?: GardenPast[]; // deleted habits, kept only so the garden's past weeks stay as they were
   climb?: import('./climb').Climb; // the mountain: the days climbed, what was already celebrated
   gardenSeen?: { day: string; ids: string[] }; // today's plants already seen opening in the garden
   iconArt?: Record<string, string>; // custom habit icons: Phosphor SVG markup or a photo (data URL)
   myIcons?: string[];      // custom icons made so far, latest first (the "Yours" row)
   hadHabits?: boolean;
+  guardAsk?: { no: number; last: number };  // the same for uninstall protection (lib/guard.ts)
   widgetAsk?: { no: number; last: number }; // the occasional "add the widget" prompt: times declined, when last shown     // has ever had a habit (empty screen says "clean slate" instead of "first habit")           // the user's own line ('' = use the default)
 }

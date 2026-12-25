@@ -6,7 +6,6 @@ import { HabitRow } from '../components/Rows';
 import { StreakFlame } from '../components/StreakFlame';
 import { CryoFlame } from '../components/Cryo';
 import { EmptyHabits } from '../components/EmptyHabits';
-import { WhyLine } from '../components/Why';
 import { HabitCalendar } from '../components/HabitCalendar';
 import { HabitEditor } from '../components/HabitEditor';
 import { StreakSheet } from '../components/StreakSheet';
@@ -97,12 +96,7 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
     <main className="screen today-screen">
       <div className="today-wash" aria-hidden="true" />
       <header className="today-head">
-        {s.whyOff || !s.why?.trim() ? <div><small className="today-date">{nowDate().toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long' })}</small><h1 className="today-title">Today</h1></div> : (
-          <div className="today-why">
-            <h1 className="sr-only">Today</h1>
-            <WhyLine />
-          </div>
-        )}
+        <div><small className="today-date">{nowDate().toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long' })}</small><h1 className="today-title">Today</h1></div>
         <button type="button" className={'streak-pill' + (streak ? '' : ' cold') + (cryo ? ' ice' : lit ? '' : ' wait') + (gold ? ' gold' : '') + (ignite ? ' ignite' : '')} onClick={() => { play('tap'); setStreakOpen(true); }} aria-label={`${streak} day streak${cryo ? ', in cryo' : lit ? '' : ', not extended yet today'}`}>
           {cryo ? <span key={done} className="cryo-hit"><CryoFlame stage={stageIndex(streak)} size={30} cracks={cracks} /></span>
             : <StreakFlame stage={stageIndex(streak)} size={28} progress={stageProgress(streak)} still={!lit} gold={gold} />}
@@ -173,6 +167,7 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
 
 /** Habit Lock (and Focus) need two Android permissions; nag gently until both are allowed */
 function PermCard() {
+  const locks = useApp().lock.enabled;
   const [st, setSt] = useState<LockStatus | null>(null);
   useEffect(() => {
     if (!isNative) return;
@@ -190,16 +185,18 @@ function PermCard() {
     return (
       <div className="card perm-card tip">
         <span className="set-ico orange"><LockSimple size={20} weight="fill" /></span>
-        <span><b>Keep Habit Lock on after “Clear all”</b><small>Open recent apps, long-press Ultradian and tap the lock icon.</small></span>
+        <span><b>Keep Habit Lock on after “Clear all”</b><small>Open recent apps, long-press Noto and tap the lock icon.</small></span>
         <button type="button" className="btn small" onClick={() => { play('tap'); localStorage.setItem('recentsTipDone', '1'); setTipDone(true); }}>Done</button>
       </div>
     );
   }
+  // Habit Lock on: the screen for that is Paused.tsx, from the first habit on. Without it, Focus still needs them
+  if (locks) return null;
   const missing = !st.usageAccess ? 'Usage access' : 'Display over other apps';
   return (
     <button type="button" className="card perm-card" onClick={() => { play('tap'); (!st.usageAccess ? openUsageAccess() : openOverlay()).catch(() => {}); }}>
       <span className="set-ico orange"><LockSimple size={20} weight="fill" /></span>
-      <span><b>Habit Lock can’t lock apps yet</b><small>Tap to allow “{missing}” for Ultradian</small></span>
+      <span><b>Focus can’t lock apps yet</b><small>Tap to allow “{missing}” for Noto</small></span>
       <ArrowRight size={18} weight="bold" />
     </button>
   );

@@ -148,7 +148,7 @@ final class LockWatch {
         // logs "home opened" on some phones, but never the locked app coming back.
         boolean tapped = leftAt >= heldAt;
         why = !rules.locked(held) ? "lock over"
-            : selfInFront || self.equals(front) ? "Ultradian opened"
+            : selfInFront || self.equals(front) ? "Noto opened"
             : tapped && (frontAt >= leftAt && frontAt <= leftAt + TAP_WINDOW || now - leftAt > SETTLE) ? "left with the button"
             : !rules.home(front) && frontAt > heldOpenedAt ? front + " opened"
             : "";

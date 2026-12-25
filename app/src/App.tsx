@@ -1,3 +1,4 @@
+import { GuardPrompt } from './components/GuardPrompt';
 import { WidgetPrompt } from './components/WidgetPrompt';
 import { takeWidgetTicks, listenWidget } from './lib/widget';
 import { DeleteHabitConfirm } from './components/DeleteHabitConfirm';
@@ -54,7 +55,7 @@ export function App() {
     // Something asked for a page under More (e.g. Noto's "Tonight's question is ready")
     const openPage = (e: Event) => { setTab('more'); setPage((e as CustomEvent).detail as MorePage); };
     window.addEventListener('ultradian:page', openPage);
-    // A habit tapped in Climb goes to Today, the small climb on Today opens Climb
+    // The small climb on Today opens Climb, an empty Climb opens Today
     const openTab = (e: Event) => { setTab((e as CustomEvent).detail as Tab); window.scrollTo({ top: 0 }); };
     window.addEventListener('ultradian:tab', openTab);
     // A new day: refresh everything and tell Habit Lock
@@ -93,6 +94,7 @@ export function App() {
       <AnimatePresence>{s.focus.active && <FocusRun key="run" a={s.focus.active} />}</AnimatePresence>
       <DeleteHabitConfirm />
       <WidgetPrompt />
+      <GuardPrompt quiet={tab === 'today' && !proving && !page && !s.focus.active} />
       <Toasts />
       <ClimbHost tab={tab} busy={!!proving || !!page || !!s.focus.active} />
       <CelebrationHost />

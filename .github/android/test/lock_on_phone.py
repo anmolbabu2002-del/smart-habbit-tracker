@@ -5,6 +5,7 @@ import base64, html, json, os, re, subprocess, sys, time
 APK, PKG = sys.argv[1], 'com.anmoljha.ultradian'
 PREFS = f'/data/data/{PKG}/shared_prefs/ultradian_habit_lock.xml'
 results = []
+early, landed = [], []  # Android's own lines about the lock's window: listed without a place on the screen, and when tapped
 
 
 def adb(*a, timeout=60):
@@ -26,11 +27,14 @@ def covered():
 
 def touchable(seconds):
     """Seconds until a finger can land on the lock: Android's own list of windows that get touches has it, and
-    not as one that isn't visible yet. (covered() is true a little earlier, before the first picture is there.)"""
+    not as one that isn't visible yet, or has no place on the screen yet (then touches still go to what's under it).
+    (covered() is true a little earlier, before the first picture is there.)"""
     t0 = time.time()
     while time.time() - t0 < seconds:
         for l in sh("dumpsys input | grep -E \"name='[0-9a-f]+ \"").split('\n'):
             if re.search(r"^\s*\d+: name='[0-9a-f]+ " + re.escape(PKG) + "'", l) and not re.search(r'NOT_VISIBLE|NOT_TOUCHABLE', l):
+                if re.search(r'touchableRegion=<empty>|frame=\[0,0\]\[0,0\]', l): early.append(l.strip()[:420]); continue
+                landed[:] = [l.strip()[:420]]
                 return round(time.time() - t0, 1)
         time.sleep(0.05)
     return None
@@ -89,6 +93,29 @@ def look(name):
     try: text = base64.b64encode(open('look.png', 'rb').read()).decode()
     except OSError: return print('      no picture')
     for i in range(0, len(text), 4000): print(f'LOOK-{name} ' + text[i:i + 4000])
+
+
+def card(name, wait):
+    """The top half of the screen as a small picture in the log: how a notification really looks"""
+    time.sleep(wait); sh('screencap -p /sdcard/card.png'); adb('pull', '/sdcard/card.png', 'card.png')
+    try:
+        from PIL import Image
+        im = Image.open('card.png').convert('RGB'); im.crop((0, 0, im.width, im.height // 2)).resize((im.width * 2 // 3, im.height // 3)).save('card.jpg', quality=82)
+        text = base64.b64encode(open('card.jpg', 'rb').read()).decode()
+    except Exception as e: return print('      no picture', e)
+    for i in range(0, len(text), 4000): print(f'LOOK-{name} ' + text[i:i + 4000])
+
+
+def icon():
+    """The app's entries on the home screen: there must always be exactly one"""
+    return re.findall(re.escape(PKG) + r'/(?:' + re.escape(PKG) + r')?\.(\w+)', sh(f'cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p {PKG}'))
+
+
+def why():
+    """What the phone did with the app in the last minute: starts, stops, kills, and whether it may notify"""
+    print('      pid', sh(f'pidof {PKG}'), '| icon', icon(), '| may notify:', sh(f'dumpsys package {PKG} | grep -m2 POST_NOTIFICATIONS; cmd appops get {PKG} POST_NOTIFICATION; dumpsys notification | grep -m3 "AppSettings: {PKG}"').replace('\n', ' / '))
+    print('\n'.join('      ' + l[:230] for l in sh('logcat -d -b events').split('\n') if PKG in l and re.search(r' (am|wm|notification)_', l))[-5000:])
+    print('\n'.join('      ' + l[:230] for l in sh('logcat -d').split('\n') if re.search(r'NotificationService|PackageManager|ActivityManager|AndroidRuntime', l) and PKG in l)[-3000:])
 
 
 def settle():
@@ -151,14 +178,14 @@ def start(pkg, extra=''):
     return sh(f'am start {extra} -n {act}')
 
 
-def lock_on():
+def lock_on(more=''):
     day = sh('date +%Y-%m-%d')
     habits = [{'id': 'read', 'name': 'Read', 'color': 'blue', 'who': 'a reader', 'votes': 12}, {'id': 'gym', 'name': 'Gym', 'color': 'orange', 'who': 'an athlete', 'votes': 30}]
     xml = f"""<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
 <map>
 <boolean name="enabled" value="true" /><int name="lockFrom" value="0" /><int name="lockUntil" value="1440" />
 <int name="habitCount" value="2" /><int name="cryos" value="2" /><string name="day">{day}</string><string name="pending">[&quot;Read&quot;,&quot;Gym&quot;]</string>
-<string name="blocked">[&quot;{LOCKED}&quot;, &quot;{HIDER}&quot;]</string><string name="widget">{html.escape(json.dumps(habits))}</string><boolean name="reminders" value="false" />
+<string name="blocked">[&quot;{LOCKED}&quot;, &quot;{HIDER}&quot;]</string><string name="widget">{html.escape(json.dumps(habits))}</string><boolean name="reminders" value="false" />{more}
 </map>"""
     open('p.xml', 'w').write(xml)
     adb('push', 'p.xml', '/data/local/tmp/p.xml')
@@ -221,9 +248,9 @@ for i in range(24):
         lost.append('no button'); break
     sh(f'log -p i -t UltradianLock "TAP {i} sent"; input tap {m.group(1)} {m.group(2)}; log -p i -t UltradianLock "TAP {i} over"')
     if wait(False, 6) is None:
-        lost.append(f'{i}: tapped soon after'); touches(); home(); time.sleep(2)
+        lost.append(f'{i}: tapped soon after'); print('      tapped on:', landed); touches(); home(); time.sleep(2)
     time.sleep(1)
-print('      from there to seen, in seconds:', seen, flush=True)
+print('      from there to seen, in seconds:', seen, '| listed before it had a place:', len(early), early[:1], flush=True)
 note('24 quick taps, none lost', not lost, lost or '')
 start(LOCKED); wait(True, 8)
 
@@ -256,7 +283,63 @@ note('after a restart: covered', t is not None, t)
 b = tap(['gooo', 'giving up', 'got this', 'watch me', 'time to work', 'excuses', 'one more win', 'get it', 'show up', 'game on', 'not today', 'do it', 'lock in', 'make today', 'earn'])
 t = wait(False, 30); note('the big button opens Ultradian', front() == PKG and t is not None, f'{b}, {t}, {front()}')
 
+# Noto's icon follows the day, and the reminders pop up as cards
+home(); time.sleep(4); was = icon()
+note('one icon on the home screen', len(was) == 1 and was[0].startswith('Icon'), was)
+sh(f'am force-stop {PKG}'); day = sh('date +%Y-%m-%d')
+lock_on(f'<boolean name="done" value="true" /><string name="doneDay">{day}</string><int name="streak" value="12" />'); time.sleep(6); now = icon()
+note('the day done: a happier icon, still just one', len(now) == 1 and now != was, f'{was} > {now}')
+print('     ', start(PKG)); time.sleep(6); f = front(); note('and the app opens from it', f == PKG, f)
+if f != PKG: why()
+home(); time.sleep(3)
+for scene in ['flame', 'trophy', 'phone']:
+    sent = sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.SHOW_CARD --es scene {scene}')
+    card(f'pop-{scene}', 1.6)
+    if scene == 'flame':
+        there = sh('dumpsys notification --noredact')
+        up = bool(re.search('NotificationRecord.*' + re.escape(PKG), there)) and 'habit_popups_v2' in there
+        note('a reminder pops up', up)
+        if not up: print('     ', sent); why()
+    sh('cmd statusbar expand-notifications'); card(f'open-{scene}', 2); sh('cmd statusbar collapse'); time.sleep(1.5)
+
+# a phone setting turned off: the icon says so before anything else, and so do the reminders. On again: as it was
+def recheck(): sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.HABIT_LOCK_CHECK'); time.sleep(5)
+sh(f'am force-stop {PKG}'); lock_on(f'<boolean name="done" value="true" /><string name="doneDay">{day}</string><int name="streak" value="12" />'); time.sleep(4); before = icon()
+sh(f'appops set {PKG} GET_USAGE_STATS ignore'); recheck()
+off = icon(); note('a setting is off: the icon shows it', off == ['IconOff'], f'{before} > {off}')
+sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.SHOW_CARD --es scene fix'); card('pop-fix', 1.6)
+start(PKG)
+for i in range(3): card(f'open-paused{i}', 1.5)
+home(); time.sleep(2); sh(f'am force-stop {PKG}')
+lock_on(f'<boolean name="done" value="true" /><string name="doneDay">{day}</string><int name="streak" value="12" />')
+sh(f'appops set {PKG} GET_USAGE_STATS allow'); recheck()
+back = icon(); note('on again: the icon is back', back == ['IconDone'], back)
+
 print('\nWhat the lock wrote down:\n' + sh(f'cat /data/data/{PKG}/shared_prefs/ultradian_diag.xml').replace('&#10;', '\n')[:9000])
+# uninstall protection: with it on Android refuses, and its own way out still works
+def press(words):
+    """Taps a button or row of any screen by its words"""
+    for _ in range(8):
+        seen = sh('uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; cat /data/local/tmp/ui.xml')
+        for text, x1, y1, x2, y2 in re.findall(r'text="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', seen):
+            if any(w.lower() in text.lower() for w in words):
+                sh(f'input tap {(int(x1) + int(x2)) // 2} {(int(y1) + int(y2)) // 2}'); time.sleep(2)
+                return text
+        time.sleep(1.5)
+    print('      not on screen:', words, re.findall(r'text="([^"]+)"', seen)[:25], flush=True)
+    return None
+
+
+home(); time.sleep(2)
+print('     ', sh(f'dpm set-active-admin --user 0 {PKG}/.NotoGuard'))
+said = sh(f'pm uninstall {PKG}'); note('protected: Android refuses to uninstall it', 'Success' not in said and PKG in sh('pm list packages'), said[-160:])
+sh(f'am start -a android.intent.action.DELETE -d package:{PKG}'); card('guard-uninstall', 4); home(); time.sleep(1)
+sh('am start -n "com.android.settings/.Settings\\$DeviceAdminSettingsActivity"'); time.sleep(4); card('guard-list', 0)
+row = press(['Noto']); card('guard-page', 1); b = press(['Deactivate']); card('guard-warning', 1); press(['OK']); time.sleep(3)
+still = f'{PKG}/' in sh('dumpsys device_policy | grep -A3 "Enabled Device Admins"')
+note('and can be turned off in the phone settings', bool(b) and not still, f'{row}, {b}')
+said = sh(f'pm uninstall {PKG}'); note('then it uninstalls like any app', 'Success' in said, said[-160:])
+
 print(f'\n{sum(results)}/{len(results)} passed')
 print('phone:', '\n'.join(l for l in sh('logcat -d').split('\n') if re.search('ultradian', l) and re.search('ActivityTaskManager|Background activity|ANR|Displayed|Choreographer', l))[-3500:])
 print('crashes:', sh('logcat -d -b crash')[-3000:] or 'none')

@@ -1,12 +1,12 @@
 // Backups: everything in one JSON file (same format as the old app, so old backups restore).
-// In the Android app a copy is also written to Documents/Ultradian once a day, which survives
+// In the Android app a copy is also written to Documents/Noto once a day, which survives
 // uninstalling the app. Book files are not included (they can be big); re-add them if needed.
 import { isNative, native } from './native';
 import { blobGet, blobSet, getState, mirror } from './store';
 import { today } from './dates';
 
 const SKIP = /^(customBookBinary_|bookCache_|bookCacheIndex$|seeded$)/;
-const DIR = 'Ultradian';
+const DIR = 'Noto'; // (copies made before the new name stay in Documents/Ultradian; both can be restored)
 
 export async function backupJson() {
   const data: Record<string, string> = {};
@@ -20,17 +20,17 @@ export async function backupJson() {
   return JSON.stringify({ app: 'ultradian', version: 3, exportedAt: new Date().toISOString(), data });
 }
 
-/** Save a backup file: Documents/Ultradian on the phone, a download on the website */
+/** Save a backup file: Documents/Noto on the phone, a download on the website */
 export async function saveBackup(): Promise<string> {
   const json = await backupJson();
-  const name = `ultradian-backup-${today()}.json`;
+  const name = `noto-backup-${today()}.json`;
   if (isNative) {
     try {
       await native('Filesystem', 'writeFile', { path: `${DIR}/${name}`, data: json, directory: 'DOCUMENTS', encoding: 'utf8', recursive: true });
-      return 'Saved to Documents › Ultradian';
+      return 'Saved to Documents › Noto';
     } catch {
       const tmp = await native<{ uri: string }>('Filesystem', 'writeFile', { path: name, data: json, directory: 'CACHE', encoding: 'utf8' });
-      await native('Share', 'share', { title: 'Ultradian backup', files: [tmp.uri] });
+      await native('Share', 'share', { title: 'Noto backup', files: [tmp.uri] });
       return 'Backup ready to share';
     }
   }
@@ -43,7 +43,7 @@ export async function saveBackup(): Promise<string> {
 }
 
 /** The daily copies kept: the last week. Ones you saved yourself have another name and are never deleted. */
-const KEEP = 7, AUTO = /^ultradian-daily-\d{4}-\d\d-\d\d\.json$/;
+const KEEP = 7, AUTO = /^noto-daily-\d{4}-\d\d-\d\d\.json$/;
 async function clearOld() {
   const r = await native<{ files?: (string | { name: string })[] }>('Filesystem', 'readdir', { path: DIR, directory: 'DOCUMENTS' });
   const old = (r.files || []).map(f => (typeof f === 'string' ? f : f.name)).filter(n => AUTO.test(n)).sort().slice(0, -KEEP);
@@ -53,7 +53,7 @@ async function clearOld() {
 /** Once a day in the Android app, quietly */
 export function dailyBackup() {
   if (!isNative || localStorage.getItem('lastAutoBackup') === today()) return;
-  backupJson().then(json => native('Filesystem', 'writeFile', { path: `${DIR}/ultradian-daily-${today()}.json`, data: json, directory: 'DOCUMENTS', encoding: 'utf8', recursive: true }))
+  backupJson().then(json => native('Filesystem', 'writeFile', { path: `${DIR}/noto-daily-${today()}.json`, data: json, directory: 'DOCUMENTS', encoding: 'utf8', recursive: true }))
     .then(() => localStorage.setItem('lastAutoBackup', today()))
     .then(clearOld)
     .catch(() => {});
@@ -76,7 +76,7 @@ export async function restoreBackup(file: File) {
   if (!parsed || typeof parsed !== 'object') throw new Error('That file is damaged. Nothing was changed.');
   const data = (parsed.app === 'ultradian' && parsed.data ? parsed.data : parsed) as Record<string, unknown>;
   const entries = new Map(Object.entries(data).filter((e): e is [string, string] => typeof e[1] === 'string'));
-  if (![...entries.keys()].some(k => /^(ultradian\.v2|userHabits|habitAppState|journalEntries|userName)$/.test(k))) throw new Error('That file isn’t an Ultradian backup.');
+  if (![...entries.keys()].some(k => /^(ultradian\.v2|userHabits|habitAppState|journalEntries|userName)$/.test(k))) throw new Error('That file isn’t a Noto backup.');
   for (const [k, ok] of Object.entries(sound)) if (entries.has(k) && !ok(parse(entries.get(k)!))) throw new Error('That backup is damaged. Nothing was changed.');
   const main = entries.get('ultradian.v2');
   if (main) { const v = JSON.parse(main); if (v.focus) delete v.focus.active; entries.set('ultradian.v2', JSON.stringify(v)); } // a session that ran back then is over

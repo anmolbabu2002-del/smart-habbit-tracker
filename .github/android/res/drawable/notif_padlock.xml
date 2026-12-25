@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- A chunky cartoon padlock: silver shackle, warm orange body, a keyhole -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#C9D1E0" android:pathData="M6.6,11V7.6a5.4,5.4 0,0 1,10.8 0V11h-2.9V7.6a2.5,2.5 0,0 0,-5 0V11z" />
-    <path android:fillColor="#C2410C" android:pathData="M5.6,10.6h12.8a2,2 0,0 1,2 2v7.4a2.4,2.4 0,0 1,-2.4 2.4H6a2.4,2.4 0,0 1,-2.4 -2.4v-7.4a2,2 0,0 1,2 -2z" />
-    <path android:fillColor="#FF8A3D" android:pathData="M5.6,10.6h12.8a2,2 0,0 1,2 2v6.2a2.4,2.4 0,0 1,-2.4 2.4H6a2.4,2.4 0,0 1,-2.4 -2.4v-6.2a2,2 0,0 1,2 -2z" />
-    <path android:fillColor="#FFFFFF" android:fillAlpha="0.35" android:pathData="M6,11.8h12v1.2H6z" />
-    <path android:fillColor="#5A1A00" android:pathData="M12,14a1.5,1.5 0,0 1,0.8 2.8V18.6h-1.6V16.8A1.5,1.5 0,0 1,12 14z" />
-</vector>

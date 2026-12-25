@@ -1,6 +1,6 @@
 // What the Habit Lock screen says (Android, .github/android/HabitLockScreen.java): a short, punchy
 // headline and one honest line, a different one each time. On the user's side: no guilt trips, no
-// made-up numbers, and never the user's own note to self (that's private, and this is a hard moment).
+// made-up numbers.
 // The phone fills in {app}, {who} (who the first open habit makes you), {votes} (times it was done,
 // from 5 on) and {streak} (from 3 days on), and passes over a line when it doesn't have what it needs.
 export const LOCK_WORDS: [string, string][] = [

@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource/nunito/700.css';
 import '@fontsource/nunito/800.css';
@@ -8,10 +8,11 @@ import './styles/theme.css';
 import './styles/app.css';
 import './styles/climb.css';
 import { App } from './App';
-import { restoreIfWiped, getState, update } from './lib/store';
+import { MET, Paused } from './components/Paused';
+import { askNeeds, getNeeds, useNeeds } from './lib/needs';
+import { restoreIfWiped, getState, update, useApp } from './lib/store';
 import { migrateFromV1 } from './lib/migrate';
 import { askNotifications, clearOldReminders, syncClock, syncLock } from './lib/lock';
-import { importOldQuote } from './lib/why';
 import { backgroundDownload, needsPhoto, release, warmUp } from './lib/proof';
 import { shownHabits } from './lib/lock';
 import { today } from './lib/dates';
@@ -30,6 +31,17 @@ function serviceWorker() {
   if (import.meta.env.PROD) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
 
+/** The app, or the one screen that's shown while a phone setting it needs is off (never over a running focus session) */
+function Root() {
+  const s = useApp(), off = useNeeds().length > 0, focusing = !!s.focus.active;
+  const [paused, setPaused] = useState(off && !focusing);
+  useEffect(() => { if (off && !focusing) setPaused(true); }, [off, focusing]);
+  useEffect(() => { const v = () => { if (!document.hidden) askNeeds(); }; document.addEventListener('visibilitychange', v); return () => document.removeEventListener('visibilitychange', v); }, []);
+  const met = !off && !paused && s.habits.length > 0;
+  useEffect(() => { if (met) localStorage.setItem(MET, '1'); }, [met]);
+  return paused ? <Paused onReady={() => setPaused(false)} /> : <App />;
+}
+
 async function boot() {
   initSystemBars();
   tapHaptics();
@@ -43,16 +55,17 @@ async function boot() {
   { const g = getState(); if (!g.hadHabits && (g.habits.length || g.perfectDays.length || g.bestStreak > 0)) update(d => { d.hadHabits = true; }); }
   if (!getState().streakLog) update(d => { startLog(d); }); // the streak's record, before anything shows it
   if (getState().habits.some(h => !h.bed || h.side == null || h.path == null)) update(giveBeds); // each habit's colour and plants in the garden
-  if (!getState().climb) update(d => settleClimb(d)); // every day done before there was a mountain counts too
+  if (getState().climb?.v !== 2) update(d => settleClimb(d)); // every day done before there was a mountain counts too
   if (!getState().lockDefaulted) update(d => { d.lock.enabled = true; d.lockDefaulted = true; });
   document.documentElement.dataset.theme = getState().theme;
-  createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
+  await Promise.race([askNeeds(), new Promise(r => setTimeout(r, 1200))]); // before anything shows, so the app never flashes by
+  createRoot(document.getElementById('root')!).render(<StrictMode><Root /></StrictMode>);
   // first screen drawn: Android's launch screen (the app icon) can go
   if (isNative) requestAnimationFrame(() => requestAnimationFrame(() => { native('UltradianHabitLock', 'appReady').catch(() => {}); }));
   afterHabitsChanged();
-  importOldQuote().finally(syncLock);
+  syncLock();
   clearOldReminders();
-  setTimeout(askNotifications, 1500);
+  setTimeout(() => { if (!getNeeds().length) askNotifications(); }, 1500);
   setTimeout(dailyBackup, 8000);
   const idle = (window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback || ((f: () => void) => setTimeout(f, 4000));
   idle(() => backgroundDownload(getState().habits.map(h => h.name)));

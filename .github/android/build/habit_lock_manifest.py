@@ -3,8 +3,10 @@
 - PACKAGE_USAGE_STATS: "Usage access" (which app is in front, checked only while the lock is on)
 - SYSTEM_ALERT_WINDOW: "Display over other apps" (the lock screen over a blocked app)
 - FOREGROUND_SERVICE(_SPECIAL_USE): the lock runs as a visible background service
+- NotoGuard: uninstall protection, off until the user turns it on
 - the service, its restart receiver, and package visibility for the blocked apps' names
 """
+import os
 import re
 import sys
 
@@ -90,6 +92,19 @@ components = '''
                 android:resource="@xml/noto_widget_info" />
         </receiver>
         <receiver
+            android:name="com.anmoljha.ultradian.NotoGuard"
+            android:label="@string/guard_name"
+            android:description="@string/guard_about"
+            android:permission="android.permission.BIND_DEVICE_ADMIN"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/noto_guard" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+        <receiver
             android:name="com.anmoljha.ultradian.HabitLockReceiver"
             android:exported="false">
             <intent-filter>
@@ -100,8 +115,11 @@ components = '''
             </intent-filter>
         </receiver>
 '''
-# Noto's moods on the home screen (AppIcon.java): the launcher entry moves from MainActivity
-# to three aliases of it, one enabled at a time.
+# Noto's faces on the home screen (AppIcon.java): the launcher entry moves from MainActivity to aliases of
+# it, one enabled at a time. The list is NotoMood.ALL, so a face can't be forgotten here.
+here = os.path.dirname(os.path.abspath(__file__))
+faces = re.findall(r'"(\w+)"', open(os.path.join(here, '../NotoMood.java'), encoding='utf-8').read().split('ALL = {', 1)[1].split('}', 1)[0])
+icons = [('Icon' + f.capitalize(), 'ic_launcher' if f == 'normal' else 'ic_launcher_' + f) for f in faces]
 aliases = ''.join(f'''
         <activity-alias
             android:name="com.anmoljha.ultradian.{name}"
@@ -115,7 +133,7 @@ aliases = ''.join(f'''
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity-alias>''' for name, icon in [('IconNormal', 'ic_launcher'), ('IconDone', 'ic_launcher_done'), ('IconRisk', 'ic_launcher_risk')])
+        </activity-alias>''' for name, icon in icons)
 if 'IconNormal' not in xml:
     launcher = re.compile(r'\s*<intent-filter>\s*<action android:name="android.intent.action.MAIN"\s*/>\s*<category android:name="android.intent.category.LAUNCHER"\s*/>\s*</intent-filter>')
     xml, n = launcher.subn('', xml, count=1)
