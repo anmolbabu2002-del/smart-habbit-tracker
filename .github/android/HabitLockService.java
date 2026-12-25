@@ -246,7 +246,7 @@ public class HabitLockService extends Service {
         // few times over the next 2.5 s, since some phones hide floating windows during gestures
         if (watch.frontAt != seenEventAt) { seenEventAt = watch.frontAt; reassertUntil = now + 2500; }
         String target = watch.target(now, MainActivity.inFront);
-        if (target != null && !target.equals(heldBefore)) { turn++; warning = false; holdSince = SystemClock.elapsedRealtime(); hadFocus = false; }
+        if (target != null && !target.equals(heldBefore)) { turn++; warning = false; holdSince = SystemClock.elapsedRealtime(); hadFocus = false; forgiven = 0; }
         if (target == null && heldBefore != null) Diag.log(this, "lock down for " + Diag.shortName(heldBefore) + ": " + watch.why);
         else if (target != null && !target.equals(heldBefore)) Diag.log(this, "LOCK UP for " + Diag.shortName(target) + " (in front: " + Diag.shortName(watch.front) + ")");
         heldBefore = target;
@@ -358,6 +358,8 @@ public class HabitLockService extends Service {
         return h12 + (m > 0 ? String.format(java.util.Locale.US, ":%02d", m) : "") + (h < 12 ? " AM" : " PM");
     }
 
+    private long lastShow = 0, forgiven = 0; // the last look with a lock up; frozen time not counted (below)
+
     private void showOverlay(String pkg) {
         if (!HabitLock.canDrawOverlays(this) || windowManager == null) return;
         // Already showing for this app, and really on screen? Some phones (Xiaomi) quietly take overlay
@@ -370,9 +372,18 @@ public class HabitLockService extends Service {
         // it has been in charge there's a little longer: the notification shade takes over for a moment too.)
         long up = SystemClock.elapsedRealtime();
         android.app.KeyguardManager kg = (android.app.KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+        // A phone that froze (just after a restart, say) couldn't tell us either: that time doesn't count, up to 5 s
+        long frozen = lastShow == 0 ? 0 : up - lastShow;
+        lastShow = up;
+        if (frozen > 1000 && forgiven < 5000) {
+            long more = Math.min(frozen, 5000 - forgiven);
+            forgiven += more;
+            holdSince = Math.min(up, holdSince + more);
+        }
         if (visible && pkg.equals(overlayPackage) && overlay.hasWindowFocus()) {
             hadFocus = true;
             holdSince = up;
+            forgiven = 0;
             if (!HabitLock.prefs(this).getBoolean("lockLeads", false)) HabitLock.prefs(this).edit().putBoolean("lockLeads", true).apply();
         } else if (kg != null && kg.isKeyguardLocked()) {
             holdSince = up;
