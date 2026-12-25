@@ -2,7 +2,11 @@
 // ready-made picture (scripts/peaks draws them), so only the line ever moves, and only when you climbed.
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { Peak as Goal } from '../lib/climb';
+import { play } from '../lib/sound';
+import { FEELS, pulls } from './feel';
 import { Climber } from './rock';
+
+const GROUND = ['rock', 'hill', 'ash', 'snow', 'ice', 'mars'];
 
 /** way: x, y, how lit the rock is there (0 to 1), how near it is. sun: which side the light comes from */
 export type Point = [number, number, number, number];
@@ -27,7 +31,7 @@ const longOf = (way: Point[]) => way.slice(1).reduce((a, b, i) => a + Math.hypot
 /** Where you hang on the way (0 to 1) at a height. It's your hands that reach the peak, so your waist stays an arm's length below */
 export function spotOf(p: Goal, base: number, m: number) { const w = artOf(p).way; return farUp(m, base, p.m) * (1 - 21 * w.at(-1)![3] / longOf(w)); }
 /** How long the climb between two heights takes (the number counts along with it) */
-export function growMs(p: Goal, base: number, from: number, to: number) { return Climber.ms(Math.abs(spotOf(p, base, to) - spotOf(p, base, from)) * longOf(artOf(p).way)); }
+export function growMs(p: Goal, base: number, from: number, to: number) { return pulls(Math.abs(spotOf(p, base, to) - spotOf(p, base, from)) * longOf(artOf(p).way), FEELS[p.art]).ms; }
 
 /** m: how high you are; when it gets higher you climb there. ago: how high 30 days ago. z: thinner lines when shown larger.
  *  you: false for the peak's own show, where only the rope runs to the top (in ms) */
@@ -43,9 +47,9 @@ export function PeakArt({ peak, base, m, ago = null, z = 1, you = true, ms = 0, 
   useLayoutEffect(() => {
     const from = cur.current, still = matchMedia('(prefers-reduced-motion: reduce)').matches; cur.current = to;
     if (!you) { if (still || !ms || to <= from) { lay(to); return; } let r = 0; const t0 = performance.now(), go = (now: number) => { const v = Math.min(1, Math.max(0, (now - t0) / ms)); lay(from + (to - from) * (1 - Math.cos(Math.PI * v)) / 2); if (v < 1) r = requestAnimationFrame(go); }; lay(from); r = requestAnimationFrame(go); return () => cancelAnimationFrame(r); }
-    const c = new Climber(cv.current!, art.way, art.sun, z, parts.map(p => p.c)), L = c.length, up = to > from + 0.0005 && !still, a = up ? from : to;
+    const f = FEELS[peak.art], c = new Climber(cv.current!, art.way, art.sun, z, parts.map(p => p.c), f, () => play('hold', GROUND.indexOf(f.ground))), L = c.length, up = to > from + 0.0005 && !still, a = up ? from : to;
     lay(Climber.tail(a * L) / L, 3 / L); dots.current!.setAttribute('d', 'M' + art.way.slice(partOf(art.way, a).i).map(p => `${p[0]},${p[1]}`).join('L'));
-    if (up) c.climb(from * L, to * L, Climber.ms((to - from) * L)); else c.rest(to * L);
+    if (up) c.climb(from * L, to * L); else c.rest(to * L);
     return () => c.stop();
   }, [to, z, wide]); // eslint-disable-line react-hooks/exhaustive-deps
 

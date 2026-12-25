@@ -28,7 +28,7 @@ export function ClimbHost({ tab, busy }: { tab: Tab; busy: boolean }) {
     const summit = () => { sawToday(t.done); const m = takeReached(); if (m) party({ kind: 'summit', m }); };
     if (tab === 'today' && places && ripe) return later(soon, summit);
     if (tab === 'today' && full && t.done > seen) return later(soon, () => setPeek(true));
-    if (tab === 'climb' && places && t.done === seen) return later(3200, summit); // the line gets to the top first
+    if (tab === 'climb' && places && t.done === seen) { const { peak, base } = goalOf(s, t.now); return later(growMs(peak, base, t.start, t.now) + 1100, summit); }; // the line gets to the top first
   }, [shown, busy, tab, seen, t.done, places, ripe, peek, full, s.climb, opened]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (tab !== 'today' || !full) setPeek(false); }, [tab, full]); // left Today, or took the last tick back
   return <AnimatePresence>{peek && !shown && !busy && <Peek key={t.day} onDone={() => setPeek(false)} />}</AnimatePresence>;
