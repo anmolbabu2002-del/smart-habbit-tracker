@@ -162,7 +162,7 @@ def boot():
 
 
 def allow():
-    sh(f'appops set {PKG} GET_USAGE_STATS allow; appops set {PKG} SYSTEM_ALERT_WINDOW allow; appops write-settings')
+    sh(f'appops set {PKG} GET_USAGE_STATS allow; appops set {PKG} SYSTEM_ALERT_WINDOW allow; appops write-settings; pm grant {PKG} android.permission.POST_NOTIFICATIONS')
 
 
 def restart():
@@ -178,7 +178,7 @@ def start(pkg, extra=''):
     return sh(f'am start {extra} -n {act}')
 
 
-def lock_on(more=''):
+def lock_on(more='', wake=True):
     day = sh('date +%Y-%m-%d')
     habits = [{'id': 'read', 'name': 'Read', 'color': 'blue', 'who': 'a reader', 'votes': 12}, {'id': 'gym', 'name': 'Gym', 'color': 'orange', 'who': 'an athlete', 'votes': 30}]
     xml = f"""<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
@@ -192,7 +192,7 @@ def lock_on(more=''):
     for n in ['read', 'gym']: adb('push', os.path.join(os.path.dirname(__file__), f'tile_{n}.png'), f'/data/local/tmp/tile_{n}.png')
     uid = sh(f'stat -c %u /data/data/{PKG}')
     sh(f'mkdir -p /data/data/{PKG}/shared_prefs /data/data/{PKG}/files/habit_art; cp /data/local/tmp/tile_read.png /data/data/{PKG}/files/habit_art/read.png; cp /data/local/tmp/tile_gym.png /data/data/{PKG}/files/habit_art/gym.png; cp /data/local/tmp/p.xml {PREFS}; chown -R {uid}:{uid} /data/data/{PKG}/shared_prefs /data/data/{PKG}/files; restorecon -R /data/data/{PKG}')
-    print(sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.HABIT_LOCK_CHECK'))
+    if wake: print(sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.HABIT_LOCK_CHECK'))
 
 
 boot()
@@ -292,6 +292,16 @@ note('the day done: a happier icon, still just one', len(now) == 1 and now != wa
 print('     ', start(PKG)); time.sleep(6); f = front(); note('and the app opens from it', f == PKG, f)
 if f != PKG: why()
 home(); time.sleep(3)
+# opened just when its icon changes: Android can close an app a moment after that, and it must be there anyway
+DONE = f'<boolean name="done" value="true" /><string name="doneDay">{day}</string><int name="streak" value="12" />'
+stay = []
+for i, late in enumerate([None, 0, 0.8, 2, 4]): # None: nothing woke it first, so the icon is out of date when it opens
+    home(); time.sleep(1.5); sh(f'am force-stop {PKG}'); lock_on(DONE if i % 2 else '', wake=late is not None)
+    time.sleep(late or 0); start(PKG); seen = []
+    for _ in range(9): time.sleep(1.5); seen.append(front() == PKG)
+    stay.append(all(seen[-4:])); print('      opened', 'with an old icon' if late is None else f'{late} s after a change', ''.join('x' if s else '.' for s in seen), icon())
+note('opened just when its icon changes: it stays open', all(stay), stay)
+home(); time.sleep(3); sh(f'am force-stop {PKG}'); lock_on(DONE); allow(); time.sleep(4)
 for scene in ['flame', 'trophy', 'phone']:
     sent = sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.SHOW_CARD --es scene {scene}')
     card(f'pop-{scene}', 1.6)
