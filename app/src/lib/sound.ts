@@ -19,18 +19,18 @@ export function setSoundEnabled(on: boolean) { enabled = on; }
 export function soundEnabled() { return enabled; }
 
 /** A short stereo room: decaying noise, darker as it fades */
-function roomImpulse(c: AudioContext, seconds = 1.1) {
-  const len = Math.floor(c.sampleRate * seconds), buf = c.createBuffer(2, len, c.sampleRate);
-  for (let ch = 0; ch < 2; ch++) {
-    const d = buf.getChannelData(ch);
-    let lp = 0;
-    for (let i = 0; i < len; i++) {
+function roomImpulse(c: AudioContext, done: (b: AudioBuffer) => void, seconds = 1.1) {
+  const len = Math.floor(c.sampleRate * seconds), buf = c.createBuffer(2, len, c.sampleRate), PART = 6000; let ch = 0, i = 0, lp = 0, d = buf.getChannelData(0);
+  const part = () => { // a little at a time, so it never holds up what's on the screen
+    for (const end = Math.min(len, i + PART); i < end; i++) {
       const k = i / len, white = Math.random() * 2 - 1;
       lp += (white - lp) * (0.34 - 0.28 * k); // the tail gets darker
       d[i] = lp * Math.pow(1 - k, 2.6) * (i < c.sampleRate * 0.008 ? i / (c.sampleRate * 0.008) : 1);
     }
-  }
-  return buf;
+    if (i >= len) { if (ch) { done(buf); return; } ch = 1; i = 0; lp = 0; d = buf.getChannelData(1); }
+    setTimeout(part, 16);
+  };
+  setTimeout(part, 60);
 }
 
 function audio(): AudioContext | null {
@@ -46,7 +46,7 @@ function audio(): AudioContext | null {
       const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 3.5; comp.attack.value = 0.004; comp.release.value = 0.2;
       master.connect(tone).connect(comp).connect(ctx.destination);
       dryBus = ctx.createGain(); dryBus.connect(master);
-      const verb = ctx.createConvolver(); verb.buffer = roomImpulse(ctx);
+      const verb = ctx.createConvolver(); roomImpulse(ctx, b => { verb.buffer = b; });
       const verbOut = ctx.createGain(); verbOut.gain.value = 0.55;
       wetBus = ctx.createGain(); wetBus.connect(verb).connect(verbOut).connect(master);
     }

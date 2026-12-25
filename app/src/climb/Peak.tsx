@@ -14,6 +14,8 @@ type Info = { sky: string; mist: string; dark: boolean; sun: 1 | -1; way: Point[
 const pics = import.meta.glob<string>('./art/*.webp', { eager: true, query: '?url', import: 'default' });
 const infos = import.meta.glob<Info>('./art/*.json', { eager: true, import: 'default' });
 export const artOf = (p: Goal) => ({ src: pics[`./art/${p.art}.webp`], ...infos[`./art/${p.art}.json`] });
+/** Points of the way in one piece of the lying rope */
+const PIECE = 4;
 /** The picture's own size, and the line everything important stays above */
 export const PW = 390, PH = 844, FOOT = 668;
 
@@ -40,14 +42,15 @@ export function PeakArt({ peak, base, m, ago = null, z = 1, you = true, ms = 0, 
   const rope = useRef<SVGGElement>(null), shade = useRef<SVGPathElement>(null), end = useRef<SVGPathElement>(null), dots = useRef<SVGPathElement>(null), cv = useRef<HTMLCanvasElement>(null), to = you ? spotOf(peak, base, m) : farUp(m, base, peak.m), cur = useRef(to);
   // the rope takes the light of the rock under it, and comes out of the mist
   const parts = useMemo(() => art.way.slice(1).map((b, i) => { const a = art.way[i], fog = Math.min(1, Math.max(0, (a[1] - 585) / 80)) * 0.75; return { d: `M${a[0]},${a[1]}L${b[0]},${b[1]}`, w: 3.5 * a[3] * z, c: blend(hex(blend('#c04a08', '#ff8429', a[2])), art.mist, fog) }; }), [art.way, art.mist, z]);
+  const pieces = useMemo(() => Array.from({ length: Math.floor((art.way.length - 1) / PIECE) }, (_, k) => ({ ...parts[k * PIECE + 1], d: 'M' + art.way.slice(k * PIECE, (k + 1) * PIECE + 1).map(p => `${p[0]},${p[1]}`).join('L') })), [parts, art.way]);
   const lay = (u: number, more = 0) => { // the part of the rope that lies still
-    const { d, at, i } = partOf(art.way, u), segs = rope.current!.children; for (let k = 0; k < segs.length; k++) (segs[k] as SVGElement).style.display = k < i ? '' : 'none';
-    const a = art.way[i]; end.current!.setAttribute('d', `M${a[0]},${a[1]}L${at[0].toFixed(1)},${at[1].toFixed(1)}`); end.current!.setAttribute('stroke', parts[i].c); shade.current!.setAttribute('d', more ? partOf(art.way, u + more).d : d);
+    const { d, at, i } = partOf(art.way, u), segs = rope.current!.children, whole = Math.floor(i / PIECE); for (let k = 0; k < segs.length; k++) (segs[k] as SVGElement).style.display = k < whole ? '' : 'none';
+    end.current!.setAttribute('d', 'M' + [...art.way.slice(whole * PIECE, i + 1), at].map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('L')); end.current!.setAttribute('stroke', parts[i].c); shade.current!.setAttribute('d', more ? partOf(art.way, u + more).d : d);
   };
   useLayoutEffect(() => {
     const from = cur.current, still = matchMedia('(prefers-reduced-motion: reduce)').matches; cur.current = to;
     if (!you) { if (still || !ms || to <= from) { lay(to); return; } let r = 0; const t0 = performance.now(), go = (now: number) => { const v = Math.min(1, Math.max(0, (now - t0) / ms)); lay(from + (to - from) * (1 - Math.cos(Math.PI * v)) / 2); if (v < 1) r = requestAnimationFrame(go); }; lay(from); r = requestAnimationFrame(go); return () => cancelAnimationFrame(r); }
-    const f = FEELS[peak.art], c = new Climber(cv.current!, art.way, art.sun, z, parts.map(p => p.c), f, () => play('hold', GROUND.indexOf(f.ground))), L = c.length, up = to > from + 0.0005 && !still, a = up ? from : to;
+    const f = FEELS[peak.art], c = new Climber(cv.current!, art.way, art.sun, z, parts.map(p => p.c), f, (typeof wide === 'number' ? wide : PW) / PW, () => play('hold', GROUND.indexOf(f.ground))), L = c.length, up = to > from + 0.0005 && !still, a = up ? from : to;
     lay(Climber.tail(a * L) / L, 3 / L); dots.current!.setAttribute('d', 'M' + art.way.slice(partOf(art.way, a).i).map(p => `${p[0]},${p[1]}`).join('L'));
     if (up) c.climb(from * L, to * L); else c.rest(to * L);
     return () => c.stop();
@@ -64,7 +67,7 @@ export function PeakArt({ peak, base, m, ago = null, z = 1, you = true, ms = 0, 
     <svg viewBox={`0 0 ${PW} ${PH}`} className={art.dark ? 'dark' : ''}>
       <path ref={dots} d={'M' + art.way.map(p => `${p[0]},${p[1]}`).join('L')} className="pk-dots" strokeWidth={2 * z} strokeDasharray={`0 ${7 * z}`} />
       <path ref={shade} className="pk-shade" strokeWidth={4.2 * z} transform={`translate(${-art.sun * 1.5 * z} ${1.7 * z})`} />
-      <g ref={rope}>{parts.map((p, i) => <path key={i} d={p.d} stroke={p.c} strokeWidth={p.w} />)}</g><path ref={end} strokeWidth={3.5 * z} />
+      <g ref={rope}>{pieces.map((p, i) => <path key={i} d={p.d} stroke={p.c} strokeWidth={p.w} />)}</g><path ref={end} strokeWidth={3.5 * z} />
       {you && <g transform={`translate(${top[0]} ${top[1]}) scale(${z})`}><path d="M0,1V-19" className="pk-pole" /><path d="M1,-19L14,-14.5L1,-10Z" fill="#ff7a1f" /></g>}
       {old && <g transform={`translate(${old.at[0]} ${old.at[1]})`}><circle r="4.6" fill="#fff" /><text x={old.side * 11} y="4.8" textAnchor={old.side > 0 ? 'start' : 'end'}>30 days ago{old.below ? ' ↓' : ''}</text></g>}
     </svg>

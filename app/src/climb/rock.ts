@@ -13,7 +13,7 @@ import { WEAR, pulls, type Feel, type Wear } from './feel';
 type V = { x: number; y: number };
 type Limb = { hand: boolean; side: 1 | -1; at: V; from: V; to: V; turn: number };
 type Bit = { x: number; y: number; vx: number; vy: number; t: number; life: number; r: number; grow: number; g: number; c: string; blown: boolean; a: number };
-const STEP = 1 / 120, LINK = 3, TAIL = 30, STRIDE = 4.5;
+const STEP = 1 / 120, LINK = 3, TAIL = 30;
 const ease = (x: number) => (1 - Math.cos(Math.PI * Math.min(1, Math.max(0, x)))) / 2, clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const TORSO = 'M-3.5,-9.2C-3.5,-11.7,3.5,-11.7,3.5,-9.2L2.7,.4C1.6,1.5,-1.6,1.5,-2.7,.4Z', PACK = 'M-3.1,-9.6C-3,-11.8,3,-11.8,3.1,-9.6L3.3,-3.4C3.2,-1.5,-3.2,-1.5,-3.3,-3.4Z';
 
@@ -22,10 +22,10 @@ const ORDER = [1, 3, 0, 2]; // feet first, hands on top
 export class Climber {
   private g: CanvasRenderingContext2D; private len: number[] = [0];
   private s = 0; private pos: V = { x: 0, y: 0 }; private vel: V = { x: 0, y: 0 }; private turn = 0; private spin = 0; private pack = 0; private swing = 0; private look = 0;
-  private limbs: Limb[] = []; private rope: { p: V; q: V; s: number }[] = []; private bits: Bit[] = []; private prints: (V & { s: number; z: number })[] = []; private air = 0; private stride = 5; private seed = 1; private wear: Wear;
+  private limbs: Limb[] = []; private rope: { p: V; q: V; s: number }[] = []; private bits: Bit[] = []; private prints: (V & { s: number; z: number })[] = []; private air = 0; private seed = 1; private wear: Wear;
   private raf = 0; private torso = new Path2D(TORSO); private sack = new Path2D(PACK); private rich = true;
-  /** colour: the rope's, at each point of the way. onHold: a hand, an axe or a boot lands */
-  constructor(private cv: HTMLCanvasElement, private way: Point[], private sun: number, private z: number, private colour: string[], private f: Feel, private onHold?: () => void) {
+  /** colour: the rope's, at each point of the way. unit: how large the picture is shown (asking the page would hold it up). onHold: a hand, an axe or a boot lands */
+  constructor(private cv: HTMLCanvasElement, private way: Point[], private sun: number, private z: number, private colour: string[], private f: Feel, private unit: number, private onHold?: () => void) {
     this.wear = WEAR[f.wear];
     this.g = cv.getContext('2d')!; for (let i = 1; i < way.length; i++) this.len.push(this.len[i - 1] + Math.hypot(way[i][0] - way[i - 1][0], way[i][1] - way[i - 1][1]));
   }
@@ -35,20 +35,28 @@ export class Climber {
   // ── the way ──
   private idx(s: number) { let i = Math.min(this.way.length - 2, Math.floor(clamp(s / this.length, 0, 1) * (this.way.length - 1))); while (i > 0 && this.len[i] > s) i--; while (i < this.way.length - 2 && this.len[i + 1] < s) i++; return i; }
   private on(s: number): V & { n: number } { if (s < 0) { const w = this.way[0]; return { x: w[0], y: w[1] - s, n: w[3] }; } const i = this.idx(s), a = this.way[i], b = this.way[i + 1], t = clamp((s - this.len[i]) / (this.len[i + 1] - this.len[i]), 0, 1); return { x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t, n: a[3] + (b[3] - a[3]) * t }; }
-  private lean(s: number) { const a = this.on(s - 10), b = this.on(s + 16); return clamp(Math.atan2(b.x - a.x, a.y - b.y) * 0.55, -0.46, 0.46); }
+/** Which way it goes: 0 is up, plus or minus a quarter turn is sideways, more is down */
+  private way2(s: number) { const a = this.on(s - 7), b = this.on(s + 9); return Math.atan2(b.x - a.x, a.y - b.y); }
+  private lean(s: number) { const a = this.way2(s); return (Math.abs(a) < Math.PI / 2 ? 0.42 : 0.16) * Math.sin(2 * a); }
+  /** The part of the route: a wall to climb, a ledge to step along, or down on the rope */
+  private part(s: number): 'up' | 'ledge' | 'down' { const a = Math.abs(this.way2(s)) * 57.3; return a < 66 ? 'up' : a < 112 ? 'ledge' : 'down'; }
   private size(s: number) { return 1.12 * this.on(s).n * this.z; }
   /** A hold, seen from where the body is at s */
   private hold(s: number, x: number, y: number, k = 0): V { const p = this.on(s), a = this.lean(s), c = Math.cos(a), i = Math.sin(a), z = this.size(s), r = Math.sin(k * 91.7 + x) * 0.6; return { x: p.x + ((x + r) * c - y * i) * z, y: p.y + ((x + r) * i + y * c) * z }; }
-  /** Where a hand or foot goes next (the hand with an axe or a pole holds that, not the rock) */
-  private next(l: Limb, s: number, k: number) {
-    const f = this.f, w = f.wide || 1; if (f.gait === 'walk') { const two = 2 * this.stride / this.size(s); return l.hand ? this.hold(s, l.side * 5.6, clamp(0.6 - two, -8.4, -4.4)) : this.hold(s, l.side * 1.9, clamp(12.6 - two, 3.8, 9.4), k); } // upright: a leg is straight when it leaves the ground
-    if (f.gait === 'leap') return l.hand ? this.hold(s, l.side * 4.6, -13.6, k) : this.hold(s, l.side * 3.4, 7.4, k);
-    return l.hand ? this.hold(s, l.side * 4.2 * w, f.axes ? -16.4 : -18.8, k) : this.hold(s, l.side * 3.7 * w, 3.8, k);
+  /** Where a hand or foot is on you, halfway through its hold: ahead of that it reaches, after it pushes */
+  private pose(l: Limb, part: 'up' | 'ledge' | 'down'): [number, number] {
+    const f = this.f, w = f.wide || 1, axe = f.axes ? 2.4 : 0; if (f.gait === 'leap') return l.hand ? [4.6, -13.6] : [3.4, 7.4];
+    if (f.gait === 'walk') return l.hand ? [part === 'up' ? 5.6 : 6.2, -3.6] : [part === 'up' ? 1.9 : 2.4, part === 'up' ? 8.8 : 10.2];
+    if (part === 'ledge') return l.hand ? [5.4, -13.8 + axe] : [2.5, 10.6]; // face to the rock, standing on the ledge
+    if (part === 'down') return l.hand ? l.side > 0 ? [0.5, -15] : [-5, -1.5] : [3, 10.2]; // one hand on the rope above, the other lets it out
+    return l.hand ? [4.2 * w, -14.4 + axe] : [3.7 * w, 8.2];
   }
+  private next(l: Limb, s: number, k: number, part: 'up' | 'ledge' | 'down') { const [x, y] = this.pose(l, part); return this.hold(s, part === 'down' && l.hand && this.f.gait === 'climb' ? x : l.side * x, y, k); }
   /** Where hands and feet are when you just stay there, one side higher */
   private stance(l: Limb, s: number, high: boolean) {
-    const f = this.f, y = STRIDE * (high ? 0.9 : 1.75); if (f.gait === 'walk') return l.hand ? this.hold(s, l.side * 5.4, -5 + (high ? 0 : 0.8)) : this.hold(s, l.side * 1.9, high ? 9.4 : 11.6);
-    return l.hand ? this.hold(s, l.side * 4.6, (f.axes ? -16.8 : -18.8) + y) : this.hold(s, l.side * 3.3, 3.8 + y);
+    const part = this.f.gait === 'leap' ? 'up' : this.part(s), h = high ? 1 : -1, up = part === 'up'; if (this.f.gait === 'walk') return this.hold(s, l.side * (l.hand ? 5.4 : up ? 1.9 : 2.4), l.hand ? -5 - h * 0.4 : 10.8 - h * (up ? 1 : 0.4));
+    if (!up) { const [x, y] = this.pose(l, part); return this.hold(s, part === 'down' && l.hand ? x : l.side * x, y - h * 0.5); }
+    return l.hand ? this.hold(s, l.side * 4.6, (this.f.axes ? -10.8 : -12.8) - h * 1.9) : this.hold(s, l.side * 3.3, 9.8 - h * 1.9);
   }
 
   // ── standing still ──
@@ -64,7 +72,7 @@ export class Climber {
   private drop(x: number, y: number, c: string, o: Partial<Bit>) { if (this.rich) this.bits.push({ x, y, vx: 0, vy: 0, t: 0, life: 0.55, r: 0.6, grow: 0, g: 150 * (this.f.g || 1), c, blown: false, a: 0.85, ...o }); }
   private frame(a: number, b: number) { // the small patch that gets drawn
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let s = Math.max(0, a - TAIL); s <= b + 1; s += 2) { const p = this.on(Math.min(s, b)); x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
-    const m = (this.f.lamp ? 58 : this.f.gait === 'leap' ? 38 : 32) * Math.max(0.8, this.z); x0 -= m; y0 -= m; x1 += m; y1 += m; const st = this.cv.style, w = x1 - x0, h = y1 - y0, unit = (this.cv.parentElement!.clientWidth || 390) / 390, d = unit * Math.min(devicePixelRatio || 1, 2.5);
+    const m = (this.f.lamp ? 58 : this.f.gait === 'leap' ? 38 : 32) * Math.max(0.8, this.z); x0 -= m; y0 -= m; x1 += m; y1 += m; const st = this.cv.style, w = x1 - x0, h = y1 - y0, d = this.unit * Math.min(devicePixelRatio || 1, 2.5);
     st.left = `${x0 / 3.9}%`; st.top = `${y0 / 8.44}%`; st.width = `${w / 3.9}%`; st.height = `${h / 8.44}%`; this.cv.width = Math.ceil(w * d); this.cv.height = Math.ceil(h * d); this.g.setTransform(d, 0, 0, d, -x0 * d, -y0 * d);
   }
   rest(s: number) { this.stop(); this.frame(s, s); this.place(s); this.draw(); }
@@ -73,16 +81,17 @@ export class Climber {
   // ── climbing ──
   climb(a: number, b: number) {
     this.stop(); this.frame(a, b); this.place(a);
-    const F = this.f, { n, ms } = pulls(b - a, F), stride = (b - a) / n, all = ms / 1000, one = all / n, work = 1 - (this.stride = stride, F.rest || 0), leap = F.gait === 'leap', soft = F.ground === 'snow' || F.ground === 'ash' || F.ground === 'mars', all4 = [0, 1, 2, 3];
-    let t = 0, last = 0, k = -1, landed = false, out = false, wind = 0;
+    const F = this.f, { n, ms } = pulls(b - a, F), stride = (b - a) / n, all = ms / 1000, one = all / n, work = 1 - (F.rest || 0), leap = F.gait === 'leap', soft = F.ground === 'snow' || F.ground === 'ash' || F.ground === 'mars', all4 = [0, 1, 2, 3];
+    let t = 0, last = 0, k = -1, part: 'up' | 'ledge' | 'down' = 'up', movers: readonly number[] = all4, landed = false, out = false, wind = 0;
     const land = (l: Limb) => { // it holds: something comes loose, and stays or falls the way it would there
       const z = this.size(this.s); if (!l.hand && F.prints) { this.prints.push({ x: l.to.x, y: l.to.y, s: this.s, z }); if (this.prints.length > 24) this.prints.shift(); }
       if (l.hand === (F.gait === 'walk') && !leap) return; const m = leap ? Math.ceil(F.bits / 4) : F.bits;
       for (let q = 0; q < m; q++) { const u = this.rnd() - 0.5, v = this.rnd(); this.drop(l.to.x + u * 2, l.to.y - (F.axes ? 3 * z : 0), F.loose, soft ? { vx: u * 16, vy: -5 - v * 9, g: 26 * (F.g || 1), life: 0.55 + v * 0.35, r: (0.6 + v * 0.5) * this.z, grow: 2.2, a: 0.6 } : { vx: u * (F.axes ? 44 : 20), vy: (F.axes ? -16 : -4) - v * 10, life: 0.5 + v * 0.3, r: (0.4 + v * 0.35) * this.z }); }
     };
     const tick = () => { // one small step of the world
-      t += STEP; if (t > all) { settle(); return; } const j = Math.min(n - 1, Math.floor(t / one)), whole = t / one - j, f = Math.min(1, whole / work), base = a + stride * j, movers = leap ? all4 : j % 2 ? [2, 3] : [0, 1], z0 = this.size(this.s);
-      if (j !== k) { k = j; landed = out = false; for (const i of movers) { const l = this.limbs[i]; l.from = l.at; l.to = this.next(l, leap ? base + stride : base, j + 4 + i); } }
+      t += STEP; if (t > all) { settle(); return; } const j = Math.min(n - 1, Math.floor(t / one)), whole = t / one - j, f = Math.min(1, whole / work), base = a + stride * j, z0 = this.size(this.s);
+      if (j !== k) { k = j; landed = out = false; part = leap ? 'up' : this.part(base + stride * 0.6); const right = this.way2(base) > 0; // a wall: a hand and the other foot. A ledge: one side, then the other
+        movers = leap || (part === 'down' && F.gait === 'climb') ? all4 : part === 'ledge' ? (j % 2 === 0) === right ? [0, 3] : [2, 1] : j % 2 ? [2, 3] : [0, 1]; for (const i of movers) { const l = this.limbs[i]; l.from = l.at; l.to = this.next(l, Math.min(base + stride, this.length), j + 4 + i, part); } }
       const side = this.limbs[movers[0]].side;
       if (leap) { // crouch, push off, float, land softly
         const u = clamp((f - 0.2) / 0.62, 0, 1), r = clamp((f - 0.24) / 0.6, 0, 1), go = u * 0.75 + ease(u) * 0.25; this.air = Math.sin(Math.PI * u) * clamp(stride / 14, 0.7, 1);
@@ -90,7 +99,13 @@ export class Climber {
         if (r >= 1 && !landed) { landed = true; for (const l of this.limbs) land(l); this.onHold?.(); }
         this.s = base + stride * go; body((ease(f / 0.16) * (f < 0.2 ? 1 : 0) + Math.sin(Math.PI * clamp((f - 0.8) / 0.2, 0, 1)) * 0.8) * 1.9 * z0, 0); return;
       }
-      const reach = clamp(f / 0.46, 0, 1), h = F.hit || 0, r = ease(reach) * (1 - h) + reach ** 3 * h, slide = (F.slip || 0) * ease((f - 0.5) / 0.32) * z0; // the harder it lands, the later and faster it comes
+      if (movers === all4) { // down the rope: lean back, push off with both feet, a small hop, and again
+        const u = clamp((f - 0.12) / 0.6, 0, 1); this.air = Math.sin(Math.PI * u) * 0.32; this.s = base + stride * ease((f - 0.1) / 0.75);
+        for (const i of all4) { const l = this.limbs[i], r = ease(l.hand ? f / 0.4 : u); if (l.hand) { const q = this.next(l, this.s, 0, part); l.at = { x: l.from.x + (q.x - l.from.x) * r, y: l.from.y + (q.y - l.from.y) * r }; } else l.at = { x: l.from.x + (l.to.x - l.from.x) * r, y: l.from.y + (l.to.y - l.from.y) * r - Math.sin(Math.PI * u) * 1.6 * z0 }; l.turn = 0; }
+        if (u >= 1 && !landed) { landed = true; for (const i of [1, 3]) { const l = this.limbs[i]; for (let q = 0; q < 2; q++) this.drop(l.to.x + this.rnd() * 2 - 1, l.to.y, F.loose, { vx: this.rnd() * 20 - 10, r: 0.5 * this.z }); } this.onHold?.(); }
+        body(Math.sin(Math.PI * clamp((f - 0.7) / 0.3, 0, 1)) * z0, 0); return;
+      }
+      this.air = 0; const reach = clamp(f / 0.46, 0, 1), h = F.hit || 0, r = ease(reach) * (1 - h) + reach ** 3 * h, slide = (F.slip || 0) * ease((f - 0.5) / 0.32) * z0; // the harder it lands, the later and faster it comes
       for (const i of movers) { const l = this.limbs[i], up = Math.sin(Math.PI * reach); l.turn = -l.side * up * 0.75; l.at = { x: l.from.x + (l.to.x - l.from.x) * r + up * 1.3 * this.z * l.side * (F.gait === 'walk' && !l.hand ? 0.3 : 1), y: l.from.y + (l.to.y - l.from.y) * r + (l.hand ? up * h * 2.2 * this.z : slide) }; }
       if (reach >= 1 && !landed) { landed = true; for (const i of movers) land(this.limbs[i]); this.vel.y += h * 16 * this.z; this.onHold?.(); }
       if (F.rest && whole > work && !out) { out = true; const c = this.lean(this.s); for (let q = 0; q < 3; q++) this.drop(this.pos.x + (14 * Math.sin(c) + side * 3.4) * z0, this.pos.y - 14.6 * z0, '#ffffff', { vx: side * (5 + q * 3), vy: -4 - q, g: 0, life: 0.75, r: 0.7 * this.z, grow: 3.4, a: 0.42 }); }
