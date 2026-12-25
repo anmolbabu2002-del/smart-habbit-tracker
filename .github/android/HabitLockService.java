@@ -606,11 +606,13 @@ public class HabitLockService extends Service {
             overlayPackage = old != null ? pkg : null;
             return;
         }
-        removeLater(old, 300); // (once the new one is drawn)
+        removeLater(old, 300, screen);
     }
 
-    /** Takes a lock screen down (now, or once what it's sending you to is in front) */
-    private void removeLater(final View v, long ms) {
+    /** Takes a lock screen down (now, or once what it's sending you to is in front). With a fresh copy taking
+     *  over: only when that one is really on the screen, however long a busy phone needs for it. Until then a
+     *  finger lands on this one; taken away too early, the tap would land on nothing. */
+    private void removeLater(final View v, long ms, final Screen fresh) {
         if (v == null || windowManager == null) return;
         final long latest = SystemClock.elapsedRealtime() + ms + 2000;
         handler.postDelayed(new Runnable() {
@@ -618,6 +620,7 @@ public class HabitLockService extends Service {
                 // A finger is on this copy, or its tap hasn't been carried out yet (a busy phone can take
                 // over a second): taking it away now would throw the tap away
                 if (v instanceof Screen && (((Screen) v).tapping || ((Screen) v).down && SystemClock.elapsedRealtime() < latest)) { handler.postDelayed(this, 100); return; }
+                if (fresh != null && overlay != null && !fresh.onScreen() && SystemClock.elapsedRealtime() < latest) { handler.postDelayed(this, 50); return; }
                 try { windowManager.removeView(v); } catch (Exception ignored) { /* already gone */ }
                 android.util.Log.i("UltradianLock", "copy " + Integer.toHexString(v.hashCode()) + " gone");
             }
@@ -633,8 +636,20 @@ public class HabitLockService extends Service {
         private Screen to = null;       // where this touch goes: another copy
         private boolean direct = false; // or: press the button here, by ourselves
         private float x, y;
+        private long leads = 0;         // since when Android has it as the window in charge (only ever one it shows)
 
         Screen() { super(HabitLockService.this); }
+
+        @Override public void onWindowFocusChanged(boolean has) {
+            super.onWindowFocusChanged(has);
+            if (has && leads == 0) {
+                leads = SystemClock.elapsedRealtime();
+                android.util.Log.i("UltradianLock", "copy " + Integer.toHexString(hashCode()) + " leads");
+            }
+        }
+
+        /** It's shown, and touches have had a moment to find their way to it */
+        boolean onScreen() { return leads > 0 && SystemClock.elapsedRealtime() - leads >= 100; }
 
         /** For the phone test's log: when this copy went up, and when it could first be seen */
         void sayWhenDrawn() {
@@ -699,7 +714,7 @@ public class HabitLockService extends Service {
         overlay = null;
         overlayPackage = null;
         openTried = false;
-        removeLater(v, ms);
+        removeLater(v, ms, null);
     }
 
     private void hideOverlay() {

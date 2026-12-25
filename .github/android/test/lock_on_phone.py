@@ -5,6 +5,7 @@ import base64, html, json, os, re, subprocess, sys, time
 APK, PKG = sys.argv[1], 'com.anmoljha.ultradian'
 PREFS = f'/data/data/{PKG}/shared_prefs/ultradian_habit_lock.xml'
 results = []
+early, landed = [], []  # Android's own lines about the lock's window: listed without a place on the screen, and when tapped
 
 
 def adb(*a, timeout=60):
@@ -26,11 +27,14 @@ def covered():
 
 def touchable(seconds):
     """Seconds until a finger can land on the lock: Android's own list of windows that get touches has it, and
-    not as one that isn't visible yet. (covered() is true a little earlier, before the first picture is there.)"""
+    not as one that isn't visible yet, or has no place on the screen yet (then touches still go to what's under it).
+    (covered() is true a little earlier, before the first picture is there.)"""
     t0 = time.time()
     while time.time() - t0 < seconds:
         for l in sh("dumpsys input | grep -E \"name='[0-9a-f]+ \"").split('\n'):
             if re.search(r"^\s*\d+: name='[0-9a-f]+ " + re.escape(PKG) + "'", l) and not re.search(r'NOT_VISIBLE|NOT_TOUCHABLE', l):
+                if re.search(r'touchableRegion=<empty>|frame=\[0,0\]\[0,0\]', l): early.append(l.strip()[:420]); continue
+                landed[:] = [l.strip()[:420]]
                 return round(time.time() - t0, 1)
         time.sleep(0.05)
     return None
@@ -221,9 +225,9 @@ for i in range(24):
         lost.append('no button'); break
     sh(f'log -p i -t UltradianLock "TAP {i} sent"; input tap {m.group(1)} {m.group(2)}; log -p i -t UltradianLock "TAP {i} over"')
     if wait(False, 6) is None:
-        lost.append(f'{i}: tapped soon after'); touches(); home(); time.sleep(2)
+        lost.append(f'{i}: tapped soon after'); print('      tapped on:', landed); touches(); home(); time.sleep(2)
     time.sleep(1)
-print('      from there to seen, in seconds:', seen, flush=True)
+print('      from there to seen, in seconds:', seen, '| listed before it had a place:', len(early), early[:1], flush=True)
 note('24 quick taps, none lost', not lost, lost or '')
 start(LOCKED); wait(True, 8)
 
