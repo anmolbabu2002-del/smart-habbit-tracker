@@ -45,7 +45,7 @@ function Peek({ onDone }: { onDone: () => void }) {
   useEffect(() => { const a = window.setTimeout(() => { play('camp'); setM(t.now); }, 480), b = window.setTimeout(() => { sawToday(t.done); done.current(); }, 480 + GROW_MS + 1700); return () => { clearTimeout(a); clearTimeout(b); }; }, [t.now, t.done]);
   return <motion.button ref={box} type="button" className={'peek' + (art.dark ? ' dark' : '')} aria-label={`${meters(t.now)} up. See the climb`} initial={{ y: -270, opacity: 0.6 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -280, transition: { duration: 0.28, ease: 'easeIn' } }} transition={{ type: 'spring', stiffness: 300, damping: 28 }}
     onClick={() => { sawToday(t.done); onDone(); window.dispatchEvent(new CustomEvent('ultradian:tab', { detail: 'climb' })); }}>
-    {at && <PeakArt peak={peak} base={base} m={m} z={0.62} style={{ left: at.x, top: at.y, width: PW * at.k, height: PH * at.k }} />}
+    {at && <PeakArt peak={peak} base={base} m={m} z={0.8} style={{ left: at.x, top: at.y, width: PW * at.k, height: PH * at.k }} />}
     <i className="peek-veil" style={{ background: `linear-gradient(100deg, ${art.dark ? art.sky : art.mist} 18%, transparent 58%)` }} />
     <span className="peek-say"><b><Height to={m} ms={GROW_MS} /> m</b><i>+{meters(t.now - t.start)} today</i></span>
   </motion.button>;
