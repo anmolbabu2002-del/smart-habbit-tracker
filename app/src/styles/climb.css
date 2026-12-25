@@ -2,7 +2,7 @@
 .pk { position: absolute; overflow: hidden; pointer-events: none; }
 .pk img, .pk svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .pk canvas { position: absolute; opacity: 0; transition: opacity .3s; } .pk.ready canvas { opacity: 1; }
-.pk img { opacity: 0; transition: opacity .3s; } .pk.ready img { opacity: 1; }
+.pk img { transition: opacity .3s; }
 .pk svg { opacity: 0; transition: opacity .3s; will-change: transform; } .pk.ready svg { opacity: 1; }
 .pk path { fill: none; stroke-linecap: round; stroke-linejoin: round; } .pk path[fill] { fill: #ff7a1f; }
 .pk-dots { stroke: #fff; opacity: .7; } .pk-shade { stroke: #141c3c; opacity: .28; }

@@ -9,7 +9,7 @@ import { goalOf, reached } from '../lib/climb';
 import { party, useParty, type Party } from '../lib/celebrate';
 import { play } from '../lib/sound';
 import type { Tab } from '../components/TabBar';
-import { PH, PW, PeakArt, artOf, growMs, spotOf } from './Peak';
+import { PH, PW, PeakArt, artOf, farUp, growMs, lightOf, spotOf } from './Peak';
 import { Height } from './Height';
 import { fullDay, meters, sawToday, seenHeight, seenToday, takeReached, useClimb } from './useClimb';
 
@@ -36,7 +36,7 @@ export function ClimbHost({ tab, busy }: { tab: Tab; busy: boolean }) {
 
 const ZOOM = 1.75;
 function Peek({ onDone }: { onDone: () => void }) {
-  const s = useApp(), t = useClimb(s), { peak, base } = goalOf(s, t.now), art = artOf(peak), [m, setM] = useState(() => seenHeight(s, t)), ms = useRef(1700), done = useRef(onDone); done.current = onDone;
+  const s = useApp(), t = useClimb(s), { peak, base } = goalOf(s, t.now), art = artOf(peak), light = lightOf(peak, farUp(t.now, base, peak.m)), [m, setM] = useState(() => seenHeight(s, t)), ms = useRef(1700), done = useRef(onDone); done.current = onDone;
   const box = useRef<HTMLButtonElement>(null), [at, setAt] = useState<{ k: number; x: number; y: number } | null>(null), here = art.way[Math.round(spotOf(peak, base, t.now) * (art.way.length - 1))], left = here[0] < 190; // on the left of the mountain, the words go to the right
   useLayoutEffect(() => { // close to where you are, and never past the picture's edge
     const w = box.current!.clientWidth, h = box.current!.clientHeight, k = w / PW * ZOOM, p = here, keep = (v: number, min: number) => Math.min(0, Math.max(min, v));
@@ -47,7 +47,7 @@ function Peek({ onDone }: { onDone: () => void }) {
   return <motion.button ref={box} type="button" className={'peek' + (art.dark ? ' dark' : '') + (left ? ' flip' : '')} aria-label={`${meters(t.now)} up. See the climb`} initial={{ y: -270, opacity: 0.6 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -280, transition: { duration: 0.28, ease: 'easeIn' } }} transition={{ type: 'spring', stiffness: 300, damping: 28 }}
     onClick={() => { sawToday(t.done); onDone(); window.dispatchEvent(new CustomEvent('ultradian:tab', { detail: 'climb' })); }}>
     {at && <PeakArt peak={peak} base={base} m={m} z={0.98} style={{ left: at.x, top: at.y, width: PW * at.k, height: PH * at.k }} />}
-    <i className="peek-veil" style={{ background: `linear-gradient(${left ? 260 : 100}deg, ${art.dark ? art.sky : art.mist} 18%, transparent 58%)` }} />
+    <i className="peek-veil" style={{ background: `linear-gradient(${left ? 260 : 100}deg, ${art.dark ? light.sky : light.mist} 18%, transparent 58%)` }} />
     <span className="peek-say"><b><Height to={m} ms={ms.current} /> m</b><i>+{meters(t.now - t.start)} today</i></span>
   </motion.button>;
 }

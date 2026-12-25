@@ -6,7 +6,7 @@ import { useApp } from '../lib/store';
 import { goalOf } from '../lib/climb';
 import { useParty } from '../lib/celebrate';
 import { play } from '../lib/sound';
-import { FOOT, PH, PW, PeakArt, artOf, growMs } from './Peak';
+import { FOOT, PH, PW, PeakArt, artOf, farUp, growMs, lightOf } from './Peak';
 import { Height } from './Height';
 import { fullDay, meters, monthAgo, sawToday, seenHeight, useClimb } from './useClimb';
 
@@ -29,7 +29,7 @@ export function Climb() {
 
   const up = ago == null ? 0 : t.now - ago, empty = !s.habits.length;
   const say = t.mark ? 'The climb goes on tomorrow' : up > 0 ? `+${meters(up)} in 30 days` : t.now > t.start ? `+${meters(t.now - t.start)} today` : `Every finished day is ${meters(50)}`;
-  return <main ref={box} className={'screen climb' + (dark ? ' dark' : '')} style={{ background: artOf(peak).mist }}>
+  return <main ref={box} className={'screen climb' + (dark ? ' dark' : '')} style={{ background: lightOf(peak, farUp(t.now, base, peak.m)).mist }}>
     <h1 className="sr-only">Climb</h1>
     <PeakArt key={peak.m} peak={peak} base={base} m={m} ago={ago} style={{ left: at.x, top: at.y, width: PW * at.k, height: PH * at.k }} />
     <header className="climb-head" role="status" aria-label={`${t.now} metres up. ${say}`}><b><Height to={m} ms={ms.current} /><small> m</small></b><span>{say}</span></header>

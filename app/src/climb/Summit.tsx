@@ -11,7 +11,7 @@ import { play } from '../lib/sound';
 import { haptic } from '../lib/native';
 import { REST } from '../lib/noto/face';
 import { NotoArt } from '../components/NotoArt';
-import { PH, PW, PeakArt, artOf } from './Peak';
+import { PH, PW, PeakArt, artOf, lightOf } from './Peak';
 import { Height } from './Height';
 import { meters, monthAgo } from './useClimb';
 
@@ -19,7 +19,7 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const JOY = { ...REST, blush: 0, armL: 60, armR: 155, eyeOpen: 0, eyeHappy: 1, mouthOpen: 0.75, mouthSmile: 1, mouthWide: 1.15, tongue: 0.6 };
 
 export function Summit({ p, onDone }: { p: Extract<Party, { kind: 'summit' }>; onDone: () => void }) {
-  const i = Math.max(0, PEAKS.findIndex(x => x.m === p.m)), peak = PEAKS[i], base = PEAKS[i - 1]?.m ?? 0, art = artOf(peak), top = art.way.at(-1)!;
+  const i = Math.max(0, PEAKS.findIndex(x => x.m === p.m)), peak = PEAKS[i], base = PEAKS[i - 1]?.m ?? 0, art = artOf(peak), mist = lightOf(peak, 1).mist, top = art.way.at(-1)!;
   const [beat, setBeat] = useState(0), flag = useRef<HTMLDivElement>(null), timers = useRef<number[]>([]);
   const [up] = useState(() => { const a = monthAgo(getState()); return a == null ? 0 : peak.m - a; });
   const [at] = useState(() => { const w = innerWidth, h = innerHeight, k = Math.max(w / PW, h / PH) * 1.5, x = w / 2, y = Math.max(150, h * 0.36), keep = (v: number, min: number) => Math.min(0, Math.max(min, v)); return { k, x: keep(x - top[0] * k, w - PW * k), y: Math.min(0, y - top[1] * k) }; }); // the peak in the middle
@@ -38,7 +38,7 @@ export function Summit({ p, onDone }: { p: Extract<Party, { kind: 'summit' }>; o
     return () => T.forEach(clearTimeout);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const show = beat >= 2;
-  return <div className={'smt b' + beat + (art.dark ? ' dark' : '')} style={{ background: art.mist, ['--mist' as string]: art.mist }} onClick={() => { if (beat < 2) { play('summit'); plant(); } }}>
+  return <div className={'smt b' + beat + (art.dark ? ' dark' : '')} style={{ background: mist, ['--mist' as string]: mist }} onClick={() => { if (beat < 2) { play('summit'); plant(); } }}>
     <div className="smt-near" style={{ transformOrigin: `${px}px ${py}px` }}><PeakArt peak={peak} base={base} m={beat >= 1 ? peak.m : base + (peak.m - base) * 0.45} z={0.8} you={false} ms={show ? 200 : 2250} style={{ left: at.x, top: at.y, width: PW * at.k, height: PH * at.k }} /></div>
     <div className="smt-glow" style={{ left: px, top: py - 130 }} />
     <div className="smt-top" style={{ left: px, top: py }}>
