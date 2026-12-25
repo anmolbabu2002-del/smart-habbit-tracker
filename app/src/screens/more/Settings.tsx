@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { LockSimple, Bell, BellRinging, SquaresFour, Moon, SpeakerHigh, DownloadSimple, UploadSimple, User, CheckCircle, WarningCircle, CaretRight, Vibrate } from '@phosphor-icons/react';
+import { LockSimple, Bell, BellRinging, SquaresFour, Moon, SpeakerHigh, DownloadSimple, UploadSimple, User, CheckCircle, WarningCircle, CaretRight, Vibrate, ShieldCheck } from '@phosphor-icons/react';
 import { useApp, update } from '../../lib/store';
 import { habitLocked, lockStatus, openOverlay, openUsageAccess, syncLock, lockHours, lockedAppNames, type LockStatus } from '../../lib/lock';
 import { LockedAppsSheet, hoursText } from '../../components/LockSettings';
@@ -13,6 +13,9 @@ import { Sheet } from '../../components/Sheet';
 import { TurnOffCoach } from '../../components/TurnOffCoach';
 import { streakOf } from '../../lib/streak';
 import { widgetStatus, pinWidget, type WidgetStatus } from '../../lib/widget';
+import { GuardCard, protect } from '../../components/GuardPrompt';
+import { dropGuard, guardOn } from '../../lib/guard';
+import { ConfirmOff } from '../../components/ConfirmOff';
 import { MANUAL_STEPS } from '../../components/WidgetPrompt';
 
 function Switch({ on }: { on: boolean }) { return <span className={'switch' + (on ? ' on' : '')}><i /></span>; }
@@ -70,6 +73,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
           <PermRow ok={st.usageAccess} title="Usage access" text="Lets the lock see which app is open." onClick={() => openUsageAccess().catch(() => {})} />
           <PermRow ok={st.overlay} title="Display over other apps" text="Lets the lock screen cover a blocked app." onClick={() => openOverlay().catch(() => {})} />
         </>}
+        {isNative && <GuardRow />}
         <p className="fine left">While apps are locked you can’t turn this off, delete or rename habits, or restore a backup. Focus sessions use the same two permissions. Nothing about your app use is saved or sent.</p>
       </div>
 
@@ -120,6 +124,33 @@ export function Settings({ onBack }: { onBack: () => void }) {
       <TurnOffCoach open={coach} streak={streakOf(s)} onKeep={() => setCoach(false)} onOff={() => { setCoach(false); setLock(false); play('pop'); toast('Habit Lock is off'); }} />
     </Page>
   );
+}
+
+/** Uninstall protection: explained before it's asked for; like the lock itself, it can't be dropped while apps are locked */
+function GuardRow() {
+  const [on, setOn] = useState<boolean | null>(null), [ask, setAsk] = useState(false), [sure, setSure] = useState(false);
+  useEffect(() => {
+    const look = () => { if (!document.hidden) guardOn().then(setOn); };
+    look();
+    document.addEventListener('visibilitychange', look);
+    return () => document.removeEventListener('visibilitychange', look);
+  }, []);
+  if (on === null) return null;
+  const tap = () => {
+    if (!on) { play('tap'); setAsk(true); return; }
+    if (habitLocked()) { lockedToast('Turning protection off'); return; }
+    play('tap');
+    setSure(true);
+  };
+  return <>
+    <button type="button" className="set-row" onClick={tap}>
+      <span className="set-ico mint"><ShieldCheck size={22} weight="fill" /></span>
+      <span className="set-text"><b>Uninstall protection</b><small>{on ? 'Noto can’t be uninstalled' : 'So a weak day can’t delete your work'}</small></span>
+      <Switch on={on} />
+    </button>
+    <GuardCard open={ask} onNo={() => { play('tap'); setAsk(false); }} onYes={() => { play('tap'); setAsk(false); protect(setOn); }} />
+    <ConfirmOff open={sure} onKeep={() => { play('tap'); setSure(false); }} onOff={async () => { setSure(false); await dropGuard(); play('toggle'); setOn(false); toast('Protection is off'); }} />
+  </>;
 }
 
 function PermRow({ ok, title, text, onClick }: { ok: boolean; title: string; text: string; onClick: () => void }) {

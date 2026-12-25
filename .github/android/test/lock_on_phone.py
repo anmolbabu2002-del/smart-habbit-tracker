@@ -316,6 +316,30 @@ sh(f'appops set {PKG} GET_USAGE_STATS allow'); recheck()
 back = icon(); note('on again: the icon is back', back == ['IconDone'], back)
 
 print('\nWhat the lock wrote down:\n' + sh(f'cat /data/data/{PKG}/shared_prefs/ultradian_diag.xml').replace('&#10;', '\n')[:9000])
+# uninstall protection: with it on Android refuses, and its own way out still works
+def press(words):
+    """Taps a button or row of any screen by its words"""
+    for _ in range(8):
+        seen = sh('uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; cat /data/local/tmp/ui.xml')
+        for text, x1, y1, x2, y2 in re.findall(r'text="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', seen):
+            if any(w.lower() in text.lower() for w in words):
+                sh(f'input tap {(int(x1) + int(x2)) // 2} {(int(y1) + int(y2)) // 2}'); time.sleep(2)
+                return text
+        time.sleep(1.5)
+    print('      not on screen:', words, re.findall(r'text="([^"]+)"', seen)[:25], flush=True)
+    return None
+
+
+home(); time.sleep(2)
+print('     ', sh(f'dpm set-active-admin --user 0 {PKG}/.NotoGuard'))
+said = sh(f'pm uninstall {PKG}'); note('protected: Android refuses to uninstall it', 'Success' not in said and PKG in sh('pm list packages'), said[-160:])
+sh(f'am start -a android.intent.action.DELETE -d package:{PKG}'); card('guard-uninstall', 4); home(); time.sleep(1)
+sh('am start -n "com.android.settings/.Settings\\$DeviceAdminSettingsActivity"'); time.sleep(4); card('guard-list', 0)
+row = press(['Noto']); card('guard-page', 1); b = press(['Deactivate']); card('guard-warning', 1); press(['OK']); time.sleep(3)
+still = f'{PKG}/' in sh('dumpsys device_policy | grep -A3 "Enabled Device Admins"')
+note('and can be turned off in the phone settings', bool(b) and not still, f'{row}, {b}')
+said = sh(f'pm uninstall {PKG}'); note('then it uninstalls like any app', 'Success' in said, said[-160:])
+
 print(f'\n{sum(results)}/{len(results)} passed')
 print('phone:', '\n'.join(l for l in sh('logcat -d').split('\n') if re.search('ultradian', l) and re.search('ActivityTaskManager|Background activity|ANR|Displayed|Choreographer', l))[-3500:])
 print('crashes:', sh('logcat -d -b crash')[-3000:] or 'none')

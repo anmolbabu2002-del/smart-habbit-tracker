@@ -3,6 +3,7 @@
 - PACKAGE_USAGE_STATS: "Usage access" (which app is in front, checked only while the lock is on)
 - SYSTEM_ALERT_WINDOW: "Display over other apps" (the lock screen over a blocked app)
 - FOREGROUND_SERVICE(_SPECIAL_USE): the lock runs as a visible background service
+- NotoGuard: uninstall protection, off until the user turns it on
 - the service, its restart receiver, and package visibility for the blocked apps' names
 """
 import os
@@ -89,6 +90,19 @@ components = '''
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/noto_widget_info" />
+        </receiver>
+        <receiver
+            android:name="com.anmoljha.ultradian.NotoGuard"
+            android:label="@string/guard_name"
+            android:description="@string/guard_about"
+            android:permission="android.permission.BIND_DEVICE_ADMIN"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/noto_guard" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
         </receiver>
         <receiver
             android:name="com.anmoljha.ultradian.HabitLockReceiver"

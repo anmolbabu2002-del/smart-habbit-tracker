@@ -1,3 +1,4 @@
+import { GuardPrompt } from './components/GuardPrompt';
 import { WidgetPrompt } from './components/WidgetPrompt';
 import { takeWidgetTicks, listenWidget } from './lib/widget';
 import { DeleteHabitConfirm } from './components/DeleteHabitConfirm';
@@ -93,6 +94,7 @@ export function App() {
       <AnimatePresence>{s.focus.active && <FocusRun key="run" a={s.focus.active} />}</AnimatePresence>
       <DeleteHabitConfirm />
       <WidgetPrompt />
+      <GuardPrompt quiet={tab === 'today' && !proving && !page && !s.focus.active} />
       <Toasts />
       <ClimbHost tab={tab} busy={!!proving || !!page || !!s.focus.active} />
       <CelebrationHost />

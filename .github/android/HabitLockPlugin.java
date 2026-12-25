@@ -72,9 +72,24 @@ public class HabitLockPlugin extends Plugin {
         r.put("running", HabitLockService.running);
         r.put("popups", HabitReminders.popsUp(c));
         r.put("needs", new JSArray(NotoNeeds.off(c)));
+        r.put("guard", NotoGuard.on(c));
         r.put("dnd", FocusDnd.granted(c));
         r.put("maker", android.os.Build.MANUFACTURER == null ? "" : android.os.Build.MANUFACTURER.toLowerCase());
         call.resolve(r);
+    }
+
+    /** Uninstall protection: Android asks the user itself, and only they can say yes */
+    @PluginMethod
+    public void guardAsk(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("asked", NotoGuard.ask(getActivity()));
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void guardOff(PluginCall call) {
+        NotoGuard.off(getContext());
+        call.resolve();
     }
 
     /** Saves today's state from the web app and starts or stops the lock to match. */

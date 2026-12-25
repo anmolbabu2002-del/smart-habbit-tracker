@@ -983,8 +983,6 @@ button.voice-row > span, .voice-pick > span { flex: 1; display: grid; }
 .cal-day.done { color: #fff; background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.45), transparent 45%), var(--hc);
   box-shadow: 0 3px 0 var(--he), 0 6px 12px -6px var(--he); }
 .cal-day.pass { color: var(--blue); background: var(--blue-soft); border: 1.5px solid color-mix(in srgb, var(--blue) 45%, transparent); }
-.cal-day.missed { color: var(--red); background: repeating-linear-gradient(135deg, rgba(255, 75, 75, 0.08) 0 4px, transparent 4px 8px), var(--bg);
-  border: 1.5px solid color-mix(in srgb, var(--red) 35%, transparent); filter: saturate(0.8); }
 .cal-day.today { border: 2px dashed var(--orange); color: var(--orange-edge); }
 .cal-day.future { opacity: 0.35; }
 .cal-day.before { opacity: 0.25; }
@@ -1276,7 +1274,6 @@ button.bubble:active { transform: scale(0.985); }
 .cal-stats { grid-template-columns: repeat(3, 1fr); margin-top: 14px; }
 .cal-sheet .ins { margin-top: 10px; }
 .cal-day.done { background: var(--hc); }
-.cal-day.missed { background: none; border: 1.5px solid color-mix(in srgb, var(--red) 30%, transparent); color: color-mix(in srgb, var(--red-edge) 70%, transparent); }
 .rp-note svg { vertical-align: -2px; margin-right: 2px; }
 
 /* coach: the style is one quiet line, picked in a small sheet */
@@ -1809,14 +1806,17 @@ button.bubble:active { transform: scale(0.985); }
 .cal-day { position: relative; }
 .cal-day.now:not(.today) { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--orange) 55%, transparent); }
 .cal-day.off.now { opacity: 0.7; }
-.cal-lock { position: absolute; right: -3px; top: -3px; width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--blue); color: #fff; box-shadow: 0 0 0 2px var(--card, #fff); }
 .cal-score.met svg { flex: none; }
 
-/* a day missed with no Cryo: crossed out by hand in red ink, a little crooked */
-.cal-day.missed { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--red) 10%, transparent) 0 3px, transparent 3px 7px), var(--red-soft);
-  border: 2px solid color-mix(in srgb, var(--red) 60%, transparent); transform: rotate(-3deg); }
-.cal-x { width: 70%; height: 70%; color: #D61F2C; filter: drop-shadow(0 1.5px 0 color-mix(in srgb, var(--red-edge) 35%, transparent)); }
+/* a day missed with no Cryo: you see it at once and it stings a little, but it doesn't shout */
+.cal-day.missed { background: color-mix(in srgb, var(--red) 15%, var(--card)); border: 1.5px solid color-mix(in srgb, var(--red) 32%, transparent); color: var(--red); }
+.cal-sheet .cal-score.missed { background: color-mix(in srgb, var(--red) 15%, var(--card)); color: var(--red-edge); }
+
+/* uninstall protection: Noto with a shield */
+.gp-art { position: relative; display: grid; place-items: center; margin-top: 2px; }
+.gp-art > svg:last-child { position: absolute; right: -14px; bottom: -4px; color: var(--mint); filter: drop-shadow(0 0 0 #fff) drop-shadow(0 3px 4px rgba(20, 24, 33, 0.18)); }
+.gp .wp-list svg { color: var(--mint-edge); }
+.gp-next { color: var(--ink-soft); font-weight: 700; font-size: 0.8rem; }
 
 /* streak sheet: a tiny "i" that pops the rules out as a small card */
 .streak-sheet.calm { position: relative; }
