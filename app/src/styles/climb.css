@@ -1,16 +1,11 @@
 /* The climb (src/climb): a ready-made picture of a mountain, and one line on it. Nothing moves at rest. */
 .pk { position: absolute; overflow: hidden; pointer-events: none; }
 .pk img, .pk svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.pk canvas { position: absolute; opacity: 0; transition: opacity .3s; } .pk.ready canvas { opacity: 1; }
 .pk img { opacity: 0; transition: opacity .3s; } .pk.ready img { opacity: 1; }
 .pk svg { opacity: 0; transition: opacity .3s; will-change: transform; } .pk.ready svg { opacity: 1; }
 .pk path { fill: none; stroke-linecap: round; stroke-linejoin: round; } .pk path[fill] { fill: #ff7a1f; }
-.pk-dots { stroke: #fff; opacity: .92; } .pk-edge { stroke: #fff; opacity: .9; } .pk-line { stroke: #ff7a1f; }
-/* the climber: two legs that swing while the line grows */
-.pk .me-leg path { stroke: #2d3a5e; stroke-width: 2.7px; } .pk .me-leg.b path { stroke: #202a47; } .pk .me-leg .me-boot { stroke: #5a3524; stroke-width: 2.5px; } .me-leg { transform-origin: .3px -14px; }
-.pk .me-pole { stroke: #3d4666; stroke-width: .9px; } .pk .me-coat { fill: #f26a16; } .pk .me-arm { stroke: #cf4e0a; stroke-width: 2.1px; } .pk .me-pack { fill: #2c4a86; } .me-face { fill: #e9b78f; } .pk .me-hat { fill: #263154; }
-.pk .me-rim { opacity: .85; } .pk .me-rim :is(path, circle) { stroke: #fff; stroke-width: 1.7px; } .pk .me-rim .me-leg path, .pk .me-rim .me-arm { stroke: #fff; stroke-width: 4.1px; } .pk .me-rim .me-pole { stroke-width: 0; }
-.walk .me-leg.a { animation: me-step .42s ease-in-out infinite alternate; } .walk .me-leg.b { animation: me-step .42s ease-in-out infinite alternate-reverse; }
-@keyframes me-step { from { transform: rotate(12deg); } to { transform: rotate(-26deg); } }
+.pk-dots { stroke: #fff; opacity: .7; } .pk-shade { stroke: #141c3c; opacity: .28; }
 .pk-pole { stroke: #33415f; stroke-width: 2; } .pk .dark .pk-pole { stroke: #fff; }
 .pk text { font: 800 14px var(--font, inherit); font-family: inherit; fill: #fff; paint-order: stroke; stroke: rgba(43, 58, 95, .69); stroke-width: 3.4px; stroke-linejoin: round; }
 

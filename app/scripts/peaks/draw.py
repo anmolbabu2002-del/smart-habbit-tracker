@@ -1,5 +1,5 @@
 # Draws the mountains of Climb: python3 draw.py <out dir> <width> [id ...]   (needs numpy and Pillow)
-# Each one: <id>.webp, and <id>.json with its colours and its path to the top as [x, y] in a 390 x 844 picture.
+# Each one: <id>.webp, and <id>.json with its colours and the path to the top in a 390 x 844 picture.
 # In the app: src/climb/art (python3 draw.py ../../src/climb/art 1080)
 import sys,json,os; from terrain import *
 SIDE=[(-.70,.5,.60,.85,1.25,1.1),(.80,.4,.52,.8,1.25,1.1)]
@@ -63,14 +63,21 @@ def paint(p,img,dep):
         cx,cy,rx,ry=r.uniform(-.1,1.1)*W,r.uniform(.70,.80)*Hh,r.uniform(.3,.6)*W,r.uniform(.012,.024)*Hh; mm=1-(1-mm)*(1-.26*np.exp(-((X-cx)/rx)**2-((Y-cy)/ry)**2))
     mm=(1-(1-mm)*(1-sm(.66,.885,yy+wob)))[...,None]; o=o*(1-mm)+mk*mm
     return Image.fromarray((np.clip(o+np.random.default_rng(1).uniform(-.5,.5,o.shape)*1.4/255,0,1)*255).astype('u1'))
-def path(T):
-    """The part that shows above the card, evenly spaced along the way"""
-    c=next(i for i in range(len(T)) if all(q[1]<648 for q in T[i:])); a=np.array(T[c:])[:,:2]; l=np.r_[0,np.cumsum(np.hypot(*np.diff(a,axis=0).T))]; t=np.linspace(0,l[-1],96); return [[round(float(np.interp(v,l,a[:,i])),1) for i in (0,1)] for v in t]
+def path(T,img,dep):
+    """The part that shows above the card, evenly spaced along the way: x, y, how lit the rock is there (0 to 1), how near it is"""
+    c=next(i for i in range(len(T)) if all(q[1]<648 for q in T[i:])); a=np.array(T[c:])[:,[0,1,3]]; l=np.r_[0,np.cumsum(np.hypot(*np.diff(a[:,:2],axis=0).T))]; t=np.linspace(0,l[-1],96); x,y,d=[np.interp(t,l,a[:,i]) for i in (0,1,2)]
+    kr=np.exp(-np.arange(-12,13)**2/(2*3.6**2)); kr/=kr.sum(); calm=lambda v:np.r_[v[0],np.convolve(np.r_[2*v[0]-v[12:0:-1],v,2*v[-1]-v[-2:-14:-1]],kr,'valid')[1:-1],v[-1]]
+    x,y=calm(x),calm(y); m=np.r_[0,np.cumsum(np.hypot(np.diff(x),np.diff(y)))]; t=np.linspace(0,m[-1],96); x,y,d=[np.interp(t,m,v) for v in (x,y,d)]     # a rope pulled a little tight: no kinks
+    W=dep.shape[1]; k=W/390; g=img@np.array([.3,.59,.11]); ok=np.isfinite(dep); lo,hi=np.percentile(g[ok],[8,92]); r=max(1,int(3*k)); q=[]
+    for u,v in zip(x,y):
+        j,i=int(v*k),int(u*k); b=(slice(max(0,j-r),j+r+1),slice(max(0,i-r),i+r+1)); m=ok[b]; q.append((g[b][m].mean()-lo)/(hi-lo) if m.any() else .6)
+    q=np.clip(np.convolve(np.pad(q,2,mode='edge'),np.ones(5)/5,'valid'),0,1); n=np.clip(3.0/d,.8,1.25)
+    return [[round(float(u),1),round(float(v),1),round(float(w),2),round(float(z),2)] for u,v,w,z in zip(x,y,q,n)]
 def make(k,out,W):
     p={**BASE,**M[k]}; p.setdefault('ice','#ffffff #ffffff')
     for a,b in (('rock','rock'),('ice','snow'),('grass','grass')): p[b+'S'],p[b+'L']=p[a].split()
-    Hh=W*844//390; X,Y,H=build(p); img,dep,cam,n,_=shade(p,X,Y,H,W,Hh); T=path(trail(p,X,Y,H,cam,dep,n))
-    paint(p,np.clip(img,0,1),dep).save(f'{out}/{k}.webp',quality=88,method=6); json.dump(dict(sky=p['sky'].split()[0],mist=p['mist'],dark=bool(p.get('dark')),way=T),open(f'{out}/{k}.json','w'),separators=(',',':')); print(k,'top',T[-1],'KB',os.path.getsize(f'{out}/{k}.webp')//1024,flush=True)
+    Hh=W*844//390; X,Y,H=build(p); img,dep,cam,n,_=shade(p,X,Y,H,W,Hh); T=path(trail(p,X,Y,H,cam,dep,n),np.clip(img,0,1),dep)
+    paint(p,np.clip(img,0,1),dep).save(f'{out}/{k}.webp',quality=88,method=6); json.dump(dict(sky=p['sky'].split()[0],mist=p['mist'],dark=bool(p.get('dark')),sun=1 if p['sun'][0]>0 else -1,way=T),open(f'{out}/{k}.json','w'),separators=(',',':')); print(k,'top',T[-1],'KB',os.path.getsize(f'{out}/{k}.webp')//1024,flush=True)
 if __name__=='__main__':
     os.makedirs(sys.argv[1],exist_ok=True)
     for k in sys.argv[3:] or M: make(k,sys.argv[1],int(sys.argv[2]))

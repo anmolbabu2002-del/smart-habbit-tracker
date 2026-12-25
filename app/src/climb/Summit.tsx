@@ -39,7 +39,7 @@ export function Summit({ p, onDone }: { p: Extract<Party, { kind: 'summit' }>; o
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const show = beat >= 2;
   return <div className={'smt b' + beat + (art.dark ? ' dark' : '')} style={{ background: art.mist, ['--mist' as string]: art.mist }} onClick={() => { if (beat < 2) { play('summit'); plant(); } }}>
-    <div className="smt-near" style={{ transformOrigin: `${px}px ${py}px` }}><PeakArt peak={peak} base={base} m={beat >= 1 ? peak.m : base + (peak.m - base) * 0.45} z={0.8} flag={false} ms={show ? 200 : 2250} style={{ left: at.x, top: at.y, width: PW * at.k, height: PH * at.k }} /></div>
+    <div className="smt-near" style={{ transformOrigin: `${px}px ${py}px` }}><PeakArt peak={peak} base={base} m={beat >= 1 ? peak.m : base + (peak.m - base) * 0.45} z={0.8} you={false} ms={show ? 200 : 2250} style={{ left: at.x, top: at.y, width: PW * at.k, height: PH * at.k }} /></div>
     <div className="smt-glow" style={{ left: px, top: py - 130 }} />
     <div className="smt-top" style={{ left: px, top: py }}>
       <div ref={flag} className="smt-flag"><svg viewBox="-6 -100 80 106" width="80" height="106"><path d="M0,4V-88" stroke="#33415f" strokeWidth="4.5" strokeLinecap="round" /><path className="cloth" d="M2,-88Q22,-98 40,-88T66,-86L58,-70L66,-55Q48,-64 32,-56T2,-56Z" fill="#ff7a1f" /></svg></div>

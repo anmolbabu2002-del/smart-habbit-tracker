@@ -73,7 +73,10 @@ def trail(p,X,Y,H,cam,dep,n):
     st=3; h=H[::st,::st]; x=X[::st,::st]; y=Y[::st,::st]; M=h.shape[0]; cell=2*EXT/(N-1)*st
     sx,sy,d=cam.proj(x,y,h); si=np.clip(sx.astype(int),0,cam.W-1); sj=np.clip(sy.astype(int)-1,0,cam.H-1)
     vis=(dep[sj,si]>d-.035)&(sx>cam.W*.10)&(sx<cam.W*.90); 
-    face=np.clip(-n[::st,::st,1],0,1); pen=np.where(vis,1,9)+np.clip(.25-face,0,1)*6
+    q=max(1,cam.W//195); e=np.where(np.isfinite(dep),dep,99)[::q,::q]; f=e.copy()                        # the edges of ridges, seen against something far behind: stay on the rock face
+    for _ in range(9): g=np.pad(f,1,mode='edge'); f=np.maximum.reduce([f,g[1:-1,:-2],g[1:-1,2:],g[:-2,1:-1]])
+    lip=np.clip((f-e)/.35,0,1)[np.minimum(sj//q,e.shape[0]-1),np.minimum(si//q,e.shape[1]-1)]
+    face=np.clip(-n[::st,::st,1],0,1); pen=np.where(vis,1,9)+np.clip(.25-face,0,1)*6+lip*p.get('lip',5)
     top=np.unravel_index(np.argmax(h-p.get('mid',0)*np.abs(x-p['peaks'][0][0])-(9*(~vis) if p.get('mid') else 0)),h.shape); bx,by=p['start']; s=(int((by+EXT)/cell),int((bx+EXT)/cell))
     dist=np.full((M,M),1e18); prev={}; dist[s]=0; q=[(0,s)]; nb=[(a,b) for a in range(-2,3) for b in range(-2,3) if (a,b)!=(0,0) and np.gcd(a,b)==1]
     while q:
@@ -90,4 +93,4 @@ def trail(p,X,Y,H,cam,dep,n):
     P=np.array(P[::-1],float); r=9; k=np.exp(-np.arange(-r,r+1)**2/(2*3.2**2)); k/=k.sum()   # one calm line
     Q=np.stack([np.convolve(np.concatenate([2*P[0,i]-P[r:0:-1,i],P[:,i],2*P[-1,i]-P[-2:-r-2:-1,i]]),k,'valid') for i in (0,1)],1); Q[0],Q[-1]=P[0],P[-1]; P=np.clip(Q,0,M-1.01)
     xx=P[:,1]*cell-EXT; yy=P[:,0]*cell-EXT; hh=bil(H,P[:,1]*st,P[:,0]*st); a,b,d=cam.proj(xx,yy,hh); hh=np.maximum.accumulate(hh)
-    return [[round(float(u)/cam.W*390,1),round(float(v)/cam.H*844,1),round(float(t/hh[-1]),4)] for u,v,t in zip(a,b,hh)]
+    return [[round(float(u)/cam.W*390,1),round(float(v)/cam.H*844,1),round(float(t/hh[-1]),4),float(w)] for u,v,t,w in zip(a,b,hh,d)]

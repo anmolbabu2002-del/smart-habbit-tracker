@@ -9,7 +9,7 @@ import { goalOf, reached } from '../lib/climb';
 import { party, useParty, type Party } from '../lib/celebrate';
 import { play } from '../lib/sound';
 import type { Tab } from '../components/TabBar';
-import { GROW_MS, PH, PW, PeakArt, artOf, farUp } from './Peak';
+import { PH, PW, PeakArt, artOf, growMs, spotOf } from './Peak';
 import { Height } from './Height';
 import { fullDay, meters, sawToday, seenHeight, seenToday, takeReached, useClimb } from './useClimb';
 
@@ -28,25 +28,26 @@ export function ClimbHost({ tab, busy }: { tab: Tab; busy: boolean }) {
     const summit = () => { sawToday(t.done); const m = takeReached(); if (m) party({ kind: 'summit', m }); };
     if (tab === 'today' && places && ripe) return later(soon, summit);
     if (tab === 'today' && full && t.done > seen) return later(soon, () => setPeek(true));
-    if (tab === 'climb' && places && t.done === seen) return later(GROW_MS + 300, summit); // the line gets to the top first
+    if (tab === 'climb' && places && t.done === seen) return later(3200, summit); // the line gets to the top first
   }, [shown, busy, tab, seen, t.done, places, ripe, peek, full, s.climb, opened]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (tab !== 'today' || !full) setPeek(false); }, [tab, full]); // left Today, or took the last tick back
   return <AnimatePresence>{peek && !shown && !busy && <Peek key={t.day} onDone={() => setPeek(false)} />}</AnimatePresence>;
 }
 
-const ZOOM = 1.6;
+const ZOOM = 1.75;
 function Peek({ onDone }: { onDone: () => void }) {
-  const s = useApp(), t = useClimb(s), { peak, base } = goalOf(s, t.now), art = artOf(peak), [m, setM] = useState(() => seenHeight(s, t)), done = useRef(onDone); done.current = onDone;
+  const s = useApp(), t = useClimb(s), { peak, base } = goalOf(s, t.now), art = artOf(peak), [m, setM] = useState(() => seenHeight(s, t)), ms = useRef(1700), done = useRef(onDone); done.current = onDone;
   const box = useRef<HTMLButtonElement>(null), [at, setAt] = useState<{ k: number; x: number; y: number } | null>(null);
   useLayoutEffect(() => { // close to where you are, and never past the picture's edge
-    const w = box.current!.clientWidth, h = box.current!.clientHeight, k = w / PW * ZOOM, way = art.way, p = way[Math.round(farUp(t.now, base, peak.m) * (way.length - 1))], keep = (v: number, min: number) => Math.min(0, Math.max(min, v));
-    setAt({ k, x: keep(w * 0.68 - p[0] * k, w - PW * k), y: keep(h * 0.54 - p[1] * k, h - PH * k) });
+    const w = box.current!.clientWidth, h = box.current!.clientHeight, k = w / PW * ZOOM, way = art.way, p = way[Math.round(spotOf(peak, base, t.now) * (way.length - 1))], keep = (v: number, min: number) => Math.min(0, Math.max(min, v));
+    setAt({ k, x: keep(w * 0.68 - p[0] * k, w - PW * k), y: keep(h * 0.6 - p[1] * k, h - PH * k) });
   }, [peak.m]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { const a = window.setTimeout(() => { play('camp'); setM(t.now); }, 480), b = window.setTimeout(() => { sawToday(t.done); done.current(); }, 480 + GROW_MS + 1700); return () => { clearTimeout(a); clearTimeout(b); }; }, [t.now, t.done]);
+  if (t.now > m) ms.current = growMs(peak, base, m, t.now);
+  useEffect(() => { const a = window.setTimeout(() => { play('camp'); setM(t.now); }, 480), b = window.setTimeout(() => { sawToday(t.done); done.current(); }, 480 + ms.current + 1700); return () => { clearTimeout(a); clearTimeout(b); }; }, [t.now, t.done]);
   return <motion.button ref={box} type="button" className={'peek' + (art.dark ? ' dark' : '')} aria-label={`${meters(t.now)} up. See the climb`} initial={{ y: -270, opacity: 0.6 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -280, transition: { duration: 0.28, ease: 'easeIn' } }} transition={{ type: 'spring', stiffness: 300, damping: 28 }}
     onClick={() => { sawToday(t.done); onDone(); window.dispatchEvent(new CustomEvent('ultradian:tab', { detail: 'climb' })); }}>
-    {at && <PeakArt peak={peak} base={base} m={m} z={0.8} style={{ left: at.x, top: at.y, width: PW * at.k, height: PH * at.k }} />}
+    {at && <PeakArt peak={peak} base={base} m={m} z={0.98} style={{ left: at.x, top: at.y, width: PW * at.k, height: PH * at.k }} />}
     <i className="peek-veil" style={{ background: `linear-gradient(100deg, ${art.dark ? art.sky : art.mist} 18%, transparent 58%)` }} />
-    <span className="peek-say"><b><Height to={m} ms={GROW_MS} /> m</b><i>+{meters(t.now - t.start)} today</i></span>
+    <span className="peek-say"><b><Height to={m} ms={ms.current} /> m</b><i>+{meters(t.now - t.start)} today</i></span>
   </motion.button>;
 }
