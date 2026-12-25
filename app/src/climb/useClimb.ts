@@ -7,9 +7,9 @@ import type { State } from '../lib/types';
 export function useClimb(s: State): Today { const now = today(); return useMemo(() => climbToday(s, now), [s, now]); }
 /** How much of today's climb was already shown */
 export const seenToday = (s: State, day = today()) => { const v = s.climb?.seen; return v?.[0] === day ? v[1] : 0; };
-export const sawToday = (done: number, day = today()) => { const v = getState().climb?.seen; if (v?.[0] === day && v[1] === done) return; update(d => { if (d.climb) d.climb.seen = [day, done]; }); };
-/** The height that was already shown: the line grows from here */
-export const seenHeight = (s: State, t: Today) => t.start + metres([Math.min(seenToday(s), t.done), t.of]);
+export const sawToday = (t: Today, day = today()) => { const m = metres([t.done, t.of]), v = getState().climb?.seen; if (v?.[0] === day && v[1] === t.done && v[2] === m) return; update(d => { if (d.climb) d.climb.seen = [day, t.done, m]; }); };
+/** The height that was already shown: the line grows from here (a habit added to a finished day climbs nothing again) */
+export const seenHeight = (s: State, t: Today) => { const v = s.climb?.seen, now = metres([t.done, t.of]); return t.start + Math.min(now, v?.[0] === today() && v[2] != null && t.done >= v[1] ? v[2] : metres([Math.min(seenToday(s), t.done), t.of])); };
 export const fullDay = (t: Today) => t.of > 0 && t.done >= t.of;
 export const meters = (n: number) => Math.round(n).toLocaleString('en') + ' m';
 

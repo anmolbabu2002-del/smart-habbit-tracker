@@ -15,8 +15,8 @@ export function Climb() {
   const [m, setM] = useState(() => seenHeight(s, t));
   const { dark, mist } = placeArt(peak, spotOf(peak, base, m).n), ms = useRef(0); if (t.now > m) ms.current = growMs(peak, base, m, t.now);
   useEffect(() => {
-    if (party) return; if (t.now <= m) { setM(t.now); sawToday(t.done); return; }
-    const x = setTimeout(() => { play(fullDay(t) ? 'camp' : 'grow'); setM(t.now); sawToday(t.done); }, 520);
+    if (party) return; if (t.now <= m) { setM(t.now); sawToday(t); return; }
+    const x = setTimeout(() => { play(fullDay(t) ? 'camp' : 'grow'); setM(t.now); sawToday(t); }, 520);
     return () => clearTimeout(x);
   }, [t.now, t.done, party]); // eslint-disable-line react-hooks/exhaustive-deps
 

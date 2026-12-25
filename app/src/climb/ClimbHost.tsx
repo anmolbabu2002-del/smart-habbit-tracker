@@ -22,10 +22,11 @@ export function ClimbHost({ tab, busy }: { tab: Tab; busy: boolean }) {
   useEffect(() => {
     const after = !!was.current; if (shown && shown !== was.current) big.current += shown.kind === 'allDone' && shown.evolvedTo !== undefined ? 2 : 1; was.current = shown;
     if (shown || busy || document.hidden || !s.climb || peek) return;
-    if (t.done < seen) { sawToday(t.done); return; } // undone
+    if (t.done < seen) { sawToday(t); return; } // undone
+    if (t.done > seen && t.now <= seenHeight(s, t)) { sawToday(t); return; } // nothing new to climb
     if (big.current >= 2) return;
     const later = (ms: number, f: () => void) => { const x = window.setTimeout(f, ms); return () => clearTimeout(x); }, soon = after ? 250 : full ? 2600 : 900; // a finished day's own show opens at 1.35 s
-    const summit = () => { sawToday(t.done); const m = takeReached(); if (m) party({ kind: 'summit', m }); };
+    const summit = () => { sawToday(t); const m = takeReached(); if (m) party({ kind: 'summit', m }); };
     if (tab === 'today' && places && ripe) return later(soon, summit);
     if (tab === 'today' && full && t.done > seen) return later(soon, () => setPeek(true));
     if (tab === 'climb' && places && t.done === seen) { const { peak, base } = goalOf(s, t.now); return later(growMs(peak, base, t.start, t.now) + 1100, summit); }; // the line gets to the top first
@@ -39,9 +40,9 @@ function Peek({ onDone }: { onDone: () => void }) {
   const box = useRef<HTMLButtonElement>(null), [cam, setCam] = useState<Cam | null>(null), spot = spotOf(peak, base, m), aim = spotOf(peak, base, t.now), art = placeArt(peak, spot.n), left = onLeft(placeArt(peak, aim.n), aim.u); // on the left of the mountain, the words go to the right
   useLayoutEffect(() => { const c = closeCam(box.current!.clientWidth, box.current!.clientHeight); setCam(() => c); }, []);
   if (t.now > m) ms.current = growMs(peak, base, m, t.now);
-  useEffect(() => { const a = window.setTimeout(() => { play('camp'); setM(t.now); }, 480), b = window.setTimeout(() => { sawToday(t.done); done.current(); }, 480 + ms.current + 1700); return () => { clearTimeout(a); clearTimeout(b); }; }, [t.now, t.done]);
+  useEffect(() => { const a = window.setTimeout(() => { play('camp'); setM(t.now); }, 480), b = window.setTimeout(() => { sawToday(t); done.current(); }, 480 + ms.current + 1700); return () => { clearTimeout(a); clearTimeout(b); }; }, [t.now, t.done]);
   return <motion.button ref={box} type="button" className={'peek' + (art.dark ? ' dark' : '') + (left ? ' flip' : '')} aria-label={`${meters(t.now)} up. See the climb`} initial={{ y: -270, opacity: 0.6 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -280, transition: { duration: 0.28, ease: 'easeIn' } }} transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-    onClick={() => { sawToday(t.done); onDone(); window.dispatchEvent(new CustomEvent('ultradian:tab', { detail: 'climb' })); }}>
+    onClick={() => { sawToday(t); onDone(); window.dispatchEvent(new CustomEvent('ultradian:tab', { detail: 'climb' })); }}>
     {cam && <PeakArt peak={peak} base={base} m={m} next={t.now} z={1.06} cam={cam} />}
     <i className="peek-veil" style={{ background: `linear-gradient(${left ? 260 : 100}deg, ${art.dark ? art.sky : art.mist} 18%, transparent 58%)` }} />
     <span className="peek-say"><b><Height to={m} ms={ms.current} /> m</b><i>+{meters(t.now - t.start)} today</i></span>

@@ -16,7 +16,7 @@ export type Climb = {
   upTo: string;            // days up to this one are written down
   hit: number[];           // peaks already celebrated
   v?: 2;                   // knows the peaks of the mountain pictures
-  seen?: [day: string, done: number]; // how much of today has been shown
+  seen?: [day: string, done: number, metres?: number]; // how much of today has been shown
   held?: [day: string, done: number]; // a Cryo opened the apps that day: this much was done before it
 };
 
@@ -66,6 +66,9 @@ export function dayOf(s: State, day: string, habits: Kept[] = [...s.habits, ...(
 }
 export const metres = ([done, of]: [number, number]) => of ? Math.round(DAY_M * done / of) : 0;
 
+/** Every habit there was on a day that's over, the deleted ones too */
+const on = (s: State, d: string): Kept[] => [...(s.gardenPast || []).filter(h => h.until > d || h.history.includes(d)), ...s.habits];
+
 /** Write down the days that are over (changes the draft). The first time: every day there is. */
 export function settleClimb(s: State, now = today()) {
   const last = addDays(now, -1), first = !s.climb;
@@ -74,7 +77,7 @@ export function settleClimb(s: State, now = today()) {
   const all: Kept[] = [...(s.gardenPast || []), ...s.habits];
   const start = first ? all.map(began).sort()[0] ?? now : addDays(s.climb!.upTo, 1);
   const c: Climb = s.climb ??= { log: {}, upTo: last, hit: [], v: 2 };
-  for (let d = start; d <= last; d = addDays(d, 1)) { const r = dayOf(s, d, all.filter(h => !('until' in h) || h.until > d || h.history.includes(d))); if (r[0]) c.log[d] = r; }
+  for (let d = start; d <= last; d = addDays(d, 1)) { const r = dayOf(s, d, on(s, d)); if (r[0]) c.log[d] = r; }
   c.upTo = last;
   if (first) { const m = heightOf(s, last); c.hit = PEAKS.filter(p => p.m <= m).map(p => p.m); } // climbed before there was a climb: no shower of parties
 }
@@ -84,6 +87,7 @@ export function heightOf(s: State, day = today()): number {
   const c = s.climb;
   let m = 0;
   if (c) for (const d in c.log) if (d <= day) m += metres(c.log[d]);
+  if (c) for (let d = addDays(c.upTo, 1), now = today(); d <= day && d < now; d = addDays(d, 1)) if (!c.log[d]) m += metres(dayOf(s, d, on(s, d))); // over, but not written down yet (just after midnight)
   if (day >= today() && !c?.log[today()]) m += metres(dayOf(s, today()));
   return m;
 }
