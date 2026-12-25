@@ -110,7 +110,8 @@ function PlaceArt({ peak, n, start, u, old, z, cam, arrives = false, left = fals
     const by = art.way.filter(p => Math.abs(p[1] - at[1]) < 15), right = by.filter(p => p[0] > at[0] + 7).length, l = by.filter(p => p[0] < at[0] - 7).length, side = at[0] > 268 ? -1 : at[0] < 122 ? 1 : right > l ? -1 : l > right ? 1 : at[0] > 195 ? -1 : 1;
     return { at, side, below: old.n < n };
   }, [old?.n, old?.u, n, u, art.way]); // eslint-disable-line react-hooks/exhaustive-deps
-  const have = (bit: number) => setGot(g => g | bit), pic = (src: string, bit: number, style?: CSSProperties) => <img src={src} alt="" decoding="async" draggable={false} style={style} onLoad={() => have(bit)} onError={() => have(bit)} ref={i => { if (i?.complete && i.naturalWidth) have(bit); }} />;
+  // shown when it's fully ready, so you never hang in an empty sky
+  const have = (bit: number) => setGot(g => g | bit), pic = (src: string, bit: number, style?: CSSProperties) => <img src={src} alt="" decoding="async" draggable={false} style={style} onLoad={e => { e.currentTarget.decode().then(() => have(bit), () => have(bit)); }} onError={() => have(bit)} />;
   return <div className={'pl' + (ready || left ? ' ready' : '') + (arrives ? ' in' : '') + (left ? ' out' : '')} style={{ background: `linear-gradient(${art.sky}, ${art.mist} 70%)`, ['--by' as string]: `${46 * k}px` }}>
     {pic(art.far, 1, { width: PW * k, height: PH * k, transform: `translate3d(${view.far[0].toFixed(1)}px, ${view.far[1].toFixed(1)}px, 0)` })}
     <div className="pl-sink"><div ref={near} className="pl-near" style={{ width: PW * k, height: TALL * k }}>
@@ -133,7 +134,7 @@ export function WholeArt({ peak, base, m, z = 1, ms = 0, style }: { peak: Goal; 
     const from = cur.current; cur.current = to; if (still() || !ms || to <= from) { lay(to); return; } let r = 0; const t0 = performance.now(), go = (now: number) => { const v = Math.min(1, Math.max(0, (now - t0) / ms)); lay(from + (to - from) * (1 - Math.cos(Math.PI * v)) / 2); if (v < 1) r = requestAnimationFrame(go); }; lay(from); r = requestAnimationFrame(go); return () => cancelAnimationFrame(r);
   }, [to, z]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div className={'pw' + (ready ? ' ready' : '')} style={{ background: `linear-gradient(${art.sky}, ${art.mist} 70%)`, ...style }} aria-hidden>
-    <img src={art.src} alt="" decoding="async" draggable={false} onLoad={() => setReady(true)} ref={i => { if (i?.complete && i.naturalWidth && !ready) setReady(true); }} />
+    <img src={art.src} alt="" decoding="async" draggable={false} onLoad={e => { e.currentTarget.decode().then(() => setReady(true), () => setReady(true)); }} />
     <svg viewBox={`0 0 ${PW} ${PH}`} className={art.dark ? 'dark' : ''}>{svg}</svg>
   </div>;
 }
