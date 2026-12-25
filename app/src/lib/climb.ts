@@ -16,7 +16,7 @@ export type Climb = {
   upTo: string;            // days up to this one are written down
   hit: number[];           // peaks already celebrated
   v?: 2;                   // knows the peaks of the mountain pictures
-  seen?: [day: string, done: number, metres?: number]; // how much of today has been shown
+  seen?: [day: string, done: number, metres?: number]; // the last climb that was shown: of which day, and how much of it
   held?: [day: string, done: number]; // a Cryo opened the apps that day: this much was done before it
 };
 
@@ -73,7 +73,10 @@ const on = (s: State, d: string): Kept[] => [...(s.gardenPast || []).filter(h =>
 export function settleClimb(s: State, now = today()) {
   const last = addDays(now, -1), first = !s.climb;
   if (s.climb && s.climb.v !== 2) { const m = heightOf(s, last), c = s.climb; c.hit.push(...PEAKS.filter(p => p.m <= m && !OLD.includes(p.m) && !c.hit.includes(p.m)).map(p => p.m)); c.v = 2; } // new mountains far below: no late party
-  if (s.climb && s.climb.upTo >= last) return;
+  if (!s.climb || s.climb.upTo < last) writeDown(s, now, last, first);
+  const c = s.climb!; if (!c.seen) { const r = c.log[last] ?? [0, 1]; c.seen = [last, r[0], metres(r)]; } // from here on it's known what was watched
+}
+function writeDown(s: State, now: string, last: string, first: boolean) {
   const all: Kept[] = [...(s.gardenPast || []), ...s.habits];
   const start = first ? all.map(began).sort()[0] ?? now : addDays(s.climb!.upTo, 1);
   const c: Climb = s.climb ??= { log: {}, upTo: last, hit: [], v: 2 };
@@ -103,6 +106,13 @@ export function climbToday(s: State, now = today()): Today {
 export function goalOf(s: State, m = heightOf(s)): { peak: Peak; base: number } {
   let i = PEAKS.findIndex(p => p.m > m || !s.climb?.hit.includes(p.m)); if (i < 0) i = PEAKS.length - 1;
   return { peak: PEAKS[i], base: PEAKS[i - 1]?.m ?? 0 };
+}
+/** You finished a day and left before you saw yourself climb: the height you last saw, to climb on from (null: nothing missed) */
+export function missedFrom(s: State, t: Today): number | null {
+  const c = s.climb, v = c?.seen; if (!c || !v || v[0] >= t.day) return null;
+  const whole = v[2] == null; // from an older app: all of that day was seen
+  for (const d in c.log) if (d >= v[0] && d < t.day && c.log[d][0] >= c.log[d][1] && (d > v[0] || (!whole && metres(c.log[d]) > v[2]!))) return whole ? heightOf(s, v[0]) : heightOf(s, addDays(v[0], -1)) + v[2]!;
+  return null;
 }
 /** Peaks reached and not celebrated yet */
 export const reached = (s: State) => { const m = heightOf(s); return PEAKS.filter(p => p.m <= m && !s.climb?.hit.includes(p.m)); };

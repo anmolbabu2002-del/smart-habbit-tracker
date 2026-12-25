@@ -8,11 +8,11 @@ import { useParty } from '../lib/celebrate';
 import { play } from '../lib/sound';
 import { PeakArt, fullCam, growMs, placeArt, spotOf } from './Peak';
 import { Height } from './Height';
-import { fullDay, meters, monthAgo, sawToday, seenHeight, useClimb } from './useClimb';
+import { fullDay, gained, meters, monthAgo, sawToday, seenHeight, useClimb } from './useClimb';
 
 export function Climb() {
   const s = useApp(), t = useClimb(s), party = useParty(), { peak, base } = goalOf(s, t.now), ago = monthAgo(s);
-  const [m, setM] = useState(() => seenHeight(s, t));
+  const [from] = useState(() => seenHeight(s, t)), [m, setM] = useState(from);
   const { dark, mist } = placeArt(peak, spotOf(peak, base, m).n), ms = useRef(0); if (t.now > m) ms.current = growMs(peak, base, m, t.now);
   useEffect(() => {
     if (party) return; if (t.now <= m) { setM(t.now); sawToday(t); return; }
@@ -28,7 +28,7 @@ export function Climb() {
   }, []);
 
   const up = ago == null ? 0 : t.now - ago, empty = !s.habits.length;
-  const say = t.mark ? 'The climb goes on tomorrow' : up > 0 ? `+${meters(up)} in 30 days` : t.now > t.start ? `+${meters(t.now - t.start)} today` : `Every finished day is ${meters(50)}`;
+  const say = t.mark ? 'The climb goes on tomorrow' : up > 0 ? `+${meters(up)} in 30 days` : t.now > Math.min(from, t.start) ? gained(s, t, from) : `Every finished day is ${meters(50)}`;
   return <main ref={box} className={'screen climb' + (dark ? ' dark' : '')} style={{ background: mist }}>
     <h1 className="sr-only">Climb</h1>
     {size.w > 0 && <PeakArt key={peak.m} peak={peak} base={base} m={m} next={t.now} ago={ago} cam={cam} />}
