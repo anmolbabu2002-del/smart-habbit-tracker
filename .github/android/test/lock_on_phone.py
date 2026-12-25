@@ -111,6 +111,13 @@ def icon():
     return re.findall(re.escape(PKG) + r'/(?:' + re.escape(PKG) + r')?\.(\w+)', sh(f'cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p {PKG}'))
 
 
+def why():
+    """What the phone did with the app in the last minute: starts, stops, kills, and whether it may notify"""
+    print('      pid', sh(f'pidof {PKG}'), '| icon', icon(), '| may notify:', sh(f'dumpsys package {PKG} | grep -m2 POST_NOTIFICATIONS; cmd appops get {PKG} POST_NOTIFICATION; dumpsys notification | grep -m3 "AppSettings: {PKG}"').replace('\n', ' / '))
+    print('\n'.join('      ' + l[:230] for l in sh('logcat -d -b events').split('\n') if PKG in l and re.search(r' (am|wm|notification)_', l))[-5000:])
+    print('\n'.join('      ' + l[:230] for l in sh('logcat -d').split('\n') if re.search(r'NotificationService|PackageManager|ActivityManager|AndroidRuntime', l) and PKG in l)[-3000:])
+
+
 def settle():
     """After a start the phone's own lock screen can come back late (its system screen restarts when busy): nobody
     can open an app then, so unlock it and go on once it has stayed unlocked for 6 seconds"""
@@ -282,11 +289,17 @@ note('one icon on the home screen', len(was) == 1 and was[0].startswith('Icon'),
 sh(f'am force-stop {PKG}'); day = sh('date +%Y-%m-%d')
 lock_on(f'<boolean name="done" value="true" /><string name="doneDay">{day}</string><int name="streak" value="12" />'); time.sleep(6); now = icon()
 note('the day done: a happier icon, still just one', len(now) == 1 and now != was, f'{was} > {now}')
-start(PKG); time.sleep(6); note('and the app opens from it', front() == PKG, front()); home(); time.sleep(3)
+print('     ', start(PKG)); time.sleep(6); f = front(); note('and the app opens from it', f == PKG, f)
+if f != PKG: why()
+home(); time.sleep(3)
 for scene in ['flame', 'trophy', 'phone']:
-    sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.SHOW_CARD --es scene {scene}')
+    sent = sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.SHOW_CARD --es scene {scene}')
     card(f'pop-{scene}', 1.6)
-    if scene == 'flame': note('a reminder pops up', bool(re.search(re.escape(PKG), sh('dumpsys notification --noredact | grep -A3 NotificationRecord'))) and 'habit_popups_v2' in sh('dumpsys notification --noredact'))
+    if scene == 'flame':
+        there = sh('dumpsys notification --noredact')
+        up = bool(re.search('NotificationRecord.*' + re.escape(PKG), there)) and 'habit_popups_v2' in there
+        note('a reminder pops up', up)
+        if not up: print('     ', sent); why()
     sh('cmd statusbar expand-notifications'); card(f'open-{scene}', 2); sh('cmd statusbar collapse'); time.sleep(1.5)
 
 print('\nWhat the lock wrote down:\n' + sh(f'cat /data/data/{PKG}/shared_prefs/ultradian_diag.xml').replace('&#10;', '\n')[:9000])
