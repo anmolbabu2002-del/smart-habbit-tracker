@@ -18,6 +18,14 @@ public class NotoMoodTest {
             n.cryo = (flags & 2) > 0; n.ends = (flags & 4) > 0; n.rest = total == 0 && (flags & 8) > 0; n.none = total == 0 && !n.rest; n.streak = streak; n.quiet = quiet;
             String f = n.face(); ran++; seen.merge(f, 1, Integer::sum);
             check(exist.contains(f), "no such picture", n);
+            if (n.none) { // nobody has begun yet: every day of the first months
+                n.emptyDays = (flags >> 1) * 16 + quiet * 4 + day; n.emptyMin = n.emptyDays * 1440 + now; f = n.face(); seen.merge(f, 1, Integer::sum);
+                check(exist.contains(f) && !Arrays.asList("done", "locked", "ember", "ice").contains(f), "not true without a habit", n);
+                check(n.emptyDays > 0 || now >= 1080 || f.equals("normal"), "calls on the first day", n);
+                check(n.emptyDays == 0 || !f.equals("normal"), "stops calling", n);
+                n.emptyDays = n.emptyMin = 0; f = n.face();
+            }
+            n.off = 1; check(n.face().equals("off"), "a setting is off", n); seen.merge("off", 1, Integer::sum); n.off = 0;
             check(f.equals("done") == n.allDone, "the tick goes with a finished day, and only the tick", n);
             check(f.equals("locked") == n.lockedNow(), "the padlock goes with the lock", n);
             check(!Arrays.asList("fade", "away", "dark").contains(f) || (quiet > 0 && done == 0 && total > 0), "fades without a reason", n);

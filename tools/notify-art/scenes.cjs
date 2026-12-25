@@ -79,5 +79,9 @@ const S = {
   week4: () => week(4),
   week5: () => week(5),
   week6: () => week(6),
+  switch: () => { const [t, d] = lin('#566175', '#2b3444'), [k, d2] = lin('#ffffff', '#d9e1ec'), [f, d3] = lin('#ffffff', '#dfe7f2');
+    return [`${d}${d2}${d3}` + soft(92, 60, 66, '#fff', .4) + deep(`<rect x="32" y="24" width="120" height="72" rx="24" fill="${f}"/>`) + `<rect x="45" y="37" width="94" height="46" rx="23" fill="${t}"/><path d="M50 52a20 20 0 0 1 18 -11h48a20 20 0 0 1 18 11" stroke="#000" stroke-width="3" fill="none" opacity=".22" stroke-linecap="round"/><circle cx="68" cy="63" r="19" fill="#000" opacity=".28"/><circle cx="68" cy="60" r="18.4" fill="${k}"/><circle cx="116" cy="60" r="7" fill="none" stroke="#8d99ab" stroke-width="4"/>` + spark(152, 18, 6) + spark(28, 104, 5)]; },
+  shield: () => { const [a, d] = lin('#ffffff', '#cfe0ff'), [b, d2] = lin('#dbe7ff', '#8fb0ee');
+    return [`${d}${d2}` + soft(92, 58, 66, '#fff', .45) + deep(`<path d="M92 8q20 14 42 15v32q0 38 -42 56q-42 -18 -42 -56V23q22 -1 42 -15z" fill="${b}"/>`) + `<path d="M92 18q16 10 33 11.600v26q0 30 -33 45.400q-33 -15.400 -33 -45.400v-26q17 -1.600 33 -11.600z" fill="${a}"/><path d="M92 18q16 10 33 11.600v26q0 30 -33 45.400z" fill="#9dbbf2" opacity=".35"/><path d="M92 40v24" stroke="#3b6fe0" stroke-width="9" stroke-linecap="round"/><circle cx="92" cy="80" r="5.600" fill="#3b6fe0"/>` + spark(146, 26, 6) + spark(36, 84, 5)]; },
 };
 module.exports = { SCENES: S, wrap: i => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120">${i}</svg>` };

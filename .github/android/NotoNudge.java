@@ -16,7 +16,7 @@ import java.util.Map;
  * No Android in here. Tested in every situation: test/NotoNudgeTest.java
  */
 final class NotoNudge extends NotoDay {
-    enum Slot { START, MID, EVE, LAST, SAVER, AWAY, EMPTY }
+    enum Slot { START, MID, EVE, LAST, SAVER, AWAY, EMPTY, FIX }
 
     static final class Msg {
         final String id, scene, title, text;
@@ -66,6 +66,19 @@ final class NotoNudge extends NotoDay {
             add(true, "empty.pick", "page", "Pick one small habit", "I’ll remind you every day.", 0);
             add(true, "empty.page", "wave", "Your page is still empty", "What’s one thing worth doing daily?", 0);
             add(true, "empty.tiny", "flex", "Start smaller than you think", "One habit. Two minutes. Every day.", 0);
+            return out;
+        }
+        if (slot == Slot.FIX) { // a phone setting is off: what it's good for, never a telling-off
+            String on = "Turn on “" + offName + "”";
+            boolean guard = !offName.startsWith("Pop");
+            add(true, "f.paused", "switch", "Noto is paused", on + " and I’m back.", 0);
+            add(true, "f.minute", "clock", "A minute for future you", on + ". I do the rest.", 0);
+            add(true, "f.tap", "switch", off == 1 ? "One switch, that’s all" : off + " switches, that’s all", off == 1 ? on + "." : on + " first.", 0);
+            add(guard, "f.gap", "shield", "Your focus has a gap", on + " and it’s closed.", .05);
+            add(guard && lockOn, "f.guard", "lock", "I can’t hold your apps", on + " and I will.", .05);
+            add(!guard, "f.quiet", "phone", "You might not hear me", on + ", so no habit slips by.", .05);
+            add(streak >= 3, "f.streak", "flame", streak + " days worth guarding", on + " to keep them safe.", .15);
+            add(left() > 0 && !none, "f.habit", "page", NotoLine.name(first).length() <= 14 ? NotoLine.name(first) + " is waiting" : "Your habits are waiting", on + " and we go on.", 0);
             return out;
         }
         if (slot == Slot.AWAY) {
@@ -165,6 +178,17 @@ final class NotoNudge extends NotoDay {
         if (!lockOn) { near = nearest(all, eve, Math.max(mid + 120, 16 * 60 + 30), 20 * 60); if (near >= 0) eve = near; }
         return new int[] {start, mid, eve};
     }
+    /** The two extra ones while a phone setting is off: between 9:30 and 20:00, as far from the others as they go */
+    static int[] fixTimes(int[] others) {
+        int[] best = {11 * 60, 18 * 60}; int top = -1;
+        for (int a = 9 * 60 + 30; a <= 16 * 60; a += 15) for (int b = a + 180; b <= 20 * 60; b += 15) {
+            int gap = 999;
+            for (int o : others) gap = Math.min(gap, Math.min(Math.abs(o - a), Math.abs(o - b)));
+            if (gap > top) { top = gap; best = new int[] {a, b}; }
+        }
+        return best;
+    }
+
     private static int nearest(int[] all, int to, int from, int until) {
         int best = -1;
         for (int u : all) { int t = u - 10; if (u >= 0 && t >= from && t <= until && (best < 0 || Math.abs(t - to) < Math.abs(best - to))) best = t; }

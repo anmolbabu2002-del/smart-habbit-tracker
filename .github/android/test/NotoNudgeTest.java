@@ -11,6 +11,7 @@ public class NotoNudgeTest {
         n.now = now; n.total = total; n.done = done; n.streak = streak; n.lockOn = (flags & 1) > 0; n.lockFrom = 960; n.lockUntil = 1260; n.ends = (flags & 2) > 0; n.cryos = (flags & 2) > 0 ? 0 : 1;
         n.cryo = (flags & 4) > 0; n.quiet = quiet; n.first = name; n.votes = streak * 2; n.who = (flags & 1) > 0 ? "a reader" : ""; n.peak = "Mount Kosciuszko"; n.peakDays = quiet % 5;
         // what your own days say, in every mix
+        n.off = 1 + flags % 3; n.offName = new String[]{"Usage access", "Display over other apps", "Pop-up reminders"}[flags % 3];
         n.weekday = quiet % 7; n.usual = (flags & 2) > 0 ? now + 20 : -1; n.weak = (flags & 4) > 0; n.step = (flags & 1) > 0 ? "Shoes on, bag packed. Getting there is the hard part." : ""; n.best = streak + flags % 3; n.app = (flags & 4) > 0 ? "Instagram" : "";
         if ((flags & 6) == 6) n.votes = 99;
         return n;
@@ -34,6 +35,7 @@ public class NotoNudgeTest {
                 check(!s.contains("midnight") || saver, "says it ends when it doesn't", s);
                 check(!s.contains("Only one left") || total - done == 1, "one left", s);
                 check(!s.contains(" ink ") || quiet > 0 || slot == NotoNudge.Slot.AWAY, "fades without a reason", s);
+                if (slot == NotoNudge.Slot.FIX) check(m.text.contains(n.offName) && !s.matches(".*(?i)(must|blocked|can’t enter|warning|wrong).*"), "says what to turn on, kindly", s);
                 check(!s.contains("lock") || n.lockOn, "a lock that's off", s);
                 check(!s.contains("record") || streak >= n.best && streak >= 5, "a record that isn't", s);
                 check(!s.contains("this week") || n.perfect() >= 3 && streak >= n.perfect(), "a perfect week that isn't", s);
@@ -70,6 +72,15 @@ public class NotoNudgeTest {
         check(how.size() >= 14, "variety in a day", how.toString());
         System.out.println("60 days: " + sent + " sent, " + how.size() + " kinds, Noto on " + noto + ", twice in a row " + twice);
         check(NotoNudge.choose(430, new int[]{-1, 1200, 440}, new boolean[]{true, false, false}) == 2 && NotoNudge.choose(430, new int[]{-1, 1200}, new boolean[]{false, true}) == 1 && NotoNudge.choose(430, new int[]{-1}, new boolean[]{false}) == 0, "which habit", "");
+        // a setting that stays off: two a day, other words than yesterday, and away from the other reminders
+        n = day(660, 3, 1, 9, 1, 0, "Gym"); String[] last = {"", ""}; int again = 0; Set<String> kinds = new TreeSet<>();
+        for (int d = 0; d < 30; d++) { n.today = 20000 + d; for (int i = 0; i < 2; i++) { NotoNudge.Msg m = n.pick(NotoNudge.Slot.FIX); kinds.add(m.id); if (m.id.equals(last[0])) again++; last[0] = last[1]; last[1] = m.id; NotoNudge.Log l = n.log.computeIfAbsent(m.id, k -> new NotoNudge.Log()); l.last = (int) n.today; l.sent++; } }
+        check(again <= 3 && kinds.size() >= 6, "the same again", again + " " + kinds);
+        for (int lock = 0; lock < 2; lock++) for (int usual = -1; usual < 1440; usual += 7) {
+            int[] t = NotoNudge.times(lock == 1, 960, usual, new int[]{usual}), f = NotoNudge.fixTimes(new int[]{t[0], t[1], t[2], 1260, NotoNudge.SAVER_AT});
+            int gap = 999; for (int x : f) for (int o : new int[]{t[0], t[1], t[2], 1260}) gap = Math.min(gap, Math.abs(x - o));
+            check(f.length == 2 && f[1] - f[0] >= 180 && f[0] >= 570 && f[1] <= 1200 && gap >= 60, "the extra two", Arrays.toString(f) + " with " + Arrays.toString(t));
+        }
         // the times: always in order, with room between them, at least three before the evening
         for (int lock = 0; lock < 2; lock++) for (int from = 9 * 60; from <= 20 * 60; from += 30) for (int usual = -1; usual < 1440; usual += 17) {
             for (int other = usual < 0 ? -1 : 300; other < 1400; other += 53) {

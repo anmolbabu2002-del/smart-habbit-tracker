@@ -169,6 +169,7 @@ public class NotoWidget extends AppWidgetProvider {
     /** Tick a habit from the home screen (tick habits only; photo habits need the camera). */
     static void tick(Context c, String id) {
         if (id == null) return;
+        if (!NotoNeeds.off(c).isEmpty()) { openApp(c); return; } // paused: the app shows what to turn on
         SharedPreferences p = HabitLock.prefs(c);
         String today = HabitLock.today();
         if (!today.equals(p.getString("day", ""))) {
@@ -299,6 +300,17 @@ public class NotoWidget extends AppWidgetProvider {
         d.streak = d.allDone && today.equals(p.getString("day", "")) ? p.getInt("streakIfDone", p.getInt("streak", 0)) : HabitLock.streak(c);
         d.cryos = HabitLock.cryosLeft(c);
         d.ends = HabitLock.streakEndsTonight(c);
+        List<String> needs = NotoNeeds.off(c);
+        d.off = needs.size();
+        if (d.off > 0) d.offName = NotoNeeds.name(needs.get(0));
+        long since = p.getLong("emptySince", 0);
+        if (d.none && since > 0) {
+            java.util.Calendar was = java.util.Calendar.getInstance(), is = java.util.Calendar.getInstance();
+            was.setTimeInMillis(since);
+            d.emptyMin = (int) Math.max(0, (is.getTimeInMillis() - since) / 60000);
+            for (java.util.Calendar x : new java.util.Calendar[] {was, is}) { x.set(java.util.Calendar.HOUR_OF_DAY, 12); x.set(java.util.Calendar.MINUTE, 0); x.set(java.util.Calendar.SECOND, 0); x.set(java.util.Calendar.MILLISECOND, 0); }
+            d.emptyDays = (int) Math.max(0, Math.round((is.getTimeInMillis() - was.getTimeInMillis()) / 86_400_000.0));
+        }
         d.quiet = quiet(c, today);
         d.best = Math.max(p.getInt("best", 0), d.streak);
         for (Habit h : ordered(c)) if (!h.done && h.req) { d.first = h.name; d.votes = h.votes; d.who = h.who; d.at = h.at; break; }

@@ -31,6 +31,7 @@ import org.json.JSONObject;
  * - for everything without its own time, at least three a day: when you mostly start, at midday, and 30 minutes
  *   before the lock (a countdown to it; early evening without the lock)
  * - last call when the lock lifts, and once more late if a streak would really end at midnight
+ * - two more a day while a phone setting Noto needs is off (NotoNeeds), until it's back on
  * - away for a week: one a day, then one a week, instead of nagging someone who isn't reading them
  *
  * What they say: NotoNudge. Checked whenever Habit Lock's alarm fires (it wakes at each of these times);
@@ -45,7 +46,7 @@ final class HabitReminders {
     // pops up on screen (the old "habit_reminders" channel only went quietly into the shade)
     private static final String CHANNEL = "habit_popups_v2", OLD_CHANNEL = "habit_reminders";
     private static final String ALARM_CHANNEL = "habit_alarm_v1";
-    private static final int ID = 7330, LOCK_ID = 7332, HABIT_ID = 7333, ALARM_ID = 7335, MISSED_ID = 7336, LAST_ID = 7337, TRY_ID = 7338;
+    private static final int ID = 7330, LOCK_ID = 7332, HABIT_ID = 7333, ALARM_ID = 7335, MISSED_ID = 7336, LAST_ID = 7337, TRY_ID = 7338, FIX_ID = 7339;
     private static final long MIN = 60_000L, WINDOW = 30 * MIN, RING = MIN, SNOOZE = 10 * MIN;
     private static final int MAX_SNOOZES = 3;
 
@@ -84,6 +85,47 @@ final class HabitReminders {
         for (int i = 0; i < 3; i++) if (m >= sl[i] && m < sl[i] + PATIENCE + 5 && !(HabitLock.today() + "#" + i).equals(p.getString("reminderSent" + i, ""))) return true;
         int lc = lastCall(c), sv = NotoNudge.SAVER_AT;
         return m >= lc && m < lc + PATIENCE + 5 && !sent(p, "lastCallSent") || m >= sv && m < sv + PATIENCE + 5 && lc + 45 <= sv && !sent(p, "saverSent");
+    }
+
+    // ── a phone setting is off ──
+
+    private static int[] fixTimes(Context c) {
+        int[] s = slots(c);
+        return NotoNudge.fixTimes(new int[] {s[0], s[1], s[2], lastCall(c), NotoNudge.SAVER_AT});
+    }
+
+    /** The next time to look (today), or 0. Looked at whether or not something is off: nothing tells us when that changes */
+    private static long nextFix(Context c, long now, int m) {
+        SharedPreferences p = HabitLock.prefs(c);
+        if (p.getString("widget", "[]").trim().length() <= 2) return 0;
+        int[] t = fixTimes(c);
+        for (int i = 0; i < t.length; i++) {
+            if (m >= t[i] && m < t[i] + PATIENCE + 5 && !sent(p, "fixSent" + i) && !NotoNeeds.off(c).isEmpty()) return now + 5 * MIN;
+            if (t[i] > m) return todayAt(t[i], now);
+        }
+        return 0;
+    }
+
+    private static void fix(Context c, NotificationManager nm, int m) {
+        SharedPreferences p = HabitLock.prefs(c);
+        if (NotoNeeds.off(c).isEmpty()) { nm.cancel(FIX_ID); return; }
+        if (!p.getBoolean("reminders", true)) return;
+        int[] t = fixTimes(c);
+        for (int i = 0; i < t.length; i++) {
+            if (m < t[i] || m >= t[i] + 30 || sent(p, "fixSent" + i) || !goodMoment(c, m - t[i])) continue;
+            p.edit().putString("fixSent" + i, HabitLock.today()).apply();
+            NotoNudge n = NotoWidget.day(c, new NotoNudge());
+            n.today = dayNumber();
+            n.lastScene = p.getString("fixScene", "");
+            readLog(p, n);
+            NotoNudge.Msg msg = n.pick(NotoNudge.Slot.FIX);
+            NotoNudge.Log l = n.log.computeIfAbsent(msg.id, k -> new NotoNudge.Log());
+            l.last = (int) n.today;
+            l.sent++;
+            writeLog(p, n);
+            p.edit().putString("fixScene", msg.scene).apply();
+            post(c, nm, FIX_ID, card(c, builder(c, CHANNEL), msg.scene, msg.title, msg.text, null, 0));
+        }
     }
 
     /** One of the apps you chose to lock, if it's the one open right now. Looked at in the moment, never kept */
@@ -210,6 +252,8 @@ final class HabitReminders {
             if (waiting(c, m)) best = Math.min(best, now + 5 * MIN); // look again in a bit
         }
         if (inviting(c) && slots(c)[1] > m) best = Math.min(best, todayAt(slots(c)[1], now));
+        long fix = nextFix(c, now, m);
+        if (fix > 0) best = Math.min(best, fix);
         long snooze = p.getLong("snoozeAt", 0);
         if (snooze > now) best = Math.min(best, snooze);
         long ringAt = p.getLong("ringAt", 0);
@@ -279,6 +323,8 @@ final class HabitReminders {
             habitNote(c, nm, notes);
             p.edit().putLong("lastHabitNote", now).apply();
         }
+
+        fix(c, nm, m);
 
         if (inviting(c)) {
             int s = slots(c)[1];
@@ -510,6 +556,11 @@ final class HabitReminders {
         if (nm == null) return;
         nm.cancel(TRY_ID);
         if ("lock".equals(scene)) { post(c, nm, TRY_ID, card(c, builder(c, CHANNEL), "lock", "Apps lock in", "Meditate left", null, 30 * MIN)); return; }
+        if ("fix".equals(scene)) { // what it says while a phone setting is off
+            NotoNudge.Msg m = NotoWidget.day(c, new NotoNudge()).pick(NotoNudge.Slot.FIX);
+            post(c, nm, TRY_ID, card(c, builder(c, CHANNEL), m.scene, m.title, m.text, null, 0));
+            return;
+        }
         String s = scene == null || scene.isEmpty() ? "wave" : scene;
         post(c, nm, TRY_ID, card(c, builder(c, CHANNEL), s, s.equals("wave") ? "This is how I’ll find you" : "Finish strong today", s.equals("wave") ? "At the right moments, and only while habits are left." : "First: Read 10 pages", null, 0));
     }
@@ -525,13 +576,16 @@ final class HabitReminders {
         return ch != null && ch.getImportance() >= NotificationManager.IMPORTANCE_HIGH;
     }
 
-    static void openPopups(Context c) {
+    static boolean openPopups(Context c) {
         builder(c, CHANNEL); // (makes the channel, so its page exists)
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         Intent i;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm != null && !nm.areNotificationsEnabled()) // all of them are off: that switch is a page higher
+            i = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, c.getPackageName());
+        else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
             i = new Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, c.getPackageName()).putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, CHANNEL);
         else i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + c.getPackageName()));
-        try { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { /* no such page on this phone */ }
+        return NotoNeeds.go(c, i);
     }
 
     private static Notification.Builder builder(Context c, String channel) {

@@ -21,6 +21,7 @@ function timesOf(s: State, h: import('./types').Habit) {
 }
 const weekLabel = (h: import('./types').Habit) => { const s = scheduleOn(h); return s.kind === 'weekly' ? `${doneThisWeek(h)}/${weekTarget(h)}` : ''; };
 import { native, isNative, listenNative } from './native';
+import { heardNeeds, type Need } from './needs';
 import { getState, update } from './store';
 import { addDays, nowDate, realNow, setClockShift, today, weekOf } from './dates';
 import type { State } from './types';
@@ -97,7 +98,7 @@ export function syncLock() {
   clearTimeout(timer);
   timer = window.setTimeout(() => {
     const s = getState(), left = pendingHabits(s), a = s.focus.active, ahead = cryoAhead(s);
-    native(PLUGIN, 'update', {
+    native<{ needs?: Need[] }>(PLUGIN, 'update', {
       enabled: s.lock.enabled,
       lockFrom: lockHours().start,
       lockUntil: lockHours().end,
@@ -132,7 +133,7 @@ export function syncLock() {
       // every habit: 'show' = on today's list; 'next' = its days from tomorrow (null = any day), so the
       // widget can show the right list after midnight even before the app is opened
       widget: s.habits.map(h => { const n = upcomingSchedule(h); return { id: h.id, name: label(h), color: h.color, photo: needsPhoto(h.name), done: h.history.includes(today()), req: isRequired(h), show: isShown(h), week: weekLabel(h), who: identityOf(h), votes: votesOf(h), next: n.kind === 'days' ? n.days : null, times: n.kind === 'weekly' ? n.times : 0, ...timesOf(s, h), usual: usualOf(h), weak: weakDays(h), steps: stepsFor(h), added: h.createdAt === today(), nudge: (planOf(s, h.id)?.at ?? h.at) != null ? nudgeFor(h) : '' }; })
-    }).catch(e => console.warn('Habit Lock: update failed', e));
+    }).then(r => heardNeeds(r?.needs)).catch(e => console.warn('Habit Lock: update failed', e));
     syncHabitArt(s.habits).catch(() => {});
   }, 250);
 }

@@ -167,6 +167,7 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
 
 /** Habit Lock (and Focus) need two Android permissions; nag gently until both are allowed */
 function PermCard() {
+  const locks = useApp().lock.enabled;
   const [st, setSt] = useState<LockStatus | null>(null);
   useEffect(() => {
     if (!isNative) return;
@@ -189,11 +190,13 @@ function PermCard() {
       </div>
     );
   }
+  // Habit Lock on: the screen for that is Paused.tsx, from the first habit on. Without it, Focus still needs them
+  if (locks) return null;
   const missing = !st.usageAccess ? 'Usage access' : 'Display over other apps';
   return (
     <button type="button" className="card perm-card" onClick={() => { play('tap'); (!st.usageAccess ? openUsageAccess() : openOverlay()).catch(() => {}); }}>
       <span className="set-ico orange"><LockSimple size={20} weight="fill" /></span>
-      <span><b>Habit Lock can’t lock apps yet</b><small>Tap to allow “{missing}” for Noto</small></span>
+      <span><b>Focus can’t lock apps yet</b><small>Tap to allow “{missing}” for Noto</small></span>
       <ArrowRight size={18} weight="bold" />
     </button>
   );

@@ -9,6 +9,7 @@ final class NotoLine extends NotoDay {
     String say() {
         int left = total - done;
         String it = name(first);
+        if (off > 0) return pick("I’m paused. Tap to switch me back on.", off == 1 ? "One setting is off. Tap to turn it on." : off + " settings are off. Tap to turn them on.");
         if (none) return pick("Pick one small habit. I’ll be here.");
         if (rest || total == 0) return pick("Nothing due today. Rest well.", "A day off. You’re right on track.");
         if (allDone) {

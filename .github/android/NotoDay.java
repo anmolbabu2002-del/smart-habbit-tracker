@@ -36,6 +36,11 @@ class NotoDay {
     final int perfect() { int d = (weekday + 6) % 7; return streak >= d ? d : 0; }
     /** Within the hour and a half around the time that habit is mostly done */
     final boolean usualNow() { return usual >= 0 && Math.abs(usual - now) <= 50; }
+    int off;                   // phone settings that are off (NotoNeeds): the app is paused until they're back
+    String offName = "";       // the first of them, as the phone calls it: "Usage access"
+    int emptyDays;             // no habits: days since the app was put here (or since the last one was removed)
+    int emptyMin;              // the same in minutes
+
     final int left() { return total - done; }
     final boolean lockedNow() { return lockOn && !allDone && !cryo && total > 0 && now >= lockFrom && now < lockUntil; }
     /** When the evening is late: the lock has lifted (not before 8 PM), or 9 PM without one */

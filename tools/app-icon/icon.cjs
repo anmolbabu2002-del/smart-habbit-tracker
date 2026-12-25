@@ -90,6 +90,10 @@ const MOODS = {
       n('M36 30H72a8 8 0 0 1 8 8V78a8 8 0 0 1 -8 8H36a8 8 0 0 1 -8 -8V38a8 8 0 0 1 8 -8z', '#19d3ff', 3) + n('M41 24.6v9.6M54 24.6v9.6M67 24.6v9.6', '#ff3fa4', 3) + n('M29.6 42.6h48.8', '#19d3ff', 2)
       + n(o(43.4, 57.6, 4.6, 6.4), '#ffe14d', 3) + n(o(64.6, 57.6, 4.6, 6.4), '#ffe14d', 3) + n('M46.4 73.4q7.6 5.4 15.2 0', '#ff3fa4', 3)];
   },
+  // one of the phone's settings is off, so Noto can't look after you: a mouth that's a switch, and it's off
+  off: () => { const g = lin('#39424f', '#1f2733'), k = lin('#ffffff', '#dfe6ee');
+    return [pad(['#58b80a', '#459c00'], ['#d3f73a', '#a4e31a']), rings({ edge: '#2c6300' }) + look(-2.4, 2.8) + brows(43.6, 3, 3.8)
+      + `<defs>${g.def}${k.def}</defs><rect x="38.6" y="73.4" width="30.8" height="14.8" rx="7.4" fill="${g.id}"/><circle cx="46.200" cy="81.600" r="5.800" fill="#000" opacity=".3"/><circle cx="46.200" cy="80.800" r="5.600" fill="${k.id}"/><circle cx="61.400" cy="80.800" r="2.500" fill="none" stroke="#7f8b9b" stroke-width="1.9"/>`]; },
   // won
   done: () => [pad(['#3fe8b8', '#0bae86'], ['#ffffff', '#ecfaf4']), rings() + cheeks('#ff9fb4', 74) + happy() + line('M43.8 74.4l7 7l14 -13.4', 5.9, '#0bae86')],
 };

@@ -70,6 +70,8 @@ public class HabitLockPlugin extends Plugin {
         r.put("overlay", HabitLock.canDrawOverlays(c));
         r.put("locked", HabitLock.isLockActive(c));
         r.put("running", HabitLockService.running);
+        r.put("popups", HabitReminders.popsUp(c));
+        r.put("needs", new JSArray(NotoNeeds.off(c)));
         r.put("dnd", FocusDnd.granted(c));
         r.put("maker", android.os.Build.MANUFACTURER == null ? "" : android.os.Build.MANUFACTURER.toLowerCase());
         call.resolve(r);
@@ -155,6 +157,15 @@ public class HabitLockPlugin extends Plugin {
         FocusPin.soon(0);
         JSObject r = new JSObject();
         r.put("locked", HabitLock.isLockActive(getContext()));
+        r.put("needs", new JSArray(NotoNeeds.off(getContext())));
+        call.resolve(r);
+    }
+
+    /** The phone's page for one of the settings Noto needs, or its own page there ("app") */
+    @PluginMethod
+    public void openNeed(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("opened", NotoNeeds.open(getContext(), call.getString("id", "app")));
         call.resolve(r);
     }
 

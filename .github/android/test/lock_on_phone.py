@@ -302,6 +302,19 @@ for scene in ['flame', 'trophy', 'phone']:
         if not up: print('     ', sent); why()
     sh('cmd statusbar expand-notifications'); card(f'open-{scene}', 2); sh('cmd statusbar collapse'); time.sleep(1.5)
 
+# a phone setting turned off: the icon says so before anything else, and so do the reminders. On again: as it was
+def recheck(): sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.HABIT_LOCK_CHECK'); time.sleep(5)
+sh(f'am force-stop {PKG}'); lock_on(f'<boolean name="done" value="true" /><string name="doneDay">{day}</string><int name="streak" value="12" />'); time.sleep(4); before = icon()
+sh(f'appops set {PKG} GET_USAGE_STATS ignore'); recheck()
+off = icon(); note('a setting is off: the icon shows it', off == ['IconOff'], f'{before} > {off}')
+sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.SHOW_CARD --es scene fix'); card('pop-fix', 1.6)
+start(PKG)
+for i in range(3): card(f'open-paused{i}', 1.5)
+home(); time.sleep(2); sh(f'am force-stop {PKG}')
+lock_on(f'<boolean name="done" value="true" /><string name="doneDay">{day}</string><int name="streak" value="12" />')
+sh(f'appops set {PKG} GET_USAGE_STATS allow'); recheck()
+back = icon(); note('on again: the icon is back', back == ['IconDone'], back)
+
 print('\nWhat the lock wrote down:\n' + sh(f'cat /data/data/{PKG}/shared_prefs/ultradian_diag.xml').replace('&#10;', '\n')[:9000])
 print(f'\n{sum(results)}/{len(results)} passed')
 print('phone:', '\n'.join(l for l in sh('logcat -d').split('\n') if re.search('ultradian', l) and re.search('ActivityTaskManager|Background activity|ANR|Displayed|Choreographer', l))[-3500:])

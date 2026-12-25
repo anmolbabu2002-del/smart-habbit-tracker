@@ -21,6 +21,7 @@ public class NotoLineTest {
             n.rest = total == 0 && (flags & 4) > 0; n.none = total == 0 && !n.rest;
             n.streak = streak; n.cryos = cryos; n.first = done < total ? name : ""; n.votes = streak * 2; n.at = done < total ? at : -1;
             String s = n.say(); ran++; longest = Math.max(longest, s.length());
+            n.off = 1 + flags % 3; String z = n.say(); check(z.length() <= 66 && z.contains("Tap"), "paused", n, z); n.off = 0;
             check(!s.isEmpty() && s.length() <= 66, "empty or too long", n, s);
             check(s.equals(n.say()), "changes while you look", n, s);
             boolean locked = n.lockOn && now >= 960 && now < 1260;
