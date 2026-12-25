@@ -1,6 +1,5 @@
-# Draws the mountains of Climb: python3 draw.py <out dir> <width> [id ...]   (needs numpy and Pillow)
-# Each one: <id>.webp, and <id>.json with its colours and the path to the top in a 390 x 844 picture.
-# In the app: src/climb/art (python3 draw.py ../../src/climb/art 1080)
+# The mountains of Climb and the way up each (needs numpy and Pillow). legs.py paints the pictures, looks.py has the light.
+# Everything new, in the app: python3 draw.py ../../src/climb/art 1080 && python3 legs.py ../../src/climb/art 1080 && python3 legs.py ../../src/climb/art 1080 <id>:0 ...
 import heapq,sys,json,os; from terrain import *
 SIDE=[(-.70,.5,.60,.85,1.25,1.1),(.80,.4,.52,.8,1.25,1.1)]
 BASE=dict(tall=1.45,spur=.30,arms=5,turn=.4,rough=.125,rain=5,soft=1.0,oct=6,start=(.1,-1.0),steep=26,grade=.34,cam=(-3.3,.95,1.95,.60),sun=(-.85,-.30,.62),snow=.76,tree=.50)
@@ -18,9 +17,7 @@ M={
 'olympus':dict(way=13,seed=46,peaks=[(-.06,.2,1.0,1.2,1.25,.95),(.34,.28,.86,.9,1.25,1.0),(-.72,.5,.62,.85,1.25,1.1),(.95,.5,.48,.8,1.25,1.1)],snow=1.05,tree=.34,**EAST,
   rock='#8478a8 #ffd9ae',ice='#c8c4e8 #fff6e6',grass='#5a7f7c #cfcf86',sky='#86aee0 #cfd6e6 #ffdcb4 #ffc890',mist='#fbe3c6',sunat=(.78,.30,'#fff0c4'),far='#c4bcd6 #aeaccf'),
 'fuji':dict(way=6,seed=14,peaks=[(.0,.2,1.22,1.55,1.75,1.05)],crater=(.075,.10),spur=.06,arms=9,rough=.045,rain=4,snow=.56,bare=.15,tree=.20,cam=(-3.3,.92,1.95,.60),steep=14,
-  rock='#66659c #d9b3c0',ice='#b9bdec #fff4f0',grass='#4f7f8c #a9c8a8',sky='#8fa6de #d4bfe4 #ffcfd0 #ffe0c8',mist='#fbdfda',sunat=(.22,.26,'#fff0e0'),far='#c2b4da #aaa4d2',cloud=(.34,.45,'#fff3ee','#cdb8dc'),
-  views=[dict(rock='#64709f #a9b0d0',ice='#a9b5de #e6ebfa',grass='#54748f #93b0bf',sky='#7f95c8 #a9b9de #c9d2ea #dbdff0',mist='#d5dcee',sunat=(.22,.30,'#e9e6f4'),far='#a9b6d8 #93a3cd',haze=.62,veil=.10,low=.58,cloud=None),
-         dict(rock='#77609a #e8bda6',ice='#c3b3e2 #fff1d8',grass='#5d7f8c #cfc79a',sky='#7d9ede #c9c3e6 #ffd3b0 #ffe2a8',mist='#ffe6c4',sunat=(.17,.47,'#fff3cf'),disc=(.17,.474,.042),far='#d9b4c4 #c39fc2',haze=.24,low=.80,cloud=(.56,1,'#fff4de','#c9a3c6'))]),
+  rock='#66659c #d9b3c0',ice='#b9bdec #fff4f0',grass='#4f7f8c #a9c8a8',sky='#8fa6de #d4bfe4 #ffcfd0 #ffe0c8',mist='#fbdfda',sunat=(.22,.26,'#fff0e0'),far='#c2b4da #aaa4d2'),
 'blanc':dict(way=13,seed=83,peaks=[(.02,.2,1.10,1.35,1.10,1.1),(-.62,.45,.78,.9,1.2,1.0),(.74,.4,.70,.85,1.2,1.0)],rough=.11,snow=.44,bare=.55,tree=.12,sun=(-.8,-.34,.66),
   rock='#5a6c9c #dfcdc4',ice='#a4bdec #ffffff',grass='#3e7080 #98c0a4',sky='#4f8fdc #8fc0f0 #d8ebf8 #f4f2ea',mist='#e8f0f6',sunat=(.20,.15,'#ffffff'),far='#a4c0e6 #8aaedc'),
 'kilimanjaro':dict(way=2,seed=37,peaks=[(.0,.25,1.35,1.5,1.05,1.45),(-1.05,.4,.70,.6,1.3,1.0)],flat=1.06,mid=.4,spur=.10,arms=9,rough=.05,snow=.72,bare=.25,tree=.30,cam=(-3.3,.86,1.95,.60),steep=14,**EAST,
@@ -51,34 +48,15 @@ def line(seed,W,amp,f):
 def clouds(p,cam,dep):
     """A sea of clouds at a height, seen from above: round tops with light on one side. It lies around the mountain, in front of
     its foot and behind its sides. cloud=(height, how closed it is 0..1, lit colour, shadow colour). Colour and cover per pixel"""
-    z,full,hi,lo=p['cloud']; Hh,W=dep.shape; fw=cam.f*W; sun=-1 if p['sun'][0]<0 else 1; D=np.geomspace(.35,40,1100); x=((np.arange(W)+.5-W/2)/fw)[:,None]*D[None]; y=np.broadcast_to(D[None],x.shape)
+    z,full,hi,lo=p['cloud']; Hh,W=dep.shape; fw=cam.f*W; sun=-1 if p['sun'][0]<0 else 1; D=np.geomspace(.35,400,1400); x=((np.arange(W)+.5-W/2)/fw)[:,None]*D[None]; y=np.broadcast_to(D[None],x.shape)
     foot=D*np.gradient(np.log(D))+D*D/(fw*max(.12,cam.z-z))      # far away, small billows melt together
     def F(x,y,soft=1): return sum(a*np.abs(noise(p['seed']+80+i,f,x,y))*np.exp(-(foot*f*1.6)**2)+a*.2*(1-np.exp(-(foot*f*1.6)**2)) for i,(f,a) in enumerate(((.55,.70),(1.15,.55),(2.4,.30),(5,.15),(10.5,.075),(22,.035))[:6 if soft else 4]))
     b=F(x,y*.9); h=z+(b-.34)*.42*np.clip(1.2-D/60,.3,1); e=.035; dx=(F(x+e,y*.9)-F(x-e,y*.9))/(2*e)*.42; dy=(F(x,y*.9+e)-F(x,y*.9-e))/(2*e)*.42; nn=1/np.sqrt(1+dx*dx+dy*dy)
     lit=np.clip(.30+.62*(-dx*sun*.8+dy*.35+.45)*nn+(b-.34)*1.15,0,1); den=np.ones_like(b) if full>=1 else sm(.52-full*.6,.80-full*.6,b)
-    sy=cam.hor*Hh-(h-cam.z)*fw/D; up=np.minimum.accumulate(sy,1); col=np.tile(C(p['mist']),(Hh,W,1)); a=np.zeros((Hh,W)); rows=-np.arange(Hh).astype(float); far=np.clip((D-2.2)/16,0,1)**.7*.7; c0,c1,m=C(lo),C(hi),C(p['mist']); dd=np.where(np.isfinite(dep),dep,99)
+    sy=cam.hor*Hh-(h-cam.z)*fw/D; up=np.minimum.accumulate(sy,1); col=np.tile(C(p['mist']),(Hh,W,1)); a=np.zeros((Hh,W)); rows=-np.arange(Hh).astype(float); far=np.clip((D-2.2)/16,0,1)**.7*(.7+.3*np.clip((D-12)/50,0,1)); c0,c1,m=C(lo),C(hi),C(p['mist']); dd=np.where(np.isfinite(dep),dep,99)
     for c in range(W):
         k=np.searchsorted(-up[c],rows); ok=k<len(D); k=k[ok]; l=lit[c][k][:,None]; f=far[k][:,None]; col[ok,c]=(c0*(1-l)+c1*l)*(1-f)+m*f; a[ok,c]=den[c][k]*np.clip((dd[ok,c]-D[k])/.14+.2,0,1)
     return col,a
-def paint(p,img,dep,cam=None):
-    """Sky, sun, far ridges and a sea of mist around the mountain"""
-    Hh,W=dep.shape; s=W/390; al=np.isfinite(dep).astype(float); fr=np.where(al>0,np.clip((np.where(al>0,dep,0)-2.4)/2.6,0,1),1); mk=C(p['mist']); sky=[C(c) for c in p['sky'].split()]; sx,sy,sc=p['sunat']
-    yy=np.linspace(0,1,Hh)[:,None]; o=np.stack([np.interp(yy[:,0],[0,.25,.50,.66],[c[i] for c in sky]) for i in range(3)],-1)[:,None,:].repeat(W,1)
-    Y,X=np.mgrid[0:Hh,0:W]; r=np.random.default_rng(p['seed'])
-    if p.get('stars'):
-        for _ in range(p['stars']):
-            x,y=r.uniform(0,W),r.uniform(0,.44)*Hh; q=r.uniform(.45,1.0)*s; a=r.uniform(.3,.85)*(1-y/Hh/.46); x0,y0=int(x),int(y); g=slice(max(0,y0-6),y0+7),slice(max(0,x0-6),x0+7); o[g]+=((1-o[g])*(a*np.exp(-((X[g]-x)**2+(Y[g]-y)**2)/(q*q)))[...,None])
-    d=np.hypot(X/W-sx,(Y/Hh-sy)*Hh/W); g=(np.exp(-(d/.42)**1.3)*(.55 if p.get('dark') else .75))[...,None]; o=o*(1-g)+C(sc)*g
-    if p.get('disc'): x,y,q=p['disc']; d=np.hypot(X/W-x,(Y/Hh-y)*Hh/W); g=(np.clip((q-d)/(.10*q)+.5,0,1)*.95)[...,None]; o=o*(1-g)+C('#fffaf0')*g; g=(np.exp(-(d/(q*3.4))**1.2)*.55)[...,None]; o=o*(1-g)+C('#fff1cf')*g
-    for i,(b,am,k) in enumerate(((.50,.030,.55),(.565,.035,.75))):
-        l=(b+line(7+i+p['seed'],W,am,4))*Hh; m=np.clip((Y-l)/1.5+.5,0,1)[...,None]; dn=np.clip((Y-l)/(Hh*.13),0,1)[...,None]; o=o*(1-m*k)+(C(p['far'].split()[i])*(1-dn)+mk*dn)*m*k
-    a=np.asarray(Image.fromarray((al*255).astype('u1')).filter(ImageFilter.GaussianBlur(.6*s)))/255.; h=np.clip(fr*p.get('haze',.42)+p.get('veil',0),0,.8)[...,None]; a=(a*al)[...,None]; o=o*(1-a)+(img*(1-h)+mk*h)*a
-    r=np.random.default_rng(3); wob=(line(41,W,.018,3)+line(42,W,.008,6))[None,:]; mm=np.zeros((Hh,W))
-    for _ in range(9):
-        cx,cy,rx,ry=r.uniform(-.1,1.1)*W,r.uniform(.70,.80)*Hh,r.uniform(.3,.6)*W,r.uniform(.012,.024)*Hh; mm=1-(1-mm)*(1-.26*np.exp(-((X-cx)/rx)**2-((Y-cy)/ry)**2))
-    mm=(1-(1-mm)*(1-sm(p.get('low',.66),.885,yy+wob)))[...,None]; o=o*(1-mm)+mk*mm
-    if p.get('cloud'): c,a=clouds(p,cam,dep); a=np.asarray(Image.fromarray((a*255).astype('u1')).filter(ImageFilter.GaussianBlur(.5*s)))/255.; o=o*(1-a[...,None])+c*a[...,None]
-    return Image.fromarray((np.clip(o+np.random.default_rng(1).uniform(-.5,.5,o.shape)*1.4/255,0,1)*255).astype('u1'))
 def path(p,G,img,dep):
     """A real route, not a straight line: up a wall, along a ledge that bends into every gully and out around every rib, down a
     little and up again, round to the other side. Evenly spaced points: x, y, how lit the rock is (0 to 1), how near it is"""
@@ -113,17 +91,11 @@ def path(p,G,img,dep):
     soft=lambda v,h:np.convolve(np.pad(v,h,mode='edge'),np.ones(2*h+1)/(2*h+1),'valid'); q=np.clip(soft(q,2),0,1); n=np.clip(3.0/soft(n,9),.8,1.25)
     return [[round(float(u),1),round(float(v),1),round(float(w),2),round(float(z),2)] for u,v,w,z in zip(x,y,q,n)]
 def make(k,out,W):
-    p={**BASE,**M[k]}; p.setdefault('ice','#ffffff #ffffff'); Hh=W*844//390; X,Y,H=build(p); T=None; views=[]
-    for name,v in zip(('','-low','-top'),[{}]+list(p.pop('views',[]))):     # halfway, where you start, and near the top: the same mountain, another light
-        q={**p,**v}
-        for a,b in (('rock','rock'),('ice','snow'),('grass','grass')): q[b+'S'],q[b+'L']=q[a].split()
-        img,dep,cam,n,_=shade(q,X,Y,H,W,Hh); img=np.clip(img,0,1)
-        if T is None: T=path(q,ends(q,X,Y,H,cam,dep),img,dep)
-        a=clouds(q,cam,dep)[1] if q.get('cloud') else np.zeros((Hh,W)); f=W/390; views.append((name,q,[round(float(a[min(Hh-1,int(y*f)),min(W-1,int(x*f))]),2) for x,y,*_ in T]))
-        if not os.environ.get('WAY'): paint(q,img,dep,cam).save(f'{out}/{k}{name}.webp',quality=88,method=6)     # WAY=1: only the route
-    one=lambda q,c:dict(sky=q['sky'].split()[0],mist=q['mist'],**({'cover':c} if any(c) else {})); D=dict(one(views[0][1],views[0][2]),dark=bool(p.get('dark')),sun=1 if p['sun'][0]>0 else -1,way=T)
-    for name,q,c in views[1:]: D[name[1:]]=one(q,c)
-    json.dump(D,open(f'{out}/{k}.json','w'),separators=(',',':')); print(k,'top',T[-1],'KB',*[os.path.getsize(f'{out}/{k}{v[0]}.webp')//1024 for v in views],flush=True)
+    """The way up the whole mountain (legs.py paints it: python3 legs.py <out> <width> <id>:0)"""
+    p={**BASE,**M[k]}; p.setdefault('ice','#ffffff #ffffff'); Hh=W*844//390; X,Y,H=build(p)
+    for a,b in (('rock','rock'),('ice','snow'),('grass','grass')): p[b+'S'],p[b+'L']=p[a].split()
+    img,dep,cam,n,_=shade(p,X,Y,H,W,Hh); img=np.clip(img,0,1); T=path(p,ends(p,X,Y,H,cam,dep),img,dep)
+    json.dump(dict(sky=p['sky'].split()[0],mist=p['mist'],dark=bool(p.get('dark')),sun=1 if p['sun'][0]>0 else -1,way=T),open(f'{out}/{k}.json','w'),separators=(',',':')); print(k,'top',T[-1],flush=True)
 if __name__=='__main__':
     os.makedirs(sys.argv[1],exist_ok=True)
     for k in sys.argv[3:] or M: make(k,sys.argv[1],int(sys.argv[2]))

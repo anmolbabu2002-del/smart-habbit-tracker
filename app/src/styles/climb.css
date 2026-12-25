@@ -1,10 +1,15 @@
 /* The climb (src/climb): a ready-made picture of a mountain, and one line on it. Nothing moves at rest. */
-.pk { position: absolute; overflow: hidden; pointer-events: none; }
-.pk img, .pk svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.pk canvas { position: absolute; opacity: 0; transition: opacity .3s; } .pk.ready canvas { opacity: 1; }
-.pk img { transition: opacity .3s; }
-.pk svg { opacity: 0; transition: opacity .3s; will-change: transform; } .pk.ready svg { opacity: 1; }
-.pk path { fill: none; stroke-linecap: round; stroke-linejoin: round; } .pk path[fill] { fill: #ff7a1f; }
+.pk { position: absolute; inset: 0; overflow: hidden; pointer-events: none; } .pw { position: absolute; overflow: hidden; pointer-events: none; }
+.pl { position: absolute; inset: 0; overflow: hidden; } .pl > img { position: absolute; left: 0; top: 0; max-width: none; opacity: 0; transition: opacity .3s; } .pl-sink { position: absolute; inset: 0; } .pl-near { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .3s; will-change: transform; } .pl.ready :is(img, .pl-near) { opacity: 1; }
+/* the next place: the view rises, so the old one sinks away and the new one comes from above */
+.pl.in { opacity: 0; } .pl.in.ready { animation: pl-in 1s ease-out both; } .pl.in.ready .pl-sink { animation: pl-sink 1.3s cubic-bezier(.2, .6, .2, 1) both; } .pl.out .pl-sink { animation: pl-away 1.1s ease-in both; }
+@keyframes pl-in { from { opacity: 0; } to { opacity: 1; } } @keyframes pl-sink { from { transform: translate3d(0, calc(var(--by) * -1), 0); } } @keyframes pl-away { to { transform: translate3d(0, var(--by), 0); } }
+@media (prefers-reduced-motion: reduce) { .pl.in.ready, .pl .pl-sink { animation: none !important; opacity: 1; } }
+:is(.pl-near, .pw) :is(img, svg) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.pk canvas { position: absolute; }
+.pw :is(img, svg) { opacity: 0; transition: opacity .3s; } .pw.ready :is(img, svg) { opacity: 1; }
+
+:is(.pk, .pw) path { fill: none; stroke-linecap: round; stroke-linejoin: round; } .pk path[fill] { fill: #ff7a1f; }
 .pk-dots { stroke: #fff; opacity: .7; } .pk-shade { stroke: #141c3c; opacity: .28; }
 .pk-pole { stroke: #33415f; stroke-width: 2; } .pk .dark .pk-pole { stroke: #fff; }
 .pk text { font: 800 14px var(--font, inherit); font-family: inherit; fill: #fff; paint-order: stroke; stroke: rgba(43, 58, 95, .69); stroke-width: 3.4px; stroke-linejoin: round; }

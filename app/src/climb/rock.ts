@@ -25,7 +25,7 @@ export class Climber {
   private limbs: Limb[] = []; private rope: { p: V; q: V; s: number }[] = []; private bits: Bit[] = []; private prints: (V & { s: number; z: number })[] = []; private air = 0; private seed = 1; private wear: Wear;
   private raf = 0; private torso = new Path2D(TORSO); private sack = new Path2D(PACK); private rich = true;
   /** colour: the rope's, at each point of the way. unit: how large the picture is shown (asking the page would hold it up). onHold: a hand, an axe or a boot lands */
-  constructor(private cv: HTMLCanvasElement, private way: Point[], private sun: number, private z: number, private colour: string[], private f: Feel, private unit: number, private onHold?: () => void) {
+  constructor(private cv: HTMLCanvasElement, private way: Point[], private sun: number, private z: number, private colour: string[], private f: Feel, private unit: number, private onHold?: () => void, private tall = 844) {
     this.wear = WEAR[f.wear];
     this.g = cv.getContext('2d')!; for (let i = 1; i < way.length; i++) this.len.push(this.len[i - 1] + Math.hypot(way[i][0] - way[i - 1][0], way[i][1] - way[i - 1][1]));
   }
@@ -73,7 +73,7 @@ export class Climber {
   private frame(a: number, b: number) { // the small patch that gets drawn
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let s = Math.max(0, a - TAIL); s <= b + 1; s += 2) { const p = this.on(Math.min(s, b)); x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
     const m = (this.f.lamp ? 58 : this.f.gait === 'leap' ? 38 : 32) * Math.max(0.8, this.z); x0 -= m; y0 -= m; x1 += m; y1 += m; const st = this.cv.style, w = x1 - x0, h = y1 - y0, d = this.unit * Math.min(devicePixelRatio || 1, 2.5);
-    st.left = `${x0 / 3.9}%`; st.top = `${y0 / 8.44}%`; st.width = `${w / 3.9}%`; st.height = `${h / 8.44}%`; this.cv.width = Math.ceil(w * d); this.cv.height = Math.ceil(h * d); this.g.setTransform(d, 0, 0, d, -x0 * d, -y0 * d);
+    st.left = `${x0 / 3.9}%`; st.top = `${y0 / this.tall * 100}%`; st.width = `${w / 3.9}%`; st.height = `${h / this.tall * 100}%`; this.cv.width = Math.ceil(w * d); this.cv.height = Math.ceil(h * d); this.g.setTransform(d, 0, 0, d, -x0 * d, -y0 * d);
   }
   rest(s: number) { this.stop(); this.frame(s, s); this.place(s); this.draw(); }
   stop() { cancelAnimationFrame(this.raf); this.raf = 0; }

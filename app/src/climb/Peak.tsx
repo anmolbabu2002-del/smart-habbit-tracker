@@ -1,87 +1,139 @@
-// A mountain with your path on it: one line that gets longer with every finished day. The mountain is a
-// ready-made picture (scripts/peaks draws them), so only the line ever moves, and only when you climbed.
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+// A mountain with your path on it: one line that gets longer with every finished day. It's climbed in three places: at
+// its foot among the trees, on its shoulder, and under the top, above the clouds. Each is a ready-made pair of pictures
+// (scripts/peaks draws them): what is far away, which stays, and the mountain, which sinks a little as you climb. So the
+// view rises with you. Only the line, you and that slow sinking ever move, and only when you climbed.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { Peak as Goal } from '../lib/climb';
 import { play } from '../lib/sound';
-import { FEELS, pulls } from './feel';
+import { FEELS, pulls, type Feel } from './feel';
 import { Climber } from './rock';
 
 const GROUND = ['rock', 'hill', 'ash', 'snow', 'ice', 'mars'];
 
 /** way: x, y, how lit the rock is there (0 to 1), how near it is. sun: which side the light comes from */
 export type Point = [number, number, number, number];
-type Light = { sky: string; mist: string; cover?: number[] /* how much cloud lies over each point of the way */ };
-type Info = Light & { dark: boolean; sun: 1 | -1; way: Point[]; low?: Light; top?: Light };
+interface Info { sky: string; mist: string; dark: boolean; sun: 1 | -1; way: Point[] }
+/** One of the three places. peak: where the mountain's top is in its picture */
+interface Place extends Info { peak: [number, number] }
 const pics = import.meta.glob<string>('./art/*.webp', { eager: true, query: '?url', import: 'default' });
 const infos = import.meta.glob<Info>('./art/*.json', { eager: true, import: 'default' });
+/** The whole mountain in one picture, for the moment you stand on it */
 export const artOf = (p: Goal) => ({ src: pics[`./art/${p.art}.webp`], ...infos[`./art/${p.art}.json`] });
-/** The view gets better the higher you are: misty where you start, clearer halfway, and near the top the mountain's own best
- *  hour, over the clouds. Up to three pictures of the same mountain, one fading into the next as you climb. u: 0 to 1 */
-export function lightOf(p: Goal, u: number) {
-  const a = artOf(p), low = a.low ? Math.max(0, 1 - u / 0.46) : 0, k = Math.min(1, Math.max(0, (u - 0.46) / 0.46)), top = a.top ? k * k * (3 - 2 * k) : 0, mix = (f: 'sky' | 'mist') => { const c = low ? blend(a[f], a.low![f], low) : top ? blend(a[f], a.top![f], top) : a[f]; return c[0] === '#' ? c : hex(c); };
-  return { low, top, sky: mix('sky'), mist: mix('mist'), lowSrc: a.low && pics[`./art/${p.art}-low.webp`], topSrc: a.top && pics[`./art/${p.art}-top.webp`], cover: (i: number) => (a.cover?.[i] ?? 0) * (1 - low) * (1 - top) + (a.low?.cover?.[i] ?? 0) * low + (a.top?.cover?.[i] ?? 0) * top };
-}
+export const placeArt = (p: Goal, n: number) => ({ src: pics[`./art/${p.art}-${n + 1}.webp`], far: pics[`./art/${p.art}-${n + 1}far.webp`], ...(infos[`./art/${p.art}-${n + 1}.json`] as Place) });
+
 /** Points of the way in one piece of the lying rope */
 const PIECE = 4;
-/** The picture's own size, and the line everything important stays above */
+/** The far picture's own size, the line everything important stays above, and how much taller the mountain's picture is */
 export const PW = 390, PH = 844, FOOT = 668;
+const UP = 100, TALL = PH + UP;
+/** How long the change to the next place takes, before you climb on */
+const ARRIVE = 900;
 
-const rgb = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), blend = (a: string, b: string, t: number) => { const A = rgb(a), B = rgb(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(' ')})`; }, hex = (c: string) => '#' + c.match(/\d+/g)!.map(v => (+v).toString(16).padStart(2, '0')).join('');
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const rgb = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), blend = (a: string, b: string, t: number) => { const A = rgb(a), B = rgb(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t, still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** The first part of the way, as far as u (0 to 1), and where it ends */
-function partOf(way: Point[], u: number, from = 0): { d: string; at: Point; i: number } {
+function partOf(way: Point[], u: number): { d: string; at: Point; i: number } {
   const n = way.length - 1, k = Math.min(1, Math.max(0, u)) * n, i = Math.min(n - 1, Math.floor(k)), a = way[i], b = way[i + 1], at = a.map((v, j) => lerp(v, b[j], k - i)) as Point;
-  return { d: 'M' + [...way.slice(Math.min(from, i), i + 1), at].map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('L'), at, i };
+  return { d: 'M' + [...way.slice(0, i + 1), at].map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('L'), at, i };
 }
 /** How far up this mountain a height is: it begins where the last one ended */
 export const farUp = (m: number, base: number, top: number) => Math.min(1, Math.max(0, (m - base) / (top - base)));
-
 const longOf = (way: Point[]) => way.slice(1).reduce((a, b, i) => a + Math.hypot(b[0] - way[i][0], b[1] - way[i][1]), 0);
-/** Where you hang on the way (0 to 1) at a height. It's your hands that reach the peak, so your waist stays an arm's length below */
-export function spotOf(p: Goal, base: number, m: number) { const w = artOf(p).way; return farUp(m, base, p.m) * (1 - 21 * w.at(-1)![3] / longOf(w)); }
+
+/** Which of the three places a height is in (n), and how far along the way there (u). At the very top it's your hands that
+ *  reach the peak, so your waist stays an arm's length below */
+export function spotOf(p: Goal, base: number, m: number): { n: number; u: number } {
+  const f = farUp(m, base, p.m) * 3, n = Math.min(2, Math.floor(f + 1e-6)), u = Math.min(1, Math.max(0, f - n)); if (n < 2) return { n, u };
+  const w = placeArt(p, 2).way; return { n, u: u * (1 - 21 * w.at(-1)![3] / longOf(w)) };
+}
+/** On a small mountain a day is a long stretch: then only its last part is climbed in front of you, at a calm pace */
+const reach = (f: Feel) => Math.floor((f.most || 3900) / f.pace) * (f.gait === 'leap' ? 30 : 10);
+/** Where you start from, to climb to b */
+function startOf(p: Goal, a: { n: number; u: number }, b: { n: number; u: number }) { return Math.max(a.n === b.n ? Math.min(a.u, b.u) : 0, b.u - reach(FEELS[p.art]) / longOf(placeArt(p, b.n).way)); }
 /** How long the climb between two heights takes (the number counts along with it) */
-export function growMs(p: Goal, base: number, from: number, to: number) { return pulls(Math.abs(spotOf(p, base, to) - spotOf(p, base, from)) * longOf(artOf(p).way), FEELS[p.art]).ms; }
+export function growMs(p: Goal, base: number, from: number, to: number) {
+  const a = spotOf(p, base, from), b = spotOf(p, base, to); return pulls((b.u - startOf(p, a, b)) * longOf(placeArt(p, b.n).way), FEELS[p.art]).ms + (a.n !== b.n && !still() ? ARRIVE : 0);
+}
 
-/** m: how high you are; when it gets higher you climb there. ago: how high 30 days ago. z: thinner lines when shown larger.
- *  you: false for the peak's own show, where only the rope runs to the top (in ms) */
-export function PeakArt({ peak, base, m, ago = null, z = 1, you = true, ms = 0, style }: { peak: Goal; base: number; m: number; ago?: number | null; z?: number; you?: boolean; ms?: number; style?: CSSProperties }) {
-  const art = artOf(peak), top = art.way.at(-1)!, [ready, setReady] = useState(false), wide = style?.width;
-  const rope = useRef<SVGGElement>(null), shade = useRef<SVGPathElement>(null), end = useRef<SVGPathElement>(null), dots = useRef<SVGPathElement>(null), cv = useRef<HTMLCanvasElement>(null), to = you ? spotOf(peak, base, m) : farUp(m, base, peak.m), cur = useRef(to);
-  // the view: the picture for halfway, and over it the one for the start or for the top, as much as your height says
-  const light = useMemo(() => lightOf(peak, farUp(m, base, peak.m)), [peak, base, m]), first = useRef(m), seen = useRef({ low: false, top: false }), got = useRef(new Set<string>()); if (light.low > 0) seen.current.low = true; if (!you || farUp(m, base, peak.m) > 0.3) seen.current.top = true; // there before it is needed, so it can fade in
-  const need = useRef([art.src, light.low > 0 && light.lowSrc, light.top > 0 && light.topSrc].filter(Boolean) as string[]), have = (src: string) => { got.current.add(src); if (!ready && need.current.every(x => got.current.has(x))) setReady(true); };
-  const pic = (src: string, w: number) => <img key={src} src={src} alt="" decoding="async" draggable={false} style={{ opacity: ready ? w : 0, transitionDuration: m === first.current ? '.3s' : '2.6s' }} onLoad={() => have(src)} onError={() => have(src)} ref={i => { if (i?.complete && i.naturalWidth) have(src); }} />;
-  // the rope takes the light of the rock under it, and comes out of the mist
-  const parts = useMemo(() => art.way.slice(1).map((b, i) => { const a = art.way[i], fog = Math.min(1, Math.max(0, (a[1] - 585) / 80)) * 0.75; return { d: `M${a[0]},${a[1]}L${b[0]},${b[1]}`, w: 3.5 * a[3] * z, c: blend(hex(blend('#c04a08', '#ff8429', a[2])), light.mist, fog) }; }), [art.way, light.mist, z]);
-  const pieces = useMemo(() => Array.from({ length: Math.floor((art.way.length - 1) / PIECE) }, (_, k) => ({ ...parts[k * PIECE + 1], o: 1 - light.cover(k * PIECE + 2), d: 'M' + art.way.slice(k * PIECE, (k + 1) * PIECE + 1).map(p => `${p[0]},${p[1]}`).join('L') })), [parts, art.way, light]), clear = useMemo(() => { let i = art.way.length - 1; while (i > 0 && light.cover(i - 1) < 0.5) i--; return i; }, [art.way, light]); // below that, the clouds
+const line = (way: Point[]) => 'M' + way.map(p => `${p[0]},${p[1]}`).join('L');
+/** The rope takes the light of the rock under it, and comes out of the mist (which begins at fog) */
+function useRope(art: Info, z: number, fog: number) {
+  const parts = useMemo(() => art.way.slice(1).map((_, i) => { const a = art.way[i], f = Math.min(1, Math.max(0, (a[1] - fog) / 80)) * 0.75; return { w: 3.5 * a[3] * z, c: blend(blend('#c04a08', '#ff8429', a[2]), art.mist, f) }; }), [art.way, art.mist, z, fog]);
+  const pieces = useMemo(() => Array.from({ length: Math.floor((art.way.length - 1) / PIECE) }, (_, k) => ({ ...parts[k * PIECE + 1], d: line(art.way.slice(k * PIECE, (k + 1) * PIECE + 1)) })), [parts, art.way]);
+  const rope = useRef<SVGGElement>(null), shade = useRef<SVGPathElement>(null), end = useRef<SVGPathElement>(null);
   const lay = (u: number, more = 0) => { // the part of the rope that lies still
-    const { at, i } = partOf(art.way, u), segs = rope.current!.children, whole = Math.floor(i / PIECE); for (let k = 0; k < segs.length; k++) (segs[k] as SVGElement).style.display = k < whole ? '' : 'none';
-    end.current!.setAttribute('d', 'M' + [...art.way.slice(whole * PIECE, i + 1), at].map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('L')); end.current!.setAttribute('stroke', parts[i].c); shade.current!.setAttribute('d', partOf(art.way, more ? u + more : u, clear).d);
+    const { d, at, i } = partOf(art.way, u), segs = rope.current!.children, whole = Math.floor(i / PIECE); for (let k = 0; k < segs.length; k++) (segs[k] as SVGElement).style.display = k < whole ? '' : 'none';
+    end.current!.setAttribute('d', 'M' + [...art.way.slice(whole * PIECE, i + 1), at].map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('L')); end.current!.setAttribute('stroke', parts[i].c); shade.current!.setAttribute('d', more ? partOf(art.way, u + more).d : d);
   };
-  useLayoutEffect(() => {
-    const from = cur.current, still = matchMedia('(prefers-reduced-motion: reduce)').matches; cur.current = to;
-    if (!you) { if (still || !ms || to <= from) { lay(to); return; } let r = 0; const t0 = performance.now(), go = (now: number) => { const v = Math.min(1, Math.max(0, (now - t0) / ms)); lay(from + (to - from) * (1 - Math.cos(Math.PI * v)) / 2); if (v < 1) r = requestAnimationFrame(go); }; lay(from); r = requestAnimationFrame(go); return () => cancelAnimationFrame(r); }
-    const f = FEELS[peak.art], c = new Climber(cv.current!, art.way, art.sun, z, parts.map(p => p.c), f, (typeof wide === 'number' ? wide : PW) / PW, () => play('hold', GROUND.indexOf(f.ground))), L = c.length, up = to > from + 0.0005 && !still, a = up ? from : to;
-    lay(Climber.tail(a * L) / L, 3 / L); dots.current!.setAttribute('d', 'M' + art.way.slice(partOf(art.way, a).i).map(p => `${p[0]},${p[1]}`).join('L'));
-    if (up) c.climb(from * L, to * L); else c.rest(to * L);
-    return () => c.stop();
-  }, [to, z, wide]); // eslint-disable-line react-hooks/exhaustive-deps
+  const svg = <><path ref={shade} className="pk-shade" strokeWidth={4.2 * z} transform={`translate(${-art.sun * 1.5 * z} ${1.7 * z})`} /><g ref={rope}>{pieces.map((p, i) => <path key={i} d={p.d} stroke={p.c} strokeWidth={p.w} />)}</g><path ref={end} strokeWidth={3.5 * z} /></>;
+  return { parts, lay, svg };
+}
 
-  const old = useMemo(() => { // you, 30 days ago: left out when it would sit right under you
-    if (ago == null || ago >= m) return null; const u = spotOf(peak, base, ago), at = partOf(art.way, u).at, now = partOf(art.way, to).at;
-    if (Math.hypot(at[0] - now[0], at[1] - now[1]) < 34) return null;
-    const near = art.way.filter(p => Math.abs(p[1] - at[1]) < 15), right = near.filter(p => p[0] > at[0] + 7).length, left = near.filter(p => p[0] < at[0] - 7).length, side = at[0] > 268 ? -1 : at[0] < 122 ? 1 : right > left ? -1 : left > right ? 1 : at[0] > 195 ? -1 : 1;
-    return { at, side, below: ago < base };
-  }, [ago, m, base, peak.m, to, art.way]);
-  return <div className={'pk' + (ready ? ' ready' : '')} style={{ background: `linear-gradient(${light.sky}, ${light.mist} 70%)`, ...style }} aria-hidden>
-    {pic(art.src, 1)}{seen.current.low && light.lowSrc && pic(light.lowSrc, light.low)}{seen.current.top && light.topSrc && pic(light.topSrc, light.top)}
-    <svg viewBox={`0 0 ${PW} ${PH}`} className={art.dark ? 'dark' : ''}>
-      <path ref={dots} d={'M' + art.way.map(p => `${p[0]},${p[1]}`).join('L')} className="pk-dots" strokeWidth={2 * z} strokeDasharray={`0 ${7 * z}`} />
-      <path ref={shade} className="pk-shade" strokeWidth={4.2 * z} transform={`translate(${-art.sun * 1.5 * z} ${1.7 * z})`} />
-      <g ref={rope}>{pieces.map((p, i) => <path key={i} d={p.d} stroke={p.c} strokeWidth={p.w} opacity={p.o} />)}</g><path ref={end} strokeWidth={3.5 * z} />
-      {you && <g transform={`translate(${top[0]} ${top[1]}) scale(${z})`}><path d="M0,1V-19" className="pk-pole" /><path d="M1,-19L14,-14.5L1,-10Z" fill="#ff7a1f" /></g>}
-      {old && <g transform={`translate(${old.at[0]} ${old.at[1]})`}><circle r="4.6" fill="#fff" /><text x={old.side * 11} y="4.8" textAnchor={old.side > 0 ? 'start' : 'end'}>30 days ago{old.below ? ' ↓' : ''}</text></g>}
-    </svg>
-    {you && <canvas ref={cv} />}
+/** Where the pictures go on the screen: k is their scale, near where the mountain lies when you are at u */
+export type Cam = (art: Place, to: number) => { k: number; far: [number, number]; near: (u: number) => [number, number] };
+/** The Climb tab: the mountain stands just above the card, whatever the size of the phone */
+export const fullCam = (w: number, foot: number): Cam => () => { const k = Math.max(w / PW, foot / FOOT), x = (w - PW * k) / 2, y = foot - FOOT * k; return { k, far: [x, y], near: u => [x, y + (u - 1) * UP * k] }; };
+/** The small window on Today: close to you, and it follows you up. The words are on the side where you're not */
+export const onLeft = (art: Place, to: number) => partOf(art.way, to).at[0] < 190;
+export const closeCam = (w: number, h: number): Cam => (art, to) => {
+  const k = w / PW * 1.22, side = w * (onLeft(art, to) ? 0.3 : 0.7), keep = (v: number, min: number) => Math.min(0, Math.max(min, v)), at = (u: number): [number, number] => { const p = partOf(art.way, u).at; return [keep(side - p[0] * k, w - PW * k), keep(h * 0.6 - p[1] * k, h - TALL * k)]; }, [x, y] = at(to);
+  return { k, far: [x, keep(y + UP / 2 * k, h - PH * k)], near: at };
+};
+
+/** m: how high you are; when it gets higher you climb there. next: how high you're about to be. ago: how high 30 days ago.
+ *  z: thinner lines when shown larger */
+export function PeakArt({ peak, base, m, next = m, ago = null, z = 1.12, cam }: { peak: Goal; base: number; m: number; next?: number; ago?: number | null; z?: number; cam: Cam }) {
+  const at = spotOf(peak, base, m), aim = spotOf(peak, base, Math.max(m, next)), u = at.n === aim.n ? Math.max(at.u, startOf(peak, at, aim)) : at.u;
+  const [show, setShow] = useState({ n: at.n, start: u, was: -1, wasU: 0 }), last = useRef(u);
+  if (show.n !== at.n) setShow({ n: at.n, start: still() ? at.u : startOf(peak, { n: -1, u: 0 }, at), was: show.n, wasU: last.current }); else last.current = u; // a new place: you arrive, then climb on
+  useEffect(() => { if (show.was < 0) return; const x = setTimeout(() => setShow(s => ({ ...s, was: -1 })), 1500); return () => clearTimeout(x); }, [show.was, show.n]);
+  const old = ago == null || ago >= m ? null : ago < base ? { n: -1, u: 0 } : spotOf(peak, base, ago);
+  return <div className="pk" aria-hidden>
+    {show.was >= 0 && <PlaceArt key={show.was} peak={peak} n={show.was} start={show.wasU} u={show.wasU} old={null} z={z} cam={cam} left />}
+    <PlaceArt key={show.n} peak={peak} n={show.n} start={show.start} u={show.n === at.n ? u : show.start} old={old} z={z} cam={cam} arrives={show.was >= 0} />
+  </div>;
+}
+
+function PlaceArt({ peak, n, start, u, old, z, cam, arrives = false, left = false }: { peak: Goal; n: number; start: number; u: number; old: { n: number; u: number } | null; z: number; cam: Cam; arrives?: boolean; left?: boolean }) {
+  const art = useMemo(() => placeArt(peak, n), [peak, n]), [got, setGot] = useState(0), ready = got === 3, { parts, lay, svg } = useRope(art, z, 760), near = useRef<HTMLDivElement>(null), dots = useRef<SVGPathElement>(null), cv = useRef<HTMLCanvasElement>(null), cur = useRef(start);
+  const view = cam(art, u), { k } = view, put = (v: number) => { const [x, y] = view.near(v); return `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`; }, [ax, ay] = view.near(u);
+  useLayoutEffect(() => {
+    if (!ready) return; const f = FEELS[peak.art], c = new Climber(cv.current!, art.way, art.sun, z, parts.map(p => p.c), f, k, () => play('hold', GROUND.indexOf(f.ground)), TALL), L = c.length, from = cur.current, up = u > from + 0.0005 && !still(), el = near.current!;
+    const rest = (v: number) => { lay(Climber.tail(v * L) / L, 3 / L); dots.current!.setAttribute('d', line(art.way.slice(partOf(art.way, v).i))); c.rest(v * L); };
+    el.style.transition = 'none'; el.style.transform = put(up ? from : u); rest(up ? from : u); if (!up) { cur.current = u; return () => c.stop(); }
+    const x = setTimeout(() => { cur.current = u; const ms = pulls((u - from) * L, f).ms; el.style.transition = `transform ${ms + 300}ms cubic-bezier(.35, .05, .3, 1)`; el.style.transform = put(u); c.climb(from * L, u * L); }, arrives && from === start ? ARRIVE : 0);
+    return () => { clearTimeout(x); c.stop(); };
+  }, [ready, u, z, k, ax, ay]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const mark = useMemo(() => { // you, 30 days ago: left out right under you
+    if (!old) return null; const at = partOf(art.way, old.n < n ? 0 : old.u).at, now = partOf(art.way, u).at; if (Math.hypot(at[0] - now[0], at[1] - now[1]) < 38 || at[1] - UP * (1 - u) > FOOT - 16) return null; // or behind the card
+    const by = art.way.filter(p => Math.abs(p[1] - at[1]) < 15), right = by.filter(p => p[0] > at[0] + 7).length, l = by.filter(p => p[0] < at[0] - 7).length, side = at[0] > 268 ? -1 : at[0] < 122 ? 1 : right > l ? -1 : l > right ? 1 : at[0] > 195 ? -1 : 1;
+    return { at, side, below: old.n < n };
+  }, [old?.n, old?.u, n, u, art.way]); // eslint-disable-line react-hooks/exhaustive-deps
+  const have = (bit: number) => setGot(g => g | bit), pic = (src: string, bit: number, style?: CSSProperties) => <img src={src} alt="" decoding="async" draggable={false} style={style} onLoad={() => have(bit)} onError={() => have(bit)} ref={i => { if (i?.complete && i.naturalWidth) have(bit); }} />;
+  return <div className={'pl' + (ready || left ? ' ready' : '') + (arrives ? ' in' : '') + (left ? ' out' : '')} style={{ background: `linear-gradient(${art.sky}, ${art.mist} 70%)`, ['--by' as string]: `${46 * k}px` }}>
+    {pic(art.far, 1, { width: PW * k, height: PH * k, transform: `translate3d(${view.far[0].toFixed(1)}px, ${view.far[1].toFixed(1)}px, 0)` })}
+    <div className="pl-sink"><div ref={near} className="pl-near" style={{ width: PW * k, height: TALL * k }}>
+      {pic(art.src, 2)}
+      <svg viewBox={`0 0 ${PW} ${TALL}`} className={art.dark ? 'dark' : ''}>
+        <path ref={dots} d={line(art.way)} className="pk-dots" strokeWidth={2 * z} strokeDasharray={`0 ${7 * z}`} />
+        {svg}
+        <g transform={`translate(${art.peak[0]} ${art.peak[1] + 1}) scale(${n === 2 ? z : 0.62 + n * 0.12})`}><path d="M0,1V-19" className="pk-pole" /><path d="M1,-19L14,-14.5L1,-10Z" fill="#ff7a1f" /></g>
+        {mark && <g transform={`translate(${mark.at[0]} ${mark.at[1]})`}><circle r="4.6" fill="#fff" /><text x={mark.side * 11} y="4.8" textAnchor={mark.side > 0 ? 'start' : 'end'}>30 days ago{mark.below ? ' ↓' : ''}</text></g>}
+      </svg>
+      <canvas ref={cv} />
+    </div></div>
+  </div>;
+}
+
+/** The whole mountain, from the first day to the last: the rope runs to the top in ms */
+export function WholeArt({ peak, base, m, z = 1, ms = 0, style }: { peak: Goal; base: number; m: number; z?: number; ms?: number; style?: CSSProperties }) {
+  const art = useMemo(() => artOf(peak), [peak]), { lay, svg } = useRope(art, z, 585), to = farUp(m, base, peak.m), cur = useRef(to), [ready, setReady] = useState(false);
+  useLayoutEffect(() => {
+    const from = cur.current; cur.current = to; if (still() || !ms || to <= from) { lay(to); return; } let r = 0; const t0 = performance.now(), go = (now: number) => { const v = Math.min(1, Math.max(0, (now - t0) / ms)); lay(from + (to - from) * (1 - Math.cos(Math.PI * v)) / 2); if (v < 1) r = requestAnimationFrame(go); }; lay(from); r = requestAnimationFrame(go); return () => cancelAnimationFrame(r);
+  }, [to, z]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <div className={'pw' + (ready ? ' ready' : '')} style={{ background: `linear-gradient(${art.sky}, ${art.mist} 70%)`, ...style }} aria-hidden>
+    <img src={art.src} alt="" decoding="async" draggable={false} onLoad={() => setReady(true)} ref={i => { if (i?.complete && i.naturalWidth && !ready) setReady(true); }} />
+    <svg viewBox={`0 0 ${PW} ${PH}`} className={art.dark ? 'dark' : ''}>{svg}</svg>
   </div>;
 }

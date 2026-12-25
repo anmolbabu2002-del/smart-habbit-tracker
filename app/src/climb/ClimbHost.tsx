@@ -9,7 +9,7 @@ import { goalOf, reached } from '../lib/climb';
 import { party, useParty, type Party } from '../lib/celebrate';
 import { play } from '../lib/sound';
 import type { Tab } from '../components/TabBar';
-import { PH, PW, PeakArt, artOf, farUp, growMs, lightOf, spotOf } from './Peak';
+import { PeakArt, closeCam, growMs, onLeft, placeArt, spotOf, type Cam } from './Peak';
 import { Height } from './Height';
 import { fullDay, meters, sawToday, seenHeight, seenToday, takeReached, useClimb } from './useClimb';
 
@@ -34,20 +34,16 @@ export function ClimbHost({ tab, busy }: { tab: Tab; busy: boolean }) {
   return <AnimatePresence>{peek && !shown && !busy && <Peek key={t.day} onDone={() => setPeek(false)} />}</AnimatePresence>;
 }
 
-const ZOOM = 1.75;
 function Peek({ onDone }: { onDone: () => void }) {
-  const s = useApp(), t = useClimb(s), { peak, base } = goalOf(s, t.now), art = artOf(peak), light = lightOf(peak, farUp(t.now, base, peak.m)), [m, setM] = useState(() => seenHeight(s, t)), ms = useRef(1700), done = useRef(onDone); done.current = onDone;
-  const box = useRef<HTMLButtonElement>(null), [at, setAt] = useState<{ k: number; x: number; y: number } | null>(null), here = art.way[Math.round(spotOf(peak, base, t.now) * (art.way.length - 1))], left = here[0] < 190; // on the left of the mountain, the words go to the right
-  useLayoutEffect(() => { // close to where you are, and never past the picture's edge
-    const w = box.current!.clientWidth, h = box.current!.clientHeight, k = w / PW * ZOOM, p = here, keep = (v: number, min: number) => Math.min(0, Math.max(min, v));
-    setAt({ k, x: keep(w * (left ? 0.3 : 0.7) - p[0] * k, w - PW * k), y: keep(h * 0.6 - p[1] * k, h - PH * k) });
-  }, [peak.m]); // eslint-disable-line react-hooks/exhaustive-deps
+  const s = useApp(), t = useClimb(s), { peak, base } = goalOf(s, t.now), [m, setM] = useState(() => seenHeight(s, t)), ms = useRef(1700), done = useRef(onDone); done.current = onDone;
+  const box = useRef<HTMLButtonElement>(null), [cam, setCam] = useState<Cam | null>(null), spot = spotOf(peak, base, m), aim = spotOf(peak, base, t.now), art = placeArt(peak, spot.n), left = onLeft(placeArt(peak, aim.n), aim.u); // on the left of the mountain, the words go to the right
+  useLayoutEffect(() => { const c = closeCam(box.current!.clientWidth, box.current!.clientHeight); setCam(() => c); }, []);
   if (t.now > m) ms.current = growMs(peak, base, m, t.now);
   useEffect(() => { const a = window.setTimeout(() => { play('camp'); setM(t.now); }, 480), b = window.setTimeout(() => { sawToday(t.done); done.current(); }, 480 + ms.current + 1700); return () => { clearTimeout(a); clearTimeout(b); }; }, [t.now, t.done]);
   return <motion.button ref={box} type="button" className={'peek' + (art.dark ? ' dark' : '') + (left ? ' flip' : '')} aria-label={`${meters(t.now)} up. See the climb`} initial={{ y: -270, opacity: 0.6 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -280, transition: { duration: 0.28, ease: 'easeIn' } }} transition={{ type: 'spring', stiffness: 300, damping: 28 }}
     onClick={() => { sawToday(t.done); onDone(); window.dispatchEvent(new CustomEvent('ultradian:tab', { detail: 'climb' })); }}>
-    {at && <PeakArt peak={peak} base={base} m={m} z={0.98} style={{ left: at.x, top: at.y, width: PW * at.k, height: PH * at.k }} />}
-    <i className="peek-veil" style={{ background: `linear-gradient(${left ? 260 : 100}deg, ${art.dark ? light.sky : light.mist} 18%, transparent 58%)` }} />
+    {cam && <PeakArt peak={peak} base={base} m={m} next={t.now} z={1.06} cam={cam} />}
+    <i className="peek-veil" style={{ background: `linear-gradient(${left ? 260 : 100}deg, ${art.dark ? art.sky : art.mist} 18%, transparent 58%)` }} />
     <span className="peek-say"><b><Height to={m} ms={ms.current} /> m</b><i>+{meters(t.now - t.start)} today</i></span>
   </motion.button>;
 }
