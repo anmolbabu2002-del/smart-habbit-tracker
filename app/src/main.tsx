@@ -43,7 +43,7 @@ async function boot() {
   { const g = getState(); if (!g.hadHabits && (g.habits.length || g.perfectDays.length || g.bestStreak > 0)) update(d => { d.hadHabits = true; }); }
   if (!getState().streakLog) update(d => { startLog(d); }); // the streak's record, before anything shows it
   if (getState().habits.some(h => !h.bed || h.side == null || h.path == null)) update(giveBeds); // each habit's colour and plants in the garden
-  if (!getState().climb) update(d => settleClimb(d)); // every day done before there was a mountain counts too
+  if (getState().climb?.v !== 2) update(d => settleClimb(d)); // every day done before there was a mountain counts too
   if (!getState().lockDefaulted) update(d => { d.lock.enabled = true; d.lockDefaulted = true; });
   document.documentElement.dataset.theme = getState().theme;
   createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

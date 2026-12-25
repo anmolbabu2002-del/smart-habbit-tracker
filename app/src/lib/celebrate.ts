@@ -11,7 +11,7 @@ export type Party =
   | { kind: 'feat'; icon: string; title: string; text: string; kicker?: string }
   | { kind: 'evolve'; from: number; to: number }
   | { kind: 'perfectWeek'; weeks: number }
-  | { kind: 'summit'; m: number; world?: number } // a place reached; world: a new world begins above it
+  | { kind: 'summit'; m: number } // a peak reached
   | { kind: 'gaveup'; minutes: number; planned: number; week: number };
 
 let queue: Party[] = [];

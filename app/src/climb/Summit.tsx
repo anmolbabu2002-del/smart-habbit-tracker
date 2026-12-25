@@ -1,31 +1,29 @@
-// A place reached: the biggest show in the app, in beats.
-//   1. The place rises out of the clouds, Noto comes bounding up it.
-//   2. Noto plants the flag: a thud, light, confetti, and the name lands word by word.
+// A peak reached: the biggest show in the app, in beats. The only time Noto is on the mountain.
+//   1. The mountain comes closer while your line grows the last part, to the very top.
+//   2. The flag lands, Noto is there, light and confetti, and the name comes word by word.
 //   3. One line: how far you've come.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { burst, centerOf, rain, type Party } from '../lib/celebrate';
-import { PEAKS, WORLDS, worldAt } from '../lib/climb';
+import { PEAKS } from '../lib/climb';
 import { getState } from '../lib/store';
 import { play } from '../lib/sound';
 import { haptic } from '../lib/native';
 import { REST } from '../lib/noto/face';
 import { NotoArt } from '../components/NotoArt';
-import { LOOKS } from './look';
-import { farArt } from './far';
-import { landmark } from './landmarks';
-import { mix } from './draw';
-import { meters, thirtyDays } from './useClimb';
+import { PH, PW, PeakArt, artOf } from './Peak';
 import { Height } from './Height';
+import { meters, monthAgo } from './useClimb';
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const FACE = { up: { armL: 150, armR: 150, eyeOpen: 0, eyeHappy: 1, mouthOpen: 0.4, mouthSmile: 1 }, yes: { armL: 60, armR: 155, eyeOpen: 0, eyeHappy: 1, mouthOpen: 0.75, mouthSmile: 1, mouthWide: 1.15, tongue: 0.6 } };
+const JOY = { ...REST, blush: 0, armL: 60, armR: 155, eyeOpen: 0, eyeHappy: 1, mouthOpen: 0.75, mouthSmile: 1, mouthWide: 1.15, tongue: 0.6 };
 
 export function Summit({ p, onDone }: { p: Extract<Party, { kind: 'summit' }>; onDone: () => void }) {
-  const peak = PEAKS.find(x => x.m === p.m)!, at = p.world !== undefined && p.world > 0 ? p.world - 1 : worldAt(p.m), look = LOOKS[WORLDS[at].id], art = useMemo(() => landmark(p.m), [p.m]);
-  const [beat, setBeat] = useState(0), hero = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null), flag = useRef<HTMLDivElement>(null), timers = useRef<number[]>([]);
-  const [up] = useState(() => thirtyDays(getState())), [tx, ty] = art.top;
-  const Q = 330 / 240; // the picture is 330 wide
+  const i = Math.max(0, PEAKS.findIndex(x => x.m === p.m)), peak = PEAKS[i], base = PEAKS[i - 1]?.m ?? 0, art = artOf(peak), top = art.way.at(-1)!;
+  const [beat, setBeat] = useState(0), flag = useRef<HTMLDivElement>(null), timers = useRef<number[]>([]);
+  const [up] = useState(() => { const a = monthAgo(getState()); return a == null ? 0 : peak.m - a; });
+  const [at] = useState(() => { const w = innerWidth, h = innerHeight, k = Math.max(w / PW, h / PH) * 1.5, x = w / 2, y = Math.max(150, h * 0.36), keep = (v: number, min: number) => Math.min(0, Math.max(min, v)); return { k, x: keep(x - top[0] * k, w - PW * k), y: Math.min(0, y - top[1] * k) }; }); // the peak in the middle
+  const px = at.x + top[0] * at.k, py = at.y + top[1] * at.k;
 
   const plant = () => { // the moment itself
     if (timers.current[0] === -1) return; timers.current.forEach(clearTimeout); timers.current = [-1]; setBeat(b => Math.max(b, 2)); haptic.party(); const o = centerOf(flag.current);
@@ -34,38 +32,25 @@ export function Summit({ p, onDone }: { p: Extract<Party, { kind: 'summit' }>; o
   useEffect(() => {
     if (calm()) { setBeat(4); play('summit'); return; }
     const T = timers.current = [] as number[], later = (ms: number, f: () => void) => T.push(window.setTimeout(f, ms));
-    later(60, () => setBeat(1)); later(500, () => play('float'));
-    // three bounds up the side, then one high one onto the top
-    const side = [[-128, 168], [-74, 116], [-104 * 0.42, 56], [0, 0]], el = hero.current!, pos = (q: number[]) => `translate(${q[0]}px,${q[1]}px)`;
-    later(700, () => { let k = 0; const hop = () => { const a = side[k], b = side[k + 1], big = k === 2, ms = big ? 620 : 380, H = big ? 96 : 44, fr = Array.from({ length: 15 }, (_, i) => { const u = i / 14; return { transform: pos([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - 4 * u * (1 - u) * H]) }; }); el.style.opacity = '1';
-      el.animate(fr, { duration: ms, fill: 'forwards', easing: 'cubic-bezier(.4,.1,.6,.95)' }); body.current?.animate(big ? [{ transform: 'scale(.9,1.14)' }, { transform: 'rotate(180deg)', offset: 0.5 }, { transform: 'rotate(360deg)' }] : [{ transform: 'scale(.93,1.12)' }, { transform: 'none' }], { duration: ms, easing: 'ease-out' });
-      if (big) later(ms - 1090 < 0 ? 0 : ms - 1090, () => {}); play(big ? 'spring' : 'step', k * 2);
-      later(ms, () => { k++; body.current?.animate([{ transform: 'scale(1.2,.76)' }, { transform: 'scale(.94,1.08)', offset: 0.45 }, { transform: 'none' }], { duration: 300, easing: 'ease-out' }); if (k < 3) later(90, hop); else { play('ground'); } }); }; hop(); });
-    later(1750, () => play('summit')); // its chord lands with the flag
-    later(2540, plant);
+    later(60, () => setBeat(1)); later(300, () => play('float'));
+    later(1550, () => play('summit')); // its chord lands with the flag
+    later(2340, plant);
     return () => T.forEach(clearTimeout);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const next = p.world !== undefined ? WORLDS[p.world] : null, G = (c: string[]) => `linear-gradient(180deg,${c.join(',')})`, dark = !!look.dark;
-  const words = peak.name.split(' ');
-  return <div className={'smt b' + beat + (dark ? ' dark' : '')} onClick={() => { if (beat < 2) { hero.current?.getAnimations().forEach(a => a.cancel()); if (hero.current) { hero.current.style.opacity = '1'; hero.current.style.transform = 'none'; } plant(); } }}>
-    <div className="smt-bg" style={{ background: G(look.sky) }}><div className="smt-far" dangerouslySetInnerHTML={{ __html: useMemo(() => farArt(WORLDS[at].id, look), [at, look]) }} /></div>
-    <div className="smt-glow" />
-    <div className="smt-stage">
-      <div className="smt-place"><svg viewBox="0 0 240 240" width="330" height="330" dangerouslySetInnerHTML={{ __html: art.svg }} />
-        <div className="smt-top" style={{ left: tx * Q, top: ty * Q }}>
-          <div ref={flag} className="smt-flag"><svg viewBox="-6 -84 70 90" width="86" height="110"><path d="M0,0V-78" stroke="#5a4636" strokeWidth="5" strokeLinecap="round" /><path d="M-1,-2V-77" stroke="#a5826a" strokeWidth="1.6" strokeLinecap="round" /><circle cy="-80" r="4.4" fill="#ffd45e" /><g className="cloth"><path d="M2,-76Q18,-86 32,-76T60,-77L52,-61L60,-45Q46,-37 32,-46T2,-45Z" fill="#ff8a34" /><path d="M32,-76Q46,-68 60,-77L52,-61L60,-45Q46,-37 32,-46Z" fill="#e2631c" /><path d="M17,-62l6,7 13,-14" stroke="#fff" strokeWidth="5" fill="none" strokeLinecap="round" strokeLinejoin="round" /></g></svg></div>
-          <div ref={hero} className="smt-hero"><div ref={body}><NotoArt f={{ ...REST, blush: 0, ...(beat >= 2 ? FACE.yes : FACE.up) }} size={96} kit /></div></div>
-        </div>
-      </div>
-      <div className="smt-sea">{[[-30, 26, 1.5], [330, 30, 1.45], [90, 58, 1.7], [250, 66, 1.6]].map(([x, y, z], i) => <svg key={i} viewBox="-70 -45 140 70" style={{ left: x, top: y, width: 140 * z, marginLeft: -70 * z }}><path d="M-62,14Q-66,-8-44,-9Q-38,-30-14,-25Q2,-42 24,-25Q46,-28 48,-9Q68,-8 62,14Q0,28-62,14Z" fill={mix(look.cloud, '#ffffff', 0.5)} /><path d="M-62,14Q-50,2-34,6Q-22,-6-4,4Q14,-4 28,5Q50,-1 62,14Q0,28-62,14Z" fill={mix(look.cloud, look.far, 0.3)} /></svg>)}</div>
+  const show = beat >= 2;
+  return <div className={'smt b' + beat + (art.dark ? ' dark' : '')} style={{ background: art.mist, ['--mist' as string]: art.mist }} onClick={() => { if (beat < 2) { play('summit'); plant(); } }}>
+    <div className="smt-near" style={{ transformOrigin: `${px}px ${py}px` }}><PeakArt peak={peak} base={base} m={beat >= 1 ? peak.m : base + (peak.m - base) * 0.45} z={0.8} flag={false} ms={show ? 200 : 2250} style={{ left: at.x, top: at.y, width: PW * at.k, height: PH * at.k }} /></div>
+    <div className="smt-glow" style={{ left: px, top: py - 130 }} />
+    <div className="smt-top" style={{ left: px, top: py }}>
+      <div ref={flag} className="smt-flag"><svg viewBox="-6 -100 80 106" width="80" height="106"><path d="M0,4V-88" stroke="#33415f" strokeWidth="4.5" strokeLinecap="round" /><path className="cloth" d="M2,-88Q22,-98 40,-88T66,-86L58,-70L66,-55Q48,-64 32,-56T2,-56Z" fill="#ff7a1f" /></svg></div>
+      <div className="smt-noto"><div><NotoArt f={JOY} size={96} /></div></div>
     </div>
+    <div className="smt-fog" />
     <div className="smt-text">
-      <div>
-        <h1 aria-label={peak.name}>{words.map((w, i) => <motion.span key={i} initial={false} animate={beat >= 2 ? { opacity: 1, scale: 1, y: 0 } : { opacity: 0, scale: 2, y: 18 }} transition={beat >= 2 ? { type: 'spring', stiffness: 420, damping: 17, delay: 0.1 + i * 0.11 } : { duration: 0 }}>{w}</motion.span>)}</h1>
-        <motion.b className="smt-m" initial={false} animate={beat >= 2 ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.5 }} transition={{ type: 'spring', stiffness: 300, damping: 16, delay: beat >= 2 ? 0.35 : 0 }}><Height to={beat >= 2 ? p.m : Math.max(0, p.m - 50)} ms={900} /> m</motion.b>
-        <motion.p initial={false} animate={beat >= 3 ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 }}>{next ? `A new view opens: ${next.name}.` : up && up > 0 ? `You’re ${meters(up)} higher than 30 days ago.` : peak.kind === 'place' ? 'You climbed that high, one day at a time.' : 'You climbed it, one day at a time.'}</motion.p>
-      </div>
-      <motion.button type="button" className="btn big block cta" initial={false} animate={beat >= 4 ? { opacity: 1, y: 0 } : { opacity: 0, y: 26 }} style={{ pointerEvents: beat >= 4 ? 'auto' : 'none' }} onClick={e => { e.stopPropagation(); play('tap'); onDone(); }}>Keep climbing</motion.button>
+      <h1 aria-label={peak.name}>{peak.name.split(' ').map((w, k) => <motion.span key={k} initial={false} animate={show ? { opacity: 1, scale: 1, y: 0 } : { opacity: 0, scale: 1.6, y: 14 }} transition={show ? { type: 'spring', stiffness: 380, damping: 22, delay: 0.1 + k * 0.11 } : { duration: 0 }}>{w}</motion.span>)}</h1>
+      <motion.b className="smt-m" initial={false} animate={show ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.7 }} transition={{ type: 'spring', stiffness: 300, damping: 20, delay: show ? 0.35 : 0 }}><Height to={show ? peak.m : Math.max(0, peak.m - 50)} ms={900} /> m{peak.note ? ` ${peak.note}` : ''}</motion.b>
+      <motion.p initial={false} animate={beat >= 3 ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 }}>{up > 0 ? `${meters(up)} higher than 30 days ago.` : 'You climbed it, one day at a time.'}</motion.p>
+      <motion.button type="button" className="btn big block" initial={false} animate={beat >= 4 ? { opacity: 1, y: 0 } : { opacity: 0, y: 26 }} style={{ pointerEvents: beat >= 4 ? 'auto' : 'none' }} onClick={e => { e.stopPropagation(); play('tap'); onDone(); }}>Keep climbing</motion.button>
     </div>
   </div>;
 }

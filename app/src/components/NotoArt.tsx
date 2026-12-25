@@ -25,7 +25,7 @@ function sparkle(x: number, y: number, r: number, fill: string, key?: string | n
 
 export type Wear = 'nightcap' | 'party' | 'crown' | null;
 
-export function NotoArt({ f, fx = [], t = 0, size = 160, className, wink = 0, wear = null, kit = false }: { f: Face; fx?: Fx[]; t?: number; size?: number; className?: string; wink?: number; wear?: Wear; kit?: boolean }) {
+export function NotoArt({ f, fx = [], t = 0, size = 160, className, wink = 0, wear = null }: { f: Face; fx?: Fx[]; t?: number; size?: number; className?: string; wink?: number; wear?: Wear }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const has = (x: Fx) => fx.includes(x);
   const sx = (1 + f.squash * 0.6) * f.spin, sy = 1 - f.squash;
@@ -148,7 +148,6 @@ export function NotoArt({ f, fx = [], t = 0, size = 160, className, wink = 0, we
     <svg className={'noto-art' + (className ? ' ' + className : '')} width={size} height={size * (170 / 160)} viewBox="0 0 160 170" aria-hidden="true">
       <ellipse cx={CX} cy="136" rx={f1(Math.max(14, 36 - f.lift * 0.5) * (1 + f.squash * 0.5))} ry="5" fill="#000" opacity={f1(Math.max(0.04, 0.12 - f.lift * 0.002))} />
       <g transform={body}>
-        {kit && KIT_BACK}
         {!back && f.armL >= 0 && arm(-1, f.armL)}
         {!back && f.armR >= 0 && arm(1, f.armR)}
         {back ? (
@@ -177,7 +176,6 @@ export function NotoArt({ f, fx = [], t = 0, size = 160, className, wink = 0, we
           <rect key={x} x={x - 3.5} y="32" width="7" height="18" rx="3.5" fill="#fff" stroke="#7a8294" strokeWidth="2.5" transform={`rotate(${f1(ringJig * (i % 2 ? 1 : -0.7))} ${x} 46)`} />
         ))}
         {wear && hat(wear, t)}
-        {kit && KIT_FRONT}
         {!back && f.armL < 0 && arm(-1, f.armL)}
         {!back && f.armR < 0 && arm(1, f.armR)}
       </g>
@@ -185,17 +183,6 @@ export function NotoArt({ f, fx = [], t = 0, size = 160, className, wink = 0, we
     </svg>
   );
 }
-
-// ── the climbing outfit: a woolly hat and a backpack ──
-const KIT_BACK = <g>
-  <rect x="28" y="68" width="102" height="50" rx="17" fill="#b9551c" /><rect x="28" y="68" width="102" height="44" rx="17" fill="#ef7d2f" /><rect x="31" y="51" width="96" height="19" rx="9.5" fill="#1f9d8a" /><path d="M31 61h96" stroke="#17806f" strokeWidth="3" />
-</g>;
-const KIT_FRONT = <g>
-  <path d="M41 43C41 15 58 7 79 7s38 8 38 36Z" fill="#ff8a34" /><path d="M79 7c21 0 38 8 38 36H98C98 24 92 12 79 7Z" fill="#ec6d1c" />
-  <path d="M58 13q-6 12-6 28M79 8v33M100 13q6 12 6 28" stroke="#ffb36b" strokeWidth="3" fill="none" strokeLinecap="round" opacity=".75" />
-  <rect x="36" y="35" width="86" height="16" rx="8" fill="#fff4e3" /><path d="M48 39v8M60 39v8M72 39v8M84 39v8M96 39v8M108 39v8" stroke="#e8d3b5" strokeWidth="2.6" strokeLinecap="round" />
-  <circle cx="79" cy="4" r="9.5" fill="#fff4e3" /><path d="M73 2q3-4 7-3M76 8q5 2 8-2" stroke="#e8d3b5" strokeWidth="2.2" fill="none" strokeLinecap="round" />
-</g>;
 
 const deg = (r: number) => (r * 180) / Math.PI;
 
