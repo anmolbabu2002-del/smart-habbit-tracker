@@ -1,6 +1,7 @@
 // Habit Lock (Android app only): from 4 to 9 PM (the same for everyone, not changeable) until every
 // habit of the day is done, the 5 social apps below (always) and any apps the user added are covered by a lock screen. During a focus session with "Lock social apps" on, they are
 // locked until the timer ends. The blocking itself is native (.github/android/HabitLock*.java).
+import { DAY_M, goalOf, heightOf } from './climb';
 import { LOCK_WORDS } from './lockWords';
 import { identityOf, votesOf } from './identity';
 import { nudgeFor } from './nudge';
@@ -20,7 +21,7 @@ function timesOf(s: State, h: import('./types').Habit) {
 const weekLabel = (h: import('./types').Habit) => { const s = scheduleOn(h); return s.kind === 'weekly' ? `${doneThisWeek(h)}/${weekTarget(h)}` : ''; };
 import { native, isNative, listenNative } from './native';
 import { getState, update } from './store';
-import { nowDate, realNow, setClockShift, today, weekOf } from './dates';
+import { addDays, nowDate, realNow, setClockShift, today, weekOf } from './dates';
 import type { State } from './types';
 
 // Days a Cryo saved count for the schedules (a times-a-week habit's missed time): see lib/schedule.ts
@@ -82,6 +83,13 @@ export function focusLockUntil(s: State = getState()) {
   return a.pausedAt ? end + (realNow() - a.pausedAt) + 15 * 60000 : end;
 }
 
+/** The last day anything was done (nothing yet: the day before the first habit was made). Noto's ink fades from there. */
+const lastTick = (s: State) => s.habits.reduce((m, h) => h.history.reduce((a, d) => d > a && d <= today() ? d : a, m), '') || (s.habits.length ? addDays(s.habits.map(h => h.createdAt).sort()[0], -1) : '');
+/** When the first habit of the day is mostly ticked (minutes after midnight), -1 while that isn't known */
+const usualAt = (s: State) => Math.min(...s.habits.filter(h => (h.times?.length ?? 0) >= 4).map(h => { const t = [...h.times!].sort((a, b) => a - b); return t[t.length >> 1]; }), 9999) % 9999 || -1;
+/** The mountain being climbed, and how many finished days it is to its top (today's the first of them) */
+const peak = (s: State) => { const m = heightOf(s, addDays(today(), -1)), p = goalOf(s, m).peak; return { peak: p.name, peakDays: Math.max(0, Math.ceil((p.m - m) / DAY_M)) }; };
+
 let timer = 0;
 export function syncLock() {
   if (!isNative) return;
@@ -105,6 +113,9 @@ export function syncLock() {
       focusPin: !!a && s.focus.wholePhone !== false && !!s.focus.fullLock,
       focusDnd: !!s.focus.silence,
       reminders: s.remind !== false,
+      lastTick: lastTick(s), // these four choose what Noto's reminders say, and the app icon
+      usualAt: usualAt(s),
+      ...peak(s),
       streak: streakOf(s),
       streakIfDone: streakOf({ ...s, perfectDays: s.perfectDays.includes(today()) ? s.perfectDays : [...s.perfectDays, today()] }), // for the widget, when its tick finishes the day
       streakEnds: ahead.ends, // so reminders know whether missing today really ends it

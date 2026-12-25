@@ -1,0 +1,23 @@
+{
+  "sunrise": ["#FF9D3C", "#FF6A3D"],
+  "wave": ["#2EB6FF", "#1187E8"],
+  "flex": ["#A46BFF", "#7040E0"],
+  "page": ["#19C6D8", "#0B93B8"],
+  "run": ["#14C998", "#0B9C8C"],
+  "star": ["#FF6FA5", "#E23D86"],
+  "phone": ["#8A5BFF", "#C2409E"],
+  "clock": ["#FF8A3D", "#E5532B"],
+  "mountain": ["#4AA8FF", "#2C63D2"],
+  "lock": ["#FF7A3D", "#E03A2F"],
+  "flame": ["#5B3FD1", "#2E1E86"],
+  "night": ["#3F4FC4", "#232A73"],
+  "ice": ["#38BDF2", "#1C86D1"],
+  "fade": ["#7C93B8", "#56698F"],
+  "alarm": ["#FF6B4A", "#D92E4A"],
+  "h_orange": ["#FF9D3C", "#FF7A1F"],
+  "h_mint": ["#1FD3A2", "#0BA284"],
+  "h_blue": ["#2EB6FF", "#1187E8"],
+  "h_purple": ["#A46BFF", "#7040E0"],
+  "h_yellow": ["#FFB72B", "#F28C00"],
+  "h_red": ["#FF6B6B", "#E0323F"]
+}

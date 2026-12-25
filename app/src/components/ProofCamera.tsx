@@ -72,7 +72,7 @@ export function ProofCamera({ habit, onClose }: { habit: Habit; onClose: () => v
       tune(s); // keep exposure and focus adjusting
       if (video.current) { video.current.srcObject = s; await video.current.play().catch(() => {}); }
     } catch (e) {
-      setCamError((e as Error)?.name === 'NotAllowedError' ? 'Camera permission is off. Allow it for Ultradian in your phone’s settings.' : 'Couldn’t open the camera.');
+      setCamError((e as Error)?.name === 'NotAllowedError' ? 'Camera permission is off. Allow it for Noto in your phone’s settings.' : 'Couldn’t open the camera.');
     }
   }, [facing]);
 

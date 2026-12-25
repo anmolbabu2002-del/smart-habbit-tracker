@@ -197,7 +197,8 @@ public class NotoWidget extends AppWidgetProvider {
             SharedPreferences.Editor e = p.edit()
                 .putString("widget", a.toString())
                 .putString("pending", pending.toString())
-                .putString("widgetTicks", ticks.toString());
+                .putString("widgetTicks", ticks.toString())
+                .putString("lastTick", today);
             if (pending.length() == 0 && reqCount > 0) e.putString("doneDay", today); // last one due: apps unlock now
             e.apply();
         } catch (Exception ignored) {
@@ -271,39 +272,80 @@ public class NotoWidget extends AppWidgetProvider {
         return v;
     }
 
+    /** How today stands (NotoDay): one answer for the widget's line, the app icon and the notifications */
+    static <T extends NotoDay> T day(Context c, T d) {
+        SharedPreferences p = HabitLock.prefs(c);
+        String today = HabitLock.today();
+        java.util.Calendar cal = TrustedClock.calendar();
+        for (Habit h : habits(c)) if (h.req) { d.total++; if (h.done) d.done++; } // only habits due today count
+        d.now = HabitLock.minutesNow();
+        d.day = cal.get(java.util.Calendar.DAY_OF_YEAR);
+        d.weekday = cal.get(java.util.Calendar.DAY_OF_WEEK) - 1;
+        d.none = p.getString("widget", "[]").trim().length() <= 2; // no habits at all (not: none today)
+        d.rest = d.total == 0;
+        d.allDone = d.total > 0 && (d.done == d.total || today.equals(p.getString("doneDay", "")));
+        if (d.allDone) d.done = d.total;
+        d.cryo = HabitLock.cryoToday(c);
+        d.lockOn = p.getBoolean("enabled", false);
+        d.lockFrom = p.getInt("lockFrom", 16 * 60);
+        d.lockUntil = p.getInt("lockUntil", 21 * 60);
+        d.streak = d.allDone && today.equals(p.getString("day", "")) ? p.getInt("streakIfDone", p.getInt("streak", 0)) : HabitLock.streak(c);
+        d.cryos = HabitLock.cryosLeft(c);
+        d.ends = HabitLock.streakEndsTonight(c);
+        d.quiet = quiet(c, today);
+        for (Habit h : ordered(c)) if (!h.done && h.req) { d.first = h.name; d.votes = h.votes; d.who = h.who; d.at = h.at; break; }
+        // the mountain: days to its top as the app last counted them, one less if that day was finished since
+        d.peak = p.getString("peak", "");
+        int days = p.getInt("peakDays", 0);
+        String was = p.getString("day", "");
+        d.peakDays = days <= 0 || was.isEmpty() ? 0 : today.equals(was) || !was.equals(p.getString("doneDay", "")) ? days : days - 1;
+        return d;
+    }
+
+    /** Days in a row before today with something due and nothing ticked (a day off isn't one of them) */
+    private static int quiet(Context c, String today) {
+        String last = HabitLock.prefs(c).getString("lastTick", "");
+        if (last.isEmpty() || last.compareTo(today) >= 0) return 0;
+        int n = 0;
+        try {
+            JSONArray a = new JSONArray(HabitLock.prefs(c).getString("widget", "[]"));
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US);
+            java.util.Calendar cal = java.util.Calendar.getInstance();
+            cal.setTime(f.parse(last));
+            for (int k = 0; k < 60; k++) {
+                cal.add(java.util.Calendar.DAY_OF_YEAR, 1);
+                if (f.format(cal.getTime()).compareTo(today) >= 0) break;
+                int wd = cal.get(java.util.Calendar.DAY_OF_WEEK) - 1;
+                boolean due = false;
+                for (int i = 0; i < a.length() && !due; i++) {
+                    JSONObject o = a.getJSONObject(i);
+                    JSONArray nd = o.optJSONArray("next");
+                    if (nd == null) due = o.optInt("times", 0) == 0; // every day (times a week: no day of its own)
+                    else for (int j = 0; j < nd.length(); j++) if (nd.optInt(j) == wd) due = true;
+                }
+                if (due) n++;
+            }
+        } catch (Exception ignored) { /* not known: not quiet */ }
+        return n;
+    }
+
     // ── drawing ──
 
     private static RemoteViews build(Context c, int widgetId) {
         SharedPreferences p = HabitLock.prefs(c);
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.noto_widget);
-        List<Habit> all = habits(c);
-        int total = 0, done = 0; // only habits due today count
-        for (Habit h : all) if (h.req) { total++; if (h.done) done++; }
-        boolean fresh = HabitLock.today().equals(p.getString("day", ""));
-        boolean none = p.getString("widget", "[]").trim().length() <= 2; // no habits at all (not: none today)
-        boolean allDone = total > 0 && (done == total || HabitLock.today().equals(p.getString("doneDay", "")));
-        if (allDone) done = total;
-        int left = total - done;
-        boolean lockOn = p.getBoolean("enabled", false);
-        int lockFrom = p.getInt("lockFrom", 16 * 60);
-        boolean evening = HabitLock.minutesNow() >= lockFrom;
-        int lockUntil = p.getInt("lockUntil", 21 * 60);
-        boolean cryoDay = HabitLock.today().equals(p.getString("cryoDay", ""));
-        String mood = allDone ? "done" : (left > 0 && evening && !cryoDay) ? "risk" : "normal";
+        NotoLine say = day(c, new NotoLine());
+        boolean none = say.none, allDone = say.allDone;
+        int total = say.total, done = say.done, streak = say.streak;
+        String mood = allDone ? "done" : (total > done && say.now >= say.lockFrom && !say.cryo) ? "risk" : "normal";
 
         // banner
         v.setImageViewResource(R.id.w_art, "done".equals(mood) ? R.drawable.widget_banner_done : "risk".equals(mood) ? R.drawable.widget_banner_risk : R.drawable.widget_banner_normal);
         v.setImageViewResource(R.id.w_noto, "done".equals(mood) ? R.drawable.widget_sticker_done : "risk".equals(mood) ? R.drawable.widget_sticker_risk : R.drawable.widget_sticker_normal);
-        // the streak: its flame form and days; faded until today is done (it isn't extended yet)
-        int streak = fresh && allDone ? p.getInt("streakIfDone", p.getInt("streak", 0)) : HabitLock.streak(c);
         // one line from Noto about how the habits stand right now
-        NotoLine say = new NotoLine();
-        say.now = HabitLock.minutesNow(); say.day = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR);
-        say.total = total; say.done = done; say.allDone = allDone; say.none = none; say.rest = total == 0; say.cryo = cryoDay;
-        say.lockOn = lockOn; say.lockFrom = lockFrom; say.lockUntil = lockUntil; say.streak = streak; say.cryos = HabitLock.cryosLeft(c);
-        for (Habit h : ordered(c)) if (!h.done && h.req) { say.first = h.name; say.votes = h.votes; say.at = h.at; break; }
         v.setTextViewText(R.id.w_head, say.say());
-        v.setTextViewText(R.id.w_empty, none ? "Tap to add a habit in Ultradian" : "Nothing due today");
+        v.setTextViewText(R.id.w_empty, none ? "Tap to add a habit in Noto" : "Nothing due today");
+        // the streak: its flame form and days; faded until today is done (it isn't extended yet)
         if (streak > 0) {
             v.setViewVisibility(R.id.w_streak_pill, View.VISIBLE);
             v.setImageViewResource(R.id.w_flame, FLAMES[stageOf(streak)]);

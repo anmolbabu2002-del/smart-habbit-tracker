@@ -12,6 +12,7 @@ public class HabitLockReceiver extends BroadcastReceiver {
         if (HabitLock.BEAT.equals(a)) { HabitLock.onBeat(context); return; }
         if (HabitReminders.ACTION_STOP.equals(a)) HabitReminders.stopAlarm(context);
         else if (HabitReminders.ACTION_SNOOZE.equals(a)) HabitReminders.snooze(context);
+        else if (HabitReminders.ACTION_SHOW.equals(a)) { HabitReminders.show(context, intent.getStringExtra("scene")); return; }
         HabitLock.refresh(context);
     }
 }

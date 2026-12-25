@@ -2,7 +2,7 @@
 // Needs Playwright (renders the SVGs in Chromium).
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
-const { notoFull } = require('./icon.cjs');
+const { notoFull, LIST } = require('./icon.cjs');
 const { banner, button, COLORS } = require('./widget-art.cjs');
 const ROOT = path.resolve(__dirname, '../..');
 const RES = path.join(ROOT, '.github/android/res'), PUB = path.join(ROOT, 'app/public');
@@ -19,9 +19,9 @@ const D = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
     fs.mkdirSync(path.dirname(file), { recursive: true });
     await p.screenshot({ path: file, omitBackground: true });
   }
-  for (const st of ['normal', 'done', 'risk']) {
+  for (const st of LIST) {
     const name = st === 'normal' ? 'ic_launcher' : `ic_launcher_${st}`;
-    for (const [d, m] of Object.entries(D)) {
+    for (const [d, m] of Object.entries(['normal', 'done', 'risk'].includes(st) ? D : { xxxhdpi: 4 })) {
       const dir = `${RES}/mipmap-${d}`;
       await shot(notoFull(st, 'bg'), Math.round(108 * m), `${dir}/noto_bg_${st}.png`);
       await shot(notoFull(st, 'fg'), Math.round(108 * m), `${dir}/noto_fg_${st}.png`);

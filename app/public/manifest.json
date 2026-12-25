@@ -1,7 +1,7 @@
 {
-  "name": "Ultradian",
-  "short_name": "Ultradian",
-  "description": "Habits, tasks and deep focus, with an evolving streak and app locking.",
+  "name": "Noto",
+  "short_name": "Noto",
+  "description": "Show up every day: habits, a streak, deep focus and an app lock.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#f7f9fc",

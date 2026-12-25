@@ -123,7 +123,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:gravity="center"
-            android:text="Tap to add a habit in Ultradian"
+            android:text="Tap to add a habit in Noto"
             android:textColor="@color/widget_soft"
             android:textSize="12sp"
             android:textStyle="bold" />

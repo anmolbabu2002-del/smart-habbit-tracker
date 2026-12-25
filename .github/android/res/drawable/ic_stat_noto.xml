@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Noto in the status bar: the notebook with two eyes and a smile -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M5.2,6.2h13.6a2.7,2.7 0 0 1 2.7,2.7v10a2.7,2.7 0 0 1 -2.7,2.7h-13.6a2.7,2.7 0 0 1 -2.7,-2.7v-10a2.7,2.7 0 0 1 2.7,-2.7zM8.6,10.6a1.5,2 0 1 0 0,4a1.5,2 0 1 0 0,-4zM15.4,10.6a1.5,2 0 1 0 0,4a1.5,2 0 1 0 0,-4zM8.9,16.3a0.75,0.75 0 0 1 1.05,-0.1c1.2,1 2.9,1 4.1,0a0.75,0.75 0 0 1 0.95,1.15c-1.75,1.5 -4.25,1.5 -6,0a0.75,0.75 0 0 1 -0.1,-1.05z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M7,2.4a1,1 0 0 1 1,1v1.7h-2v-1.7a1,1 0 0 1 1,-1zM12,2.4a1,1 0 0 1 1,1v1.7h-2v-1.7a1,1 0 0 1 1,-1zM17,2.4a1,1 0 0 1 1,1v1.7h-2v-1.7a1,1 0 0 1 1,-1z" />
+</vector>

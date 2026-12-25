@@ -73,7 +73,7 @@ export function FocusSettings({ open, onClose }: { open: boolean; onClose: () =>
           <b>One quick step</b>
           <ol>
             <li>Tap <b>Allow</b> below.</li>
-            <li>Find <b>Ultradian</b> in the list and switch it on.</li>
+            <li>Find <b>Noto</b> in the list and switch it on.</li>
             <li>Come back here. It turns on by itself.</li>
           </ol>
           <button type="button" className="btn block" onClick={() => { play('tap'); openDndAccess().catch(() => toast('Couldn’t open the settings')); }}>Allow <ArrowSquareOut size={18} weight="bold" /></button>

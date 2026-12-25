@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { LockSimple, Bell, SquaresFour, Moon, SpeakerHigh, DownloadSimple, UploadSimple, User, CheckCircle, WarningCircle, CaretRight, Vibrate } from '@phosphor-icons/react';
+import { LockSimple, Bell, BellRinging, SquaresFour, Moon, SpeakerHigh, DownloadSimple, UploadSimple, User, CheckCircle, WarningCircle, CaretRight, Vibrate } from '@phosphor-icons/react';
 import { useApp, update } from '../../lib/store';
 import { habitLocked, lockStatus, openOverlay, openUsageAccess, syncLock, lockHours, lockedAppNames, type LockStatus } from '../../lib/lock';
 import { LockedAppsSheet, hoursText } from '../../components/LockSettings';
@@ -83,9 +83,10 @@ export function Settings({ onBack }: { onBack: () => void }) {
         {isNative && <WidgetRow />}
         <button type="button" className="set-row" disabled={!isNative} onClick={() => { const on = s.remind === false; update(d => { d.remind = on; }); syncLock(); play('toggle'); if (on) native('LocalNotifications', 'requestPermissions').catch(() => {}); }}>
           <span className="set-ico orange"><Bell size={22} weight="fill" /></span>
-          <span className="set-text"><b>Habit reminders</b><small>{isNative ? 'At each habit’s own time, plus a nudge for the rest' : 'Works in the Android app'}</small></span>
+          <span className="set-text"><b>Habit reminders</b><small>{isNative ? 'At each habit’s own time, and at least three a day for the rest' : 'Works in the Android app'}</small></span>
           <Switch on={s.remind !== false} />
         </button>
+        {isNative && s.remind !== false && <TryReminder />}
         <button type="button" className="set-row" onClick={() => { const on = !s.sound; setSoundEnabled(on); update(d => { d.sound = on; }); if (on) play('toggle'); }}>
           <span className="set-ico mint"><SpeakerHigh size={22} weight="fill" /></span>
           <span className="set-text"><b>Sound effects</b></span>
@@ -102,7 +103,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
       <div className="card set-group">
         <button type="button" className="set-row" onClick={async () => { play('tap'); try { toast(await saveBackup(), 'good'); } catch { toast('Couldn’t save the backup'); } }}>
           <span className="set-ico yellow"><DownloadSimple size={22} weight="bold" /></span>
-          <span className="set-text"><b>Save a backup</b><small>{isNative ? 'To Documents › Ultradian. A copy is also saved there every day.' : 'Downloads a file with all your data.'}</small></span>
+          <span className="set-text"><b>Save a backup</b><small>{isNative ? 'To Documents › Noto. A copy is also saved there every day.' : 'Downloads a file with all your data.'}</small></span>
         </button>
         <button type="button" className="set-row" onClick={() => { play('tap'); file.current?.click(); }}>
           <span className="set-ico red"><UploadSimple size={22} weight="bold" /></span>
@@ -110,7 +111,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
         </button>
         <input ref={file} type="file" accept=".json,application/json" hidden onChange={e => restore(e.target.files?.[0])} />
       </div>
-      <p className="fine">Ultradian · made by Anmol Jha</p>
+      <p className="fine">Noto · made by Anmol Jha</p>
       <LockedAppsSheet open={appsOpen} onClose={() => setAppsOpen(false)} />
       <Sheet open={diag !== null} onClose={() => setDiag(null)} title="What Habit Lock saw">
         <p className="fine left">Newest first. Kept only on this phone. Take a screenshot to report a problem.</p>
@@ -132,6 +133,26 @@ function PermRow({ ok, title, text, onClick }: { ok: boolean; title: string; tex
 }
 
 /** Settings: add the home-screen widget (the launcher's own "Add" dialog, or how to do it by hand) */
+/** Shows one right now. Some phones keep pop-ups off until you allow them on their own page: the second tap opens it */
+function TryReminder() {
+  const [sent, setSent] = useState(false);
+  const go = async () => {
+    play('tap');
+    if (sent) { native('UltradianHabitLock', 'openPopups').catch(() => {}); return; }
+    await native('LocalNotifications', 'requestPermissions').catch(() => {});
+    const r = await native<{ popsUp: boolean }>('UltradianHabitLock', 'tryReminder').catch(() => null);
+    setSent(true);
+    if (r && !r.popsUp) native('UltradianHabitLock', 'openPopups').catch(() => {});
+  };
+  return (
+    <button type="button" className="set-row" onClick={go}>
+      <span className="set-ico blue"><BellRinging size={22} weight="fill" /></span>
+      <span className="set-text"><b>{sent ? 'Didn’t pop up?' : 'Try a reminder'}</b><small>{sent ? 'Tap, then allow it to pop on screen' : 'It should pop up at the top of your screen'}</small></span>
+      <CaretRight size={18} weight="bold" />
+    </button>
+  );
+}
+
 function WidgetRow() {
   const [st, setSt] = useState<WidgetStatus | null>(null);
   useEffect(() => {

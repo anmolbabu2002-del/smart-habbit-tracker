@@ -1,4 +1,4 @@
-# Builds the Ultradian Android app (Capacitor) on GitHub's servers — no laptop needed.
+# Builds the Noto Android app (Capacitor) on GitHub's servers — no laptop needed.
 # Every push to main makes a new signed APK and puts it on the Releases page:
 #   https://github.com/anmolbabu2002-del/smart-habbit-tracker/releases/latest/download/Ultradian.apk
 #
@@ -66,11 +66,11 @@ jobs:
           javac -d "$RUNNER_TEMP/lw" LockWatch.java test/LockWatchTest.java
           java -cp "$RUNNER_TEMP/lw" com.anmoljha.ultradian.LockWatchTest
 
-      - name: What Noto says on the widget, in every situation
+      - name: What Noto says and shows (widget, icon, notifications), in every situation
         working-directory: .github/android
         run: |
-          javac -encoding UTF-8 -d "$RUNNER_TEMP/nl" NotoLine.java test/NotoLineTest.java
-          java -cp "$RUNNER_TEMP/nl" com.anmoljha.ultradian.NotoLineTest
+          javac -encoding UTF-8 -d "$RUNNER_TEMP/nl" NotoDay.java NotoLine.java NotoMood.java NotoNudge.java test/Noto*Test.java
+          for t in NotoLineTest NotoMoodTest NotoNudgeTest; do java -cp "$RUNNER_TEMP/nl" com.anmoljha.ultradian.$t; done
 
       # What Gradle downloads doesn't change between builds: keep it, so they're quicker
       - uses: actions/cache@v4
@@ -106,7 +106,7 @@ jobs:
           cat > app-android/capacitor.config.json <<'JSON'
           {
             "appId": "com.anmoljha.ultradian",
-            "appName": "Ultradian",
+            "appName": "Noto",
             "webDir": "www",
             "server": { "androidScheme": "https" },
             "android": { "backgroundColor": "#F7F9FC" }
@@ -194,6 +194,7 @@ jobs:
             exit "$status"
           fi
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Ultradian.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Noto.apk"
           rm -f "$RUNNER_TEMP/ultradian.jks"
 
       - uses: actions/upload-artifact@v4
@@ -207,13 +208,15 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-app
-          name: Ultradian Android app
+          name: Noto for Android
           make_latest: true
-          files: Ultradian.apk
+          files: |
+            Noto.apk
+            Ultradian.apk
           body: |
             Latest build: version 1.0.${{ github.run_number }} (commit ${{ github.sha }}).
-            On your phone, download **Ultradian.apk** below and open it to install or update.
-            Updates install over the old version and keep your data.
+            On your phone, download **Noto.apk** below and open it to install or update.
+            Updates install over the old version and keep your data. (Ultradian.apk is the same file, so older links keep working.)
 
   # Test builds only (never holds up a release): the real app on an emulated phone, trying to get past Habit Lock
   lock-test:
@@ -238,6 +241,7 @@ jobs:
           export ANDROID_AVD_HOME="$HOME/.android/avd" && mkdir -p "$ANDROID_AVD_HOME" # both tools must look in the same place
           echo no | avdmanager create avd -n phone -k "$image" -d pixel_6
           emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emulator.log 2>&1 &
+          pip install --quiet --break-system-packages pillow || true # (for the pictures of the notifications)
           python3 .github/android/test/lock_on_phone.py Ultradian.apk || { echo "--- emulator:"; tail -n 40 emulator.log; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()

@@ -253,7 +253,7 @@ public class HabitLockService extends Service {
         if (target != null) showOverlay(target);
         else if (overlay != null) letGo(SystemClock.elapsedRealtime() - tappedAt < 8000 ? 350 : 0);
         // "Do it now" was tapped and Ultradian didn't open (some phones refuse): go home instead
-        if (target != null && openTried && SystemClock.elapsedRealtime() - tappedAt > 2500) { openTried = false; Diag.log(this, "Ultradian didn't open: going home"); goHome(); }
+        if (target != null && openTried && SystemClock.elapsedRealtime() - tappedAt > 2500) { openTried = false; Diag.log(this, "Noto didn't open: going home"); goHome(); }
         if (System.currentTimeMillis() - lastNotified > 60_000) {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) nm.notify(NOTIFICATION_ID, buildNotification());
@@ -436,8 +436,8 @@ public class HabitLockService extends Service {
     }
 
     private void tapped() {
-        android.util.Log.i("UltradianLock", openTried ? "open Ultradian" : "close the app");
-        Diag.log(this, openTried ? "button: open Ultradian" : "button: close the app");
+        android.util.Log.i("UltradianLock", openTried ? "open Noto" : "close the app");
+        Diag.log(this, openTried ? "button: open Noto" : "button: close the app");
         tappedAt = SystemClock.elapsedRealtime();
         watch.tapped(System.currentTimeMillis());
     }
@@ -748,7 +748,7 @@ public class HabitLockService extends Service {
                 .setStyle(new Notification.BigTextStyle().bigText(text + "\nYour locked apps stay locked until then."))
                 .setOngoing(true)
                 .setShowWhen(false);
-        int icon = getResources().getIdentifier("ic_stat_habit", "drawable", getPackageName());
+        int icon = R.drawable.ic_stat_noto;
         b.setSmallIcon(icon != 0 ? icon : android.R.drawable.ic_lock_lock);
         if (pi != null) b.setContentIntent(pi);
         return b.build();

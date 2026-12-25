@@ -5,21 +5,7 @@ package com.anmoljha.ultradian;
  * kindly: it helps you start, it never blames. The words change from day to day and with every tick, not while you look.
  * No Android in here, so every situation is tested on its own: test/NotoLineTest.java
  */
-final class NotoLine {
-    int now;                   // minutes since midnight
-    int day;                   // which day of the year: other words tomorrow
-    int total, done;           // habits due today
-    boolean none;              // no habits at all
-    boolean rest;              // nothing due today
-    boolean cryo;              // a Cryo was used today
-    boolean allDone;
-    boolean lockOn;
-    int lockFrom, lockUntil;
-    int streak, cryos;         // Cryos left this week
-    String first = "";         // the habit to start with
-    int votes;                 // how often that one was done
-    int at = -1;               // its own time today, -1 = none
-
+final class NotoLine extends NotoDay {
     String say() {
         int left = total - done;
         String it = name(first);

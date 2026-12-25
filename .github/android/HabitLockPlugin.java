@@ -107,6 +107,10 @@ public class HabitLockPlugin extends Plugin {
         e.putInt("streak", call.getInt("streak", 0));
         e.putInt("streakIfDone", call.getInt("streakIfDone", call.getInt("streak", 0)));
         e.putString("streakEnds", call.getString("streakEnds", ""));
+        e.putString("lastTick", call.getString("lastTick", "")); // the last day anything was done (for Noto's fading ink)
+        e.putInt("usualAt", call.getInt("usualAt", -1)); // when the first habit is mostly done: the first reminder comes then
+        e.putString("peak", call.getString("peak", "")); // the mountain being climbed, and finished days to its top
+        e.putInt("peakDays", call.getInt("peakDays", 0));
         e.putInt("cryos", call.getInt("cryos", 0));
         e.putString("cryoWeek", call.getString("cryoWeek", "")); // the week they belong to: 2 new ones every Monday
         e.putString("lockWords", call.getArray("lockWords", new JSArray()).toString()); // why the app waits (lib/lockWords.ts)
@@ -177,6 +181,22 @@ public class HabitLockPlugin extends Plugin {
             call.reject("Couldn't save the habit pictures");
             return;
         }
+        call.resolve();
+    }
+
+    /** One reminder right now, so you can see that they pop up */
+    @PluginMethod
+    public void tryReminder(PluginCall call) {
+        HabitReminders.show(getContext(), call.getString("scene", ""));
+        JSObject r = new JSObject();
+        r.put("popsUp", HabitReminders.popsUp(getContext()));
+        call.resolve(r);
+    }
+
+    /** The phone's own page for these pop-ups (some makers keep them off until you allow them there) */
+    @PluginMethod
+    public void openPopups(PluginCall call) {
+        HabitReminders.openPopups(getContext());
         call.resolve();
     }
 

@@ -184,7 +184,7 @@ function PermCard() {
     return (
       <div className="card perm-card tip">
         <span className="set-ico orange"><LockSimple size={20} weight="fill" /></span>
-        <span><b>Keep Habit Lock on after “Clear all”</b><small>Open recent apps, long-press Ultradian and tap the lock icon.</small></span>
+        <span><b>Keep Habit Lock on after “Clear all”</b><small>Open recent apps, long-press Noto and tap the lock icon.</small></span>
         <button type="button" className="btn small" onClick={() => { play('tap'); localStorage.setItem('recentsTipDone', '1'); setTipDone(true); }}>Done</button>
       </div>
     );
@@ -193,7 +193,7 @@ function PermCard() {
   return (
     <button type="button" className="card perm-card" onClick={() => { play('tap'); (!st.usageAccess ? openUsageAccess() : openOverlay()).catch(() => {}); }}>
       <span className="set-ico orange"><LockSimple size={20} weight="fill" /></span>
-      <span><b>Habit Lock can’t lock apps yet</b><small>Tap to allow “{missing}” for Ultradian</small></span>
+      <span><b>Habit Lock can’t lock apps yet</b><small>Tap to allow “{missing}” for Noto</small></span>
       <ArrowRight size={18} weight="bold" />
     </button>
   );

@@ -5,6 +5,7 @@
 - FOREGROUND_SERVICE(_SPECIAL_USE): the lock runs as a visible background service
 - the service, its restart receiver, and package visibility for the blocked apps' names
 """
+import os
 import re
 import sys
 
@@ -100,8 +101,11 @@ components = '''
             </intent-filter>
         </receiver>
 '''
-# Noto's moods on the home screen (AppIcon.java): the launcher entry moves from MainActivity
-# to three aliases of it, one enabled at a time.
+# Noto's faces on the home screen (AppIcon.java): the launcher entry moves from MainActivity to aliases of
+# it, one enabled at a time. The list is NotoMood.ALL, so a face can't be forgotten here.
+here = os.path.dirname(os.path.abspath(__file__))
+faces = re.findall(r'"(\w+)"', open(os.path.join(here, '../NotoMood.java'), encoding='utf-8').read().split('ALL = {', 1)[1].split('}', 1)[0])
+icons = [('Icon' + f.capitalize(), 'ic_launcher' if f == 'normal' else 'ic_launcher_' + f) for f in faces]
 aliases = ''.join(f'''
         <activity-alias
             android:name="com.anmoljha.ultradian.{name}"
@@ -115,7 +119,7 @@ aliases = ''.join(f'''
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity-alias>''' for name, icon in [('IconNormal', 'ic_launcher'), ('IconDone', 'ic_launcher_done'), ('IconRisk', 'ic_launcher_risk')])
+        </activity-alias>''' for name, icon in icons)
 if 'IconNormal' not in xml:
     launcher = re.compile(r'\s*<intent-filter>\s*<action android:name="android.intent.action.MAIN"\s*/>\s*<category android:name="android.intent.category.LAUNCHER"\s*/>\s*</intent-filter>')
     xml, n = launcher.subn('', xml, count=1)

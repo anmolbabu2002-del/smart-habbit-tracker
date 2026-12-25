@@ -95,6 +95,22 @@ def look(name):
     for i in range(0, len(text), 4000): print(f'LOOK-{name} ' + text[i:i + 4000])
 
 
+def card(name, wait):
+    """The top half of the screen as a small picture in the log: how a notification really looks"""
+    time.sleep(wait); sh('screencap -p /sdcard/card.png'); adb('pull', '/sdcard/card.png', 'card.png')
+    try:
+        from PIL import Image
+        im = Image.open('card.png').convert('RGB'); im.crop((0, 0, im.width, im.height // 2)).resize((im.width * 2 // 3, im.height // 3)).save('card.jpg', quality=82)
+        text = base64.b64encode(open('card.jpg', 'rb').read()).decode()
+    except Exception as e: return print('      no picture', e)
+    for i in range(0, len(text), 4000): print(f'LOOK-{name} ' + text[i:i + 4000])
+
+
+def icon():
+    """The app's entries on the home screen: there must always be exactly one"""
+    return re.findall(re.escape(PKG) + r'/(?:' + re.escape(PKG) + r')?\.(\w+)', sh(f'cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p {PKG}'))
+
+
 def settle():
     """After a start the phone's own lock screen can come back late (its system screen restarts when busy): nobody
     can open an app then, so unlock it and go on once it has stayed unlocked for 6 seconds"""
@@ -155,14 +171,14 @@ def start(pkg, extra=''):
     return sh(f'am start {extra} -n {act}')
 
 
-def lock_on():
+def lock_on(more=''):
     day = sh('date +%Y-%m-%d')
     habits = [{'id': 'read', 'name': 'Read', 'color': 'blue', 'who': 'a reader', 'votes': 12}, {'id': 'gym', 'name': 'Gym', 'color': 'orange', 'who': 'an athlete', 'votes': 30}]
     xml = f"""<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
 <map>
 <boolean name="enabled" value="true" /><int name="lockFrom" value="0" /><int name="lockUntil" value="1440" />
 <int name="habitCount" value="2" /><int name="cryos" value="2" /><string name="day">{day}</string><string name="pending">[&quot;Read&quot;,&quot;Gym&quot;]</string>
-<string name="blocked">[&quot;{LOCKED}&quot;, &quot;{HIDER}&quot;]</string><string name="widget">{html.escape(json.dumps(habits))}</string><boolean name="reminders" value="false" />
+<string name="blocked">[&quot;{LOCKED}&quot;, &quot;{HIDER}&quot;]</string><string name="widget">{html.escape(json.dumps(habits))}</string><boolean name="reminders" value="false" />{more}
 </map>"""
     open('p.xml', 'w').write(xml)
     adb('push', 'p.xml', '/data/local/tmp/p.xml')
@@ -259,6 +275,19 @@ time.sleep(3); restart(); start(LOCKED); t = wait(True, 45)
 note('after a restart: covered', t is not None, t)
 b = tap(['gooo', 'giving up', 'got this', 'watch me', 'time to work', 'excuses', 'one more win', 'get it', 'show up', 'game on', 'not today', 'do it', 'lock in', 'make today', 'earn'])
 t = wait(False, 30); note('the big button opens Ultradian', front() == PKG and t is not None, f'{b}, {t}, {front()}')
+
+# Noto's icon follows the day, and the reminders pop up as cards
+home(); time.sleep(4); was = icon()
+note('one icon on the home screen', len(was) == 1 and was[0].startswith('Icon'), was)
+sh(f'am force-stop {PKG}'); day = sh('date +%Y-%m-%d')
+lock_on(f'<boolean name="done" value="true" /><string name="doneDay">{day}</string><int name="streak" value="12" />'); time.sleep(6); now = icon()
+note('the day done: a happier icon, still just one', len(now) == 1 and now != was, f'{was} > {now}')
+start(PKG); time.sleep(6); note('and the app opens from it', front() == PKG, front()); home(); time.sleep(3)
+for scene in ['flame', 'mountain', 'lock']:
+    sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.SHOW_CARD --es scene {scene}')
+    card(f'pop-{scene}', 1.6)
+    if scene == 'flame': note('a reminder pops up', bool(re.search(re.escape(PKG), sh('dumpsys notification --noredact | grep -A3 NotificationRecord'))) and 'habit_popups_v2' in sh('dumpsys notification --noredact'))
+    sh('cmd statusbar expand-notifications'); card(f'open-{scene}', 2); sh('cmd statusbar collapse'); time.sleep(1.5)
 
 print('\nWhat the lock wrote down:\n' + sh(f'cat /data/data/{PKG}/shared_prefs/ultradian_diag.xml').replace('&#10;', '\n')[:9000])
 print(f'\n{sum(results)}/{len(results)} passed')

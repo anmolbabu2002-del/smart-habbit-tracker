@@ -62,7 +62,7 @@ function guard(event, { methods = ["POST"] } = {}) {
     return { response: json(405, { error: "Method not allowed" }, origin) };
   }
   if (!origin) {
-    return { response: json(403, { error: "Requests are only accepted from the Ultradian app." }) };
+    return { response: json(403, { error: "Requests are only accepted from the Noto app." }) };
   }
   return { origin };
 }

@@ -7,7 +7,7 @@ import { onBack } from '../lib/back';
 import { play } from '../lib/sound';
 import { toast } from '../lib/celebrate';
 
-export const MANUAL_STEPS = 'Long-press your home screen, tap Widgets, then find Ultradian.';
+export const MANUAL_STEPS = 'Long-press your home screen, tap Widgets, then find Noto.';
 
 export function WidgetPrompt() {
   const [open, setOpen] = useState(false);
