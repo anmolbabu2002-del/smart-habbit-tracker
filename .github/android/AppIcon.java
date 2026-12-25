@@ -2,7 +2,6 @@ package com.anmoljha.ultradian;
 
 import android.content.ComponentName;
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 
 /**
@@ -15,26 +14,14 @@ final class AppIcon {
 
     /** True while MainActivity is on screen (set by MainActivity). */
     static volatile boolean appVisible = false;
-    private static final long REST = 90 * 60_000L; // an ordinary face stays at least this long
 
     static String alias(String face) { return "Icon" + Character.toUpperCase(face.charAt(0)) + face.substring(1); }
-
-    static String faceNow(Context c) {
-        String face = NotoWidget.day(c, new NotoMood()).face();
-        SharedPreferences p = HabitLock.prefs(c);
-        String was = p.getString("iconFace", "");
-        if (face.equals(was)) return face;
-        long since = System.currentTimeMillis() - p.getLong("iconAt", 0);
-        if (NotoMood.calm(was, face) && since >= 0 && since < REST) return was;
-        p.edit().putString("iconFace", face).putLong("iconAt", System.currentTimeMillis()).apply();
-        return face;
-    }
 
     /** Point the launcher at the face for right now, unless the app is open. */
     static void sync(Context c) {
         if (appVisible) return;
         try {
-            String face = faceNow(c);
+            String face = NotoWidget.day(c, new NotoMood()).face();
             PackageManager pm = c.getPackageManager();
             String pkg = c.getPackageName();
             ComponentName target = new ComponentName(pkg, pkg + "." + alias(face));

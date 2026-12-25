@@ -18,17 +18,15 @@ public class NotoMoodTest {
             n.cryo = (flags & 2) > 0; n.ends = (flags & 4) > 0; n.rest = total == 0 && (flags & 8) > 0; n.none = total == 0 && !n.rest; n.streak = streak; n.quiet = quiet;
             String f = n.face(); ran++; seen.merge(f, 1, Integer::sum);
             check(exist.contains(f), "no such picture", n);
-            check(!Arrays.asList("done", "fire", "crown").contains(f) || n.allDone, "a won face on an open day", n);
-            check(!n.allDone || Arrays.asList("done", "fire", "crown", "night").contains(f), "a worried face on a won day", n);
+            check(f.equals("done") == n.allDone, "the tick goes with a finished day, and only the tick", n);
             check(f.equals("locked") == n.lockedNow(), "the padlock goes with the lock", n);
             check(!Arrays.asList("fade", "ghost", "dark").contains(f) || (quiet > 0 && done == 0 && total > 0), "fades without a reason", n);
             check(!f.equals("ember") || (streak >= 3 && n.ends && now >= 1260), "the last flame", n);
             check(!f.equals("risk") || (now >= 1260 && done < total), "cries early", n);
             check(!f.equals("soon") || (n.lockOn && now >= 900 && now < 960), "before the lock", n);
-            check(!f.equals("morning") || now < 600, "morning", n);
-            check(!f.equals("night") || now >= 1290, "night", n);
             check(!f.equals("star") || total - done == 1, "one left", n);
-            check(!n.rest || Arrays.asList("morning", "night", "peek", "normal", "closeup", "wink").contains(f), "a day off is a calm day", n);
+            check(total > 0 || f.equals("normal"), "nothing to do: the classic", n);
+            check(done > 0 || total == 0 || quiet > 0 || n.cryo || (n.lockOn ? now >= 900 : now >= 1260) || f.equals("normal"), "an ordinary day: the classic", n);
         }
         for (String m : NotoMood.ALL) if (!seen.containsKey(m)) { bad++; System.out.println("FAIL never shown: " + m); }
         // an ordinary day changes the icon a few times, not all the time
@@ -41,7 +39,7 @@ public class NotoMoodTest {
             }
             most = Math.max(most, n);
         }
-        if (most > 7) { bad++; System.out.println("FAIL restless: " + most + " a day"); }
+        if (most > 5) { bad++; System.out.println("FAIL restless: " + most + " a day"); }
         System.out.println(ran + " situations, " + seen.size() + " faces, at most " + most + " in a day, " + (bad == 0 ? "all fine" : bad + " wrong"));
         if (bad > 0) System.exit(1);
     }

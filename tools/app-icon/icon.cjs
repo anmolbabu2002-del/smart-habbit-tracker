@@ -37,28 +37,7 @@ const BLUE = ['#3cc3ff', '#129be0'], WHITE = ['#ffffff', '#eef3f9'];
 const MOODS = {
   // the everyday face, and three others that take turns so the eye never gets used to it
   normal: () => [pad(BLUE, WHITE), rings() + cheeks() + eyes() + smile()],
-  peek: () => {
-    const p = lin('#ffffff', '#e9eff7'), b = lin('#3cc3ff', '#129be0'), s = lin('#ffc24d', '#ff8a2b');
-    const hand = x => `<rect x="${x - 6}" y="80" width="12" height="15" rx="6" fill="#1cb0f6" stroke="#0f86c4" stroke-width="2"/>`;
-    return [`<defs>${s.def}</defs>${full(s.id)}<circle cx="54" cy="92" r="46" fill="#fff" opacity=".14"/><circle cx="54" cy="92" r="60" fill="#fff" opacity=".1"/>`,
-      `<defs>${p.def}${b.def}</defs><rect x="25" y="44" width="58" height="70" rx="13" fill="#0f86c4"/><rect x="25" y="42" width="58" height="70" rx="13" fill="${p.id}"/><path d="M25 58V55a13 13 0 0 1 13 -13h32a13 13 0 0 1 13 13v3z" fill="${b.id}"/><rect x="25" y="58" width="58" height="2.4" fill="#000" opacity=".08"/>`
-      + [36, 48, 60, 72].map(x => `<rect x="${x - 2.6}" y="35" width="5.2" height="13" rx="2.6" fill="#fff" stroke="#4d5670" stroke-width="1.9"/>`).join('')
-      + eye(42.5, 73, 7, 9, 1.6, -2) + eye(65.5, 73, 7, 9, 1.6, -2) + hand(29) + hand(79)];
-  },
-  wink: () => [pad(['#ffb35c', '#ff7a1f'], ['#ffffff', '#fff3e6']), rings() + cheeks() + eye(EL, 62, 6.4, 8.4) + line('M60 60.4l11.4 3.6l-10.6 4', 4.4) + grin(72, 10.5, 12)],
-  closeup: () => [pad(['#b98bff', '#8447e6'], ['#ffffff', '#f3ecff']).replace(/height="43"/, 'height="27"').replace('y="40.6"', 'y="25"').replace('y="43"', 'y="27"'),
-    [35, 54, 73].map(x => `<rect x="${x - 4.4}" y="10" width="8.8" height="17" rx="4.4" fill="#fff" stroke="#4d5670" stroke-width="2.6"/>`).join('')
-    + eye(38, 57, 12.4, 16.6, 2, -2.4) + eye(70, 57, 12.4, 16.6, 2, -2.4) + `<ellipse cx="25" cy="78" rx="6" ry="4" fill="#ff9fb4"/><ellipse cx="83" cy="78" rx="6" ry="4" fill="#ff9fb4"/>` + line('M48.4 79.4q5.6 6 11.2 0', 4.4)],
-  // the day
-  morning: () => {
-    const g = glow('#fff3b0', .95);
-    return [pad(['#ffd65a', '#ff9d2e'], ['#fffdf5', '#ffeccb']) + `<defs>${g.def}</defs><circle cx="54" cy="44" r="30" fill="${g.id}" opacity=".55"/>`,
-      rings() + cheeks('#ffab9f', 73) + `<path d="M34.8 61.4h12.8a6.4 7.6 0 0 1 -12.8 0z" fill="${INK}"/><circle cx="43.6" cy="64" r="1.5" fill="#fff"/>` + line('M34 61h14.4', 3.8) + line('M60.6 63.4q6.2 4.6 12.4 0', 4.2)
-      + `<ellipse cx="54" cy="77" rx="5" ry="6.2" fill="#9e1d4a" stroke="${INK}" stroke-width="3"/><ellipse cx="54" cy="80.4" rx="3" ry="2" fill="#ff6f8e"/>`];
-  },
   star: () => [pad(['#b98bff', '#8447e6'], ['#ffffff', '#f3ecff']), rings() + cheeks() + star(EL, 62.6, 9, '#ffb800') + star(ER, 62.6, 9, '#ffb800') + spark(EL - 2.4, 59.4, 2.6) + spark(ER - 2.4, 59.4, 2.6) + grin(73, 9.5, 11)],
-  curious: () => [pad(BLUE, WHITE), rings() + cheeks() + eye(EL, 63, 6.4, 8.8, 1.4, -1.4) + eye(ER, 63, 5.2, 7, 1.4, -1.4) + line('M35 51.6q6 -3.4 11.4 -.6', 3.2) + line('M62 53.4h9.4', 3.2)
-    + line('M49.6 76.4q4 2.6 8.4 -.6', 4) + `<g transform="translate(78 78) rotate(38)"><rect x="-4" y="-17" width="8" height="19" fill="#ffc800"/><rect x="-4" y="-17" width="3" height="19" fill="#ffe066"/><rect x="-4" y="-21.6" width="8" height="5.4" rx="2" fill="#ff7d95"/><path d="M-4 2h8L0 10z" fill="#ffe3c2"/><path d="M-1.6 6.6h3.2L0 10z" fill="${INK}"/></g>`],
   soon: () => {
     const a = lin('#ffd24d', '#ff9f1a');
     return [pad(['#ffc02e', '#f58a07'], ['#ffffff', '#fff4d9']),
@@ -106,26 +85,6 @@ const MOODS = {
   },
   // won
   done: () => [pad(['#3fe8b8', '#0bae86'], ['#ffffff', '#ecfaf4']), rings() + cheeks('#ff9fb4', 74) + happy() + line('M43.8 74.4l7 7l14 -13.4', 5.9, '#0bae86')],
-  fire: () => {
-    const b = lin('#ff7a2e', '#d92316'), p = lin('#ffffff', '#fff0e2'), s = lin('#3a4258', '#0f1320');
-    return [`<defs>${b.def}</defs>${full(b.id)}<circle cx="54" cy="60" r="40" fill="#ffb300" opacity=".22"/>`,
-      flame(35, 56, .86, -16) + flame(73, 56, .86, 16) + flame(54, 54, 1.06)
-      + `<defs>${p.def}${s.def}</defs><rect x="26" y="46" width="56" height="46" rx="13" fill="#8f1c0a" opacity=".5"/><rect x="26" y="43" width="56" height="46" rx="13" fill="${p.id}"/>`
-      + `<path d="M29 55h50" stroke="#0f1320" stroke-width="4"/><path d="M31 54h20v7.4a8 8 0 0 1 -8 8h-4a8 8 0 0 1 -8 -8zM57 54h20v7.4a8 8 0 0 1 -8 8h-4a8 8 0 0 1 -8 -8z" fill="${s.id}"/>` + line('M36 65l6 -8M62 65l6 -8', 2.6, '#fff', 'opacity=".5"')
-      + line('M46 76.4q9 6.4 17 -2', 4)];
-  },
-  crown: () => {
-    const c = lin('#ffe169', '#ffab00');
-    return [pad(['#ffc933', '#f09000'], ['#fffdf3', '#ffeeb8']).replace(/height="43"/, 'height="50"').replace('y="40.6"', 'y="47.6"').replace('y="43"', 'y="50"'),
-      `<defs>${c.def}</defs><path d="M34 45.4L30 25.4L43 34.6L54 20.6L65 34.6L78 25.4L74 45.4Z" fill="#a85f00" opacity=".45" transform="translate(0 2.6)" stroke="#a85f00" stroke-width="3" stroke-linejoin="round"/><path d="M34 45.4L30 25.4L43 34.6L54 20.6L65 34.6L78 25.4L74 45.4Z" fill="${c.id}" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><circle cx="54" cy="38" r="3.6" fill="#ff4b6e"/><circle cx="42.4" cy="40" r="2.3" fill="#1cb0f6"/><circle cx="65.6" cy="40" r="2.3" fill="#12c79b"/>`
-      + cheeks('#ff9f8f', 74) + happy(65) + grin(73, 9.5, 11) + spark(28, 58, 3.6, '#ffb800') + spark(80, 57, 4.2, '#ffb800')];
-  },
-  night: () => {
-    const cap = lin('#7f8cff', '#4a56e0');
-    return [pad(['#4757c9', '#2b3790'], ['#eef0ff', '#c9d0f5']) + spark(30, 27, 2.4, '#fff', .7) + spark(80, 33, 3, '#fff', .8),
-      rings({ fill: '#eef0ff', edge: '#222b6b' }) + cheeks('#f0a3c4', 74) + asleep() + line('M50 76.4q4 3.4 8 0', 3.8)
-      + line('M73 49.6h7.4l-7.4 8.4h7.4', 2.8, '#6b78dd') + line('M80 45h4.6l-4.6 5.2h4.6', 2, '#fff')];
-  },
 };
 const LIST = Object.keys(MOODS);
 const wrap = i => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">${i}</svg>`;

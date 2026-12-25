@@ -375,7 +375,7 @@ final class HabitLock {
         long remind = HabitReminders.nextAt(c, now);
         if (remind > 0) at = Math.min(at, remind);
         // when Noto's icon may change its face (NotoMood)
-        for (int m : new int[] {NotoMood.DAY, p.getInt("lockFrom", 16 * 60) - 60, 21 * 60, NotoMood.NIGHT}) at = Math.min(at, nextAtMinute(m, now));
+        for (int m : new int[] {p.getInt("lockFrom", 16 * 60) - 60, 21 * 60}) at = Math.min(at, nextAtMinute(m, now));
         if (focus) {
             // wake right after the session ends (or in 15 minutes, whichever is first)
             at = Math.min(at, Math.min(focusUntil(c) + 1500L, now + 15 * 60 * 1000L));
