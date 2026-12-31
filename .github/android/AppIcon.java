@@ -7,12 +7,16 @@ import android.content.pm.PackageManager;
 /**
  * Noto's face on the home screen (which one when: NotoMood). Each face is a launcher entry
  * (an activity-alias in the manifest) of the same MainActivity; exactly one is on at a time. Never changed while
- * the app is open: some launchers close it then. The three oldest names must stay: phones have them switched on.
+ * the app is open or opening: Android tells itself about the change a second or more later (10 s after a restart), and
+ * can close the app then. If one was opened in just that moment, it comes back by itself (MainActivity.onDestroy). The three oldest names must stay: phones have them switched on.
  */
 final class AppIcon {
     private AppIcon() {}
 
-    /** True while MainActivity is on screen (set by MainActivity). */
+    /** When the face last changed (elapsedRealtime; 0: not since this process began) */
+    static volatile long changedAt = 0;
+
+    /** True while MainActivity is on screen or on its way (set by MainActivity). */
     static volatile boolean appVisible = false;
 
     static String alias(String face) { return "Icon" + Character.toUpperCase(face.charAt(0)) + face.substring(1); }
@@ -25,6 +29,7 @@ final class AppIcon {
             PackageManager pm = c.getPackageManager();
             String pkg = c.getPackageName();
             ComponentName target = new ComponentName(pkg, pkg + "." + alias(face));
+            if (!isEnabled(pm, target, "normal".equals(face))) changedAt = android.os.SystemClock.elapsedRealtime();
             // enable the new one first so the app never disappears from the launcher
             if (!isEnabled(pm, target, "normal".equals(face))) pm.setComponentEnabledSetting(target, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
             if (!isEnabled(pm, target, "normal".equals(face))) return; // it didn't take: keep the old one
