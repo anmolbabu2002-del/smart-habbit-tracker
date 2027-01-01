@@ -21,8 +21,6 @@ export const PIECES: { at: number; name: string }[] = [
 
 /** How many pieces the crown has after so many votes */
 export const pieces = (votes: number) => PIECES.filter(p => votes >= p.at).length;
-/** The piece this very vote added, if any */
-export const pieceAt = (votes: number) => PIECES.find(p => p.at === votes);
 
 /** How full the ring is. The vote that closes it leaves it closed for the rest of that day. */
 export function roundOf(votes: number, doneToday: boolean) {
