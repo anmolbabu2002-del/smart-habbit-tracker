@@ -24,7 +24,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Every notification the app sends. They all pop up on screen, as coloured cards with Noto in a small scene, and
+ * Every notification the app sends. They all pop up on screen (the whole card at once: NotoPopup), as coloured cards with Noto in a small scene, and
  * they come only while something is still left to do today:
  *
  * - a habit's own time: its name, the time and its icon, or a real alarm (Stop / Snooze)
@@ -48,6 +48,8 @@ final class HabitReminders {
     // pops up on screen (the old "habit_reminders" channel only went quietly into the shade)
     private static final String CHANNEL = "habit_popups_v2", OLD_CHANNEL = "habit_reminders";
     private static final String ALARM_CHANNEL = "habit_alarm_v1";
+    // the same, when Noto shows the card itself (NotoPopup): they sound, but don't pop up a second time
+    private static final String SHOWN = "habit_shown_v1", ALARM_SHOWN = "habit_alarm_shown_v1";
     private static final int ID = 7330, LOCK_ID = 7332, HABIT_ID = 7333, ALARM_ID = 7335, MISSED_ID = 7336, LAST_ID = 7337, TRY_ID = 7338, FIX_ID = 7339;
     private static final long MIN = 60_000L, WINDOW = 30 * MIN, RING = MIN, SNOOZE = 10 * MIN;
     private static final int MAX_SNOOZES = 3;
@@ -130,7 +132,7 @@ final class HabitReminders {
 
     private static void fix(Context c, NotificationManager nm, int m) {
         SharedPreferences p = HabitLock.prefs(c);
-        if (NotoNeeds.off(c).isEmpty()) { nm.cancel(FIX_ID); return; }
+        if (NotoNeeds.off(c).isEmpty()) { clear(nm, FIX_ID); return; }
         if (!p.getBoolean("reminders", true)) return;
         int[] t = fixTimes(c);
         for (int i = 0; i < t.length; i++) {
@@ -306,13 +308,13 @@ final class HabitReminders {
         int m = HabitLock.minutesNow();
         boolean allDone = done(c);
         learn(c, now);
-        if (allDone) { nm.cancel(ID); nm.cancel(LOCK_ID); nm.cancel(LAST_ID); if (timed(c, false).isEmpty()) nm.cancel(MISSED_ID); }
+        if (allDone) { clear(nm, ID); clear(nm, LOCK_ID); clear(nm, LAST_ID); if (timed(c, false).isEmpty()) clear(nm, MISSED_ID); }
 
         // an alarm nobody answered: it stops after a minute and leaves a note
         String ringing = p.getString("ringIds", "");
         long ringAt = p.getLong("ringAt", 0);
         if (!ringing.isEmpty() && now >= ringAt + RING) {
-            nm.cancel(ALARM_ID);
+            clear(nm, ALARM_ID);
             p.edit().remove("ringIds").remove("ringAt").apply();
             List<NotoWidget.Habit> left = pick(c, ringing);
             if (!left.isEmpty()) missed(c, nm, left);
@@ -485,6 +487,13 @@ final class HabitReminders {
             ch.setVibrationPattern(buzz);
             ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             nm.createNotificationChannel(ch);
+            NotificationChannel shown = new NotificationChannel(ALARM_SHOWN, "Habit alarms, while you use the phone", NotificationManager.IMPORTANCE_DEFAULT);
+            shown.setDescription("The same alarms, when Noto shows the card on screen itself");
+            shown.setSound(sound, attrs);
+            shown.enableVibration(true);
+            shown.setVibrationPattern(buzz);
+            shown.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            nm.createNotificationChannel(shown);
         }
         String title = short_(hs), time = clock(hs.get(0).at);
         String text = time + nudgeOf(hs);
@@ -503,9 +512,12 @@ final class HabitReminders {
             b.setPriority(Notification.PRIORITY_MAX).setSound(sound, android.media.AudioManager.STREAM_ALARM).setVibrate(buzz);
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) b.setTimeoutAfter(RING);
-        Notification n = b.build();
-        n.flags |= Notification.FLAG_INSISTENT; // keeps ringing until stopped (at most a minute)
-        try { nm.notify(ALARM_ID, n); } catch (Exception ignored) { /* notifications turned off */ }
+        onMain(() -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && popsUp(c, ALARM_CHANNEL) && NotoPopup.show(c, ALARM_ID, b.build(), full, RING)) b.setChannelId(ALARM_SHOWN).setFullScreenIntent(null, false);
+            Notification n = b.build();
+            n.flags |= Notification.FLAG_INSISTENT; // keeps ringing until stopped (at most a minute)
+            try { nm.notify(ALARM_ID, n); } catch (Exception ignored) { /* notifications turned off */ }
+        });
     }
 
     private static PendingIntent action(Context c, String what, int code) {
@@ -516,7 +528,7 @@ final class HabitReminders {
 
     static void stopAlarm(Context c) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm != null) nm.cancel(ALARM_ID);
+        if (nm != null) clear(nm, ALARM_ID);
         HabitLock.prefs(c).edit().remove("ringIds").remove("ringAt").remove("snoozeAt").remove("snoozeIds").apply();
     }
 
@@ -559,7 +571,14 @@ final class HabitReminders {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         if ("widget".equals(scene)) { NotoWidget.picture(c); return; }
-        nm.cancel(TRY_ID);
+        clear(nm, TRY_ID);
+        if ("ring".equals(scene)) { // (the phone test) an alarm, as it rings at a habit's time
+            List<NotoWidget.Habit> l = NotoWidget.habits(c);
+            if (l.isEmpty()) return;
+            l.get(0).at = HabitLock.minutesNow();
+            ring(c, nm, l.subList(0, 1));
+            return;
+        }
         if ("lock".equals(scene)) { post(c, nm, TRY_ID, card(c, builder(c, CHANNEL), "lock", "Apps lock in", "Meditate left", null, 30 * MIN)); return; }
         if ("fix".equals(scene)) { // what it says while a phone setting is off
             NotoNudge.Msg m = NotoWidget.day(c, new NotoNudge()).pick(NotoNudge.Slot.FIX);
@@ -577,7 +596,13 @@ final class HabitReminders {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && !nm.areNotificationsEnabled()) return false;
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true;
         builder(c, CHANNEL);
-        NotificationChannel ch = nm.getNotificationChannel(CHANNEL);
+        return popsUp(c, CHANNEL);
+    }
+
+    private static boolean popsUp(Context c, String channel) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || nm == null || !nm.areNotificationsEnabled()) return false;
+        NotificationChannel ch = nm.getNotificationChannel(channel);
         return ch != null && ch.getImportance() >= NotificationManager.IMPORTANCE_HIGH;
     }
 
@@ -600,7 +625,11 @@ final class HabitReminders {
             ch.setDescription("Your habits' own times, and a few nudges while habits are left. They pop up on screen.");
             ch.enableVibration(true);
             ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-            if (nm != null) { nm.createNotificationChannel(ch); nm.deleteNotificationChannel(OLD_CHANNEL); }
+            NotificationChannel shown = new NotificationChannel(SHOWN, "Reminders, while you use the phone", NotificationManager.IMPORTANCE_DEFAULT);
+            shown.setDescription("The same reminders, when Noto shows the card on screen itself");
+            shown.enableVibration(true);
+            shown.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            if (nm != null) { nm.createNotificationChannel(ch); nm.createNotificationChannel(shown); nm.deleteNotificationChannel(OLD_CHANNEL); }
         }
         Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ? new Notification.Builder(c, channel) : new Notification.Builder(c);
         b.setSmallIcon(R.drawable.ic_stat_noto).setColor(0xFF1CB0F6).setAutoCancel(true)
@@ -613,7 +642,23 @@ final class HabitReminders {
     }
 
     private static void post(Context c, NotificationManager nm, int id, Notification.Builder b) {
-        try { nm.notify(id, b.build()); } catch (Exception ignored) { /* notifications turned off */ }
+        onMain(() -> {
+            // in use: Noto shows the whole card itself, and this one goes into the shade. Else it pops up the phone's way
+            if (popsUp(c, CHANNEL) && NotoPopup.show(c, id, b.build(), c.getPackageManager().getLaunchIntentForPackage(c.getPackageName()), 9000)) b.setChannelId(SHOWN);
+            try { nm.notify(id, b.build()); } catch (Exception ignored) { /* notifications turned off */ }
+        });
+    }
+
+    /** Takes a notification away, with its card if that's still on the screen */
+    private static void clear(NotificationManager nm, int id) {
+        nm.cancel(id);
+        NotoPopup.hide(id);
+    }
+
+    /** Now if this is the main thread (an alarm woke the app), else in a moment: cards are drawn there */
+    static void onMain(Runnable r) {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) r.run();
+        else new android.os.Handler(android.os.Looper.getMainLooper()).post(r);
     }
 
     // ── pictures ──
@@ -654,6 +699,11 @@ final class HabitReminders {
                 v.setViewVisibility(R.id.card_timer, View.VISIBLE);
                 if (v != big) v.setViewVisibility(R.id.card_text, View.GONE); // the time says it all
             }
+        }
+        if (text.length() > 30) { // folded in the shade: the whole line, on two rows
+            small.setInt(R.id.card_text, "setMaxLines", 2);
+            small.setTextViewTextSize(R.id.card_text, android.util.TypedValue.COMPLEX_UNIT_DIP, 11);
+            small.setTextViewTextSize(R.id.card_title, android.util.TypedValue.COMPLEX_UNIT_DIP, 14);
         }
         b.setContentTitle(title).setContentText(text); // (what a screen reader or a watch gets)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {

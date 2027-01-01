@@ -106,6 +106,15 @@ def card(name, wait):
     for i in range(0, len(text), 4000): print(f'LOOK-{name} ' + text[i:i + 4000])
 
 
+def popup():
+    """How high Noto's own pop-up is right now (dp), or None"""
+    for b in re.split(r'\n  Window #', sh('dumpsys window windows')):
+        if 'Noto reminder' in b.split('\n')[0]:
+            m = re.search(r'frame=\[\d+,(-?\d+)\]\[\d+,(-?\d+)\]', b)
+            return round((int(m[2]) - int(m[1])) / DP) if m else 1
+    return None
+
+
 def icon():
     """The app's entries on the home screen: there must always be exactly one"""
     return re.findall(re.escape(PKG) + r'/(?:' + re.escape(PKG) + r')?\.(\w+)', sh(f'cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p {PKG}'))
@@ -201,6 +210,8 @@ def put(xml):
 
 
 boot()
+DP = int(re.findall(r'(\d+)', sh('wm density'))[-1]) / 160
+W = int(re.findall(r'(\d+)x\d+', sh('wm size'))[-1])
 apps = sh('pm list packages')
 HIDER = 'com.android.settings'  # Android's own Settings hides every screen drawn over it
 LOCKED, OPEN = [p for p in ['com.google.android.contacts', 'com.google.android.apps.messaging', 'com.google.android.deskclock', 'com.android.chrome', 'com.google.android.calendar', 'com.google.android.dialer', 'com.google.android.apps.photos'] if f'package:{p}\n' in apps + '\n'][:2]
@@ -314,8 +325,20 @@ for scene in ['flame', 'trophy', 'phone']:
         there = sh('dumpsys notification --noredact')
         up = bool(re.search('NotificationRecord.*' + re.escape(PKG), there)) and 'habit_popups_v2' in there
         note('a reminder pops up', up)
+        w = popup(); note('and it is the whole card at once, nothing to pull open', w is not None and w >= 150, w)
         if not up: print('     ', sent); why()
     sh('cmd statusbar expand-notifications'); card(f'open-{scene}', 2); sh('cmd statusbar collapse'); time.sleep(1.5)
+
+show = lambda s: sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.SHOW_CARD --es scene {s}')
+time.sleep(10); note('it goes by itself', popup() is None, popup())
+home(); show('trophy'); time.sleep(2); sh(f'input tap {W // 2} {int(150 * DP)}'); time.sleep(5); note('a tap on it opens the app', front() == PKG and popup() is None, front()); home(); time.sleep(1)
+show('phone'); time.sleep(2); sh(f'input swipe {W // 2} {int(150 * DP)} {W // 2} {int(40 * DP)} 120'); time.sleep(1); note('a swipe sends it away', popup() is None, popup())
+show('ring'); time.sleep(2); w = popup(); card('pop-ring', 0); note('an alarm: the whole card, with its buttons', w is not None and w >= 190, w)
+sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.ALARM_STOP'); time.sleep(2); note('stopped: the card goes too', popup() is None, popup())
+sh('cmd statusbar expand-notifications'); card('shade', 2.5); sh('cmd statusbar collapse'); time.sleep(1)
+sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1'); time.sleep(3); show('flame'); time.sleep(2); w = popup(); there = sh('dumpsys notification --noredact')
+note('on its side (a film, a game): the phone shows it its own way', w is None and re.search(r'NotificationRecord[^\n]*7338[^\n]*channel=habit_popups_v2', there) is not None, [w, re.findall(r'NotificationRecord[^\n]*7338[^\n]*', there)[:1]])
+sh('settings put system user_rotation 0'); time.sleep(3)
 
 # a phone setting turned off: the icon says so before anything else, and so do the reminders. On again: as it was
 def recheck(): sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.HABIT_LOCK_CHECK'); time.sleep(5)
