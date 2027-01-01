@@ -22,6 +22,7 @@ export interface BubbleCtx {
   focusMinutes: number;     // the user's usual focus length
   usage: Usage | null;
   reflected?: boolean;      // false = from 6 PM, tonight's Reflection card has something to do (a plan or a 1% step)
+  two?: string;             // a hard day: the phone asks just two minutes of this habit (lib/two.ts)
   name?: string;            // what Noto calls you (Settings)
 }
 
@@ -75,6 +76,9 @@ export function bubbleFor(c: BubbleCtx): Bubble | null {
       mood: 'happy', tappable
     };
   }
+
+  // 1'. A hard day: two minutes of one habit. Before tonight's planning, which would give today up (that's for after 10 PM)
+  if (c.two && !c.allDone && [...c.left, ...(c.optional || [])].includes(c.two) && nowMin < 22 * 60) return { title: 'Just 2 minutes.', line: `${c.two}. It still counts.`, mood: 'happy', tappable };
 
   // 1a. From 6 PM: tonight's Reflection card is waiting (tap opens Reflection)
   if (nowMin >= 18 * 60 && c.reflected === false) {

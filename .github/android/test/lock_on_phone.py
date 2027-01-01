@@ -339,7 +339,7 @@ friday = datetime.date.today() + datetime.timedelta(days=7 + (4 - datetime.date.
 
 def state(**v):
     """The app's own state, last sent on v['day']"""
-    habits = [{'id': i, 'name': n, 'color': c, 'who': w, 'votes': 30, 'times': 5, 'week': v.pop('week_' + i), 'next': None, 'req': True, 'show': True, 'at': -1, 'own': {'at': -1, 'alarm': False}}
+    habits = [{'id': i, 'name': n, 'color': c, 'who': w, 'votes': 30, 'times': 5, 'week': v.pop('week_' + i), 'next': None, 'tiny': True, 'slip': False, 'req': True, 'show': True, 'at': -1, 'own': {'at': -1, 'alarm': False}}
               for i, n, c, w in [('read', 'Read 10 pages', 'blue', 'a reader'), ('gym', 'Gym', 'orange', 'an athlete')]]
     v = {'enabled': True, 'reminders': True, 'lockFrom': 960, 'lockUntil': 1260, 'habitCount': 2, 'best': 28, 'blocked': json.dumps([LOCKED]), 'widget': json.dumps(habits), 'pending': '["Read 10 pages","Gym"]', **v}
     tag = lambda k, x: f'<boolean name="{k}" value="{str(x).lower()}" />' if isinstance(x, bool) else f'<int name="{k}" value="{x}" />' if isinstance(x, int) else f'<string name="{k}">{html.escape(x)}</string>'
@@ -354,6 +354,14 @@ def at(day, hhmm, sec=5, wake=True):
 
 
 def sent(): return [l for l in re.findall(r'reminder: ([^\n&<]+)', sh(f'cat {DIAG}'))][::-1]
+
+
+def small(): return re.findall(r'name="tinyDays">([^<]*)', sh(f'cat {PREFS}'))
+
+
+def says():
+    """What the lock screen says"""
+    return ' | '.join(re.findall(r'says (.*)', sh(f'dumpsys activity service {PKG}/.HabitLockService')))
 
 
 def widget(name):
@@ -378,11 +386,18 @@ note('the widget draws', widget('lost'))
 at(friday, '13:01'); note('one more at midday', len(sent()) == 2, sent()); card('lost-mid', 0)
 at(friday, '15:31'); note('the countdown to the lock', len(sent()) == 3, sent()); f = icon(); note('the icon: before the lock', f == ['IconSoon'], f)
 at(friday, '16:10'); home(); time.sleep(1); start(LOCKED); t = wait(True, 12); note('and Habit Lock holds the apps', t is not None, t); f = icon(); note('the icon: locked', f == ['IconLocked'], f); widget('locked')
+w = says(); note('the day after a miss: the lock asks for just 2 minutes', re.search('2 minutes', w) is not None and 'Read 10 pages' in w, w[:160]); look('lock-small')
 tap(LEAVE) if covered() else home(); sh(f'am force-stop {LOCKED}')
 at(friday, '21:01'); note('last call: at least 4 that day', len(sent()) >= 4, sent())
 tick = lambda i: (sh(f'am broadcast -f 32 -n {PKG}/.NotoWidget -a {PKG}.WIDGET_TICK --es id {i}'), time.sleep(5))
 tick('read'); tick('gym'); f = icon(); note('ticked on the widget, without opening the app: the day is done', f == ['IconDone'], f); widget('done')
 state(**lost); at(friday, '11:40'); n = len(sent()); at(friday, '11:50'); note('the phone held one back: sent later, once', n == 1 and len(sent()) == 1, sent())
+# an ordinary day, everything done the days before: two minutes isn't offered until it's late, and that evening is counted
+fine = {**lost, 'streak': 12, 'streakIfDone': 13, 'streakEnds': '', 'cryos': 2, 'lastTick': iso(ago(1)), 'doneDay': iso(ago(1)), 'weekMarks': 'dddd...'}
+state(**fine); at(friday, '16:10'); home(); time.sleep(1); start(LOCKED); wait(True, 12); w = says()
+note('an ordinary afternoon: the lock has its other words', 'Locked until' in w and '2 minutes' not in w and not [x for x in small() if 'quot' in x], [w[:160], small()])
+tap(LEAVE) if covered() else home(); sh(f'am force-stop {LOCKED}')
+at(friday, '21:05'); note('but late in the evening it does ask, and counts it', iso(friday) in ''.join(small()), small()); widget('late')
 # Monday: nothing is due yet, but it could be done
 monday = friday + datetime.timedelta(days=3)
 state(**{**lost, 'day': iso(friday)})

@@ -72,6 +72,7 @@ public class HabitLockPlugin extends Plugin {
         r.put("running", HabitLockService.running);
         r.put("popups", HabitReminders.popsUp(c));
         r.put("needs", new JSArray(NotoNeeds.off(c)));
+        r.put("two", NotoWidget.day(c, new NotoDay()).two);
         r.put("guard", NotoGuard.on(c));
         r.put("dnd", FocusDnd.granted(c));
         r.put("maker", android.os.Build.MANUFACTURER == null ? "" : android.os.Build.MANUFACTURER.toLowerCase());
@@ -133,6 +134,7 @@ public class HabitLockPlugin extends Plugin {
         e.putInt("cryos", call.getInt("cryos", 0));
         e.putString("cryoWeek", call.getString("cryoWeek", "")); // the week they belong to: 2 new ones every Monday
         e.putString("lockWords", call.getArray("lockWords", new JSArray()).toString()); // why the app waits (lib/lockWords.ts)
+        e.putString("lockSmall", call.getArray("lockSmall", new JSArray()).toString()); // the same on a hard day: just two minutes
         e.putString("cryoSaves", call.getString("cryoSaves", "[]")); // days a Cryo saves if missed (lib/streak.ts cryoAhead)
         String cryoApp = call.getString("cryoDay", "");
         e.putString("cryoDayApp", cryoApp); // the app counted today's Cryo unlock
@@ -174,6 +176,7 @@ public class HabitLockPlugin extends Plugin {
         JSObject r = new JSObject();
         r.put("locked", HabitLock.isLockActive(getContext()));
         r.put("needs", new JSArray(NotoNeeds.off(getContext())));
+        r.put("two", NotoWidget.day(getContext(), new NotoDay()).two); // "just 2 minutes" of this one, for the bubble on Today
         call.resolve(r);
     }
 

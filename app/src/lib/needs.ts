@@ -1,5 +1,6 @@
 // The phone settings Noto can't work without (which ones, and when they count: .github/android/NotoNeeds.java). While
 // one is off, the app shows only the screen that turns it back on (components/Paused.tsx).
+import { heardTwo } from './two';
 import { useSyncExternalStore } from 'react';
 import { isNative, native } from './native';
 
@@ -20,7 +21,8 @@ function set(next: Need[]) {
 /** Ask the phone now. An answer that doesn't come changes nothing: nobody is kept out by a hiccup */
 export async function askNeeds() {
   if (!isNative) return;
-  const r = await native<{ needs?: Need[] }>(PLUGIN, 'getStatus').catch(() => null);
+  const r = await native<{ needs?: Need[]; two?: string }>(PLUGIN, 'getStatus').catch(() => null);
+  heardTwo(r?.two);
   if (Array.isArray(r?.needs)) set(r.needs);
 }
 /** What the phone said while the app was in use: the first habit was just added, so let that moment finish first */

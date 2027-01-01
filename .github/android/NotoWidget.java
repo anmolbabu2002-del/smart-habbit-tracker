@@ -73,6 +73,8 @@ public class NotoWidget extends AppWidgetProvider {
         boolean added;           // made today
         boolean alarm;           // ring an alarm at that time
         String nudge = "";       // the words for its reminder
+        boolean tiny;            // two minutes of it still make sense (app/src/lib/two.ts)
+        boolean slip;            // due yesterday and not done
         int times;               // times a week (its upcoming schedule), 0 = not a times-a-week habit
         int usual = -1;          // when it is mostly done (minutes), -1 = not known
         int[] weak = {};         // weekdays it slips most (0 = Sunday)
@@ -135,12 +137,14 @@ public class NotoWidget extends AppWidgetProvider {
                 h.added = fresh && o.optBoolean("added", false);
                 h.nudge = o.optString("nudge", "");
                 h.times = o.optInt("times", 0);
+                h.tiny = o.optBoolean("tiny", false);
                 h.usual = o.optInt("usual", -1);
                 JSONArray wk = o.optJSONArray("weak"), st = o.optJSONArray("steps");
                 if (wk != null) { h.weak = new int[wk.length()]; for (int k = 0; k < h.weak.length; k++) h.weak[k] = wk.optInt(k, -1); }
                 if (st != null) { h.steps = new String[st.length()]; for (int k = 0; k < h.steps.length; k++) h.steps[k] = st.optString(k); }
                 JSONArray nd = o.optJSONArray("next");
                 if (nd != null) { h.next = new int[nd.length()]; for (int k = 0; k < nd.length(); k++) h.next[k] = nd.optInt(k); }
+                h.slip = fresh ? o.optBoolean("slip", false) : slipped(p.getString("day", ""), o, h, on);
                 if (fresh) { if (!h.show) continue; }
                 else {
                     // a new day and the app not opened yet: work out today from what was saved
@@ -167,6 +171,18 @@ public class NotoWidget extends AppWidgetProvider {
             // nothing saved yet
         }
         return out;
+    }
+
+    /** Was it due the day before this one, and not done? For a day the app hasn't been opened on yet */
+    private static boolean slipped(String was, JSONObject o, Habit h, java.util.Calendar on) {
+        java.util.Calendar y = (java.util.Calendar) on.clone();
+        y.add(java.util.Calendar.DAY_OF_YEAR, -1);
+        String yesterday = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(y.getTime());
+        if (was.isEmpty() || was.compareTo(yesterday) > 0) return false;
+        if (was.equals(yesterday)) return o.optBoolean("req", true) && !o.optBoolean("done", false);
+        if (h.next == null) return h.times == 0; // every day; a times-a-week habit has no day of its own
+        for (int d : h.next) if (d == y.get(java.util.Calendar.DAY_OF_WEEK) - 1) return true;
+        return false;
     }
 
     /** Tick a habit from the home screen (tick habits only; photo habits need the camera). */
@@ -230,7 +246,7 @@ public class NotoWidget extends AppWidgetProvider {
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.getJSONObject(i);
             Habit h = on.get(o.optString("id"));
-            o.put("done", false).put("added", false).put("show", h != null).put("req", h != null && h.req);
+            o.put("slip", h != null && h.slip).put("done", false).put("added", false).put("show", h != null).put("req", h != null && h.req);
             if (h == null) continue;
             o.put("week", h.week).put("at", h.at).put("alarm", h.alarm);
             if (h.req) { due++; pending.put(h.name); }
@@ -404,15 +420,38 @@ public class NotoWidget extends AppWidgetProvider {
         }
         d.quiet = quiet(c, today);
         d.best = Math.max(p.getInt("best", 0), d.streak);
+        d.tinyDays = tinyDays(p, today).size();
+        // (d.off, d.cryo and the rest are known by now) the first open habit a hard day makes small
+        for (Habit h : owed) { about(d, h); if (d.small()) { d.two = h.name; break; } }
         if (!owed.isEmpty()) about(d, owed.get(0));
         d.peak = p.getString("peak", "");
         d.peakDays = peakDays(p, today);
         return d;
     }
 
+    /** The other evenings this week Noto asked for just two minutes */
+    private static List<String> tinyDays(SharedPreferences p, String today) {
+        List<String> out = new ArrayList<>();
+        for (String d : HabitLock.list(p.getString("tinyDays", "[]"))) if (!d.equals(today) && mondayOf(d).equals(mondayOf(today))) out.add(d);
+        return out;
+    }
+
+    /** Counts this evening, once "just 2 minutes" is being said (the day after a miss doesn't count: NotoDay.small) */
+    static void countSmall(Context c) {
+        SharedPreferences p = HabitLock.prefs(c);
+        String today = HabitLock.today();
+        NotoDay d = day(c, new NotoDay());
+        if (d.two.isEmpty()) return;
+        for (Habit h : owed(c)) if (h.name.equals(d.two)) { about(d, h); break; }
+        List<String> all = tinyDays(p, today);
+        if (!d.afterMiss()) all.add(today);
+        String s = new JSONArray(all).toString();
+        if (!s.equals(p.getString("tinyDays", "[]"))) p.edit().putString("tinyDays", s).apply();
+    }
+
     /** The habit to talk about */
     static void about(NotoDay d, Habit h) {
-        d.first = h.name; d.votes = h.votes; d.who = h.who; d.at = h.at; d.usual = h.at >= 0 ? -1 : h.usual;
+        d.first = h.name; d.votes = h.votes; d.who = h.who; d.at = h.at; d.slip = h.slip; d.tiny = h.tiny; d.usual = h.at >= 0 ? -1 : h.usual;
         d.weak = false;
         for (int w : h.weak) if (w == d.weekday) d.weak = true;
         d.step = h.steps.length == 0 ? "" : h.steps[Math.floorMod(d.day, h.steps.length)];

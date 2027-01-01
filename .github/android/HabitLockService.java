@@ -820,6 +820,7 @@ public class HabitLockService extends Service {
             v.getLocationOnScreen(at);
             out.println("button " + (at[0] + v.getWidth() / 2) + " " + (at[1] + v.getHeight() / 2) + " " + ((TextView) v).getText());
         }
+        else if (v instanceof TextView) out.println("says " + ((TextView) v).getText());
         if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) buttons(((android.view.ViewGroup) v).getChildAt(i), out);
     }
 

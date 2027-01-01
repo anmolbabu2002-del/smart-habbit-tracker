@@ -30,6 +30,14 @@ public class NotoLineTest {
                 check(g.length() <= 70 && g.contains(NotoLine.name(name)) && !g.contains("null") && !g.contains(" 0 ") && !g.contains(" 1 more"), "a free day", n, g);
                 if (name.equals("Gym")) all.add(g); n.rest = true; n.flex = 0; n.first = "";
             } longest = Math.max(longest, s.length());
+            if (!n.none && !n.allDone && !n.cryo) { // a hard day: just two minutes, as true as the rest
+                n.two = name; if (n.rest) { n.rest = false; n.flex = 1; n.first = name; }
+                String t = n.say(); boolean shut = n.lockOn && now >= 960 && now < 1260;
+                check(t.length() <= 68 && t.contains("2 minutes") && t.contains(NotoLine.name(name)) && !t.contains("null") && t.split("\n").length <= 2, "two minutes", n, t);
+                check(!t.contains("your apps open") || shut && total - done == 1, "opens the apps", n, t);
+                check(!t.contains("keep your") || streak > 0, "keeps a streak", n, t); check(!t.contains("lights it") || n.again(), "lights it", n, t);
+                if (name.equals("Gym")) all.add(t); n.two = ""; if (total == 0) { n.rest = true; n.flex = 0; n.first = ""; }
+            }
             n.off = 1 + flags % 3; String z = n.say(); check(z.length() <= 66 && z.contains("Tap"), "paused", n, z); n.off = 0;
             check(!s.isEmpty() && s.length() <= 66, "empty or too long", n, s);
             check(s.equals(n.say()), "changes while you look", n, s);

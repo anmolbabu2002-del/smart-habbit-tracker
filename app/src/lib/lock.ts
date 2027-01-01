@@ -2,7 +2,9 @@
 // habit of the day is done, the 5 social apps below (always) and any apps the user added are covered by a lock screen. During a focus session with "Lock social apps" on, they are
 // locked until the timer ends. The blocking itself is native (.github/android/HabitLock*.java).
 import { DAY_M, goalOf, heightOf } from './climb';
-import { LOCK_WORDS } from './lockWords';
+import { LOCK_SMALL, LOCK_WORDS } from './lockWords';
+import { heardTwo, twoFits } from './two';
+import { slipped } from './improve';
 import { identityOf, votesOf } from './identity';
 import { nudgeFor, stepsFor } from './nudge';
 import { bestRun, usualOf, weakDays } from './patterns';
@@ -98,7 +100,7 @@ export function syncLock() {
   clearTimeout(timer);
   timer = window.setTimeout(() => {
     const s = getState(), left = pendingHabits(s), a = s.focus.active, ahead = cryoAhead(s);
-    native<{ needs?: Need[] }>(PLUGIN, 'update', {
+    native<{ needs?: Need[]; two?: string }>(PLUGIN, 'update', {
       enabled: s.lock.enabled,
       lockFrom: lockHours().start,
       lockUntil: lockHours().end,
@@ -128,13 +130,14 @@ export function syncLock() {
       cryoWeek: weekOf(today()), // the phone gives 2 new ones on Monday by itself (HabitLock.cryosLeft)
       cryoDay: cryoUnlocked(s) ? today() : '',
       lockWords: LOCK_WORDS,
+      lockSmall: LOCK_SMALL,
       lockApps: lockedAppNames(s),
       focusCalls: !!s.focus.silence && !!s.focus.blockCalls,
       focusAlarms: !!s.focus.silence && !!s.focus.blockCalls && !!s.focus.blockAlarms,
       // every habit: 'show' = on today's list; 'next' = its days from tomorrow (null = any day), so the
       // widget can show the right list after midnight even before the app is opened
-      widget: s.habits.map(h => { const n = upcomingSchedule(h); return { id: h.id, name: label(h), color: h.color, photo: needsPhoto(h.name), done: h.history.includes(today()), req: isRequired(h), show: isShown(h), week: weekLabel(h), who: identityOf(h), votes: votesOf(h), next: n.kind === 'days' ? n.days : null, times: n.kind === 'weekly' ? n.times : 0, ...timesOf(s, h), usual: usualOf(h), weak: weakDays(h), steps: stepsFor(h), added: h.createdAt === today(), nudge: (planOf(s, h.id)?.at ?? h.at) != null ? nudgeFor(h) : '' }; })
-    }).then(r => heardNeeds(r?.needs)).catch(e => console.warn('Habit Lock: update failed', e));
+      widget: s.habits.map(h => { const n = upcomingSchedule(h); return { id: h.id, name: label(h), color: h.color, photo: needsPhoto(h.name), done: h.history.includes(today()), req: isRequired(h), show: isShown(h), week: weekLabel(h), who: identityOf(h), votes: votesOf(h), next: n.kind === 'days' ? n.days : null, times: n.kind === 'weekly' ? n.times : 0, ...timesOf(s, h), usual: usualOf(h), tiny: twoFits(h.name), slip: slipped(h, addDays(today(), -1)), weak: weakDays(h), steps: stepsFor(h), added: h.createdAt === today(), nudge: (planOf(s, h.id)?.at ?? h.at) != null ? nudgeFor(h) : '' }; })
+    }).then(r => { heardNeeds(r?.needs); heardTwo(r?.two); }).catch(e => console.warn('Habit Lock: update failed', e));
     syncHabitArt(s.habits).catch(() => {});
   }, 250);
 }
@@ -148,7 +151,9 @@ export async function syncClock() {
   setClockShift(r.now - Date.now(), ((r.offset ?? deviceOffset) - deviceOffset) * 60000);
 }
 
-export type LockStatus = { usageAccess: boolean; overlay: boolean; dnd?: boolean; maker?: string };
+export type LockStatus = { usageAccess: boolean; overlay: boolean; dnd?: boolean; maker?: string; two?: string };
+/** Ask again whether it's a "just 2 minutes" moment (the hour matters, not only what's ticked) */
+export const askTwo = () => { if (isNative) lockStatus().then(r => heardTwo(r.two)); };
 export const lockStatus = () => native<LockStatus>(PLUGIN, 'getStatus').catch((): LockStatus => ({ usageAccess: false, overlay: false, dnd: false }));
 export const openUsageAccess = () => native(PLUGIN, 'openUsageAccessSettings');
 export const openOverlay = () => native(PLUGIN, 'openOverlaySettings');

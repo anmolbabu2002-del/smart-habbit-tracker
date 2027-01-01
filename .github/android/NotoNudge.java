@@ -52,6 +52,24 @@ final class NotoNudge extends NotoDay {
     }
     private static final String[] DAYS = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
 
+    private static final java.util.Set<String> SMALL = new java.util.HashSet<>(java.util.Arrays.asList("t.just", "t.give", "t.hard", "t.lock", "t.save", "s.two", "e.easy", "w.two"));
+    /** Time for "just 2 minutes", and not said yet today */
+    private boolean gentle() {
+        for (String id : SMALL) { Log l = log.get(id); if (l != null && l.last == today) return false; }
+        return !two.isEmpty();
+    }
+    /** A hard day: a small way in (when: NotoDay.small). At most once a day, whatever the slot */
+    private void small(Slot slot, boolean one) {
+        if (!gentle()) return;
+        String it = NotoLine.name(two);
+        boolean night = slot == Slot.LAST;
+        if (slot == Slot.SAVER) { add(streak >= 3 && ends && !cryo && one, "t.save", "flame", streak + " days need 2 minutes", it + ". A little still counts.", .5); return; }
+        add(true, "t.just", night ? "night" : "clock", night ? "Just 2 minutes tonight" : "Just 2 minutes", it + ". It still counts.", .6);
+        add(true, "t.give", "page", "Give it 2 minutes", it + ". A little still counts.", .55);
+        add(!night, "t.hard", "sunrise", "Hard day? Go small", "2 minutes of this still counts: " + it, .55);
+        add(lockOn && one && now < lockFrom, "t.lock", "lock", "2 minutes, no lock today", it + ". A little still counts.", .6);
+    }
+
     private void add(boolean fits, String id, String scene, String title, String text, double extra) {
         if (fits) out.add(new Msg(id, scene, title, text, extra));
     }
@@ -88,6 +106,7 @@ final class NotoNudge extends NotoDay {
             add(true, "away.new", "sunrise", "Today can be day one", "Start with: " + it, 0);
             return out;
         }
+        small(slot, one);
         if (flex > 0) { flexible(slot, it); return out; }
         boolean back = fresh && quiet >= 1 && slot != Slot.SAVER;
         add(back && quiet == 1, "back.gone", "sunrise", "Yesterday is gone", "Today counts just as much: " + it, .3);
@@ -107,7 +126,8 @@ final class NotoNudge extends NotoDay {
             case START:
                 add(streak >= 1, "s.day", "sunrise", "Day " + (streak + 1) + " starts here", "First: " + it, 0);
                 add(n >= 2, "s.plan", "sunrise", n + " habits. One good day.", "Start with: " + it, 0);
-                add(true, "s.two", "wave", "Two minutes is enough", "Just begin: " + it, 0);
+                add(true, "s.first", "page", "One thing at a time", "First: " + it, 0);
+                add(gentle(), "s.two", "wave", "Two minutes is enough", "Just begin: " + NotoLine.name(two), 0);
                 add(votes >= 5, "s.again", "flex", "You’ve done this " + votes + " times", "Once more today: " + it, .05);
                 add(!who.isEmpty(), "s.who", "flex", "Be " + who + " today", "It starts with: " + it, .05);
                 add(weekday == 1, "s.week", "page", "A clean new week", "Make the first mark: " + it, .25);
@@ -128,7 +148,7 @@ final class NotoNudge extends NotoDay {
                 break;
             case EVE:
                 add(true, "e.open", "clock", "The evening is still open", "A little time for: " + it, 0);
-                add(true, "e.easy", "wave", "Make it easy tonight", "Even a small version counts: " + it, 0);
+                add(gentle(), "e.easy", "wave", "Make it easy tonight", "Even a small version counts: " + NotoLine.name(two), 0);
                 add(!fresh && n >= 2, "m.count", "run", done + " down, " + n + " to go", "Next: " + it, .15);
                 add(!fresh && one, "m.one", "star", "Only one left", it + ", and today is yours.", .4);
                 add(streak >= 3, "m.streak", "flame", streak + " days strong", "Finish today and it’s " + (streak + 1) + ".", .15);
@@ -158,7 +178,7 @@ final class NotoNudge extends NotoDay {
         add(again() && best >= 3, "r.best", "trophy", best + " days. You did that.", "You know the way back: " + it, .45);
         add(true, "w.ahead", "page", "Get ahead of your week", "Today is a good day for: " + it, 0);
         add(true, "w.later", "sunrise", "Today, so you can rest later", it + ", on your own time.", 0);
-        add(true, "w.two", "wave", "Two minutes is enough", "Just begin: " + it, 0);
+        add(gentle(), "w.two", "wave", "Two minutes is enough", "Just begin: " + NotoLine.name(two), 0);
         add(more >= 2, "w.more", "week3", more + " more this week", "Make today one of them: " + it, .1);
         add(more == 1, "w.last", "star", "One more and it’s done", "Your week is complete with: " + it, .4);
         add(usualNow(), "y.usual", "clock", "Your usual time", "You mostly do this around " + NotoLine.clock(Math.round(usual / 30f) * 30 % 1440) + ": " + it, .35);

@@ -139,26 +139,33 @@ final class HabitLock {
     }
 
     /** Why this app waits: {headline, reason}, a different one each time the lock comes up. The lines
-     *  come from the app (lib/lockWords.ts); one that needs something not known here is passed over. */
+     *  come from the app (lib/lockWords.ts); one that needs something not known here is passed over. On a hard day
+     *  (NotoDay.small) they ask for just two minutes instead. */
     static String[] lockWords(Context c, String app, int turn) {
         SharedPreferences p = prefs(c);
         List<String> open = pending(c);
         String who = "", votes = "";
         int streak = cryoToday(c) ? 0 : streak(c);
         for (NotoWidget.Habit h : NotoWidget.habits(c)) if (!open.isEmpty() && h.name.equals(open.get(0))) { who = h.who; if (h.votes >= 5) votes = String.valueOf(h.votes); }
+        String two = two(c);
         try {
-            JSONArray a = new JSONArray(p.getString("lockWords", "[]"));
+            JSONArray a = new JSONArray(p.getString(two.isEmpty() ? "lockWords" : "lockSmall", "[]"));
             int start = TrustedClock.calendar().get(Calendar.DAY_OF_YEAR) * 3 + turn;
             for (int i = 0; i < a.length(); i++) {
                 JSONArray w = a.getJSONArray((start + i) % a.length());
                 String head = w.getString(0), body = w.getString(1), both = head + body;
                 if (both.contains("{who}") && who.isEmpty() || both.contains("{votes}") && votes.isEmpty() || both.contains("{streak}") && streak < 3) continue;
                 String[] out = {head, body};
-                for (int k = 0; k < 2; k++) out[k] = out[k].replace("{app}", app).replace("{who}", who).replace("{votes}", votes).replace("{streak}", String.valueOf(streak));
+                for (int k = 0; k < 2; k++) out[k] = out[k].replace("{app}", app).replace("{habit}", two).replace("{who}", who).replace("{votes}", votes).replace("{streak}", String.valueOf(streak));
                 return out;
             }
         } catch (Exception ignored) { /* the plain one */ }
         return new String[] {"Your habits come first", app + " can wait. Do this now and the rest of the evening is yours."};
+    }
+
+    /** The habit Noto asks just two minutes of right now, as its name; "" = not now */
+    static String two(Context c) {
+        try { return NotoLine.name(NotoWidget.day(c, new NotoDay()).two); } catch (Exception e) { return ""; }
     }
 
     /** A Cryo opened Habit Lock today: the day is already saved, nothing is at stake */
@@ -251,6 +258,7 @@ final class HabitLock {
         SharedPreferences sp = prefs(c);
         boolean empty = sp.getString("widget", "[]").trim().length() <= 2;
         if (empty != sp.contains("emptySince")) { if (empty) sp.edit().putLong("emptySince", System.currentTimeMillis()).apply(); else sp.edit().remove("emptySince").apply(); }
+        step(c, "small days", () -> NotoWidget.countSmall(c));
         step(c, "reminders", () -> HabitReminders.check(c)); // at least three a day while habits are left
         step(c, "Habit Lock", () -> lock(c));
         step(c, "the icon", () -> AppIcon.sync(c));
