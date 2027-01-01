@@ -42,33 +42,65 @@ final class HabitLock {
         return f.format(new Date(TrustedClock.now()));
     }
 
-    // ── the streak, while the app is closed ──
-    // "streakEnds" (lib/streak.ts): if nothing more gets done, the day whose midnight ends the streak,
-    // rest days and cryos (streak freezes) included.
+    // ── the streak and its Cryos, while the app is closed ──
+    // The same rule as the app (lib/streak.ts settleDays), one finished day at a time: done, nothing due, a Cryo
+    // spent on the lock screen, missed and saved by a Cryo that was left, or missed and the streak is over.
 
-    /** Ticks from an earlier day the app hasn't taken yet may have kept the streak going: not sure */
-    private static boolean streakUnsure(Context c) {
-        try {
-            org.json.JSONArray t = new org.json.JSONArray(prefs(c).getString("widgetTicks", "[]"));
-            for (int i = 0; i < t.length(); i++) if (t.getJSONObject(i).optString("day").compareTo(today()) < 0) return true;
-        } catch (Exception ignored) { }
-        return false;
+    /** How things stand this morning. marks: each day since the app last looked, d done, c a Cryo, x missed, - nothing due */
+    static final class Days {
+        int cryos = 2, streak;
+        final java.util.Map<String, Character> marks = new java.util.HashMap<>();
+    }
+
+    /** Days a Cryo was spent on the lock screen that the app hasn't taken yet */
+    static List<String> cryoPending(Context c) {
+        String s = prefs(c).getString("cryoPending", "");
+        return s.isEmpty() ? new ArrayList<>() : s.startsWith("[") ? list(s) : new ArrayList<>(java.util.Collections.singletonList(s)); // (one day, in older versions)
+    }
+
+    static Days days(Context c) {
+        SharedPreferences p = prefs(c);
+        Days o = new Days();
+        String t = today(), day = p.getString("day", ""), doneDay = p.getString("doneDay", "");
+        List<String> spent = cryoPending(c);
+        o.streak = p.getInt("streak", 0);
+        o.cryos = p.getInt("cryos", 0);
+        if (day.isEmpty() || day.compareTo(t) > 0) return o;
+        String week = p.getString("cryoWeek", "");
+        if (week.isEmpty()) week = NotoWidget.mondayOf(day);
+        SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+        int gap;
+        try { gap = (int) Math.round((f.parse(t).getTime() - f.parse(day).getTime()) / 86400000.0); } catch (Exception e) { return o; }
+        if (gap > 40) { o.streak = 0; o.cryos = 2; gap = 7; } // away so long that only this week can matter
+        for (int k = gap; k >= 0; k--) {
+            Calendar cal = Calendar.getInstance();
+            try { cal.setTime(new SimpleDateFormat("yyyy-MM-dd HH", Locale.US).parse(t + " 12")); } catch (Exception e) { return o; }
+            cal.add(Calendar.DAY_OF_YEAR, -k);
+            String d = f.format(cal.getTime()), w = NotoWidget.mondayOf(d);
+            if (w.compareTo(week) > 0) { week = w; o.cryos = 2; } // Monday: two new ones
+            if (spent.contains(d)) { o.cryos = Math.max(0, o.cryos - 1); o.marks.put(d, 'c'); continue; }
+            if (d.equals(p.getString("cryoDayApp", ""))) { o.marks.put(d, 'c'); continue; } // the app has counted this one
+            if (d.equals(doneDay)) { o.marks.put(d, 'd'); if (d.equals(day)) o.streak = p.getInt("streakIfDone", o.streak); continue; }
+            if (k == 0) break; // today isn't over
+            boolean due = false;
+            for (NotoWidget.Habit h : NotoWidget.habits(c, -k)) if (h.req && !(h.added && o.streak > 0)) due = true; // a habit made that day can't cost a streak
+            if (!due) { o.marks.put(d, '-'); continue; }
+            if (o.streak > 0 && o.cryos > 0) { o.cryos--; o.marks.put(d, 'c'); }
+            else { o.streak = 0; o.marks.put(d, 'x'); }
+        }
+        return o;
     }
 
     /** Nothing can save it any more (no day off, no Cryo): undone today, the streak ends at midnight */
     static boolean streakEndsTonight(Context c) {
-        String ends = prefs(c).getString("streakEnds", "");
-        return streak(c) > 0 && !ends.isEmpty() && today().compareTo(ends) >= 0 && !streakUnsure(c) && !cryoToday(c);
+        if (cryoToday(c) || today().equals(prefs(c).getString("doneDay", "")) || pending(c).isEmpty()) return false;
+        Days o = days(c);
+        return o.streak > 0 && o.cryos == 0;
     }
 
     /** The streak in days; 0 once it has ended */
     static int streak(Context c) {
-        String ends = prefs(c).getString("streakEnds", "");
-        if (!ends.isEmpty() && today().compareTo(ends) > 0 && !streakUnsure(c)) return 0;
-        SharedPreferences p = prefs(c);
-        String day = p.getString("day", "");
-        // the last day the app knows was finished on the widget after that: one more
-        return !day.isEmpty() && day.equals(p.getString("doneDay", "")) ? p.getInt("streakIfDone", p.getInt("streak", 0)) : p.getInt("streak", 0);
+        return days(c).streak;
     }
 
     static int minutesNow() {
@@ -113,20 +145,9 @@ final class HabitLock {
         return blocked(c).contains(pkg);
     }
 
-    /** Cryos left this week (2 every week, new ones on Monday: lib/streak.ts): the app's count, or 2
-     *  again if a new week began since it last looked, less one spent on the lock screen that the app
-     *  hasn't taken yet, and less one for each day this week that was missed since (that day took its
-     *  Cryo first, at midnight, so it can't be offered again here) */
+    /** Cryos left this week: 2 every week, new ones on Monday (see days() above) */
     static int cryosLeft(Context c) {
-        SharedPreferences p = prefs(c);
-        String pending = p.getString("cryoPending", "");
-        boolean untaken = !pending.isEmpty() && !pending.equals(p.getString("cryoDayApp", ""));
-        String week = weekStart(), saved = p.getString("cryoWeek", "");
-        int n = !saved.isEmpty() && saved.compareTo(week) < 0 ? 2 : p.getInt("cryos", 0);
-        if (untaken && pending.compareTo(week) >= 0) n--;
-        String t = today(), doneDay = p.getString("doneDay", "");
-        for (String d : list(p.getString("cryoSaves", "[]"))) if (d.compareTo(week) >= 0 && d.compareTo(t) < 0 && !d.equals(doneDay) && !d.equals(pending)) n--;
-        return Math.max(0, n);
+        return days(c).cryos;
     }
 
     /** This week's Monday */
@@ -178,7 +199,9 @@ final class HabitLock {
     static boolean spendCryo(Context c) {
         if (cryosLeft(c) <= 0) return false;
         String d = today();
-        prefs(c).edit().putString("cryoDay", d).putString("cryoPending", d).apply();
+        List<String> spent = cryoPending(c); // kept until the app takes them, also when it isn't opened for days
+        if (!spent.contains(d)) spent.add(d);
+        prefs(c).edit().putString("cryoDay", d).putString("cryoPending", new JSONArray(spent).toString()).apply();
         Diag.log(c, "a Cryo opened Habit Lock for today");
         refresh(c);
         return true;

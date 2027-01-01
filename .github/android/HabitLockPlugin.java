@@ -124,7 +124,6 @@ public class HabitLockPlugin extends Plugin {
         e.putBoolean("reminders", call.getBoolean("reminders", true));
         e.putInt("streak", call.getInt("streak", 0));
         e.putInt("streakIfDone", call.getInt("streakIfDone", call.getInt("streak", 0)));
-        e.putString("streakEnds", call.getString("streakEnds", ""));
         e.putString("weekMarks", call.getString("weekMarks", "")); // this week at a glance, for the widget
         e.putString("lastTick", call.getString("lastTick", "")); // the last day anything was done (for Noto's fading ink)
         e.putInt("usualAt", call.getInt("usualAt", -1)); // when the first habit is mostly done: the first reminder comes then
@@ -135,9 +134,8 @@ public class HabitLockPlugin extends Plugin {
         e.putString("cryoWeek", call.getString("cryoWeek", "")); // the week they belong to: 2 new ones every Monday
         e.putString("lockWords", call.getArray("lockWords", new JSArray()).toString()); // why the app waits (lib/lockWords.ts)
         e.putString("lockSmall", call.getArray("lockSmall", new JSArray()).toString()); // the same on a hard day: just two minutes
-        e.putString("cryoSaves", call.getString("cryoSaves", "[]")); // days a Cryo saves if missed (lib/streak.ts cryoAhead)
         String cryoApp = call.getString("cryoDay", "");
-        e.putString("cryoDayApp", cryoApp); // the app counted today's Cryo unlock
+        e.putString("cryoDayApp", cryoApp); // the app counted today's Cryo
         if (!cryoApp.isEmpty()) e.putString("cryoDay", cryoApp);
         e.putString("lockApps", call.getArray("lockApps", new JSArray()).toString());
         e.remove("ownLine").remove("why").remove("whyDays").remove("whyOff"); // (the quotes of older versions)
@@ -268,18 +266,18 @@ public class HabitLockPlugin extends Plugin {
         call.resolve(r);
     }
 
-    /** Ticks made on the home-screen widget since the app last looked (then forgets them). */
-    /** A Cryo spent on the lock screen while the app was closed: handed to the app once */
+    /** The days a Cryo was spent on the lock screen while the app was closed: handed to the app once */
     @PluginMethod
     public void takeCryo(PluginCall call) {
         SharedPreferences p = HabitLock.prefs(getContext());
-        String d = p.getString("cryoPending", "");
-        p.edit().putString("cryoPending", "").putString("cryoDayApp", d.isEmpty() ? p.getString("cryoDayApp", "") : d).apply();
+        java.util.List<String> spent = HabitLock.cryoPending(getContext());
+        p.edit().putString("cryoPending", "").apply();
         JSObject r = new JSObject();
-        if (!d.isEmpty()) r.put("day", d);
+        r.put("days", new JSArray(spent));
         call.resolve(r);
     }
 
+    /** Ticks made on the home-screen widget since the app last looked (then forgets them). */
     @PluginMethod
     public void takeWidgetTicks(PluginCall call) {
         SharedPreferences p = HabitLock.prefs(getContext());

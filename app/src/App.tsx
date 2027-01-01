@@ -60,8 +60,8 @@ export function App() {
     window.addEventListener('ultradian:tab', openTab);
     // A new day: refresh everything and tell Habit Lock
     let last = today();
-    // in order: the widget's ticks, a Cryo spent on the lock screen (with the days before it), then the other days that are over
-    const settle = () => takeWidgetTicks().catch(() => {}).then(creditLateFocus).then(takeCryoUnlock).catch(() => {}).then(() => settleStreak()).then(() => { update(d => settleClimb(d)); streakNews(); });
+    // in order: the widget's ticks, Cryos spent on the lock screen (with the days before them), a focus session that ended meanwhile, then the other days that are over
+    const settle = () => takeWidgetTicks().catch(() => {}).then(takeCryoUnlock).catch(() => {}).then(creditLateFocus).then(() => settleStreak()).then(() => { update(d => settleClimb(d)); streakNews(); });
     const tick = () => { const d = today(); if (d !== last) { last = d; setDay(d); settle().then(() => afterHabitsChanged()); } else { syncLock(); streakNews(); } };
     const iv = setInterval(tick, 30000);
     const vis = () => { if (!document.hidden) { settle().then(tick); } };

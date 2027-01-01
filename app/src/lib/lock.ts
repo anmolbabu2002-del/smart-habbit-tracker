@@ -8,7 +8,7 @@ import { slipped } from './improve';
 import { identityOf, votesOf } from './identity';
 import { nudgeFor, stepsFor } from './nudge';
 import { bestRun, usualOf, weakDays } from './patterns';
-import { cryoAhead, cryoUnlocked, freezesOf, streakOf, weekDays } from './streak';
+import { cryoUnlocked, freezesOf, streakOf, weekDays } from './streak';
 import { syncHabitArt } from './habitArt';
 import { needsPhoto } from './proof';
 import { livePlans, planOf } from './improve';
@@ -99,7 +99,7 @@ export function syncLock() {
   if (!isNative) return;
   clearTimeout(timer);
   timer = window.setTimeout(() => {
-    const s = getState(), left = pendingHabits(s), a = s.focus.active, ahead = cryoAhead(s);
+    const s = getState(), left = pendingHabits(s), a = s.focus.active;
     native<{ needs?: Need[]; two?: string }>(PLUGIN, 'update', {
       enabled: s.lock.enabled,
       lockFrom: lockHours().start,
@@ -124,9 +124,7 @@ export function syncLock() {
       ...peak(s),
       streak: streakOf(s),
       streakIfDone: streakOf({ ...s, perfectDays: s.perfectDays.includes(today()) ? s.perfectDays : [...s.perfectDays, today()] }), // for the widget, when its tick finishes the day
-      streakEnds: ahead.ends, // so reminders know whether missing today really ends it
-      cryoSaves: JSON.stringify(ahead.saves), // days a Cryo will save if missed: the lock screen counts those before today as spent
-      cryos: freezesOf(s), // left this week, for the lock screen's "Use a Cryo"
+      cryos: freezesOf(s), // left this week; the phone judges the days after this by itself (HabitLock.days)
       cryoWeek: weekOf(today()), // the phone gives 2 new ones on Monday by itself (HabitLock.cryosLeft)
       cryoDay: cryoUnlocked(s) ? today() : '',
       lockWords: LOCK_WORDS,

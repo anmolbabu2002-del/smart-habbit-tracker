@@ -88,7 +88,7 @@ export function HabitCalendar({ habit, onClose }: { habit: Habit | null; onClose
     const kind: Cell['kind'] = d > t ? 'future' : d < habit.createdAt ? 'before' : pass.has(d) ? 'pass' : done.has(d) ? 'done'
       : due && free(d) ? 'pass' // a Cryo saved it (a missed day, or one a Cryo opened Habit Lock on)
       : d === t ? (due || (wk && isShown(habit, d)) ? 'today' : 'off') // a day off stays a day off, even today
-      : due && !wk ? 'missed' : 'off'; // a times-a-week habit is judged by its week (the score on the right)
+      : due ? 'missed' : 'off'; // times a week: a day is only missed once the week had no other day left for it, so the crosses are the times that fell short
     cells.push({ day: d, kind, now: d === t });
   }
   const canNext = new Date(month.getFullYear(), month.getMonth() + 1, 1) <= new Date();
@@ -130,10 +130,9 @@ export function HabitCalendar({ habit, onClose }: { habit: Habit | null; onClose
         <b>{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</b>
         <button type="button" className="rd-ic" onClick={() => go(1)} disabled={!canNext} aria-label="Next month"><CaretRight size={20} weight="bold" /></button>
       </div>
-      <div className={'cal-grid' + (wk ? ' weeks' : '')}>
+      <div className="cal-grid">
         {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <span key={'h' + i} className="cal-wd">{d}</span>)}
-        {wk && <span className="cal-wd">Week</span>}
-        {(wk ? withWeekScores(cells, habit) : cells).map((c, i) => c && 'score' in c ? <WeekScore key={'s' + c.start} {...c} /> : !c ? <span key={'e' + i} /> : (
+        {cells.map((c, i) => !c ? <span key={'e' + i} /> : (
           <span key={c.day} className={'cal-day ' + c.kind + (c.now ? ' now' : '')} style={c.kind === 'done' ? { ['--hc' as string]: `var(--${habit.color})` } : undefined}>
             {c.kind === 'done' ? <Check size={16} weight="bold" /> : c.kind === 'pass' ? <Snowflake size={16} weight="bold" /> : c.kind === 'missed' ? <X size={18} weight="bold" aria-label="Missed" /> : <i>{parseYmd(c.day).getDate()}</i>}
           </span>
@@ -142,7 +141,7 @@ export function HabitCalendar({ habit, onClose }: { habit: Habit | null; onClose
 
       {wk ? (
         <div className="cal-stats">
-          <div><b style={{ color: `var(--${habit.color}-edge)` }}>{wk.now}/{wk.target}</b><small>this week</small></div>
+          <div><b style={{ color: `var(--${habit.color}-edge)` }}>{wk.now} of {wk.target}</b><small>this week</small></div>
           <div><b>{wk.current}</b><small>{wk.current === 1 ? 'week' : 'weeks'} in a row</small></div>
           <div><b>{Math.round(wk.rate * 100)}%</b><small>weeks hit</small></div>
         </div>
@@ -156,32 +155,6 @@ export function HabitCalendar({ habit, onClose }: { habit: Habit | null; onClose
       {tip && <p className={'ins ' + tip.tone}>{tip.icon}{tip.text}</p>}
     </Sheet>
   );
-}
-
-type Score = { score: true; start: string; count: number; target: number; state: 'met' | 'missed' | 'now' | 'future'; cryo: boolean }; // cryo: a Cryo covered a time
-/** After every 7 cells, the week's score: 2/3 (missed), 3/3 (met), or this week's progress */
-function withWeekScores(cells: (Cell | null)[], h: Habit): (Cell | Score | null)[] {
-  const out: (Cell | Score | null)[] = [];
-  const padded = [...cells];
-  while (padded.length % 7) padded.push(null);
-  const t = today(), thisWeek = weekOf(t);
-  for (let r = 0; r < padded.length; r += 7) {
-    const row = padded.slice(r, r + 7);
-    out.push(...row);
-    const real = row.find(Boolean) as Cell | undefined;
-    if (!real) { out.push(null); continue; }
-    const start = weekOf(real.day), end = addDays(start, 6);
-    const target = weekNeed(h, start);
-    const done = h.history.filter(d => d >= start && d <= end).length, cryo = covered(h, start, end), count = done + cryo;
-    const state = start > thisWeek || end < h.createdAt ? 'future' : count >= target ? 'met' : start === thisWeek ? 'now' : 'missed';
-    out.push({ score: true, start, count, target, state, cryo: cryo > 0 });
-  }
-  return out;
-}
-
-function WeekScore({ count, target, state, cryo }: Score) {
-  if (state === 'future') return <span />;
-  return <span className={'cal-score ' + state}>{cryo ? <Snowflake size={12} weight="bold" /> : state === 'met' ? <Check size={13} weight="bold" /> : null}{count}/{target}</span>;
 }
 
 /** "47 votes for being a reader": tap to say it in your own words */

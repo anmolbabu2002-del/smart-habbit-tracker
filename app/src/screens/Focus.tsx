@@ -1,6 +1,6 @@
 import { isShown } from '../lib/schedule';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { LockSimple, CaretDown, Check, PencilSimple, Phone, GearSix, Minus, Plus } from '@phosphor-icons/react';
+import { LockSimple, CaretDown, CaretRight, Check, PencilSimple, Phone, GearSix } from '@phosphor-icons/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Mascot } from '../components/Mascot';
 import { HabitIcon } from '../components/HabitIcon';
@@ -35,8 +35,8 @@ export function FocusSetup() {
   const [other, setOther] = useState('');
   const [mins, setMins] = useState(clampMins(s.focus.lastPlanned || 50));
   const [picker, setPicker] = useState(false);
-  const [settings, setSettings] = useState(false);
-  const whole = s.focus.wholePhone !== false, silent = !!s.focus.silence && !!s.focus.blockCalls; // calls silenced too
+  const [settings, setSettings] = useState(false), [weekOpen, setWeekOpen] = useState(false);
+  const whole = s.focus.wholePhone !== false;
   const chosen = picks.find(p => p.key === sel);
   const week = weekMinutes(s);
   const weekTotal = week.reduce((n, d) => n + d.minutes, 0), best = bestWeekMinutes(s);
@@ -53,52 +53,50 @@ export function FocusSetup() {
   };
 
   return (
-    <main className="screen">
+    <main className="screen fo" style={{ ['--hc' as string]: `var(--${chosen?.color || 'yellow'})` }}>
+      <div className="one-wash" />
       <header className="page-head focus-head"><h1>Focus</h1>
         <button type="button" className="rd-ic" aria-label="Focus settings" onClick={() => { play('tap'); setSettings(true); }}><GearSix size={24} weight="bold" /></button>
       </header>
 
-      <section className="card focus-hero">
-        <div className="fh-time">
-          <button type="button" className="fh-step" aria-label="5 minutes less" disabled={mins <= MIN_FOCUS} onClick={() => setMins(m => clampMins(m - STEP))}><Minus size={20} weight="bold" /></button>
-          <div className="fh-num"><b>{mins}</b><span>min</span></div>
-          <button type="button" className="fh-step" aria-label="5 minutes more" disabled={mins >= MAX_FOCUS} onClick={() => setMins(m => clampMins(m + STEP))}><Plus size={20} weight="bold" /></button>
-        </div>
-        <div className="seg">
-          {DURATIONS.map(d => (
-            <button key={d.min} type="button" className={mins === d.min ? 'on' : ''} onClick={() => { play('toggle'); setMins(d.min); }}>{d.min}<small>{d.name}</small></button>
-          ))}
-        </div>
-        <button type="button" className="fh-pick" onClick={() => { play('tap'); setPicker(true); }}>
-          <span className="fh-pick-ico" style={{ background: `var(--${chosen?.color || 'yellow'}-soft)` }}><HabitIcon icon={chosen?.icon || 'bulb'} color={chosen?.color || 'yellow'} size={24} /></span>
-          <span><small>Focus on</small><b>{chosen ? chosen.label : other || 'Something else…'}</b></span>
-          <CaretDown size={18} weight="bold" />
+      <div className="fo-mid">
+        <button type="button" className="fo-pick" onClick={() => { play('tap'); setPicker(true); }}>
+          <HabitIcon icon={chosen?.icon || 'bulb'} color={chosen?.color || 'yellow'} size={26} /><b>{chosen ? chosen.label : other || 'Something else'}</b><CaretDown size={16} weight="bold" />
         </button>
+        <Dial mins={mins} onChange={setMins} />
+        <div className="pills">
+          {DURATIONS.map(d => <button key={d.min} type="button" className={mins === d.min ? 'on' : ''} aria-label={`${d.name}: ${d.min} minutes`} onClick={() => { play('toggle'); setMins(d.min); }}>{d.min}</button>)}<small>min</small>
+        </div>
+      </div>
+
+      <div className="fo-end">
         <button type="button" className="btn big block" onClick={start}>Start focus</button>
-        <p className="fh-note"><LockSimple size={14} weight="fill" /> {!isNative ? 'In the Android app, your whole phone locks until the timer ends.' : `${whole ? 'Your whole phone locks' : 'Social apps lock'} until the timer ends.${whole && s.focus.fullLock ? ' To leave early, press Back 10 times.' : silent ? '' : ' Calls still work.'}`}</p>
-      </section>
+        <p><LockSimple size={14} weight="fill" /> {!isNative ? 'In the Android app, your phone locks until it’s done' : `${whole ? 'Your phone locks' : 'Social apps lock'} until it’s done${whole && s.focus.fullLock ? '. Back 10 times to leave' : ''}`}</p>
+        <button type="button" className="one-more" onClick={() => { play('tap'); setWeekOpen(true); }}>{weekTotal > 0 ? `${fmtMinutes(weekTotal)} this week` : 'Your week'}<CaretRight size={14} weight="bold" /></button>
+      </div>
 
       {/* the week at a glance: one number and the bars, nothing to read. Tap a day for its minutes. */}
-      <section className="card week fweek">
-        <div className="week-head"><b>This week</b>{weekTotal > 0 && <span>{topWeek && <em className="fweek-best">Best</em>}{fmtMinutes(weekTotal)}</span>}</div>
-        <div className="fbars">
-          {week.map((d, i) => {
-            const quit = gaveUp.has(d.day), on = (pickDay ?? (week[todayIdx]?.minutes ? todayIdx : -1)) === i;
-            return (
-              <button key={d.day} type="button" className={'fbar' + (i === todayIdx ? ' today' : '') + (i > todayIdx ? ' later' : '') + (on ? ' on' : '')}
-                aria-label={`${DAYS[i]}: ${d.minutes} minutes`} onClick={() => { if (d.minutes || quit) { play('tap'); setPickDay(on ? -1 : i); } }}>
-                <span className="fbar-track">
-                  {on && <em className="fbar-tip">{d.minutes ? fmtMinutes(d.minutes) : 'Gave up'}</em>}
-                  {d.minutes > 0 && <i style={{ height: `${Math.max(12, (d.minutes / max) * 100)}%` }} />}
-                  {quit && <b className="fbar-quit" />}
-                </span>
-                <small>{DAYS[i]}</small>
-              </button>
-            );
-          })}
+      <Sheet open={weekOpen} onClose={() => setWeekOpen(false)} title="This week">
+        <div className="fweek">
+          <b className="fweek-sum">{fmtMinutes(weekTotal)}{topWeek && <em className="fweek-best">Best</em>}</b>
+          <div className="fbars">
+            {week.map((d, i) => {
+              const quit = gaveUp.has(d.day), on = (pickDay ?? (week[todayIdx]?.minutes ? todayIdx : -1)) === i;
+              return (
+                <button key={d.day} type="button" className={'fbar' + (i === todayIdx ? ' today' : '') + (i > todayIdx ? ' later' : '') + (on ? ' on' : '')}
+                  aria-label={`${DAYS[i]}: ${d.minutes} minutes`} onClick={() => { if (d.minutes || quit) { play('tap'); setPickDay(on ? -1 : i); } }}>
+                  <span className="fbar-track">
+                    {on && <em className="fbar-tip">{d.minutes ? fmtMinutes(d.minutes) : 'Gave up'}</em>}
+                    {d.minutes > 0 && <i style={{ height: `${Math.max(12, (d.minutes / max) * 100)}%` }} />}
+                    {quit && <b className="fbar-quit" />}
+                  </span>
+                  <small>{DAYS[i]}</small>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </section>
-
+      </Sheet>
       <FocusSettings open={settings} onClose={() => setSettings(false)} />
       <Sheet open={picker} onClose={() => setPicker(false)} title="Focus on">
         <div className="pick-list">
@@ -122,14 +120,42 @@ export function FocusSetup() {
   );
 }
 
-// Desk mode: the session starts on the bright orange screen, then after a few seconds settles
-// into a dark, quiet one you can leave on the desk and ignore: a thin ring, the time, nothing
-// that moves or talks. Untouched for 15 seconds it dims further; a tap lifts it back to the
-// same dark screen (never back to orange). No pause, and no buzz or sound halfway.
+/** The time as a dial: turn it, all the way round is 3 hours. 5 minutes a step, each one felt */
+const C = 150, R = 118, TICKS = MAX_FOCUS / STEP;
+const on = (deg: number, r: number) => [C + r * Math.sin((deg * Math.PI) / 180), C - r * Math.cos((deg * Math.PI) / 180)];
+function Dial({ mins, onChange }: { mins: number; onChange: (m: number) => void }) {
+  const svg = useRef<SVGSVGElement>(null), held = useRef(false), deg = (mins / MAX_FOCUS) * 360, [kx, ky] = on(Math.min(deg, 359.9), R), [ex, ey] = on(Math.min(deg, 359.9), R);
+  const set = (m: number) => { const v = clampMins(m); if (v !== mins) { haptic.tap(); onChange(v); } };
+  const turn = (e: React.PointerEvent, first = false) => {
+    const b = svg.current!.getBoundingClientRect(), x = e.clientX - b.left - b.width / 2, y = e.clientY - b.top - b.height / 2;
+    if (first && Math.hypot(x, y) < b.width * 0.3) return false; // the middle only shows the time
+    const m = (((Math.atan2(x, -y) * 180) / Math.PI + 360) % 360) / 360 * MAX_FOCUS;
+    if (first || Math.abs(m - mins) < MAX_FOCUS / 2) set(m); // past the top it stops instead of jumping from 3 hours to nothing
+    return true;
+  };
+  return (
+    <div className="dial" role="slider" tabIndex={0} aria-label="Minutes" aria-valuemin={MIN_FOCUS} aria-valuemax={MAX_FOCUS} aria-valuenow={mins}
+      onKeyDown={e => { const d = ['ArrowRight', 'ArrowUp'].includes(e.key) ? STEP : ['ArrowLeft', 'ArrowDown'].includes(e.key) ? -STEP : 0; if (d) { e.preventDefault(); set(mins + d); } }}>
+      <svg ref={svg} viewBox="0 0 300 300" onPointerDown={e => { if (turn(e, true)) { held.current = true; e.currentTarget.setPointerCapture(e.pointerId); } }} onPointerMove={e => { if (held.current) turn(e); }} onPointerUp={() => { held.current = false; }} onPointerCancel={() => { held.current = false; }}>
+        <defs><linearGradient id="dialg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffb070" /><stop offset="1" stopColor="var(--orange)" /></linearGradient></defs>
+        {Array.from({ length: TICKS }, (_, i) => { const big = i % 6 === 0, [a, b] = on(i * 10, 139), [c, d] = on(i * 10, big ? 148 : 144); return <path key={i} d={`M${a},${b}L${c},${d}`} className={'dial-t' + (i * STEP <= mins ? ' in' : '')} />; })}
+        <circle cx={C} cy={C} r={R} className="dial-track" />
+        <path d={`M${C},${C - R}A${R},${R} 0 ${deg > 180 ? 1 : 0} 1 ${ex},${ey}`} className="dial-arc" />
+        <circle cx={C} cy={C + 5} r="94" className="dial-lip" /><circle cx={C} cy={C} r="94" className="dial-face" />
+        <circle cx={kx} cy={ky + 3} r="17" className="dial-klip" /><circle cx={kx} cy={ky} r="17" className="dial-knob" /><circle cx={kx} cy={ky} r="5" className="dial-dot" />
+      </svg>
+      <div className="dial-num"><b>{mins}</b><span>min</span></div>
+    </div>
+  );
+}
+
+// Desk mode: a dark, quiet clock you can leave on the desk and ignore. Noto settles in with you for a few
+// seconds, then only the time and its marks are left: nothing that moves or talks. Untouched for 15 seconds it
+// dims further; a tap lifts it back. No pause, and no buzz or sound halfway.
 const SETTLE_MS = 3500, DIM_MS = 15000;
 
 export function FocusRun({ a }: { a: ActiveFocus }) {
-  const fs = useApp().focus;
+  const app = useApp(), fs = app.focus, habit = a.ref?.kind === 'habit' ? app.habits.find(h => h.id === a.ref!.id) : undefined;
   const [, setTick] = useState(0);
   const [presses, setPresses] = useState(0);
   const ended = useRef(false);
@@ -141,7 +167,7 @@ export function FocusRun({ a }: { a: ActiveFocus }) {
   const left = remainingMs(a);
   const total = a.planned * 60000;
   const progress = 1 - left / total;
-  const r = 120, c = 2 * Math.PI * r;
+  const lit = Math.min(60, Math.floor(progress * 60)); // 60 marks, one at a time
   const mm = Math.floor(left / 60000), ss = Math.floor((left % 60000) / 1000);
 
   useEffect(() => {
@@ -186,24 +212,22 @@ export function FocusRun({ a }: { a: ActiveFocus }) {
 
   const quitLeft = QUIT_PRESSES - presses;
   return (
-    <motion.main className={'focus-run' + (desk ? ' desk' : '') + (desk && dim ? ' dim' : '')} onPointerDown={() => { if (desk) wake(); }}
-      initial={{ opacity: 0, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}>
-      <div className="run-warm" aria-hidden="true" />
-      <div className="run-top">
-        <span className="run-task"><HabitIcon icon={a.icon} color="orange" size={24} />{a.label}</span>
-      </div>
-      <div className="ring-wrap">
-        <svg width="280" height="280" viewBox="0 0 290 290" className="ring">
-          <circle cx="145" cy="145" r={r} className="ring-bg" />
-          <circle cx="145" cy="145" r={r} className="ring-fg" strokeDasharray={c} strokeDashoffset={c * (1 - progress)} />
+    <motion.main style={{ ['--hc' as string]: `var(--${habit?.color || 'orange'})` }} className={'focus-run' + (desk ? ' desk' : '') + (desk && dim ? ' dim' : '')} onPointerDown={() => { if (desk) wake(); }}
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.5 }}>
+      <div className="run-glow" aria-hidden="true" />
+      <span className="run-task"><HabitIcon icon={a.icon} color={habit?.color || 'orange'} size={24} />{a.label}</span>
+      <div className="clock">
+        <svg viewBox="0 0 300 300" aria-hidden="true">
+          {Array.from({ length: 60 }, (_, i) => { const [x1, y1] = on(i * 6 + 3, 128), [x2, y2] = on(i * 6 + 3, 142); return <path key={i} d={`M${x1},${y1}L${x2},${y2}`} className={i < lit ? 'in' : i === lit ? 'now' : ''} />; })}
+          <circle cx={C} cy={C + 4} r="108" className="clock-lip" /><circle cx={C} cy={C} r="108" className="clock-face" />
         </svg>
-        <div className="ring-center">
-          <span className="run-noto"><Mascot size={70} mood="focus" /></span>
+        <div className="clock-mid">
+          <span className="run-noto"><Mascot size={66} mood="focus" /></span>
           <b>{String(mm).padStart(2, '0')}:{String(ss).padStart(2, '0')}</b>
           <small>of {a.planned} min</small>
         </div>
       </div>
-      <p className="run-msg">Settling in. Breathe and begin.</p>
+      <p className="run-msg">Breathe, and begin.</p>
       <div className="run-lock"><LockSimple size={16} weight="fill" /> {!isNative ? 'Phone lock works in the Android app' : fs.wholePhone !== false ? 'Phone locked until the timer ends' : 'Social apps locked until the timer ends'}</div>
       {!(fs.silence && fs.blockCalls) && <div className="run-calls"><Phone size={14} weight="fill" /> Calls still work</div>}
       <AnimatePresence>

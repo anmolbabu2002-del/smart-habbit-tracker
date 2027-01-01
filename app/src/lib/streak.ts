@@ -211,24 +211,6 @@ export function startLog(s: State, now = today()): StreakLog {
   return (s.streakLog = log);
 }
 
-/** If nothing more gets done: the days a Cryo would save, in order, and the day whose midnight
- *  ends the streak after them ('' = no streak). For the phone, which runs while the app is closed:
- *  the lock screen mustn't offer a Cryo that a missed day has already taken. */
-export function cryoAhead(s: State, now = today()) {
-  const saves: string[] = [];
-  if (!streakOf(s, now)) return { saves, ends: '' };
-  const was = frozenDays(s), covered = (d: string) => was(d) || saves.includes(d); // a Cryo covers a weekly habit's time too
-  let f = freezesOf(s, now), d = now;
-  for (let i = 0; i < 400; i++, d = addDays(d, 1)) {
-    if (d > now && d === weekOf(d)) f = WEEK_CRYOS; // Monday: two new ones
-    if (d === now ? dayMark(s, now, now) !== 'open' : isRestDay(s.habits, d, covered)) continue;
-    if (f-- <= 0 || stale(s, d)) return { saves, ends: d };
-    saves.push(d);
-  }
-  return { saves, ends: d };
-}
-export const streakEnds = (s: State, now = today()) => cryoAhead(s, now).ends;
-
 /** Was this day saved by a freeze? (a habit's own streak is saved with it) */
 export const frozenDays = (s: State) => (d: string) => s.streakLog?.days[d] === 'frozen';
 

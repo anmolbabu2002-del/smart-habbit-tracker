@@ -3,7 +3,7 @@
 // The widget's camera button opens that habit's photo check.
 import { native, isNative, listenNative } from './native';
 import { getState, update } from './store';
-import { completeHabit, afterHabitsChanged } from './actions';
+import { completeHabit, afterHabitsChanged, takeCryoUnlock } from './actions';
 import { requestProof } from './celebrate';
 import { today } from './dates';
 import { isShown } from './schedule';
@@ -29,6 +29,7 @@ export async function takeWidgetTicks() {
       for (const d of [...new Set(past.map(t => t.day))].sort()) rescueDay(s, d);
     });
   }
+  await takeCryoUnlock(); // before today's ticks: those judge the days that are over, and a Cryo spent on one of them must count first
   for (const t of ticks.filter(t => t.day === day)) {
     completeHabit(t.id);
     // the undo window counts from the real tick on the widget, not from now
