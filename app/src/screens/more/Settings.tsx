@@ -87,7 +87,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
         {isNative && <WidgetRow />}
         <button type="button" className="set-row" disabled={!isNative} onClick={() => { const on = s.remind === false; update(d => { d.remind = on; }); syncLock(); play('toggle'); if (on) native('LocalNotifications', 'requestPermissions').catch(() => {}); }}>
           <span className="set-ico orange"><Bell size={22} weight="fill" /></span>
-          <span className="set-text"><b>Habit reminders</b><small>{isNative ? 'At each habit’s own time, and at least three a day for the rest' : 'Works in the Android app'}</small></span>
+          <span className="set-text"><b>Habit reminders</b><small>{isNative ? s.remind === false ? 'Off. Only the times you set on a habit still come' : 'At each habit’s own time, and at least three a day for the rest' : 'Works in the Android app'}</small></span>
           <Switch on={s.remind !== false} />
         </button>
         {isNative && s.remind !== false && <TryReminder />}

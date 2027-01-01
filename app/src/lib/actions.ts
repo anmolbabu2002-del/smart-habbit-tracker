@@ -13,7 +13,7 @@ import { syncLock, habitLocked, requiredHabits } from './lock';
 import { identityOf } from './identity';
 import { DAILY, isRequired, isShown, normalise, sameSchedule, upcomingSchedule } from './schedule';
 import { giveBeds } from './weekGarden';
-import type { Color, Habit, Schedule } from './types';
+import type { Color, Habit, Schedule, State } from './types';
 
 const BRAND = ['#ff8c42', '#ffc800', '#12c79b', '#1cb0f6', '#a560e8', '#ff4b4b'];
 
@@ -213,7 +213,7 @@ export function saveHabit(input: { id?: string; name: string; icon: string; colo
       if (h.color !== input.color) delete h.bed; // the garden follows its new colour
       Object.assign(h, { name, icon: input.icon, color: input.color });
       giveBeds(s);
-      if (input.at !== undefined) { if (input.at == null) { delete h.at; delete h.alarm; } else { h.at = input.at; h.alarm = !!input.alarm; } }
+      if (input.at !== undefined) setTime(s, h, input.at, !!input.alarm);
       if (next && !sameSchedule(next, upcomingSchedule(h))) {
         const from = h.createdAt === today() ? today() : addDays(today(), 1); // added today: nothing to dodge yet
         h.schedules = [...(h.schedules || []).filter(e => e.from < from), { from, s: next }];
@@ -230,9 +230,17 @@ export function saveHabit(input: { id?: string; name: string; icon: string; colo
   return true;
 }
 
+/** The time just chosen is the one that counts: a plan made earlier (Reflection) for today or tomorrow takes it over,
+ *  else the phone would still go by the plan's old time */
+function setTime(s: State, h: Habit, at: number | null, alarm: boolean) {
+  if ((h.at ?? null) === at && (at == null || !!h.alarm === alarm)) return;
+  if (at == null) { delete h.at; delete h.alarm; } else { h.at = at; h.alarm = alarm; }
+  if (s.improve) s.improve = { ...s.improve, plans: s.improve.plans.map(p => p.habit === h.id && p.day >= today() ? { ...p, at: at ?? undefined, alarm: at != null && alarm } : p) };
+}
+
 /** A habit's own time (null = none): a reminder then, or an alarm */
 export function setHabitTime(id: string, at: number | null, alarm: boolean) {
-  update(s => { const h = s.habits.find(x => x.id === id); if (!h) return; if (at == null) { delete h.at; delete h.alarm; } else { h.at = at; h.alarm = alarm; } });
+  update(s => { const h = s.habits.find(x => x.id === id); if (h) setTime(s, h, at, alarm); });
   play('pop');
   afterHabitsChanged();
 }
