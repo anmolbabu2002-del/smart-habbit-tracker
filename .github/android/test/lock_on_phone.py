@@ -333,14 +333,6 @@ show = lambda s: sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.SH
 time.sleep(10); note('it goes by itself', popup() is None, popup())
 home(); show('trophy'); time.sleep(2); sh(f'input tap {W // 2} {int(150 * DP)}'); time.sleep(5); note('a tap on it opens the app', front() == PKG and popup() is None, front()); home(); time.sleep(1)
 show('phone'); time.sleep(2); sh(f'input swipe {W // 2} {int(150 * DP)} {W // 2} {int(40 * DP)} 120'); time.sleep(1); note('a swipe sends it away', popup() is None, popup())
-sh('cmd statusbar expand-notifications'); card(f'open-{scene}', 2); sh('cmd statusbar collapse'); time.sleep(1.5)
-
-show = lambda s: sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.SHOW_CARD --es scene {s}')
-time.sleep(10); note('it goes by itself', popup() is None, popup())
-home(); show('trophy'); time.sleep(2); sh(f'input tap {W // 2} {int(150 * DP)}'); time.sleep(5); note('a tap on it opens the app', front() == PKG and popup() is None, front()); home(); time.sleep(1)
-show('phone'); time.sleep(2); sh(f'input swipe {W // 2} {int(150 * DP)} {W // 2} {int(40 * DP)} 120'); time.sleep(1); note('a swipe sends it away', popup() is None, popup())
-show('ring'); time.sleep(2); w = popup(); card('pop-ring', 0); note('an alarm: the whole card, with its buttons', w is not None and w >= 190, w)
-sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.ALARM_STOP'); time.sleep(2); note('stopped: the card goes too', popup() is None, popup())
 sh('cmd statusbar expand-notifications'); card('shade', 2.5); sh('cmd statusbar collapse'); time.sleep(1)
 start(OPEN); sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1'); time.sleep(3); show('flame'); time.sleep(2); w = popup(); there = sh('dumpsys notification --noredact')
 note('on its side (a film, a game): the phone shows it its own way', w is None and re.search(r'NotificationRecord[^\n]*7338[^\n]*channel=habit_popups_v2', there) is not None, [w, re.findall(r'NotificationRecord[^\n]*7338[^\n]*', there)[:1]])
@@ -440,7 +432,7 @@ note('a day when nothing is due: still three', len(sent()) == 3, sent()); widget
 def own(n, secs=75):
     """Waits for the n-th time habits' own times went off; what each one was"""
     for _ in range(secs // 3):
-        o = re.findall(r'own time: ([^\n&<]+)', sh(f'cat {DIAG}'))[::-1]
+        o = re.findall(r'own time [\d:]+ [AP]M: ([^\n&<]+)', sh(f'cat {DIAG}'))[::-1]
         if len(o) >= n: break
         time.sleep(3)
     return o

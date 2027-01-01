@@ -336,7 +336,7 @@ final class HabitReminders {
         if (!alarms.isEmpty()) ring(c, nm, alarms);
         if (!notes.isEmpty()) habitNote(c, nm, notes);
         if (!alarms.isEmpty() || !notes.isEmpty()) {
-            Diag.log(c, "own time: " + notes.size() + " reminded, " + alarms.size() + " rung");
+            Diag.log(c, "own time " + clock(m) + ": " + notes.size() + " reminded, " + alarms.size() + " rung");
             p.edit().putLong("lastHabitNote", now).apply();
         }
 
