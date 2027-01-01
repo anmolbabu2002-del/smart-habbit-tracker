@@ -12,7 +12,6 @@
 :is(.pk, .pw) path { fill: none; stroke-linecap: round; stroke-linejoin: round; } .pk path[fill] { fill: #ff7a1f; }
 .pk-dots { stroke: #fff; opacity: .7; } .pk-shade { stroke: #141c3c; opacity: .28; }
 .pk-pole { stroke: #33415f; stroke-width: 2; } .pk .dark .pk-pole { stroke: #fff; }
-.pk text { font: 800 14px var(--font, inherit); font-family: inherit; fill: #fff; paint-order: stroke; stroke: rgba(43, 58, 95, .69); stroke-width: 3.4px; stroke-linejoin: round; }
 
 /* ── the tab ── */
 .screen.climb { padding: 0; min-height: 0; position: fixed; inset: 0; max-width: none; overflow: hidden; color: #26304d; } .screen.climb.dark { color: #fff; }

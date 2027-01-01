@@ -1,4 +1,4 @@
-// Climb, the tab: one mountain, your path on it, you now and you 30 days ago. Whatever wasn't seen yet
+// Climb, the tab: one mountain, your path on it, and you. Whatever wasn't seen yet
 // (a tick from the widget, the habits of today) grows in front of you when you open it. Then it's still.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
@@ -38,7 +38,7 @@ export function Climb() {
   const say = t.mark ? 'The climb goes on tomorrow' : up > 0 ? `+${meters(up)} in 30 days` : t.now > Math.min(from, t.start) ? gained(s, t, from) : `Every finished day is ${meters(50)}`;
   return <main ref={box} className={'screen climb' + (dark ? ' dark' : '')} style={{ background: mist }}>
     <h1 className="sr-only">Climb</h1>
-    {size.w > 0 && <PeakArt key={peak.m} peak={peak} base={base} m={m} next={t.now} ago={ago} cam={cam} />}
+    {size.w > 0 && <PeakArt key={peak.m} peak={peak} base={base} m={m} next={t.now} cam={cam} />}
     <AnimatePresence>{low && <LookDown key={peak.m} peak={peak} base={base} m={t.now} w={size.w} foot={size.foot} />}</AnimatePresence>
     {low ? <header key="low" className="climb-head low" role="status"><b>{here.toLocaleString('en')}<small> m</small></b><span>up {peak.name}{since ? ` since ${onDay(since)}` : ''}</span></header>
       : <header key="now" className="climb-head" role="status" aria-label={`${t.now} metres up. ${say}`}><b><Height to={m} ms={ms.current} /><small> m</small></b><span>{say}</span></header>}

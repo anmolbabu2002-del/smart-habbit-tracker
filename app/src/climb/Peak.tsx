@@ -82,21 +82,19 @@ export const closeCam = (w: number, h: number): Cam => (art, to) => {
   return { k, far: [x, keep(y + UP / 2 * k, h - PH * k)], near: at };
 };
 
-/** m: how high you are; when it gets higher you climb there. next: how high you're about to be. ago: how high 30 days ago.
- *  z: thinner lines when shown larger */
-export function PeakArt({ peak, base, m, next = m, ago = null, z = 1.12, cam }: { peak: Goal; base: number; m: number; next?: number; ago?: number | null; z?: number; cam: Cam }) {
+/** m: how high you are; when it gets higher you climb there. next: how high you're about to be. z: thinner lines when shown larger */
+export function PeakArt({ peak, base, m, next = m, z = 1.12, cam }: { peak: Goal; base: number; m: number; next?: number; z?: number; cam: Cam }) {
   const at = spotOf(peak, base, m), aim = spotOf(peak, base, Math.max(m, next)), u = at.n === aim.n ? Math.max(at.u, startOf(peak, at, aim)) : at.u;
   const [show, setShow] = useState({ n: at.n, start: u, was: -1, wasU: 0 }), last = useRef(u);
   if (show.n !== at.n) setShow({ n: at.n, start: still() ? at.u : startOf(peak, { n: -1, u: 0 }, at), was: show.n, wasU: last.current }); else last.current = u; // a new place: you arrive, then climb on
   useEffect(() => { if (show.was < 0) return; const x = setTimeout(() => setShow(s => ({ ...s, was: -1 })), 1500); return () => clearTimeout(x); }, [show.was, show.n]);
-  const old = ago == null || ago >= m ? null : ago < base ? { n: -1, u: 0 } : spotOf(peak, base, ago);
   return <div className="pk" aria-hidden>
-    {show.was >= 0 && <PlaceArt key={show.was} peak={peak} n={show.was} start={show.wasU} u={show.wasU} old={null} z={z} cam={cam} left />}
-    <PlaceArt key={show.n} peak={peak} n={show.n} start={show.start} u={show.n === at.n ? u : show.start} old={old} z={z} cam={cam} arrives={show.was >= 0} />
+    {show.was >= 0 && <PlaceArt key={show.was} peak={peak} n={show.was} start={show.wasU} u={show.wasU} z={z} cam={cam} left />}
+    <PlaceArt key={show.n} peak={peak} n={show.n} start={show.start} u={show.n === at.n ? u : show.start} z={z} cam={cam} arrives={show.was >= 0} />
   </div>;
 }
 
-function PlaceArt({ peak, n, start, u, old, z, cam, arrives = false, left = false }: { peak: Goal; n: number; start: number; u: number; old: { n: number; u: number } | null; z: number; cam: Cam; arrives?: boolean; left?: boolean }) {
+function PlaceArt({ peak, n, start, u, z, cam, arrives = false, left = false }: { peak: Goal; n: number; start: number; u: number; z: number; cam: Cam; arrives?: boolean; left?: boolean }) {
   const art = useMemo(() => placeArt(peak, n), [peak, n]), [got, setGot] = useState(0), ready = got === 3, { parts, lay, svg } = useRope(art, z, 760), near = useRef<HTMLDivElement>(null), dots = useRef<SVGPathElement>(null), cv = useRef<HTMLCanvasElement>(null), cur = useRef(start);
   const view = cam(art, u), { k } = view, put = (v: number) => { const [x, y] = view.near(v); return `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`; }, [ax, ay] = view.near(u);
   useLayoutEffect(() => {
@@ -107,11 +105,6 @@ function PlaceArt({ peak, n, start, u, old, z, cam, arrives = false, left = fals
     return () => { clearTimeout(x); c.stop(); };
   }, [ready, u, z, k, ax, ay]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const mark = useMemo(() => { // you, 30 days ago: left out right under you
-    if (!old) return null; const at = partOf(art.way, old.n < n ? 0 : old.u).at, now = partOf(art.way, u).at; if (Math.hypot(at[0] - now[0], at[1] - now[1]) < 38 || at[1] - UP * (1 - u) > FOOT - 16) return null; // or behind the card
-    const by = art.way.filter(p => Math.abs(p[1] - at[1]) < 15), right = by.filter(p => p[0] > at[0] + 7).length, l = by.filter(p => p[0] < at[0] - 7).length, side = at[0] > 268 ? -1 : at[0] < 122 ? 1 : right > l ? -1 : l > right ? 1 : at[0] > 195 ? -1 : 1;
-    return { at, side, below: old.n < n };
-  }, [old?.n, old?.u, n, u, art.way]); // eslint-disable-line react-hooks/exhaustive-deps
   // shown when it's fully ready, so you never hang in an empty sky
   const have = (bit: number) => setGot(g => g | bit), pic = (src: string, bit: number, style?: CSSProperties) => <img src={src} alt="" decoding="async" draggable={false} style={style} onLoad={e => { e.currentTarget.decode().then(() => have(bit), () => have(bit)); }} onError={() => have(bit)} />;
   return <div className={'pl' + (ready || left ? ' ready' : '') + (arrives ? ' in' : '') + (left ? ' out' : '')} style={{ background: `linear-gradient(${art.sky}, ${art.mist} 70%)`, ['--by' as string]: `${46 * k}px` }}>
@@ -122,7 +115,6 @@ function PlaceArt({ peak, n, start, u, old, z, cam, arrives = false, left = fals
         <path ref={dots} d={line(art.way)} className="pk-dots" strokeWidth={2 * z} strokeDasharray={`0 ${7 * z}`} />
         {svg}
         <g transform={`translate(${art.peak[0]} ${art.peak[1] + 1}) scale(${n === 2 ? z : 0.62 + n * 0.12})`}><path d="M0,1V-19" className="pk-pole" /><path d="M1,-19L14,-14.5L1,-10Z" fill="#ff7a1f" /></g>
-        {mark && <g transform={`translate(${mark.at[0]} ${mark.at[1]})`}><circle r="4.6" fill="#fff" /><text x={mark.side * 11} y="4.8" textAnchor={mark.side > 0 ? 'start' : 'end'}>30 days ago{mark.below ? ' ↓' : ''}</text></g>}
       </svg>
       <canvas ref={cv} />
     </div></div>
