@@ -18,7 +18,8 @@ import { inCryo, litToday, perfectOf, stageIndex, streakOf, stageProgress , cryo
 import { nowDate, today } from '../lib/dates';
 import { isRequired } from '../lib/schedule';
 import { openReflection } from '../lib/reflect';
-import { improveOf, offerFor, planOf } from '../lib/improve';
+import { planOf } from '../lib/improve';
+import { stepReady } from '../lib/trial';
 import { play } from '../lib/sound';
 import { readUsage, type Usage } from '../lib/usage';
 import { bubbleFor } from '../lib/bubble';
@@ -87,7 +88,7 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
   const bubble = bubbleFor({
     two,
     habits: s.habits.length, dueToday: required.length, optional: shown.filter(h => !required.includes(h) && !doneToday(h)).map(h => h.name.trim()), hadHabits: !!s.hadHabits, bestStreak: s.bestStreak, left: pendingHabits(s).map(h => h.name.trim()), allDone, lockOn, lockFrom: lockHours().start, lockUntil: lockHours().end,
-    lockApps: lockedAppNames(s).length, now, streak, focusMinutes: s.focus.lastPlanned || 50, usage, reflected: nowDate().getHours() >= 18 && improveOf(s).checked !== today() && (pendingHabits(s).length > 0 || !!offerFor(s)) ? false : undefined, name: s.name
+    lockApps: lockedAppNames(s).length, now, streak, focusMinutes: s.focus.lastPlanned || 50, usage, step: stepReady(s), name: s.name
   });
 
   // Noto's visits: the next habit to do (in the order they're shown)
@@ -116,7 +117,7 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
             <Mascot key={fed ? 'cheer' : 'rest'} size={58} mood={fed ? 'cheer' : bubble?.mood || 'happy'} arms={fed ? 'up' : undefined} className={fed ? 'jump' : undefined} />
           </span>
           {bubble?.reflect
-            ? <button type="button" className="bubble tap" onClick={() => { play('tap'); openReflection(true); }}><b>{bubble.title}</b><span>{bubble.line}</span>{fed > 0 && <b key={cheer} className="cheer">{cheer}</b>}</button>
+            ? <button type="button" className="bubble tap" onClick={() => { play('tap'); openReflection(); }}><b>{bubble.title}</b><span>{bubble.line}</span>{fed > 0 && <b key={cheer} className="cheer">{cheer}</b>}</button>
             : <div className="bubble"><b>{bubble?.title}</b><span>{bubble?.line}</span>{fed > 0 && <b key={cheer} className="cheer">{cheer}</b>}</div>}
         </div>
         {required.length > 0 && (

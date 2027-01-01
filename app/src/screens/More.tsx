@@ -1,4 +1,4 @@
-import { MoonStars, FlowerLotus, GearSix, type Icon } from '@phosphor-icons/react';
+import { TrendUp, FlowerLotus, GearSix, type Icon } from '@phosphor-icons/react';
 import { NotoArt } from '../components/NotoArt';
 import { REST, EXPRESSIONS } from '../lib/noto/face';
 import { play } from '../lib/sound';
@@ -12,7 +12,7 @@ const NotoIcon: Icon = (() => <span className="noto-tile-art"><NotoArt f={NOTO_F
 
 const TILES: { id: MorePage; title: string; sub: string; icon: Icon; color: Color }[] = [
   { id: 'noto', title: 'Noto', sub: 'Plan, review, suggest, reset', icon: NotoIcon, color: 'blue' },
-  { id: 'journal', title: 'Reflection', sub: 'What helps, what stops you', icon: MoonStars, color: 'purple' },
+  { id: 'journal', title: '1% better', sub: 'One small change a week', icon: TrendUp, color: 'purple' },
   { id: 'meditate', title: 'Meditate', sub: 'Breathe and focus', icon: FlowerLotus, color: 'mint' },
   { id: 'settings', title: 'Settings', sub: 'Lock, backup, theme', icon: GearSix, color: 'yellow' }
 ];

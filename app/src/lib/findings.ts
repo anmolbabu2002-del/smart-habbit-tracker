@@ -20,7 +20,7 @@ const cap = (x: string) => x[0].toUpperCase() + x.slice(1);
 
 /** Done and missed on a day (a day it wasn't due and wasn't done is neither) */
 type Mark = 1 | 0 | null;
-const markOf = (h: Habit, d: string): Mark => d < h.createdAt ? null : h.history.includes(d) && !(h.passDays || []).includes(d) ? 1 : slipped(h, d) ? 0 : null;
+export const markOf = (h: Habit, d: string): Mark => d < h.createdAt ? null : h.history.includes(d) && !(h.passDays || []).includes(d) ? 1 : slipped(h, d) ? 0 : null;
 type Tally = { done: number; due: number };
 const add = (t: Tally, m: Mark) => { if (m !== null) { t.due++; t.done += m; } };
 const rate = (t: Tally) => (t.due ? t.done / t.due : 0);
