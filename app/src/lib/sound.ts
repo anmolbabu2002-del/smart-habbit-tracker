@@ -7,7 +7,7 @@ import { feel, type Feel } from './native';
 
 export type Sfx =
   | 'tap' | 'toggle' | 'add' | 'pop' | 'check' | 'habit' | 'combo' | 'allDone' | 'streak' | 'evolve'
-  | 'focusStart' | 'focusEnd' | 'feat' | 'locked' | 'error' | 'giveUp' | 'shutter' | 'whoosh' | 'pass' | 'tick' | 'bowl' | 'breath' | 'chimeIn' | 'chimeOut' | 'chimeHold' | 'rustle' | 'knock' | 'count' | 'fill' | 'pip' | 'land'
+  | 'focusStart' | 'focusEnd' | 'feat' | 'locked' | 'error' | 'giveUp' | 'shutter' | 'whoosh' | 'pass' | 'tick' | 'notch' | 'bowl' | 'breath' | 'chimeIn' | 'chimeOut' | 'chimeHold' | 'rustle' | 'knock' | 'count' | 'fill' | 'pip' | 'land'
   | 'float' | 'camp' | 'grow' | 'summit' | 'hold';
 
 let ctx: AudioContext | null = null;
@@ -218,6 +218,10 @@ export function play(name: Sfx, step = 0) {
       else if (step === 4) mallet(c, NOTE(88), t, 0.04, { dur: 0.05, send: 0.18, bright: 0.25 });
       else if (step === 5) sine(c, 92, t, 0.2, 0.09, dryBus!, 0.012);
       else noise(c, t, step === 3 ? 0.13 : 0.09, { vol: step === 1 ? 0.022 : 0.032, from: step === 3 ? 900 : 520, to: step === 3 ? 420 : 260, q: 0.5, type: 'lowpass', send: 0.04 });
+      break;
+    case 'notch': // the focus dial: a soft wooden tock, a little higher with every step; every half hour it's fuller
+      mallet(c, NOTE(60 + step * 0.5), t, step % 6 ? 0.1 : 0.15, { dur: step % 6 ? 0.07 : 0.16, send: step % 6 ? 0.02 : 0.1, bright: 0.25 });
+      if (step % 6 === 0) mallet(c, NOTE(48 + step * 0.5), t, 0.12, { dur: 0.16, send: 0.06, bright: 0.2 });
       break;
     case 'tick':
       mallet(c, NOTE(98), t, 0.035, { dur: 0.04, send: 0, bright: 0.3 });

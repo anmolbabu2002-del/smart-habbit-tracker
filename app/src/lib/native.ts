@@ -37,24 +37,24 @@ export const api = (path: string) => (isNative ? REMOTE : '') + path;
 // swell into a click for a finished habit, a knock for the lock, a stutter for an error. Every
 // sound in the app comes with its matching one (lib/sound.ts). One effect at a time: the first
 // one in a moment wins, so a tap never doubles up with what it triggered.
-export type Feel = 'tick' | 'tap' | 'click' | 'heavy' | 'toggle' | 'pop' | 'success' | 'rise' | 'warning' | 'error' | 'party';
+export type Feel = 'tick' | 'tap' | 'click' | 'heavy' | 'toggle' | 'pop' | 'success' | 'rise' | 'warning' | 'error' | 'party' | 'notch' | 'notchBig';
 let feelOn = true;
 export function setHapticsEnabled(on: boolean) { feelOn = on; }
 let lastBuzz = 0;
 export function feel(name: Feel) {
   if (!feelOn) return;
   const now = performance.now();
-  if (now - lastBuzz < 90) return;
+  if (now - lastBuzz < (name === 'notch' || name === 'notchBig' ? 30 : 90)) return; // a dial turned fast: every step is felt
   lastBuzz = now;
   if (isNative) native('Feel', 'play', { name }).catch(() => older(name));
   else navigator.vibrate?.(WEB[name]);
 }
-const WEB: Record<Feel, number | number[]> = { tick: 6, tap: 10, click: 16, heavy: 30, toggle: [8, 50, 12], pop: 14, success: [12, 60, 24], rise: [10, 40, 30], warning: [20, 80, 12], error: [30, 50, 30, 50, 30], party: [14, 90, 14, 90, 20, 90, 40] };
+const WEB: Record<Feel, number | number[]> = { tick: 6, tap: 10, click: 16, heavy: 30, toggle: [8, 50, 12], pop: 14, success: [12, 60, 24], rise: [10, 40, 30], warning: [20, 80, 12], error: [30, 50, 30, 50, 30], party: [14, 90, 14, 90, 20, 90, 40], notch: 22, notchBig: 38 };
 // an app built before the Feel plugin: Capacitor's plain haptics
 function older(name: Feel) {
   if (name === 'success' || name === 'rise' || name === 'party') native('Haptics', 'notification', { type: 'SUCCESS' }).catch(() => {});
   else if (name === 'error' || name === 'warning') native('Haptics', 'notification', { type: name.toUpperCase() }).catch(() => {});
-  else native('Haptics', 'impact', { style: name === 'heavy' ? 'HEAVY' : name === 'click' ? 'MEDIUM' : 'LIGHT' }).catch(() => {});
+  else native('Haptics', 'impact', { style: name === 'heavy' || name.startsWith('notch') ? 'HEAVY' : name === 'click' ? 'MEDIUM' : 'LIGHT' }).catch(() => {});
 }
 export const haptic = {
   tap: () => feel('tap'),

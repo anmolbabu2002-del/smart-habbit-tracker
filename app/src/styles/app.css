@@ -2043,17 +2043,14 @@ html.covered #root main.screen, html.covered #root nav { visibility: hidden; }
 .fweek { padding: 2px 4px 14px; } .fweek-sum { display: flex; align-items: center; gap: 10px; font-size: 1.9rem; font-weight: 900; letter-spacing: -0.02em; } .fweek .fbars { padding-top: 30px; }
 @media (max-height: 620px) { .fo-mid { gap: 10px; padding-bottom: 12px; } .dial-num b { font-size: 3.3rem; } }
 
-/* the session: a dark clock for the desk, its marks fill in the habit's colour */
-.focus-run { position: fixed; inset: 0; z-index: 50; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; padding: calc(var(--safe-top) + 20px) 20px calc(var(--safe-bottom) + 20px); color: #e8ebf1; background: #0c0e13; } .focus-run > * { position: relative; transition: opacity 1.2s ease; }
-.run-glow { position: absolute !important; inset: 0; background: radial-gradient(85% 46% at 50% 46%, color-mix(in srgb, var(--hc) 34%, transparent), color-mix(in srgb, var(--hc) 11%, transparent) 55%, transparent); } .desk .run-glow { opacity: .4; }
-.run-task { display: inline-flex; align-items: center; gap: 9px; max-width: 86vw; font-size: 1.15rem; font-weight: 900; }
-.clock { width: min(320px, 84vw, 54dvh); aspect-ratio: 1; } .clock > svg { display: block; width: 100%; } .clock > svg path { stroke: rgba(255, 255, 255, .13); stroke-width: 4; stroke-linecap: round; transition: stroke 1s; } .clock > svg .in { stroke: var(--hc); } .clock > svg .now { stroke: color-mix(in srgb, var(--hc) 55%, transparent); }
-.clock-face { fill: #181c25; } .clock-lip { fill: #05070a; } .clock-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; } .clock-mid b { font-size: 3.5rem; line-height: 1.05; font-weight: 900; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; transition: font-size 1s; } .clock-mid small { font-weight: 800; color: #8a92a3; }
-.run-noto { display: block; height: 68px; overflow: hidden; transition: opacity .8s, height 1s; } .run-noto svg { display: block; width: auto; height: 66px; } .desk .run-noto { opacity: 0; height: 0; } .desk .clock-mid b { font-size: 4rem; }
-.run-msg { margin: 0; font-size: 1.1rem; font-weight: 800; } .desk .run-msg { opacity: 0; } .run-lock, .run-calls { display: inline-flex; align-items: center; gap: 7px; font-size: 0.86rem; font-weight: 700; color: #7f8798; } .run-calls { margin-top: -18px; }
-.run-quit { position: absolute !important; bottom: calc(var(--safe-bottom) + 24px); left: 20px; right: 20px; text-align: center; padding: 13px; border-radius: 16px; background: #20252f; color: #e8ebf1; font-weight: 800; font-size: 0.9rem; }
-.focus-run.dim > :not(.run-msg):not(.run-quit) { opacity: .32; } .focus-run.dim > .run-glow { opacity: 0; }
-@media (prefers-reduced-motion: reduce) { .focus-run > *, .run-noto, .clock-mid b { transition: none; } }
+/* the session: black, the time, a thin line. Nothing glows, nothing is coloured */
+.focus-run { position: fixed; inset: 0; z-index: 50; overflow: hidden; display: grid; place-items: center; padding: calc(var(--safe-top) + 20px) 24px calc(var(--safe-bottom) + 20px); background: #08090b; color: #c3c8d1; }
+.run-mid { display: flex; flex-direction: column; align-items: center; max-width: 100%; transition: opacity 2s ease; } .dim .run-mid { opacity: .5; }
+.run-time { font-size: min(5.4rem, 25vw); line-height: 1; font-weight: 300; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; animation: run-in 1s ease; } .run-time small { margin-left: 10px; font-size: 1.3rem; font-weight: 700; letter-spacing: 0; color: #767d8a; } @keyframes run-in { from { opacity: 0; } }
+.run-line { display: block; width: 132px; height: 2px; margin: 28px 0 20px; border-radius: 2px; background: #1e2127; overflow: hidden; } .run-line i { display: block; height: 100%; background: #767d8a; transform-origin: left; }
+.run-task { max-width: 78vw; font-size: 1rem; font-weight: 700; color: #767d8a; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-note { position: absolute; left: 24px; right: 24px; bottom: calc(var(--safe-bottom) + 34px); margin: 0; text-align: center; font-size: 0.84rem; font-weight: 700; color: #5d6470; transition: opacity 2s ease; } .dim .run-note { opacity: 0; }
+.run-quit { position: absolute; bottom: calc(var(--safe-bottom) + 22px); left: 20px; right: 20px; text-align: center; padding: 13px; border-radius: 16px; background: #16191f; color: #c3c8d1; font-weight: 700; font-size: 0.9rem; }
 
 /* ── Meditation: Noto in a lotus that breathes with you ── */
 .md { --petal: #fff; } :root[data-theme='dark'] .md { --petal: #dfe6f5; } .md .one-mid h2 { position: relative; margin-top: 30px; } .md .one-mid > p { font-variant-numeric: tabular-nums; } .md .one-mid .pills { margin-top: 24px; } .md.on .one-wash { opacity: .8; } .md.on .page-bar { opacity: .55; }

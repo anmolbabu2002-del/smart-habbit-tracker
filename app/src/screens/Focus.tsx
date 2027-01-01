@@ -1,8 +1,7 @@
 import { isShown } from '../lib/schedule';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { LockSimple, CaretDown, CaretRight, Check, PencilSimple, Phone, GearSix } from '@phosphor-icons/react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { LockSimple, CaretDown, CaretRight, Check, PencilSimple, GearSix } from '@phosphor-icons/react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Mascot } from '../components/Mascot';
 import { HabitIcon } from '../components/HabitIcon';
 import { Sheet } from '../components/Sheet';
 import { FocusSettings } from '../components/FocusSettings';
@@ -12,7 +11,7 @@ import { fmtMinutes, today } from '../lib/dates';
 import { syncClock } from '../lib/lock';
 import { endFocus, remainingMs, startFocus, weekMinutes, elapsedMs, bestWeekMinutes } from '../lib/focus';
 import { needsPhoto } from '../lib/proof';
-import { isNative, haptic } from '../lib/native';
+import { feel, haptic, isNative } from '../lib/native';
 import { onBack } from '../lib/back';
 import { play } from '../lib/sound';
 import type { ActiveFocus, Color, FocusRef } from '../lib/types';
@@ -120,54 +119,94 @@ export function FocusSetup() {
   );
 }
 
-/** The time as a dial: turn it, all the way round is 3 hours. 5 minutes a step, each one felt */
-const C = 150, R = 118, TICKS = MAX_FOCUS / STEP;
+/** The time as a dial: all the way round is 3 hours, 5 minutes a step. It feels like a real one: the knob is drawn
+ *  to each step and clicks over to the next, with a knock and a wooden tock every time and a deeper one every half
+ *  hour; the marks lean out towards the finger. Only the shapes that move are redrawn, so it never lags. */
+const C = 150, R = 118, TICKS = MAX_FOCUS / STEP, HALF = STEP / 2;
 const on = (deg: number, r: number) => [C + r * Math.sin((deg * Math.PI) / 180), C - r * Math.cos((deg * Math.PI) / 180)];
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 function Dial({ mins, onChange }: { mins: number; onChange: (m: number) => void }) {
-  const svg = useRef<SVGSVGElement>(null), held = useRef(false), deg = (mins / MAX_FOCUS) * 360, [kx, ky] = on(Math.min(deg, 359.9), R), [ex, ey] = on(Math.min(deg, 359.9), R);
-  const set = (m: number) => { const v = clampMins(m); if (v !== mins) { haptic.tap(); onChange(v); } };
+  const svg = useRef<SVGSVGElement>(null), num = useRef<HTMLElement>(null);
+  // finger: where it is, in minutes, counted on past both ends. shown: where the knob is drawn. lift: 0 resting, 1 held
+  const d = useRef({ held: false, finger: mins, value: mins, target: mins, shown: mins, lift: 0, raf: 0, at: 0 }).current;
+
+  const draw = () => {
+    const el = svg.current; if (!el) return;
+    const deg = Math.min((d.shown / MAX_FOCUS) * 360, 359.9), [x, y] = on(deg, R);
+    el.querySelector('.dial-arc')!.setAttribute('d', `M${C},${C - R}A${R},${R} 0 ${deg > 180 ? 1 : 0} 1 ${x},${y}`);
+    el.querySelector('.dial-grip')!.setAttribute('transform', `translate(${x} ${y}) scale(${1 + d.lift * 0.2})`);
+    el.querySelectorAll('.dial-t').forEach((t, i) => {
+      const gap = Math.abs(i - d.shown / STEP), near = Math.min(gap, TICKS - gap), out = near < 4 ? d.lift * 9 * Math.exp(-near * near / 2.2) : 0;
+      const [a, b] = on(i * 10, 139 + out * 0.5), [e, f] = on(i * 10, (i % 6 ? 144 : 148) + out);
+      t.setAttribute('d', `M${a},${b}L${e},${f}`);
+    });
+  };
+  const run = () => {
+    if (d.raf) return;
+    d.at = performance.now();
+    const step = (now: number) => {
+      const dt = Math.min(50, now - d.at), still = calm(); d.at = now;
+      d.shown += (d.target - d.shown) * (still ? 1 : 1 - Math.exp(-dt / (d.held ? 22 : 70)));
+      d.lift += ((d.held ? 1 : 0) - d.lift) * (still ? 1 : 1 - Math.exp(-dt / 60));
+      const rest = Math.abs(d.target - d.shown) < 0.02 && Math.abs((d.held ? 1 : 0) - d.lift) < 0.01;
+      if (rest) { d.shown = d.target; d.lift = d.held ? 1 : 0; }
+      draw();
+      d.raf = rest ? 0 : requestAnimationFrame(step);
+    };
+    d.raf = requestAnimationFrame(step);
+  };
+  useLayoutEffect(() => { draw(); return () => { cancelAnimationFrame(d.raf); d.raf = 0; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (mins !== d.value) { d.value = mins; d.target = mins; run(); } }, [mins]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const to = (v: number) => {
+    if (v === d.value) return;
+    const big = v % 30 === 0 || v === MIN_FOCUS;
+    d.value = v; feel(big ? 'notchBig' : 'notch'); play('notch', v / STEP); onChange(v);
+    if (!calm()) num.current?.animate([{ transform: `scale(${big ? 1.1 : 1.05})` }, { transform: 'scale(1)' }], { duration: big ? 220 : 130, easing: 'ease-out' });
+  };
   const turn = (e: React.PointerEvent, first = false) => {
     const b = svg.current!.getBoundingClientRect(), x = e.clientX - b.left - b.width / 2, y = e.clientY - b.top - b.height / 2;
     if (first && Math.hypot(x, y) < b.width * 0.3) return false; // the middle only shows the time
     const m = (((Math.atan2(x, -y) * 180) / Math.PI + 360) % 360) / 360 * MAX_FOCUS;
-    if (first || Math.abs(m - mins) < MAX_FOCUS / 2) set(m); // past the top it stops instead of jumping from 3 hours to nothing
+    const from = first ? d.value : d.finger, by = ((m - from + MAX_FOCUS * 1.5) % MAX_FOCUS + MAX_FOCUS) % MAX_FOCUS - MAX_FOCUS / 2; // the short way round
+    d.finger = first && Math.abs(by) > 12 ? m : from + by; // a touch further off goes straight there
+    const at = Math.max(MIN_FOCUS, Math.min(MAX_FOCUS, d.finger)), v = clampMins(at), off = at - v; // it stops at both ends
+    d.target = v + Math.sign(off) * HALF * Math.pow(Math.abs(off) / HALF, 2.2); // held near the step, then over
+    to(v); run();
     return true;
   };
+  const drop = () => { if (d.held) { d.held = false; d.target = d.value; run(); } };
   return (
     <div className="dial" role="slider" tabIndex={0} aria-label="Minutes" aria-valuemin={MIN_FOCUS} aria-valuemax={MAX_FOCUS} aria-valuenow={mins}
-      onKeyDown={e => { const d = ['ArrowRight', 'ArrowUp'].includes(e.key) ? STEP : ['ArrowLeft', 'ArrowDown'].includes(e.key) ? -STEP : 0; if (d) { e.preventDefault(); set(mins + d); } }}>
-      <svg ref={svg} viewBox="0 0 300 300" onPointerDown={e => { if (turn(e, true)) { held.current = true; e.currentTarget.setPointerCapture(e.pointerId); } }} onPointerMove={e => { if (held.current) turn(e); }} onPointerUp={() => { held.current = false; }} onPointerCancel={() => { held.current = false; }}>
+      onKeyDown={e => { const n = ['ArrowRight', 'ArrowUp'].includes(e.key) ? STEP : ['ArrowLeft', 'ArrowDown'].includes(e.key) ? -STEP : 0; if (n) { e.preventDefault(); to(clampMins(mins + n)); d.target = d.value; run(); } }}>
+      <svg ref={svg} viewBox="0 0 300 300" onPointerDown={e => { if (turn(e, true)) { d.held = true; e.currentTarget.setPointerCapture(e.pointerId); } }} onPointerMove={e => { if (d.held) turn(e); }} onPointerUp={drop} onPointerCancel={drop}>
         <defs><linearGradient id="dialg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffb070" /><stop offset="1" stopColor="var(--orange)" /></linearGradient></defs>
-        {Array.from({ length: TICKS }, (_, i) => { const big = i % 6 === 0, [a, b] = on(i * 10, 139), [c, d] = on(i * 10, big ? 148 : 144); return <path key={i} d={`M${a},${b}L${c},${d}`} className={'dial-t' + (i * STEP <= mins ? ' in' : '')} />; })}
+        {Array.from({ length: TICKS }, (_, i) => <path key={i} className={'dial-t' + (i * STEP <= mins ? ' in' : '')} />)}
         <circle cx={C} cy={C} r={R} className="dial-track" />
-        <path d={`M${C},${C - R}A${R},${R} 0 ${deg > 180 ? 1 : 0} 1 ${ex},${ey}`} className="dial-arc" />
+        <path className="dial-arc" />
         <circle cx={C} cy={C + 5} r="94" className="dial-lip" /><circle cx={C} cy={C} r="94" className="dial-face" />
-        <circle cx={kx} cy={ky + 3} r="17" className="dial-klip" /><circle cx={kx} cy={ky} r="17" className="dial-knob" /><circle cx={kx} cy={ky} r="5" className="dial-dot" />
+        <g className="dial-grip"><circle cy="3" r="17" className="dial-klip" /><circle r="17" className="dial-knob" /><circle r="5" className="dial-dot" /></g>
       </svg>
-      <div className="dial-num"><b>{mins}</b><span>min</span></div>
+      <div className="dial-num"><b ref={num}>{mins}</b><span>min</span></div>
     </div>
   );
 }
 
-// Desk mode: a dark, quiet clock you can leave on the desk and ignore. Noto settles in with you for a few
-// seconds, then only the time and its marks are left: nothing that moves or talks. Untouched for 15 seconds it
-// dims further; a tap lifts it back. No pause, and no buzz or sound halfway.
-const SETTLE_MS = 3500, DIM_MS = 15000;
+// The session: black, the time, a thin line and what it's for. Nothing else, so there is nothing to look at. Left
+// alone for 8 seconds it dims and even the seconds go; a touch brings them back. No pause, no buzz or sound halfway.
+const DIM_MS = 8000;
 
 export function FocusRun({ a }: { a: ActiveFocus }) {
-  const app = useApp(), fs = app.focus, habit = a.ref?.kind === 'habit' ? app.habits.find(h => h.id === a.ref!.id) : undefined;
+  const fs = useApp().focus;
   const [, setTick] = useState(0);
   const [presses, setPresses] = useState(0);
   const ended = useRef(false);
-  const [desk, setDesk] = useState(false);
   const [dim, setDim] = useState(false);
   const dimTimer = useRef(0);
   const wake = () => { setDim(false); clearTimeout(dimTimer.current); dimTimer.current = window.setTimeout(() => setDim(true), DIM_MS); };
   const resetTimer = useRef(0);
   const left = remainingMs(a);
   const total = a.planned * 60000;
-  const progress = 1 - left / total;
-  const lit = Math.min(60, Math.floor(progress * 60)); // 60 marks, one at a time
   const mm = Math.floor(left / 60000), ss = Math.floor((left % 60000) / 1000);
 
   useEffect(() => {
@@ -180,8 +219,8 @@ export function FocusRun({ a }: { a: ActiveFocus }) {
     void syncClock().then(() => { if (remainingMs(a) <= 0) endFocus(true); else ended.current = false; });
   });
   useEffect(() => {
-    const t = window.setTimeout(() => { setDesk(true); wake(); }, SETTLE_MS);
-    return () => { clearTimeout(t); clearTimeout(dimTimer.current); };
+    wake();
+    return () => clearTimeout(dimTimer.current);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The only way out: press Back ten times in a row
@@ -212,24 +251,13 @@ export function FocusRun({ a }: { a: ActiveFocus }) {
 
   const quitLeft = QUIT_PRESSES - presses;
   return (
-    <motion.main style={{ ['--hc' as string]: `var(--${habit?.color || 'orange'})` }} className={'focus-run' + (desk ? ' desk' : '') + (desk && dim ? ' dim' : '')} onPointerDown={() => { if (desk) wake(); }}
-      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.5 }}>
-      <div className="run-glow" aria-hidden="true" />
-      <span className="run-task"><HabitIcon icon={a.icon} color={habit?.color || 'orange'} size={24} />{a.label}</span>
-      <div className="clock">
-        <svg viewBox="0 0 300 300" aria-hidden="true">
-          {Array.from({ length: 60 }, (_, i) => { const [x1, y1] = on(i * 6 + 3, 128), [x2, y2] = on(i * 6 + 3, 142); return <path key={i} d={`M${x1},${y1}L${x2},${y2}`} className={i < lit ? 'in' : i === lit ? 'now' : ''} />; })}
-          <circle cx={C} cy={C + 4} r="108" className="clock-lip" /><circle cx={C} cy={C} r="108" className="clock-face" />
-        </svg>
-        <div className="clock-mid">
-          <span className="run-noto"><Mascot size={66} mood="focus" /></span>
-          <b>{String(mm).padStart(2, '0')}:{String(ss).padStart(2, '0')}</b>
-          <small>of {a.planned} min</small>
-        </div>
+    <motion.main className={'focus-run' + (dim ? ' dim' : '')} onPointerDown={wake} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.8 }}>
+      <div className="run-mid">
+        {dim && left > 60000 ? <b key="m" className="run-time">{Math.ceil(left / 60000)}<small>min</small></b> : <b key="s" className="run-time">{mm}:{String(ss).padStart(2, '0')}</b>}
+        <i className="run-line" aria-hidden="true"><i style={{ transform: `scaleX(${1 - left / total})` }} /></i>
+        <span className="run-task">{a.label}</span>
       </div>
-      <p className="run-msg">Breathe, and begin.</p>
-      <div className="run-lock"><LockSimple size={16} weight="fill" /> {!isNative ? 'Phone lock works in the Android app' : fs.wholePhone !== false ? 'Phone locked until the timer ends' : 'Social apps locked until the timer ends'}</div>
-      {!(fs.silence && fs.blockCalls) && <div className="run-calls"><Phone size={14} weight="fill" /> Calls still work</div>}
+      <p className="run-note">{!isNative ? 'Phone lock works in the Android app' : fs.wholePhone !== false ? 'Your phone is locked until it’s done' : 'Social apps are locked until it’s done'}{!(fs.silence && fs.blockCalls) && '. Calls still work'}</p>
       <AnimatePresence>
         {presses > 0 && quitLeft > 0 && (
           <motion.div className="run-quit" key="quit" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
