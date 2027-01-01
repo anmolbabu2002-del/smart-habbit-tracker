@@ -206,6 +206,7 @@ public class HabitLockPlugin extends Plugin {
             for (int i = 0; i < k.length(); i++) keep.add(k.optString(i).replaceAll("[^A-Za-z0-9_-]", "") + ".png");
             java.io.File[] files = dir.listFiles();
             if (files != null) for (java.io.File f : files) if (!keep.contains(f.getName())) f.delete();
+            NotoWidget.refreshAll(getContext()); // the widget was drawn before these came
         } catch (Exception ex) {
             call.reject("Couldn't save the habit pictures");
             return;
