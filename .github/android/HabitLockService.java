@@ -816,10 +816,11 @@ public class HabitLockService extends Service {
     }
 
     private static void buttons(View v, java.io.PrintWriter out) {
-        if (v instanceof TextView && v.isClickable() && v.getWidth() > 0) { // (0: not laid out yet)
+        boolean hold = "hold".equals(v.getTag());
+        if (v instanceof TextView && (v.isClickable() || hold) && v.getWidth() > 0) { // (0: not laid out yet)
             int[] at = new int[2];
             v.getLocationOnScreen(at);
-            out.println("button " + (at[0] + v.getWidth() / 2) + " " + (at[1] + v.getHeight() / 2) + " " + ((TextView) v).getText());
+            out.println((hold ? "hold " : "button ") + (at[0] + v.getWidth() / 2) + " " + (at[1] + v.getHeight() / 2) + " " + ((TextView) v).getText());
         }
         else if (v instanceof TextView) out.println("says " + ((TextView) v).getText());
         if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) buttons(((android.view.ViewGroup) v).getChildAt(i), out);

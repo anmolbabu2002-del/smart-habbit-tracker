@@ -342,6 +342,7 @@ final class HabitLockScreen {
         final String label = "Hold " + HOLD_SECONDS + " seconds to freeze";
         final TextView bar = text(label, 14, FAINT, false);
         bar.setBackground(round("#F4F6FA", 14, LINE));
+        bar.setTag("hold"); // (so the phone test can find it)
         wrap.addView(bar, wide(dp(44)));
         final TextView note = text(" ", 13, FAINT, false);
         note.setPadding(0, dp(8), 0, 0);

@@ -430,21 +430,24 @@ at(friday, '21:05'); note('but late in the evening it does ask, and counts it', 
 saved = lambda k: (re.findall(rf'name="{k}"(?: value="|>)([^"<]*)', sh(f'cat {PREFS}')) or [''])[0].replace('&quot;', '"')
 def freeze():
     """Locked app, the small Cryo button, 30 seconds of holding. What was on offer, and whether it opened"""
-    home(); time.sleep(1); start(LOCKED); wait(True, 12); time.sleep(2)
-    find = lambda w: re.search(rf'button (\d+) (\d+) ({w}.*)', sh(f'dumpsys activity service {PKG}/.HabitLockService'))
-    m = find('Close ')
-    if not m: return 'no lock', False
-    sh(f'input tap {m.group(1)} {int(m.group(2)) + 118}'); time.sleep(2); h = find('Hold ')
-    if not h: return 'no Cryo offered', not covered()
-    sh(f'input swipe {h.group(1)} {h.group(2)} {h.group(1)} {h.group(2)} 31500'); t = wait(False, 8)
+    home(); time.sleep(1); start(LOCKED); wait(True, 12); time.sleep(3)
+    find = lambda w: re.search(w, sh(f'dumpsys activity service {PKG}/.HabitLockService'))
+    if find('says No Cryos left'): return 'none left', not covered()
+    for _ in range(3):
+        m = find(r'button (\d+) (\d+) Close ')
+        if m: sh(f'input tap {m.group(1)} {int(m.group(2)) + 118}'); time.sleep(3)
+        h = find(r'hold (\d+) (\d+) ')
+        if h: break
+    else: return 'the card never opened', not covered()
+    sh(f'input swipe {h.group(1)} {h.group(2)} {h.group(1)} {h.group(2)} 34000'); t = wait(False, 8)
     return 'held', t is not None
 state(**{**lost, 'streak': 12, 'streakIfDone': 13, 'cryos': 2, 'lastTick': iso(ago(2)), 'weekMarks': 'ddd....'})
 at(ago(1), '16:10'); r = freeze(); note('Cryo: 30 seconds and the phone opens', r == ('held', True) and iso(ago(1)) in saved('cryoPending'), [r, saved('cryoPending')])
 at(friday, '16:10'); r = freeze(); note('the next day again, app not opened: both Cryos are remembered', r == ('held', True) and iso(ago(1)) in saved('cryoPending') and iso(friday) in saved('cryoPending'), [r, saved('cryoPending')])
-widget('frozen'); at(friday + datetime.timedelta(days=1), '16:10'); r = freeze(); note('the third day there is none left to spend', r == ('no Cryo offered', False), r); home()
+widget('frozen'); at(friday + datetime.timedelta(days=1), '16:10'); r = freeze(); note('the third day there is none left to spend', r == ('none left', False), r); home()
 # done on the widget, then a day missed: the Cryo saves that day by itself
 state(**{**lost, 'day': iso(ago(2)), 'week_read': '0/5', 'week_gym': '0/5', 'streak': 5, 'streakIfDone': 6, 'cryos': 2, 'lastTick': iso(ago(4)), 'weekMarks': 'cc.....'})
-at(ago(2), '11:00'); tick('read'); tick('gym'); at(friday, '11:00'); widget('saved')
+at(ago(2), '11:00'); tick('read'); tick('gym'); at(friday, '11:00'); widget('saved'); tick('read') # (the first tick of a new day writes down what became of the ones before)
 note('a missed day takes a Cryo by itself, and the streak lives', [saved('streak'), saved('cryos'), saved('weekMarks')[2:4]] == ['6', '1', 'dc'], [saved('streak'), saved('cryos'), saved('weekMarks')])
 # Monday: nothing is due yet, but it could be done
 monday = friday + datetime.timedelta(days=3)
