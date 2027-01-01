@@ -71,7 +71,7 @@ export function optionsFor(s: State, h: Habit, why: Why, t = today()): Option[] 
   const free = (m: number) => { while (alarmsOn(s, tmr, m, [h.id]) >= MAX_SAME_ALARM && m + 5 < 1440) m += 5; return m; };
   const make: Partial<Record<Change, () => Option | null>> = {
     small: () => twoFits(h.name) ? { change: 'small', title: 'Just 2 minutes', line: 'It still counts. Starting is the hard part.' } : null,
-    early: () => { const at = u >= 18 * 60 ? 17 * 60 : u >= 13 * 60 ? 12 * 60 + 30 : 7 * 60; return u - at >= 45 ? { change: 'early', title: `Earlier, at ${clock(at)}`, line: 'Before the day uses up your energy.', at } : null; },
+    early: () => { const at = u >= 18 * 60 ? 17 * 60 : u >= 13 * 60 ? 12 * 60 + 30 : 7 * 60; return u - at >= 45 ? { change: 'early', title: `Do it at ${clock(at)}`, line: 'Before the day uses up your energy.', at } : null; },
     alarm: () => { const at = free(u); return h.alarm && h.at === at ? null : { change: 'alarm', title: `An alarm at ${clock(at)}`, line: 'So you don’t have to remember.', at, alarm: true }; },
     time: () => h.at === u ? null : { change: 'time', title: `Always at ${clock(u)}`, line: 'A fixed time needs no deciding.', at: u },
     phone: () => ({ change: 'phone', title: 'Phone in another room', line: 'Put it away first, then start.', place: 'phone in another room' }),
@@ -84,7 +84,7 @@ export function optionsFor(s: State, h: Habit, why: Why, t = today()): Option[] 
 /** What it is now, in words (its time can be changed while it runs) */
 export function titleOf(t: Trial, h: Habit) {
   const at = h.at != null ? clock(h.at) : '';
-  return t.change === 'small' ? 'Just 2 minutes' : t.change === 'phone' ? 'Phone in another room' : t.change === 'after' ? (t.place || '').replace(/^r/, 'R') : t.change === 'raise' ? t.name || h.name.trim() : !at || t.at == null ? 'A time of its own' : t.change === 'alarm' ? `An alarm at ${at}` : t.change === 'early' ? `Earlier, at ${at}` : `Always at ${at}`;
+  return t.change === 'small' ? 'Just 2 minutes' : t.change === 'phone' ? 'Phone in another room' : t.change === 'after' ? (t.place || '').replace(/^r/, 'R') : t.change === 'raise' ? t.name || h.name.trim() : !at || t.at == null ? 'A time of its own' : t.change === 'alarm' ? `An alarm at ${at}` : t.change === 'early' ? `Do it at ${at}` : `Always at ${at}`;
 }
 
 // ── doing it ──

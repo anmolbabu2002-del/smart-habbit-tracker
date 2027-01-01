@@ -111,18 +111,3 @@ export function rename(id: string, from: string, to: string, kind: StepKind) {
 export function notNow(id: string) { save(i => { i.snooze[id] = addDays(today(), WEEK); i.checked = today(); }); }
 /** The next habit: asked about again in two weeks, whether one was added or not */
 export function nextAsked() { save(i => { i.snooze.__next = addDays(today(), 14); i.checked = today(); }); }
-
-// ── the record ──
-export type Journey = { h: Habit; names: string[]; since: string };
-/** Each raised habit's names so far, oldest first: Go running → Run 20 min before breakfast */
-export function journeys(s: State): Journey[] {
-  const out: Journey[] = [];
-  for (const h of s.habits) {
-    const mine = stepsOf(s, h.id);
-    if (!mine.length) continue;
-    const names = [mine[0].from, ...mine.map(x => x.to)].filter((n, i, a) => n !== a[i - 1]);
-    if (names[names.length - 1] !== h.name) names.push(h.name); // renamed by hand since
-    out.push({ h, names, since: mine[0].day });
-  }
-  return out.sort((a, b) => b.since.localeCompare(a.since));
-}
