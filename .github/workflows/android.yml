@@ -8,8 +8,7 @@
 #
 # The app itself is app/ (React + Vite). Each run builds it and wraps it in a Capacitor
 # project (app-android/) created fresh; nothing extra needs to live in the repo. The big
-# meditation sounds (app/public/media) are left out of the APK and stream from
-# ultradiann.netlify.app instead (see media() in app/src/lib/native.ts).
+# sounds in app/public/media are only for older versions of the app and are left out of the APK.
 
 name: Build Android app
 

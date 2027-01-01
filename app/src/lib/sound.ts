@@ -7,7 +7,7 @@ import { feel, type Feel } from './native';
 
 export type Sfx =
   | 'tap' | 'toggle' | 'add' | 'pop' | 'check' | 'habit' | 'combo' | 'allDone' | 'streak' | 'evolve'
-  | 'focusStart' | 'focusEnd' | 'feat' | 'locked' | 'error' | 'giveUp' | 'shutter' | 'whoosh' | 'pass' | 'tick' | 'notch' | 'bowl' | 'breath' | 'chimeIn' | 'chimeOut' | 'chimeHold' | 'rustle' | 'knock' | 'count' | 'fill' | 'pip' | 'land'
+  | 'focusStart' | 'focusEnd' | 'feat' | 'locked' | 'error' | 'giveUp' | 'shutter' | 'whoosh' | 'pass' | 'tick' | 'notch' | 'bowl' | 'chimeIn' | 'chimeOut' | 'chimeHold' | 'rustle' | 'knock' | 'count' | 'fill' | 'pip' | 'land'
   | 'float' | 'camp' | 'grow' | 'summit' | 'hold';
 
 let ctx: AudioContext | null = null;
@@ -180,7 +180,7 @@ function sparkle(c: AudioContext, at: number, count = 8, spread = 0.6, vol = 0.0
   }
 }
 
-// the meditation screen's sounds (unchanged): plain sine bells
+// Noto's breathing exercise: plain sine bells
 function bell(c: AudioContext, freq: number, at: number, dur = 0.5, vol = 0.22) {
   const bus = c.createGain(); out(c, bus, 0.35);
   sine(c, freq, at, dur, vol, bus, 0.005);
@@ -194,7 +194,7 @@ function bell(c: AudioContext, freq: number, at: number, dur = 0.5, vol = 0.22) 
 const SILENT: Sfx[] = ['tap', 'toggle'];
 
 // the vibration that goes with each sound (sound and touch together, like the big apps); sounds
-// that repeat (timers, meditation bells) don't vibrate
+// that repeat (timers, breathing bells) don't vibrate
 const FEEL: Partial<Record<Sfx, Feel>> = {
   toggle: 'toggle', add: 'pop', pop: 'click', check: 'success', habit: 'rise', combo: 'success', allDone: 'party',
   streak: 'party', evolve: 'party', feat: 'party', count: 'success', fill: 'heavy', pip: 'tick', land: 'tick', focusStart: 'rise', focusEnd: 'success', pass: 'success',
@@ -366,9 +366,6 @@ export function play(name: Sfx, step = 0) {
       noise(c, t, 0.08, { vol: 0.05, from: 2500, q: 2 });
       break;
     }
-    case 'breath': // a soft airy swell for phase changes
-      noise(c, t, 0.9, { vol: 0.025, from: 400, to: 900, q: 0.5, type: 'lowpass' });
-      break;
     case 'chimeIn': // soft rising pair for "breathe in"
       bell(c, NOTE(76), t, 1.4, 0.07); bell(c, NOTE(81), t + 0.35, 1.6, 0.07);
       break;

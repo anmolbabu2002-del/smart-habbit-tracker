@@ -80,9 +80,6 @@ export function tapHaptics() {
   }, true);
 }
 
-/** Big media files (meditation sounds) stream from the website instead of bloating the app */
-export const media = (file: string) => (isNative ? `${REMOTE}/media/${file}` : `media/${file}`);
-
 /** Listen to a native plugin event (Plugins proxy, or the bridge's callback API as a fallback) */
 export function listenNative<T = unknown>(plugin: string, eventName: string, cb: (data: T) => void) {
   if (!isNative) return;

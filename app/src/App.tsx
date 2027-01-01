@@ -17,7 +17,6 @@ import { ClimbHost } from './climb/ClimbHost';
 import { settleClimb } from './lib/climb';
 const Reflection = lazy(() => import('./screens/more/Reflection').then(m => ({ default: m.Reflection })));
 const NotoTalk = lazy(() => import('./screens/more/NotoTalk').then(m => ({ default: m.NotoTalk })));
-const Meditate = lazy(() => import('./screens/more/Meditate').then(m => ({ default: m.Meditate })));
 const Settings = lazy(() => import('./screens/more/Settings').then(m => ({ default: m.Settings })));
 import { useApp, getState, update } from './lib/store';
 import { setSoundEnabled, play } from './lib/sound';
@@ -87,7 +86,6 @@ export function App() {
       <Suspense fallback={null}><AnimatePresence>
         {page === 'journal' && <Reflection key="journal" onBack={closePage} />}
         {page === 'noto' && <NotoTalk key="noto" onBack={closePage} />}
-        {page === 'meditate' && <Meditate key="meditate" onBack={closePage} />}
         {page === 'settings' && <Settings key="settings" onBack={closePage} />}
       </AnimatePresence></Suspense>
       <AnimatePresence>{proving && <ProofCamera key={proving.id} habit={proving} onClose={() => setProving(null)} />}</AnimatePresence>
