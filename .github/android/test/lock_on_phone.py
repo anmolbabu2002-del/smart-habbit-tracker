@@ -364,6 +364,7 @@ def state(**v):
     own = {i: v.pop('own_' + i, (-1, False)) for i in ['read', 'gym']}
     habits = [{'id': i, 'name': n, 'color': c, 'who': w, 'votes': 30, 'times': 5, 'week': v.pop('week_' + i), 'next': None, 'done': done, 'tiny': True, 'slip': False, 'req': True, 'show': True, 'at': -1, 'own': {'at': own[i][0], 'alarm': own[i][1]}}
               for i, n, c, w in [('read', 'Read 10 pages', 'blue', 'a reader'), ('gym', 'Gym', 'orange', 'an athlete')]]
+    habits += [{**habits[1], 'id': f'more{k}', 'name': f'Habit {k}'} for k in range(v.pop('more', 0))]
     v = {'enabled': True, 'reminders': True, 'lockFrom': 960, 'lockUntil': 1260, 'habitCount': 2, 'best': 28, 'blocked': json.dumps([LOCKED]), 'widget': json.dumps(habits), 'pending': '["Read 10 pages","Gym"]',
          'lockWords': '[["One thing first","Then {app} is yours."]]', 'lockSmall': '[["Just 2 minutes","{habit}. It still counts."]]', **v}
     tag = lambda k, x: f'<boolean name="{k}" value="{str(x).lower()}" />' if isinstance(x, bool) else f'<int name="{k}" value="{x}" />' if isinstance(x, int) else f'<string name="{k}">{html.escape(x)}</string>'
@@ -392,7 +393,7 @@ def says():
 
 
 def widget(name):
-    sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.SHOW_CARD --es scene widget'); time.sleep(3)
+    sh(f'appwidget grantbind --package {PKG} --user 0'); sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.SHOW_CARD --es scene widget'); time.sleep(4)
     sh(f'rm -f /sdcard/w.png; cp /data/data/{PKG}/files/widget.png /sdcard/w.png; rm -f /data/data/{PKG}/files/widget.png'); subprocess.run('rm -f w.png', shell=True); adb('pull', '/sdcard/w.png', 'w.png')
     try: text = base64.b64encode(open('w.png', 'rb').read()).decode()
     except OSError: return False
@@ -436,6 +437,8 @@ def changed(**k):
     s = sh(f'cat {PREFS}'); put(s.replace('&quot;times&quot;: 5', '&quot;times&quot;: 0, &quot;wk&quot;: &quot;&quot;') if k.get('daily') else s)
 changed(daily=True); at(friday, '10:31'); widget('changed'); r = rows(); note('changed to every day: on the widget the next day', r[:1] == [('2', 'Tap to see today’s habits')], r)
 changed(); at(friday, '10:31'); widget('weekdone'); r = rows(); note('the week is done: only then nothing is due', r[:1] == [('0', 'Nothing due today')], r)
+state(**{**lost, 'more': 10}); uid = sh(f'stat -c %u /data/data/{PKG}'); sh(f'cd /data/data/{PKG}/files/habit_art; for k in 0 1 2 3 4 5 6 7 8 9; do cp gym.png more$k.png; done; chown {uid}:{uid} *; restorecon -R .')
+at(friday, '10:31'); widget('many'); r = rows(); note('twelve habits: all of them in a widget placed by Android', r[:1] == [('12', 'Tap to see today’s habits')] and 'widget: placed' in sh(f'cat {DIAG}'), r)
 
 # a habit's own time, set on its calendar or in its editor. The app hasn't been opened that day: only the phone's alarm wakes it
 def own(n, secs=75):

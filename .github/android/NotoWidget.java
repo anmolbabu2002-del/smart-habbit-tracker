@@ -545,10 +545,10 @@ public class NotoWidget extends AppWidgetProvider {
         android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w, (int) (200 * dp), android.graphics.Bitmap.Config.ARGB_8888);
         android.graphics.Canvas on = new android.graphics.Canvas(b);
         List<RemoteViews> parts = new ArrayList<>();
-        parts.add(build(c, 0));
+        parts.add(null); // the widget itself: see placed()
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) for (Habit h : ordered(c)) parts.add(row(c, h)); // (from Android 12 they are in the widget itself)
         for (int i = 0; i < parts.size(); i++) {
-            View v = parts.get(i).apply(c, new android.widget.FrameLayout(c));
+            View v = i == 0 ? placed(c) : parts.get(i).apply(c, new android.widget.FrameLayout(c));
             int wide = i == 0 ? w : w - (int) (16 * dp);
             v.measure(View.MeasureSpec.makeMeasureSpec(wide, View.MeasureSpec.EXACTLY), i == 0 ? View.MeasureSpec.makeMeasureSpec(b.getHeight(), View.MeasureSpec.EXACTLY) : View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
             v.layout(0, 0, v.getMeasuredWidth(), v.getMeasuredHeight());
@@ -562,6 +562,29 @@ public class NotoWidget extends AppWidgetProvider {
             on.restore();
         }
         try (java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(c.getFilesDir(), "widget.png"))) { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out); } catch (Exception e) { Diag.log(c, "no picture of the widget: " + e); }
+    }
+
+    /** For the phone test: the widget as Android itself hands it to a home screen (the test lets the app place its own) */
+    private static View placed(Context c) {
+        Context app = c.getApplicationContext();
+        AppWidgetManager mgr = AppWidgetManager.getInstance(app);
+        android.appwidget.AppWidgetHost host = new android.appwidget.AppWidgetHost(app, 77);
+        try {
+            int id = host.allocateAppWidgetId();
+            if (mgr.bindAppWidgetIdIfAllowed(id, new ComponentName(app, NotoWidget.class))) {
+                mgr.updateAppWidget(id, build(app, id));
+                View v = host.createView(app, id, mgr.getAppWidgetInfo(id));
+                Diag.log(c, "widget: placed");
+                return v;
+            }
+        } catch (Exception e) {
+            Diag.log(c, "widget: not placed, " + e);
+        } finally {
+            host.deleteHost();
+        }
+        android.appwidget.AppWidgetHostView v = new android.appwidget.AppWidgetHostView(app);
+        v.updateAppWidget(build(app, 0));
+        return v;
     }
 
     private static final int[] WEEK = {R.id.w_day0, R.id.w_day1, R.id.w_day2, R.id.w_day3, R.id.w_day4, R.id.w_day5, R.id.w_day6};
