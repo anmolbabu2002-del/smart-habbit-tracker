@@ -14,8 +14,9 @@
 // Cryos: a day a Cryo saved (a missed day, or one a Cryo opened Habit Lock on) counts as one time
 // done for a times-a-week habit that was due and not done that day. So one Cryo covers one missed
 // time, for every kind of schedule. Once a week's target can't be reached any more (a due day was
-// missed with no Cryo, so the streak already paid for it), the habit stops being due that week:
-// it can't hold the apps locked or block a new streak for a target that's already lost.
+// missed with no Cryo), the habit stays due on every day that's left, as it was before the miss:
+// that's where a new streak starts. (It used to stop being due, and Habit Lock, the reminders and
+// the icon all went quiet just when they were needed most.)
 import { addDays, daysBetween, parseYmd, today, weekOf } from './dates';
 import type { Habit, Schedule } from './types';
 
@@ -119,8 +120,7 @@ export function isRequired(h: Habit, day = today(), covered: Covered = coverage)
   if (s.kind === 'days') return s.days.includes(weekday(day));
   if (s.kind === 'weekly') {
     const remaining = weekTarget(h, day) - doneBefore(h, day) - coveredBefore(h, day, covered), left = daysLeftInWeek(day);
-    // due once it can't wait; out of reach (more to go than days left) = this week is already lost
-    return remaining > 0 && remaining === left;
+    return remaining > 0 && remaining >= left; // due once it can't wait, and from then on until the week is over
   }
   return true;
 }

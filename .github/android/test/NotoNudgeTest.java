@@ -20,10 +20,19 @@ public class NotoNudgeTest {
         String[] names = {"Gym", "Read 10 pages", "Drink two full litres of water before dinner"};
         Set<String> all = new TreeSet<>(), ids = new HashSet<>(); int ran = 0, longT = 0, longX = 0;
         for (NotoNudge.Slot slot : NotoNudge.Slot.values()) for (int total = 1; total <= 4; total++) for (int done = 0; done < total; done++) for (int streak : new int[]{0, 1, 3, 365})
-        for (int flags = 0; flags < 8; flags++) for (int quiet = 0; quiet <= 8; quiet++) for (int wd = 0; wd < 7; wd += 1) for (String name : names) {
+        for (int flags = 0; flags < 8; flags++) for (int lost = 0; lost < 2; lost++) for (int quiet = 0; quiet <= 8; quiet++) for (int wd = 0; wd < 7; wd += 1) for (String name : names) {
             int now = slot == NotoNudge.Slot.START ? 630 : slot == NotoNudge.Slot.MID || slot == NotoNudge.Slot.AWAY ? 780 : slot == NotoNudge.Slot.EVE ? 1110 : slot == NotoNudge.Slot.LAST ? 1260 : 1335;
-            NotoNudge n = day(now, total, done, streak, flags, quiet, name); n.weekday = wd; n.today = 20000 + wd;
+            NotoNudge n = day(now, total, done, streak, flags, quiet, name); n.weekday = wd; n.today = 20000 + wd; if (lost == 1) n.best = Math.max(28, n.best);
             NotoNudge.Msg p = n.pick(slot); ran++;
+            if (lost == 1 && streak == 0 && done == 0 && !n.cryo && slot != NotoNudge.Slot.SAVER && slot.ordinal() < 4) check(n.fitting(slot).stream().anyMatch(x -> x.id.startsWith("r.")), "a lost streak, and nothing about it", slot + "");
+            if (done == 0 && slot.ordinal() < 3) { // nothing due, but a times-a-week habit could be done
+                n.total = 0; n.flex = total; n.weekGoal = 3; n.weekDone = wd % 3; check(n.pick(slot) != null, "nothing to say on a free day", slot + "");
+                for (NotoNudge.Msg m : n.fitting(slot)) {
+                    String s = m.title + " | " + m.text; ids.add(m.id); if (name.equals("Gym")) all.add(String.format("%-7s%-10s%-9s%s", "free", m.id, m.scene, s));
+                    check(m.title.length() <= 28 && m.text.length() <= 62 && !s.contains("null") && !s.contains(" 0 ") && !s.contains("1 more this") && !s.contains("lock") && !s.contains("midnight"), "a free day", s);
+                }
+                n.total = total; n.flex = n.weekGoal = n.weekDone = 0;
+            }
             boolean saver = streak >= 3 && n.ends && !n.cryo;
             check(slot == NotoNudge.Slot.SAVER ? (p != null) == saver : p != null, "nothing to say", slot + " " + total + "/" + done + " streak " + streak);
             for (NotoNudge.Msg m : n.fitting(slot)) {

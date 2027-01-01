@@ -56,6 +56,7 @@ public class MainActivity extends BridgeActivity {
         super.onStop();
         // the app is off screen: now it's safe to change Noto's mood on the home screen
         AppIcon.appVisible = false;
+        AppIcon.leftAt = SystemClock.elapsedRealtime();
         AppIcon.sync(getApplicationContext());
     }
 

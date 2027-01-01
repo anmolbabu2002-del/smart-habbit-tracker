@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A day in the widget's week: done -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="14dp" android:height="14dp" android:viewportWidth="14" android:viewportHeight="14">
+    <path android:pathData="M7,1a6,6 0,1 0,0.01 0z" android:fillColor="#FFFFFF" />
+    <path android:pathData="M4.3,7.2l1.9,1.9l3.6,-3.9" android:strokeColor="#0A8F70" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

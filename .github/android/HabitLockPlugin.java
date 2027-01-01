@@ -124,6 +124,7 @@ public class HabitLockPlugin extends Plugin {
         e.putInt("streak", call.getInt("streak", 0));
         e.putInt("streakIfDone", call.getInt("streakIfDone", call.getInt("streak", 0)));
         e.putString("streakEnds", call.getString("streakEnds", ""));
+        e.putString("weekMarks", call.getString("weekMarks", "")); // this week at a glance, for the widget
         e.putString("lastTick", call.getString("lastTick", "")); // the last day anything was done (for Noto's fading ink)
         e.putInt("usualAt", call.getInt("usualAt", -1)); // when the first habit is mostly done: the first reminder comes then
         e.putInt("best", call.getInt("best", 0)); // the longest streak so far

@@ -28,14 +28,16 @@ import org.json.JSONObject;
  * they come only while something is still left to do today:
  *
  * - a habit's own time: its name, the time and its icon, or a real alarm (Stop / Snooze)
- * - for everything without its own time, at least three a day: when you mostly start, at midday, and 30 minutes
- *   before the lock (a countdown to it; early evening without the lock)
+ * - for everything without its own time, at least three a day, whatever the streak is: when you mostly start, at
+ *   midday, and 30 minutes before the lock (a countdown to it; early evening without the lock)
  * - last call when the lock lifts, and once more late if a streak would really end at midnight
+ * - a day when nothing is due but a times-a-week habit could be done: the same three, without the hurry
  * - two more a day while a phone setting Noto needs is off (NotoNeeds), until it's back on
- * - away for a week: one a day, then one a week, instead of nagging someone who isn't reading them
+ * - away for a week: still three a day, in gentler words, without the last call
  *
- * What they say: NotoNudge. Checked whenever Habit Lock's alarm fires (it wakes at each of these times);
- * nothing is sent late (more than 30 minutes after its time, e.g. the phone was off).
+ * What they say: NotoNudge. Checked whenever Habit Lock's alarm fires (it wakes at each of these times), and every half
+ * hour by NotoPulse. One the phone held back or slept through is caught up on (only the latest of them, and not
+ * once the next is near): dropping it could leave a whole day silent.
  */
 final class HabitReminders {
     private HabitReminders() {}
@@ -53,7 +55,14 @@ final class HabitReminders {
     /** The day's three (NotoNudge.times): the start, midday, and 30 minutes before the lock or early evening */
     static int[] slots(Context c) {
         SharedPreferences p = HabitLock.prefs(c);
-        return NotoNudge.times(p.getBoolean("enabled", false), p.getInt("lockFrom", 16 * 60), p.getInt("usualAt", -1), usual(c));
+        return NotoNudge.times(locksToday(c), p.getInt("lockFrom", 16 * 60), p.getInt("usualAt", -1), usual(c));
+    }
+
+    /** Will Habit Lock hold the apps today? Not on a day when nothing is due */
+    private static boolean locksToday(Context c) {
+        if (!HabitLock.prefs(c).getBoolean("enabled", false)) return false;
+        for (NotoWidget.Habit h : NotoWidget.habits(c)) if (h.req) return true;
+        return false;
     }
 
     private static int[] usual(Context c) {
@@ -69,8 +78,9 @@ final class HabitReminders {
     private static final int PATIENCE = 25;
 
     private static boolean goodMoment(Context c, int late) {
+        if (AppIcon.appVisible) return false; // (and not in the first minutes after it either)
+        if (AppIcon.leftAt > 0 && SystemClock.elapsedRealtime() - AppIcon.leftAt < 10 * MIN) return false;
         if (late >= PATIENCE) return true;
-        if (AppIcon.appVisible) return false;
         try {
             android.os.PowerManager pm = (android.os.PowerManager) c.getSystemService(Context.POWER_SERVICE);
             android.app.KeyguardManager km = (android.app.KeyguardManager) c.getSystemService(Context.KEYGUARD_SERVICE);
@@ -78,13 +88,25 @@ final class HabitReminders {
         } catch (Exception e) { return true; }
     }
 
-    /** Is one of the day's nudges due and still waiting for its moment? */
-    private static boolean waiting(Context c, int m) {
+    private static final int LAST = 3, SAVER = 4;
+
+    /** The nudge whose turn it is and that hasn't gone yet: one of the day's three (0-2), LAST, SAVER, or -1. Each has
+     *  until half an hour before the next one */
+    private static int slotNow(Context c, int m) {
         SharedPreferences p = HabitLock.prefs(c);
+        NotoDay d = NotoWidget.day(c, new NotoDay());
         int[] sl = slots(c);
-        for (int i = 0; i < 3; i++) if (m >= sl[i] && m < sl[i] + PATIENCE + 5 && !(HabitLock.today() + "#" + i).equals(p.getString("reminderSent" + i, ""))) return true;
+        boolean lock = locksToday(c);
         int lc = lastCall(c), sv = NotoNudge.SAVER_AT;
-        return m >= lc && m < lc + PATIENCE + 5 && !sent(p, "lastCallSent") || m >= sv && m < sv + PATIENCE + 5 && lc + 45 <= sv && !sent(p, "saverSent");
+        int[] until = {sl[1] - 30, sl[2] - 30, lock ? p.getInt("lockFrom", 16 * 60) - 2 : d.flex > 0 ? 21 * 60 : lc - 30};
+        for (int i = 2; i >= 0; i--) if (m >= sl[i]) {
+            if (m < Math.max(until[i], sl[i] + (i == 2 && lock ? 0 : 30)) && !(HabitLock.today() + "#" + i).equals(p.getString("reminderSent" + i, ""))) return i;
+            break; // (an earlier one has had its time)
+        }
+        if (d.flex > 0) return -1; // nothing ends tonight
+        if (m >= sv && m < sv + 75 && lc + 45 <= sv && d.ends && d.streak >= 3 && !d.cryo && !sent(p, "saverSent")) return SAVER;
+        if (d.quiet < 7 && m >= lc && m < Math.max(lc + 30, Math.min(lc + 90, sv - 15)) && !sent(p, "lastCallSent")) return LAST;
+        return -1;
     }
 
     // ── a phone setting is off ──
@@ -161,11 +183,9 @@ final class HabitReminders {
         return Math.min(p.getInt("lockUntil", 21 * 60), 23 * 60);
     }
 
+    /** Is anything left to remind of? (a new day before the app is opened: today's own list) */
     private static boolean general(Context c) {
-        SharedPreferences p = HabitLock.prefs(c);
-        if (!p.getBoolean("reminders", true)) return false;
-        if (HabitLock.today().equals(p.getString("day", ""))) return p.getInt("habitCount", 0) > 0;
-        return !HabitLock.pending(c).isEmpty(); // a new day before the app is opened: today's own list
+        return HabitLock.prefs(c).getBoolean("reminders", true) && !NotoWidget.owed(c).isEmpty();
     }
 
     private static boolean done(Context c) {
@@ -249,7 +269,7 @@ final class HabitReminders {
             int lc = lastCall(c);
             if (lc > m) best = Math.min(best, todayAt(lc, now));
             if (NotoNudge.SAVER_AT > m) best = Math.min(best, todayAt(NotoNudge.SAVER_AT, now));
-            if (waiting(c, m)) best = Math.min(best, now + 5 * MIN); // look again in a bit
+            if (slotNow(c, m) >= 0) best = Math.min(best, now + 5 * MIN); // look again in a bit
         }
         if (inviting(c) && slots(c)[1] > m) best = Math.min(best, todayAt(slots(c)[1], now));
         long fix = nextFix(c, now, m);
@@ -314,7 +334,7 @@ final class HabitReminders {
         // habits' own times
         List<NotoWidget.Habit> notes = new ArrayList<>(), alarms = new ArrayList<>();
         for (NotoWidget.Habit h : timed(c, true)) {
-            if (m < h.at || m >= h.at + 30) continue;
+            if (m < h.at || m >= h.at + (h.alarm ? 30 : 90)) continue; // (held back by the phone: an alarm only rings near its time)
             p.edit().putString("hsent_" + h.id, sentMark(h.at)).apply();
             (h.alarm ? alarms : notes).add(h);
         }
@@ -336,40 +356,23 @@ final class HabitReminders {
         }
         if (allDone || !general(c)) return;
         // the general nudges, for what's left without its own time still to come
-        int[] sl = slots(c);
-        boolean lock = p.getBoolean("enabled", false);
-        int quiet = NotoWidget.day(c, new NotoDay()).quiet;
-        for (int i = 0; i < sl.length; i++) {
-            int s = sl[i];
-            String key = HabitLock.today() + "#" + i;
-            if (m >= s && m < s + 30 && !key.equals(p.getString("reminderSent" + i, ""))) {
-                if (!(i == 2 && lock) && !goodMoment(c, m - s)) return;
-                p.edit().putString("reminderSent" + i, key).apply();
-                if (i == 2 && lock) { lockNote(c, nm, HabitLock.pending(c)); return; } // (the lock's warning always goes)
-                if (quiet >= 7) { // a week without a word: they aren't being read, so far fewer
-                    if (i == 1 && (quiet < 21 || quiet % 7 == 0)) say(c, nm, ID, NotoNudge.Slot.AWAY, m);
-                    return;
-                }
-                // a habit's own reminder just went: don't pile another on
-                if (now - p.getLong("lastHabitNote", 0) < 60 * MIN) return;
-                say(c, nm, ID, i == 0 ? NotoNudge.Slot.START : i == 1 ? NotoNudge.Slot.MID : NotoNudge.Slot.EVE, m);
-                return;
-            }
-        }
-        if (quiet >= 7) return;
-        int lc = lastCall(c);
-        if (m >= lc && m < lc + 30 && !sent(p, "lastCallSent")) {
-            if (!goodMoment(c, m - lc)) return;
-            p.edit().putString("lastCallSent", HabitLock.today()).apply();
-            say(c, nm, LAST_ID, NotoNudge.Slot.LAST, 24 * 60);
+        int i = slotNow(c, m);
+        if (i < 0) return;
+        if (i >= LAST) {
+            int at = i == LAST ? lastCall(c) : NotoNudge.SAVER_AT;
+            if (!goodMoment(c, m - at)) return;
+            p.edit().putString(i == LAST ? "lastCallSent" : "saverSent", HabitLock.today()).apply();
+            say(c, nm, LAST_ID, i == LAST ? NotoNudge.Slot.LAST : NotoNudge.Slot.SAVER, 24 * 60);
             return;
         }
-        int sv = NotoNudge.SAVER_AT;
-        if (m >= sv && m < sv + 30 && lc + 45 <= sv && !sent(p, "saverSent")) {
-            if (!goodMoment(c, m - sv)) return;
-            p.edit().putString("saverSent", HabitLock.today()).apply();
-            say(c, nm, LAST_ID, NotoNudge.Slot.SAVER, 24 * 60); // (says nothing unless a streak ends tonight)
-        }
+        boolean lock = i == 2 && locksToday(c) && !HabitLock.cryoToday(c);
+        if (!lock && !goodMoment(c, m - slots(c)[i])) return;
+        p.edit().putString("reminderSent" + i, HabitLock.today() + "#" + i).apply();
+        if (lock) { lockNote(c, nm, HabitLock.pending(c)); return; } // (the lock's warning always goes)
+        // a habit's own reminder just went: don't pile another on
+        if (now - p.getLong("lastHabitNote", 0) < 60 * MIN) return;
+        boolean away = NotoWidget.day(c, new NotoDay()).quiet >= 7;
+        say(c, nm, ID, i == 0 ? NotoNudge.Slot.START : i == 2 ? NotoNudge.Slot.EVE : away ? NotoNudge.Slot.AWAY : NotoNudge.Slot.MID, m);
     }
 
     // ── what Noto says, and what works for you ──
@@ -381,22 +384,22 @@ final class HabitReminders {
         NotoWidget.Habit first = null;
         if (slot != NotoNudge.Slot.EMPTY) {
             List<NotoWidget.Habit> open = new ArrayList<>();
-            for (NotoWidget.Habit h : NotoWidget.ordered(c)) if (!h.done && h.req && h.at <= m) open.add(h);
+            for (NotoWidget.Habit h : NotoWidget.owed(c)) if (h.at <= m) open.add(h);
             if (open.isEmpty()) return; // all that's left has its own time coming
             int[] usual = new int[open.size()];
             boolean[] weak = new boolean[usual.length];
             for (int i = 0; i < usual.length; i++) { usual[i] = open.get(i).usual; for (int w : open.get(i).weak) if (w == n.weekday) weak[i] = true; }
             int at = NotoNudge.choose(n.now, usual, weak);
             first = open.get(at);
-            n.usual = usual[at]; n.weak = weak[at]; n.app = appNow(c);
-            if (first.steps.length > 0) n.step = first.steps[(int) Math.floorMod(dayNumber(), (long) first.steps.length)];
-            n.first = first.name; n.votes = first.votes; n.who = first.who;
+            NotoWidget.about(n, first);
+            n.app = appNow(c);
         }
         n.today = dayNumber();
         n.lastScene = p.getString("nudgeScene", "");
         readLog(p, n);
         NotoNudge.Msg msg = n.pick(slot);
         if (msg == null) return;
+        Diag.log(c, "reminder: " + msg.title);
         NotoNudge.Log l = n.log.get(msg.id);
         if (l == null) n.log.put(msg.id, l = new NotoNudge.Log());
         l.last = (int) n.today;
@@ -415,7 +418,7 @@ final class HabitReminders {
         long ago = now - p.getLong("nudgeAt", 0);
         if (ago < 0 || ago > 120 * MIN) { p.edit().remove("nudgeId").apply(); return; }
         NotoNudge n = NotoWidget.day(c, new NotoNudge());
-        if (n.done <= p.getInt("nudgeDone", 0)) return;
+        if (n.done <= p.getInt("nudgeDone", 0) && !n.allDone) return;
         readLog(p, n);
         NotoNudge.Log l = n.log.get(id);
         if (l != null) { l.won++; writeLog(p, n); }
@@ -547,6 +550,7 @@ final class HabitReminders {
         long now = System.currentTimeMillis(), lockAt = todayAt(p.getInt("lockFrom", 16 * 60), now) - 5000;
         Notification.Builder b = card(c, builder(c, CHANNEL), "lock", "Apps lock in", few(left) + " left", null, Math.max(MIN, lockAt - now));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) b.setTimeoutAfter(Math.max(MIN, lockAt - now));
+        Diag.log(c, "reminder: apps lock soon");
         post(c, nm, LOCK_ID, b);
     }
 
@@ -554,6 +558,7 @@ final class HabitReminders {
     static void show(Context c, String scene) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
+        if ("widget".equals(scene)) { NotoWidget.picture(c); return; }
         nm.cancel(TRY_ID);
         if ("lock".equals(scene)) { post(c, nm, TRY_ID, card(c, builder(c, CHANNEL), "lock", "Apps lock in", "Meditate left", null, 30 * MIN)); return; }
         if ("fix".equals(scene)) { // what it says while a phone setting is off

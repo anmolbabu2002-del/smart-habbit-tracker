@@ -14,17 +14,22 @@ final class NotoMood extends NotoDay {
         if (off > 0) return "off";
         if (allDone) return "done";
         if (none) return waiting();
-        if (rest || total == 0) return "normal"; // nothing to do, so nothing to call for
+        if (rest || total == 0 && flex == 0) return "normal"; // nothing to do, so nothing to call for
         if (lockedNow()) return "locked";
         if (cryo) return "ice";
         if (done == 0 && quiet >= 7) return "dark";
         if (done == 0 && quiet >= 3) return "away";
+        if (flex > 0) return again() ? back() : "normal"; // no hurry, unless there's a streak to begin again
         if (now >= late()) return ends && streak >= 3 ? "ember" : "risk";
         if (lockOn && now < lockFrom && lockFrom - now <= 60) return "soon";
+        if (done == 0 && again()) return back();
         if (done == 0 && quiet >= 1) return "fade";
         if (done > 0 && left() == 1) return "star";
         return "normal";
     }
+
+    /** The streak is gone: from the morning on Noto looks out for you, another way each day, until a day is finished again */
+    private String back() { return day % 2 == 0 ? "fade" : "away"; }
 
     /** No habit yet: the classic face on the first day, then Noto keeps looking out for you in ways that are true
      *  without one. After a week the face changes every three days: one that never changes is soon not seen */

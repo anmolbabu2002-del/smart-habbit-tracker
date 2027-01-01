@@ -65,7 +65,10 @@ final class HabitLock {
     static int streak(Context c) {
         String ends = prefs(c).getString("streakEnds", "");
         if (!ends.isEmpty() && today().compareTo(ends) > 0 && !streakUnsure(c)) return 0;
-        return prefs(c).getInt("streak", 0);
+        SharedPreferences p = prefs(c);
+        String day = p.getString("day", "");
+        // the last day the app knows was finished on the widget after that: one more
+        return !day.isEmpty() && day.equals(p.getString("doneDay", "")) ? p.getInt("streakIfDone", p.getInt("streak", 0)) : p.getInt("streak", 0);
     }
 
     static int minutesNow() {
@@ -234,14 +237,28 @@ final class HabitLock {
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(c);
     }
 
+    /** One thing going wrong must never take the rest with it: no reminder is worth losing the lock for, or the next alarm */
+    private static void step(Context c, String what, Runnable r) {
+        try { r.run(); } catch (Exception e) { Diag.log(c, what + " failed: " + e); }
+    }
+
     /** Start or stop the blocking service to match the current state, then plan the next check. */
     static void refresh(Context c) {
-        FocusDnd.sync(c); // Do Not Disturb on for a focus session, back to the user's own after
+        step(c, "the next check", () -> scheduleNext(c)); // first, so there's always a next time
+        step(c, "the half-hour check", () -> NotoPulse.plan(c));
+        step(c, "silence", () -> FocusDnd.sync(c)); // Do Not Disturb on for a focus session, back to the user's own after
         // since when there are no habits: Noto's icon looks out for someone who hasn't begun
         SharedPreferences sp = prefs(c);
         boolean empty = sp.getString("widget", "[]").trim().length() <= 2;
         if (empty != sp.contains("emptySince")) { if (empty) sp.edit().putLong("emptySince", System.currentTimeMillis()).apply(); else sp.edit().remove("emptySince").apply(); }
-        HabitReminders.check(c); // 10:30, 1 and 3:30 while habits are left
+        step(c, "reminders", () -> HabitReminders.check(c)); // at least three a day while habits are left
+        step(c, "Habit Lock", () -> lock(c));
+        step(c, "the icon", () -> AppIcon.sync(c));
+        step(c, "the widget", () -> NotoWidget.refreshAll(c));
+        step(c, "the next check", () -> scheduleNext(c)); // (again: what was just sent doesn't need waking for)
+    }
+
+    private static void lock(Context c) {
         boolean active = isLockActive(c);
         if (active && hasUsageAccess(c) && canDrawOverlays(c)) {
             Intent i = new Intent(c, HabitLockService.class);
@@ -258,9 +275,6 @@ final class HabitLock {
         } else {
             c.stopService(new Intent(c, HabitLockService.class));
         }
-        AppIcon.sync(c);
-        NotoWidget.refreshAll(c);
-        scheduleNext(c);
     }
 
     /**

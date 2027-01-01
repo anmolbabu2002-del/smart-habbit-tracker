@@ -10,6 +10,8 @@ class NotoDay {
     int day;                   // which day of the year: other words tomorrow
     int weekday;               // 0 = Sunday
     int total, done;           // habits due today
+    int flex;                  // nothing due, but this many could be done: times-a-week habits that can still wait
+    int weekDone, weekGoal;    // the first of those, this week: 1 of 3
     boolean none;              // no habits at all
     boolean rest;              // nothing due today
     boolean cryo;              // a Cryo was used today
@@ -32,6 +34,8 @@ class NotoDay {
     int best;                  // the longest streak so far
     String app = "";           // the app that eats time and is open right now: "Instagram"
 
+    /** The streak is gone and nothing is finished yet: today can be day 1 */
+    final boolean again() { return streak == 0 && best >= 2 && !allDone && !cryo; }
     /** Whole days of this week behind us (Monday = 0), if every one of them counts in the streak; else 0 */
     final int perfect() { int d = (weekday + 6) % 7; return streak >= d ? d : 0; }
     /** Within the hour and a half around the time that habit is mostly done */

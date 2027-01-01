@@ -3,6 +3,16 @@ const MOODS = {
   normal: { a: '#ffb347', b: '#ff5e3a', ray: '#fff', blob: '#ffd166', spark: '#fff7c2' },
   risk:   { a: '#ff5a6e', b: '#b5002b', ray: '#fff', blob: '#ff8a9b', spark: '#ffd1d8' },
   done:   { a: '#3ff0c0', b: '#03a07c', ray: '#fff', blob: '#a6ffe3', spark: '#fff59d' },
+  // the rest of Noto's faces (NotoMood): each in its own icon's colour, deep enough for white words
+  star:   { a: '#a06bff', b: '#5b1fd0' },
+  soon:   { a: '#ffb020', b: '#ee6c00' },
+  locked: { a: '#ff7a33', b: '#d63a08' },
+  ember:  { a: '#4a2f78', b: '#17102f' },
+  ice:    { a: '#4cc0ff', b: '#1173d4' },
+  fade:   { a: '#5f9bff', b: '#2f57cf' },
+  away:   { a: '#ff79ae', b: '#d42a70' },
+  dark:   { a: '#17455c', b: '#08131f' },
+  off:    { a: '#86cf1f', b: '#3f8a00' },
 };
 function star(x, y, r, c, rot = 0) {
   let p = ''; for (let i = 0; i < 10; i++) { const rr = i % 2 ? r * 0.45 : r, t = -Math.PI / 2 + i * Math.PI / 5 + rot; p += (i ? 'L' : 'M') + (x + rr * Math.cos(t)).toFixed(1) + ' ' + (y + rr * Math.sin(t)).toFixed(1); }

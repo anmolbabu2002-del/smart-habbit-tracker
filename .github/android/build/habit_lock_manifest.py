@@ -63,6 +63,10 @@ components = '''
             android:name="com.anmoljha.ultradian.NotoWidgetService"
             android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
+        <service
+            android:name="com.anmoljha.ultradian.NotoPulse"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <activity
             android:name="com.anmoljha.ultradian.WidgetActionActivity"
             android:excludeFromRecents="true"
