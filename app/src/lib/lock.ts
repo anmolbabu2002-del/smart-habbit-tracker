@@ -6,7 +6,7 @@ import { LOCK_WORDS } from './lockWords';
 import { identityOf, votesOf } from './identity';
 import { nudgeFor, stepsFor } from './nudge';
 import { bestRun, usualOf, weakDays } from './patterns';
-import { cryoAhead, cryoUnlocked, freezesOf, streakOf } from './streak';
+import { cryoAhead, cryoUnlocked, freezesOf, streakOf, weekDays } from './streak';
 import { syncHabitArt } from './habitArt';
 import { needsPhoto } from './proof';
 import { livePlans, planOf } from './improve';
@@ -115,6 +115,7 @@ export function syncLock() {
       focusPin: !!a && s.focus.wholePhone !== false && !!s.focus.fullLock,
       focusDnd: !!s.focus.silence,
       reminders: s.remind !== false,
+      weekMarks: weekDays(s).map(d => d.done ? 'd' : d.frozen ? 'c' : d.missed ? 'x' : d.isToday ? 't' : d.future ? '.' : '-').join(''), // Monday to Sunday, for the widget
       lastTick: lastTick(s), // these choose what Noto's reminders say, and the app icon
       usualAt: usualAt(s),
       best: bestRun(s), // the longest streak so far

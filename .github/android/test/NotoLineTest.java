@@ -15,12 +15,21 @@ public class NotoLineTest {
         String[] names = {"Gym", "Read 10 pages", "Drink two full litres of water before dinner", "Supercalifragilisticexpialidocious"};
         Set<String> all = new TreeSet<>(); int ran = 0, longest = 0;
         for (int now = 0; now < 1440; now += 15) for (int total = 0; total <= 4; total++) for (int done = 0; done <= total; done++) for (int streak : new int[]{0, 1, 2, 365})
-        for (int cryos = 0; cryos <= 1; cryos++) for (int at : new int[]{-1, 9 * 60, 18 * 60 + 30}) for (int flags = 0; flags < 8; flags++) for (int day = 0; day < 6; day++) for (String name : names) {
+        for (int cryos = 0; cryos <= 1; cryos++) for (int at : new int[]{-1, 9 * 60, 18 * 60 + 30}) for (int flags = 0; flags < 8; flags++) for (int day = 0; day < 6; day++) for (int more = 0; more < 5; more++) for (String name : names) {
             NotoLine n = new NotoLine();
             n.now = now; n.day = day; n.total = total; n.done = done; n.allDone = total > 0 && done == total; n.lockOn = (flags & 1) > 0; n.lockFrom = 960; n.lockUntil = 1260; n.cryo = (flags & 2) > 0;
             n.rest = total == 0 && (flags & 4) > 0; n.none = total == 0 && !n.rest;
             n.streak = streak; n.cryos = cryos; n.first = done < total ? name : ""; n.votes = streak * 2; n.at = done < total ? at : -1;
-            String s = n.say(); ran++; longest = Math.max(longest, s.length());
+            // what your own days add: a lost streak, a record, the usual time, a tricky weekday with a first step, a mountain top
+            n.best = more == 1 ? Math.max(28, streak) : more == 2 ? streak : streak + 40; if (more == 0) n.best = streak < 2 ? streak : streak + 3;
+            n.weekday = day; n.usual = more == 3 ? now + 20 : -1; n.weak = more == 4 && day % 2 == 0; n.step = more == 4 || more == 1 ? "Shoes on and out the door." : ""; n.peak = "Mount Kosciuszko"; n.peakDays = more == 2 ? 1 : 5;
+            String s = n.say(); ran++;
+            check(!n.again() || total == 0 || done > 0 || s.matches("(?s).*(day 1|Day 1|lights it again|did [0-9]+ days|apps|Still time|One left|Next at|It’s time|Still waiting|usual time|mostly do|Shoes on|lock).*"), "a lost streak, and nothing about it", n, s);
+            if (n.rest) { // nothing due, but a times-a-week habit could be done
+                n.rest = false; n.flex = 2; n.first = name; n.weekGoal = 3; n.weekDone = day % 3; String g = n.say();
+                check(g.length() <= 70 && g.contains(NotoLine.name(name)) && !g.contains("null") && !g.contains(" 0 ") && !g.contains(" 1 more"), "a free day", n, g);
+                if (name.equals("Gym")) all.add(g); n.rest = true; n.flex = 0; n.first = "";
+            } longest = Math.max(longest, s.length());
             n.off = 1 + flags % 3; String z = n.say(); check(z.length() <= 66 && z.contains("Tap"), "paused", n, z); n.off = 0;
             check(!s.isEmpty() && s.length() <= 66, "empty or too long", n, s);
             check(s.equals(n.say()), "changes while you look", n, s);

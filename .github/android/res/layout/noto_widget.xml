@@ -80,6 +80,57 @@
                     android:textSize="11sp"
                     android:textStyle="bold" />
             </LinearLayout>
+            <!-- this week, Monday to Sunday (only when there's room) -->
+            <LinearLayout
+                android:id="@+id/w_week"
+                android:layout_width="wrap_content"
+                android:layout_height="20dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone">
+                <ImageView
+                    android:id="@+id/w_day0"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:layout_marginEnd="3dp"
+                    android:contentDescription="@null" />
+                <ImageView
+                    android:id="@+id/w_day1"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:layout_marginEnd="3dp"
+                    android:contentDescription="@null" />
+                <ImageView
+                    android:id="@+id/w_day2"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:layout_marginEnd="3dp"
+                    android:contentDescription="@null" />
+                <ImageView
+                    android:id="@+id/w_day3"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:layout_marginEnd="3dp"
+                    android:contentDescription="@null" />
+                <ImageView
+                    android:id="@+id/w_day4"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:layout_marginEnd="3dp"
+                    android:contentDescription="@null" />
+                <ImageView
+                    android:id="@+id/w_day5"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:layout_marginEnd="3dp"
+                    android:contentDescription="@null" />
+                <ImageView
+                    android:id="@+id/w_day6"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:layout_marginEnd="3dp"
+                    android:contentDescription="@null" />
+            </LinearLayout>
         </LinearLayout>
         <ImageView
             android:id="@+id/w_noto"

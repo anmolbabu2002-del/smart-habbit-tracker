@@ -43,7 +43,7 @@ export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen
   const doneWk = sch.kind === 'weekly' ? doneThisWeek(h) : 0, need = Math.max(0, target - doneWk);
   const tight = !done && need > 0 && need >= daysLeft - 1;
   const week = off ? '' : sch.kind === 'weekly'
-      ? done || young ? `${doneWk} of ${target} this week` : tight ? (daysLeft === 1 ? 'Last day this week' : `${need} more by Sunday`) : ''
+      ? done || young ? `${doneWk} of ${target} this week` : tight ? (daysLeft === 1 && need === 1 ? 'Last day this week' : need > daysLeft ? 'Due again today' : `${need} more by Sunday`) : ''
     : next.kind === 'weekly' ? `${describe(next)} from tomorrow` : '';
   // last night's plan for today (after a slip) comes first, in its place of the reminder time
   const plan = !off && !done ? planOf(s, h.id) : undefined;

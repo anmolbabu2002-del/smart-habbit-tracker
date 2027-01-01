@@ -187,12 +187,17 @@ def lock_on(more='', wake=True):
 <int name="habitCount" value="2" /><int name="cryos" value="2" /><string name="day">{day}</string><string name="pending">[&quot;Read&quot;,&quot;Gym&quot;]</string>
 <string name="blocked">[&quot;{LOCKED}&quot;, &quot;{HIDER}&quot;]</string><string name="widget">{html.escape(json.dumps(habits))}</string><boolean name="reminders" value="false" />{more}
 </map>"""
+    put(xml)
+    if wake: print(sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.HABIT_LOCK_CHECK'))
+
+
+def put(xml):
+    """Gives the app this state, as if its web side had just sent it"""
     open('p.xml', 'w').write(xml)
     adb('push', 'p.xml', '/data/local/tmp/p.xml')
     for n in ['read', 'gym']: adb('push', os.path.join(os.path.dirname(__file__), f'tile_{n}.png'), f'/data/local/tmp/tile_{n}.png')
     uid = sh(f'stat -c %u /data/data/{PKG}')
     sh(f'mkdir -p /data/data/{PKG}/shared_prefs /data/data/{PKG}/files/habit_art; cp /data/local/tmp/tile_read.png /data/data/{PKG}/files/habit_art/read.png; cp /data/local/tmp/tile_gym.png /data/data/{PKG}/files/habit_art/gym.png; cp /data/local/tmp/p.xml {PREFS}; chown -R {uid}:{uid} /data/data/{PKG}/shared_prefs /data/data/{PKG}/files; restorecon -R /data/data/{PKG}')
-    if wake: print(sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.HABIT_LOCK_CHECK'))
 
 
 boot()
@@ -324,6 +329,66 @@ home(); time.sleep(2); sh(f'am force-stop {PKG}')
 lock_on(f'<boolean name="done" value="true" /><string name="doneDay">{day}</string><int name="streak" value="12" />')
 sh(f'appops set {PKG} GET_USAGE_STATS allow'); recheck()
 back = icon(); note('on again: the icon is back', back == ['IconDone'], back)
+
+# ── after a lost streak: 5 times a week, both Cryos used, then a day missed. Nothing may go quiet ──
+import datetime
+DIAG = f'/data/data/{PKG}/shared_prefs/ultradian_diag.xml'
+real = int(sh('date +%s')) - time.time()
+friday = datetime.date.today() + datetime.timedelta(days=7 + (4 - datetime.date.today().weekday()) % 7)
+
+
+def state(**v):
+    """The app's own state, last sent on v['day']"""
+    habits = [{'id': i, 'name': n, 'color': c, 'who': w, 'votes': 30, 'times': 5, 'week': v.pop('week_' + i), 'next': None, 'req': True, 'show': True, 'at': -1, 'own': {'at': -1, 'alarm': False}}
+              for i, n, c, w in [('read', 'Read 10 pages', 'blue', 'a reader'), ('gym', 'Gym', 'orange', 'an athlete')]]
+    v = {'enabled': True, 'reminders': True, 'lockFrom': 960, 'lockUntil': 1260, 'habitCount': 2, 'best': 28, 'blocked': json.dumps([LOCKED]), 'widget': json.dumps(habits), 'pending': '["Read 10 pages","Gym"]', **v}
+    tag = lambda k, x: f'<boolean name="{k}" value="{str(x).lower()}" />' if isinstance(x, bool) else f'<int name="{k}" value="{x}" />' if isinstance(x, int) else f'<string name="{k}">{html.escape(x)}</string>'
+    sh(f'am force-stop {PKG}'); put('<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map>' + ''.join(tag(k, x) for k, x in v.items()) + '</map>'); sh(f'rm -f {DIAG}')
+
+
+def at(day, hhmm, sec=5, wake=True):
+    """It's this time now (the app's own clock doesn't follow a clock set by hand, so it starts afresh), and the phone is in use"""
+    time.sleep(3); sh(f'am force-stop {PKG}; rm -f /data/data/{PKG}/shared_prefs/ultradian_clock.xml'); sh(f"date {day:%m%d}{hhmm.replace(':', '')}{day:%Y}.{sec:02d}")
+    sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard')
+    if wake: sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.HABIT_LOCK_CHECK'); time.sleep(4)
+
+
+def sent(): return [l for l in re.findall(r'reminder: ([^\n&<]+)', sh(f'cat {DIAG}'))][::-1]
+
+
+def widget(name):
+    sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.SHOW_CARD --es scene widget'); time.sleep(3)
+    sh(f'rm -f /sdcard/w.png; cp /data/data/{PKG}/files/widget.png /sdcard/w.png; rm -f /data/data/{PKG}/files/widget.png'); subprocess.run('rm -f w.png', shell=True); adb('pull', '/sdcard/w.png', 'w.png')
+    try: text = base64.b64encode(open('w.png', 'rb').read()).decode()
+    except OSError: return False
+    for i in range(0, len(text), 4000): print(f'LOOK-widget-{name} ' + text[i:i + 4000])
+    return len(text) > 4000
+
+
+iso = lambda d: d.isoformat()
+ago = lambda n: friday - datetime.timedelta(days=n)
+lost = dict(day=iso(ago(1)), week_read='1/5', week_gym='1/5', streak=28, streakIfDone=29, streakEnds=iso(ago(1)), cryos=0, cryoWeek=iso(ago(4)), lastTick=iso(ago(4)), weekMarks='dcct...')
+state(**lost); at(friday, '10:29', 40)
+for _ in range(20): # nothing wakes it but its own alarm
+    if sent(): break
+    time.sleep(3)
+note('lost streak, 10:30: its own alarm sends a reminder', len(sent()) == 1, sent()); card('lost-start', 0)
+time.sleep(3); f = icon(); note('and the icon calls', f in (['IconFade'], ['IconAway']), f)
+note('the widget draws', widget('lost'))
+at(friday, '13:01'); note('one more at midday', len(sent()) == 2, sent()); card('lost-mid', 0)
+at(friday, '15:31'); note('the countdown to the lock', len(sent()) == 3, sent()); f = icon(); note('the icon: before the lock', f == ['IconSoon'], f)
+at(friday, '16:10'); home(); time.sleep(1); start(LOCKED); t = wait(True, 12); note('and Habit Lock holds the apps', t is not None, t); f = icon(); note('the icon: locked', f == ['IconLocked'], f); widget('locked')
+tap(LEAVE) if covered() else home(); sh(f'am force-stop {LOCKED}')
+at(friday, '21:01'); note('last call: at least 4 that day', len(sent()) >= 4, sent())
+tick = lambda i: (sh(f'am broadcast -f 32 -n {PKG}/.NotoWidget -a {PKG}.WIDGET_TICK --es id {i}'), time.sleep(5))
+tick('read'); tick('gym'); f = icon(); note('ticked on the widget, without opening the app: the day is done', f == ['IconDone'], f); widget('done')
+state(**lost); at(friday, '11:40'); n = len(sent()); at(friday, '11:50'); note('the phone held one back: sent later, once', n == 1 and len(sent()) == 1, sent())
+# Monday: nothing is due yet, but it could be done
+monday = friday + datetime.timedelta(days=3)
+state(**{**lost, 'day': iso(friday)})
+for hhmm in ['10:31', '14:01', '18:31']: at(monday, hhmm)
+note('a day when nothing is due: still three', len(sent()) == 3, sent()); widget('free')
+sh(f'am force-stop {PKG}; rm -f /data/data/{PKG}/shared_prefs/ultradian_clock.xml; date @{int(real + time.time())}'); time.sleep(2)
 
 print('\nWhat the lock wrote down:\n' + sh(f'cat /data/data/{PKG}/shared_prefs/ultradian_diag.xml').replace('&#10;', '\n')[:9000])
 # uninstall protection: with it on Android refuses, and its own way out still works

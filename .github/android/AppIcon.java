@@ -19,6 +19,9 @@ final class AppIcon {
     /** True while MainActivity is on screen or on its way (set by MainActivity). */
     static volatile boolean appVisible = false;
 
+    /** When the app was last left (elapsedRealtime; 0: not since this process began) */
+    static volatile long leftAt = 0;
+
     static String alias(String face) { return "Icon" + Character.toUpperCase(face.charAt(0)) + face.substring(1); }
 
     /** Point the launcher at the face for right now, unless the app is open. */

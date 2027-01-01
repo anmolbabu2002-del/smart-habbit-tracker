@@ -88,6 +88,7 @@ final class NotoNudge extends NotoDay {
             add(true, "away.new", "sunrise", "Today can be day one", "Start with: " + it, 0);
             return out;
         }
+        if (flex > 0) { flexible(slot, it); return out; }
         boolean back = fresh && quiet >= 1 && slot != Slot.SAVER;
         add(back && quiet == 1, "back.gone", "sunrise", "Yesterday is gone", "Today counts just as much: " + it, .3);
         add(back, "back.ink", "fade", "My ink is fading", "One habit brings it back: " + it, .3);
@@ -95,6 +96,13 @@ final class NotoNudge extends NotoDay {
         add(back && quiet >= 2, "back.here", "wave", "Your page is still here", "Start small: " + it, .35);
         boolean near = peakDays >= 1 && peakDays <= 4 && !peak.isEmpty() && !cryo;
         if (slot == Slot.START || slot == Slot.MID || slot == Slot.EVE || slot == Slot.LAST) yours(slot, it, one);
+        if (again() && fresh && slot != Slot.SAVER) { // a streak ended: nothing to make up for, and a good reason to start today
+            add(slot != Slot.LAST, "r.one", "sunrise", "Today is day 1", "It begins with: " + it, .45);
+            add(slot != Slot.LAST && best >= 3, "r.best", "trophy", best + " days. You did that.", "You know the way back: " + it, .5);
+            add(slot != Slot.LAST, "r.flame", "flame", "One day lights it again", (one ? "Just this: " : "Start with: ") + it, .45);
+            add(slot == Slot.MID && best >= 7, "r.still", "medal", "Still the one who did " + best, "One good day gets it moving: " + it, .4);
+            add(slot == Slot.EVE || slot == Slot.LAST, "r.night", "night", "Day 1 is still open", "There’s time tonight: " + it, .4);
+        }
         switch (slot) {
             case START:
                 add(streak >= 1, "s.day", "sunrise", "Day " + (streak + 1) + " starts here", "First: " + it, 0);
@@ -140,6 +148,23 @@ final class NotoNudge extends NotoDay {
             default:
         }
         return out;
+    }
+
+    /** Nothing is due today, but a times-a-week habit could be done: an offer, without the hurry */
+    private void flexible(Slot slot, String it) {
+        int more = weekGoal - weekDone;
+        if (slot == Slot.SAVER || slot == Slot.LAST) return;
+        add(again(), "r.any", "flame", "One day lights it again", "Nothing is due. This would count: " + it, .5);
+        add(again() && best >= 3, "r.best", "trophy", best + " days. You did that.", "You know the way back: " + it, .45);
+        add(true, "w.ahead", "page", "Get ahead of your week", "Today is a good day for: " + it, 0);
+        add(true, "w.later", "sunrise", "Today, so you can rest later", it + ", on your own time.", 0);
+        add(true, "w.two", "wave", "Two minutes is enough", "Just begin: " + it, 0);
+        add(more >= 2, "w.more", "week3", more + " more this week", "Make today one of them: " + it, .1);
+        add(more == 1, "w.last", "star", "One more and it’s done", "Your week is complete with: " + it, .4);
+        add(usualNow(), "y.usual", "clock", "Your usual time", "You mostly do this around " + NotoLine.clock(Math.round(usual / 30f) * 30 % 1440) + ": " + it, .35);
+        add(!step.isEmpty(), "y.step", "habit", it, step, .2);
+        add(!app.isEmpty(), "y.app", "phone", "First this, then " + app, it, .5);
+        add(slot == Slot.EVE, "w.eve", "clock", "The evening is still open", "No rush. A little time for: " + it, .1);
     }
 
     /** The one to send, or null when nothing fits */
