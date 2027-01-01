@@ -12,7 +12,7 @@ import { StreakSheet } from '../components/StreakSheet';
 import { useApp } from '../lib/store';
 import { doneToday } from '../lib/actions';
 import { barOnScreen, SPARK_MS } from '../lib/tickfx';
-import { requiredHabits, pendingHabits, shownHabits, lockHours, lockedAppNames, lockStatus, openUsageAccess, openOverlay, type LockStatus } from '../lib/lock';
+import { askTwo, requiredHabits, pendingHabits, shownHabits, lockHours, lockedAppNames, lockStatus, openUsageAccess, openOverlay, type LockStatus } from '../lib/lock';
 import { isNative } from '../lib/native';
 import { inCryo, litToday, perfectOf, stageIndex, streakOf, stageProgress , cryoUnlocked } from '../lib/streak';
 import { nowDate, today } from '../lib/dates';
@@ -22,6 +22,7 @@ import { improveOf, offerFor, planOf } from '../lib/improve';
 import { play } from '../lib/sound';
 import { readUsage, type Usage } from '../lib/usage';
 import { bubbleFor } from '../lib/bubble';
+import { useTwo } from '../lib/two';
 import { GapArt } from '../components/GapArt';
 import type { Habit } from '../lib/types';
 
@@ -71,7 +72,7 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
   // screen time: on open, when coming back to the app, and every 2 minutes
   useEffect(() => {
     let alive = true;
-    const load = () => { setNow(nowDate()); readUsage().then(u => { if (alive) setUsage(u); }); };
+    const load = () => { setNow(nowDate()); askTwo(); readUsage().then(u => { if (alive) setUsage(u); }); };
     load();
     let n = 0;
     const t = setInterval(() => { if (++n % 2) setNow(nowDate()); else load(); }, 60000); // clock every minute, screen time every 2
@@ -82,7 +83,9 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
   const lockOn = s.lock.enabled;
 
 
+  const two = useTwo();
   const bubble = bubbleFor({
+    two,
     habits: s.habits.length, dueToday: required.length, optional: shown.filter(h => !required.includes(h) && !doneToday(h)).map(h => h.name.trim()), hadHabits: !!s.hadHabits, bestStreak: s.bestStreak, left: pendingHabits(s).map(h => h.name.trim()), allDone, lockOn, lockFrom: lockHours().start, lockUntil: lockHours().end,
     lockApps: lockedAppNames(s).length, now, streak, focusMinutes: s.focus.lastPlanned || 50, usage, reflected: nowDate().getHours() >= 18 && improveOf(s).checked !== today() && (pendingHabits(s).length > 0 || !!offerFor(s)) ? false : undefined, name: s.name
   });

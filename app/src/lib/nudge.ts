@@ -11,7 +11,7 @@ const START: Record<string, string[]> = {
   writing: ['Write one bad sentence. The good ones come after.', 'Pen down, words out. Don’t edit yet.'],
   coding: ['Open the editor. Ten minutes in, you’ll be flowing.', 'Pick the smallest thing and ship it.'],
   speaking: ['Say it out loud once. That’s the start.'],
-  meditate: ['Sit down and close your eyes. Two minutes counts.', 'Find a quiet corner. Just breathe.'],
+  meditate: ['Sit down and close your eyes. Just begin.', 'Find a quiet corner. Just breathe.'],
   gym: ['Shoes on, bag packed. Getting there is the hard part.', 'Just get to the gym. Your body knows the rest.'],
   workout: ['Shoes on, bag packed. Getting there is the hard part.', 'Warm up for two minutes. Momentum does the rest.'],
   running: ['Shoes on and out the door. The rest is easy.', 'Just the first five minutes. Go.'],

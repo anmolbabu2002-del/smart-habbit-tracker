@@ -329,9 +329,9 @@ final class HabitLockScreen {
     }
 
     /** What the bar says while it's held, to give the urge time to pass */
-    static String holdLine(int secondsLeft) {
+    static String holdLine(int secondsLeft, boolean small) {
         return secondsLeft > 23 ? "Is today really that day?"
-                : secondsLeft > 15 ? "Two minutes is all it takes."
+                : secondsLeft > 15 ? small ? "Two minutes still counts." : "It’s smaller than it feels."
                 : secondsLeft > 7 ? "Let go, and today is still yours."
                 : "Last chance to keep it.";
     }
@@ -346,6 +346,7 @@ final class HabitLockScreen {
         final TextView note = text(" ", 13, FAINT, false);
         note.setPadding(0, dp(8), 0, 0);
         wrap.addView(note, wide(-2));
+        final boolean two = !HabitLock.two(c).isEmpty(); // a day when two minutes count
         final long[] from = {0};
         final Runnable[] tick = {null};
         final Runnable stop = () -> {
@@ -362,7 +363,7 @@ final class HabitLockScreen {
             int left = HOLD_SECONDS - (int) (gone / 1000);
             if (left > 0) {
                 bar.setText(String.valueOf(left));
-                note.setText(holdLine(left));
+                note.setText(holdLine(left, two));
                 bar.postDelayed(tick[0], 200);
                 return;
             }

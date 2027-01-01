@@ -34,6 +34,18 @@ public class NotoNudgeTest {
                 n.total = total; n.flex = n.weekGoal = n.weekDone = 0;
             }
             boolean saver = streak >= 3 && n.ends && !n.cryo;
+            check(slot == NotoNudge.Slot.EMPTY || n.fitting(slot).stream().noneMatch(x -> (x.title + x.text).matches("(?i).*(2|two) minutes.*|.*small version.*")), "two minutes on an ordinary day", slot + "");
+            if (slot.ordinal() < 5) { // a hard day: "just 2 minutes", once
+                n.two = name; int had = 0;
+                for (NotoNudge.Msg m : n.fitting(slot)) if (m.id.startsWith("t.")) {
+                    had++; String s = m.title + " | " + m.text; ids.add(m.id); if (name.equals("Gym")) all.add(String.format("%-7s%-10s%-9s%s", slot, m.id, m.scene, s));
+                    check(m.title.length() <= 28 && m.text.length() <= 62 && s.contains("2 minutes") && s.contains(NotoLine.name(name)) && s.contains("counts"), "two minutes", s);
+                    check(!s.contains("lock") || n.lockOn && now < 960 && total - done == 1, "a lock that isn't near", s);
+                }
+                check(slot == NotoNudge.Slot.SAVER ? had == (saver && total - done == 1 ? 1 : 0) : had >= 2, "no two minutes", slot + " " + had);
+                NotoNudge.Log l = new NotoNudge.Log(); l.last = (int) n.today; n.log.put("t.give", l);
+                check(n.fitting(slot).stream().noneMatch(x -> (x.title + x.text).matches("(?i).*(2|two) minutes.*|.*small version.*")), "twice a day", slot + ""); n.log.clear(); n.two = "";
+            }
             check(slot == NotoNudge.Slot.SAVER ? (p != null) == saver : p != null, "nothing to say", slot + " " + total + "/" + done + " streak " + streak);
             for (NotoNudge.Msg m : n.fitting(slot)) {
                 String s = m.title + " | " + m.text; ids.add(m.id);
@@ -62,7 +74,7 @@ public class NotoNudgeTest {
             NotoNudge.Msg m = n.pick(NotoNudge.Slot.START); variety.add(m.id);
             if (m.id.equals(was)) repeats++; was = m.id;
             NotoNudge.Log l = n.log.computeIfAbsent(m.id, k -> new NotoNudge.Log()); l.last = (int) n.today; l.sent++;
-            if (m.id.equals("s.two")) { l.won++; if (d < 30) early++; else liked++; }
+            if (m.id.equals("s.plan")) { l.won++; if (d < 30) early++; else liked++; }
         }
         check(repeats == 0, "the same two days in a row", repeats + " times");
         check(variety.size() >= 6, "variety", String.valueOf(variety));

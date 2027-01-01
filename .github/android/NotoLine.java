@@ -9,13 +9,15 @@ final class NotoLine extends NotoDay {
     String say() {
         int left = total - done;
         String it = name(first);
+        String two = name(this.two);
         if (off > 0) return pick("I’m paused. Tap to switch me back on.", off == 1 ? "One setting is off. Tap to turn it on." : off + " settings are off. Tap to turn them on.");
         if (none) return pick("Pick one small habit. I’ll be here.");
         if (flex > 0 && !allDone) { // nothing due, but one of these could be done
             int more = weekGoal - weekDone;
-            if (again()) return pick("Nothing is due, but one day lights it again: " + it, "Today can be day 1: " + it);
+            if (!two.isEmpty()) return pick("Just 2 minutes. It counts: " + two, again() ? "Even 2 minutes lights it again: " + two : null);
+            if (again()) return pick("One day lights it again: " + it, "Today can be day 1: " + it);
             if (usualNow()) return pick("Your usual time. " + it);
-            return pick("Nothing due today. Get ahead: " + it, more == 1 ? "One more and the week is done: " + it : more > 1 ? more + " more this week. Good day for: " + it : null);
+            return pick("Good day for: " + it, more == 1 ? "One more and the week is done: " + it : more > 1 ? more + " more this week. Today? " + it : null);
         }
         if (!allDone && (rest || total == 0)) return pick("Nothing due today. Rest well.", "A day off. You’re right on track.");
         if (allDone) {
@@ -24,6 +26,12 @@ final class NotoLine extends NotoDay {
             return pick("All done. The day is yours.", "Done for today. See you tomorrow.");
         }
         if (cryo) return pick("Your streak is safe. " + it + " still counts.");
+        if (!two.isEmpty()) { // a hard day: a small way in (NotoDay.small)
+            boolean locked = lockOn && now >= lockFrom && now < lockUntil;
+            if (left == 1 && locked) return pick("2 minutes, then your apps open: " + two, "Just 2 minutes. It counts: " + two);
+            if (left == 1 && streak > 1 && now >= late()) return pick("2 minutes keeps your " + streak + "-day streak: " + two, "Just 2 minutes. It still counts: " + two);
+            return pick("Just 2 minutes. It still counts: " + two, "Give it 2 minutes. It counts: " + two, "Hard day? Just 2 minutes: " + two);
+        }
         if (lockOn && now >= lockFrom && now < lockUntil) // the apps are locked
             return left == 1 ? pick("Just this, then your apps open: " + it, "One left, then your apps open: " + it) : pick(left + " to go, then your apps open. First: " + it);
         if (now >= (lockOn ? Math.max(lockUntil, 20 * 60) : 21 * 60)) { // late

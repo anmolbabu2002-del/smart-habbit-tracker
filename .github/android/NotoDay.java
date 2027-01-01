@@ -40,6 +40,23 @@ class NotoDay {
     final int perfect() { int d = (weekday + 6) % 7; return streak >= d ? d : 0; }
     /** Within the hour and a half around the time that habit is mostly done */
     final boolean usualNow() { return usual >= 0 && Math.abs(usual - now) <= 50; }
+    boolean slip;              // that habit was due yesterday and wasn't done (even if a Cryo saved the streak)
+    boolean tiny;              // two minutes of it make sense (not "No sugar" or "Sleep early": app/src/lib/two.ts)
+    int tinyDays;              // evenings this week Noto already said so, today not counted
+    String two = "";           // the habit Noto asks just two minutes of right now, "" = not now (NotoWidget.day, by small())
+
+    /** "Just 2 minutes, it still counts": a way in on a hard day, never the everyday offer.
+     *  The day after a miss, or with the streak gone: all day. Else only from 4 PM, two evenings a week at most, when
+     *  it's well past the time it's mostly done, on the weekday it slips, or from 9 PM. Not before its own time */
+    final boolean small() {
+        if (!tiny || first.isEmpty() || allDone || cryo || off > 0 || none || rest || at > now) return false;
+        return afterMiss() || flex == 0 && tinyDays < 2 && evening();
+    }
+    final boolean afterMiss() { return slip || again() || quiet >= 1; }
+    private boolean evening() {
+        if (now < 16 * 60 || usual >= 0 && now < usual + 60) return false; // (still around its usual time, or before it)
+        return weak || now >= 21 * 60 || usual >= 0 && now >= usual + 180;
+    }
     int off;                   // phone settings that are off (NotoNeeds): the app is paused until they're back
     String offName = "";       // the first of them, as the phone calls it: "Usage access"
     int emptyDays;             // no habits: days since the app was put here (or since the last one was removed)

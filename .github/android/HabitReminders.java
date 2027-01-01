@@ -24,7 +24,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Every notification the app sends. They all pop up on screen, as coloured cards with Noto in a small scene, and
+ * Every notification the app sends. They all pop up on screen (the whole card at once: NotoPopup), as coloured cards with Noto in a small scene, and
  * they come only while something is still left to do today:
  *
  * - a habit's own time: its name, the time and its icon, or a real alarm (Stop / Snooze)
@@ -48,7 +48,9 @@ final class HabitReminders {
     // pops up on screen (the old "habit_reminders" channel only went quietly into the shade)
     private static final String CHANNEL = "habit_popups_v2", OLD_CHANNEL = "habit_reminders";
     private static final String ALARM_CHANNEL = "habit_alarm_v1";
-    private static final int ID = 7330, LOCK_ID = 7332, HABIT_ID = 7333, ALARM_ID = 7335, MISSED_ID = 7336, LAST_ID = 7337, TRY_ID = 7338, FIX_ID = 7339;
+    // the same, when Noto shows the card itself (NotoPopup): they sound, but don't pop up a second time
+    private static final String SHOWN = "habit_shown_v1", ALARM_SHOWN = "habit_alarm_shown_v1";
+    private static final int ID = 7330, LOCK_ID = 7332, ALARM_ID = 7335, LAST_ID = 7337, TRY_ID = 7338, FIX_ID = 7339;
     private static final long MIN = 60_000L, WINDOW = 30 * MIN, RING = MIN, SNOOZE = 10 * MIN;
     private static final int MAX_SNOOZES = 3;
 
@@ -130,7 +132,7 @@ final class HabitReminders {
 
     private static void fix(Context c, NotificationManager nm, int m) {
         SharedPreferences p = HabitLock.prefs(c);
-        if (NotoNeeds.off(c).isEmpty()) { nm.cancel(FIX_ID); return; }
+        if (NotoNeeds.off(c).isEmpty()) { clear(nm, FIX_ID); return; }
         if (!p.getBoolean("reminders", true)) return;
         int[] t = fixTimes(c);
         for (int i = 0; i < t.length; i++) {
@@ -274,8 +276,8 @@ final class HabitReminders {
         if (inviting(c) && slots(c)[1] > m) best = Math.min(best, todayAt(slots(c)[1], now));
         long fix = nextFix(c, now, m);
         if (fix > 0) best = Math.min(best, fix);
-        long snooze = p.getLong("snoozeAt", 0);
-        if (snooze > now) best = Math.min(best, snooze);
+        long snooze = nextSnooze(p, now);
+        if (snooze > 0) best = Math.min(best, snooze);
         long ringAt = p.getLong("ringAt", 0);
         if (ringAt > 0 && ringAt + RING > now) best = Math.min(best, ringAt + RING + 1000);
         return best == Long.MAX_VALUE ? 0 : best;
@@ -293,8 +295,8 @@ final class HabitReminders {
         for (NotoWidget.Habit h : timed(c, true)) if (h.alarm && h.at > m) best = Math.min(best, todayAt(h.at, now));
         for (int d = 1; d <= 7 && best == Long.MAX_VALUE; d++)
             for (NotoWidget.Habit h : NotoWidget.habits(c, d)) if (h.alarm && h.at >= 0) best = Math.min(best, dayAt(h.at, now, d));
-        long snooze = p.getLong("snoozeAt", 0);
-        if (snooze > now) best = Math.min(best, snooze);
+        long snooze = nextSnooze(p, now);
+        if (snooze > 0) best = Math.min(best, snooze);
         return best == Long.MAX_VALUE ? 0 : best;
     }
 
@@ -306,13 +308,14 @@ final class HabitReminders {
         int m = HabitLock.minutesNow();
         boolean allDone = done(c);
         learn(c, now);
-        if (allDone) { nm.cancel(ID); nm.cancel(LOCK_ID); nm.cancel(LAST_ID); if (timed(c, false).isEmpty()) nm.cancel(MISSED_ID); }
+        if (allDone) { clear(nm, ID); clear(nm, LOCK_ID); clear(nm, LAST_ID); }
+        sweep(c, nm);
 
         // an alarm nobody answered: it stops after a minute and leaves a note
         String ringing = p.getString("ringIds", "");
         long ringAt = p.getLong("ringAt", 0);
         if (!ringing.isEmpty() && now >= ringAt + RING) {
-            nm.cancel(ALARM_ID);
+            clear(nm, ALARM_ID);
             p.edit().remove("ringIds").remove("ringAt").apply();
             List<NotoWidget.Habit> left = pick(c, ringing);
             if (!left.isEmpty()) missed(c, nm, left);
@@ -320,16 +323,7 @@ final class HabitReminders {
             stopAlarm(c); // done while it was ringing: quiet at once
         }
         // habits ticked meanwhile: no more alarm for them
-        if (allDone && pick(c, p.getString("ringIds", "")).isEmpty() && pick(c, p.getString("snoozeIds", "")).isEmpty()) stopAlarm(c);
-
-        // a snoozed alarm comes back
-        long snooze = p.getLong("snoozeAt", 0);
-        if (snooze > 0 && now >= snooze) {
-            String ids = p.getString("snoozeIds", "");
-            p.edit().remove("snoozeAt").remove("snoozeIds").apply();
-            List<NotoWidget.Habit> left = pick(c, ids);
-            if (!left.isEmpty() && now < snooze + WINDOW) ring(c, nm, left);
-        }
+        if (allDone && pick(c, p.getString("ringIds", "")).isEmpty()) stopAlarm(c);
 
         // habits' own times
         List<NotoWidget.Habit> notes = new ArrayList<>(), alarms = new ArrayList<>();
@@ -338,9 +332,11 @@ final class HabitReminders {
             p.edit().putString("hsent_" + h.id, sentMark(h.at)).apply();
             (h.alarm ? alarms : notes).add(h);
         }
+        for (NotoWidget.Habit h : snoozedDue(c, allDone, now)) if (!has(alarms, h.id)) alarms.add(h); // snoozed ones come back
         if (!alarms.isEmpty()) ring(c, nm, alarms);
-        if (!notes.isEmpty()) {
-            habitNote(c, nm, notes);
+        if (!notes.isEmpty()) habitNote(c, nm, notes);
+        if (!alarms.isEmpty() || !notes.isEmpty()) {
+            Diag.log(c, "own time " + clock(m) + ": " + notes.size() + " reminded, " + alarms.size() + " rung");
             p.edit().putLong("lastHabitNote", now).apply();
         }
 
@@ -469,9 +465,54 @@ final class HabitReminders {
         return b.toString();
     }
 
-    private static void ring(Context c, NotificationManager nm, List<NotoWidget.Habit> hs) {
+    // ── snoozed alarms: each habit has its own, so stopping or snoozing one never loses another ──
+
+    private static JSONObject snoozed(SharedPreferences p) {
+        try { return new JSONObject(p.getString("snoozed", "{}")); } catch (Exception e) { return new JSONObject(); }
+    }
+
+    private static long nextSnooze(SharedPreferences p, long now) {
+        long best = Long.MAX_VALUE;
+        JSONObject o = snoozed(p);
+        for (java.util.Iterator<String> i = o.keys(); i.hasNext();) { long t = o.optLong(i.next()); if (t > now) best = Math.min(best, t); }
+        return best == Long.MAX_VALUE ? 0 : best;
+    }
+
+    /** Those whose ten minutes are over and that still aren't done. Forgets the ones done, deleted or without an alarm now */
+    private static List<NotoWidget.Habit> snoozedDue(Context c, boolean allDone, long now) {
         SharedPreferences p = HabitLock.prefs(c);
+        List<NotoWidget.Habit> due = new ArrayList<>();
+        JSONObject was = snoozed(p), keep = new JSONObject();
+        if (was.length() == 0) return due;
+        for (NotoWidget.Habit h : NotoWidget.habits(c)) {
+            long t = was.optLong(h.id, 0);
+            if (t <= 0 || !owed(h, allDone) || !h.alarm) continue;
+            if (now < t) try { keep.put(h.id, t); } catch (Exception ignored) { /* can't be */ }
+            else if (now < t + WINDOW) due.add(h);
+        }
+        p.edit().putString("snoozed", keep.toString()).apply();
+        return due;
+    }
+
+    private static boolean has(List<NotoWidget.Habit> l, String id) {
+        for (NotoWidget.Habit h : l) if (h.id.equals(id)) return true;
+        return false;
+    }
+
+    /** How often this habit's alarm was snoozed today */
+    private static int snoozes(SharedPreferences p, String id) {
+        String s = p.getString("snz_" + id, ""), day = HabitLock.today() + "#";
+        try { return s.startsWith(day) ? Integer.parseInt(s.substring(day.length())) : 0; } catch (Exception e) { return 0; }
+    }
+
+    private static void ring(Context c, NotificationManager nm, List<NotoWidget.Habit> due) {
+        SharedPreferences p = HabitLock.prefs(c);
+        List<NotoWidget.Habit> hs = new ArrayList<>(due);
+        if (System.currentTimeMillis() < p.getLong("ringAt", 0) + RING) // another one is still ringing: both on one card
+            for (NotoWidget.Habit h : pick(c, p.getString("ringIds", ""))) if (!has(hs, h.id)) hs.add(h);
         p.edit().putString("ringIds", idsOf(hs)).putLong("ringAt", System.currentTimeMillis()).apply();
+        boolean again = false; // can it still be snoozed?
+        for (NotoWidget.Habit h : hs) again |= snoozes(p, h.id) < MAX_SNOOZES;
         Uri sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
         if (sound == null) sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
         AudioAttributes attrs = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
@@ -485,27 +526,37 @@ final class HabitReminders {
             ch.setVibrationPattern(buzz);
             ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             nm.createNotificationChannel(ch);
+            NotificationChannel shown = new NotificationChannel(ALARM_SHOWN, "Habit alarms, while you use the phone", NotificationManager.IMPORTANCE_DEFAULT);
+            shown.setDescription("The same alarms, when Noto shows the card on screen itself");
+            shown.setSound(sound, attrs);
+            shown.enableVibration(true);
+            shown.setVibrationPattern(buzz);
+            shown.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            nm.createNotificationChannel(shown);
         }
         String title = short_(hs), time = clock(hs.get(0).at);
         String text = time + nudgeOf(hs);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
         Intent full = new Intent(c, AlarmActivity.class)
-            .putExtra("id", hs.get(0).id).putExtra("title", title).putExtra("text", text).putExtra("time", time)
+            .putExtra("id", hs.get(0).id).putExtra("title", title).putExtra("text", text).putExtra("time", time).putExtra("snooze", again)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION);
         PendingIntent screen = PendingIntent.getActivity(c, 7341, full, flags);
         Notification.Builder b = card(c, builder(c, ALARM_CHANNEL), "alarm", title, text, null, 0)
             .setCategory(Notification.CATEGORY_ALARM)
             .setOngoing(true).setAutoCancel(false)
             .setContentIntent(screen).setFullScreenIntent(screen, true)
-            .addAction(android.R.drawable.ic_lock_idle_alarm, "Stop", action(c, ACTION_STOP, 7342))
-            .addAction(android.R.drawable.ic_popup_reminder, "Snooze 10 min", action(c, ACTION_SNOOZE, 7343));
+            .addAction(android.R.drawable.ic_lock_idle_alarm, "Stop", action(c, ACTION_STOP, 7342));
+        if (again) b.addAction(android.R.drawable.ic_popup_reminder, "Snooze 10 min", action(c, ACTION_SNOOZE, 7343));
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             b.setPriority(Notification.PRIORITY_MAX).setSound(sound, android.media.AudioManager.STREAM_ALARM).setVibrate(buzz);
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) b.setTimeoutAfter(RING);
-        Notification n = b.build();
-        n.flags |= Notification.FLAG_INSISTENT; // keeps ringing until stopped (at most a minute)
-        try { nm.notify(ALARM_ID, n); } catch (Exception ignored) { /* notifications turned off */ }
+        onMain(() -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && popsUp(c, ALARM_CHANNEL) && NotoPopup.show(c, ALARM_ID, b.build(), full, RING)) b.setChannelId(ALARM_SHOWN).setFullScreenIntent(null, false);
+            Notification n = b.build();
+            n.flags |= Notification.FLAG_INSISTENT; // keeps ringing until stopped (at most a minute)
+            try { nm.notify(ALARM_ID, n); } catch (Exception ignored) { /* notifications turned off */ }
+        });
     }
 
     private static PendingIntent action(Context c, String what, int code) {
@@ -516,32 +567,59 @@ final class HabitReminders {
 
     static void stopAlarm(Context c) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm != null) nm.cancel(ALARM_ID);
-        HabitLock.prefs(c).edit().remove("ringIds").remove("ringAt").remove("snoozeAt").remove("snoozeIds").apply();
+        if (nm != null) clear(nm, ALARM_ID);
+        HabitLock.prefs(c).edit().remove("ringIds").remove("ringAt").apply();
     }
 
-    /** Ring again in 10 minutes (up to three times a day, then it just stops) */
+    /** Ring again in 10 minutes (each habit up to three times a day) */
     static void snooze(Context c) {
         SharedPreferences p = HabitLock.prefs(c);
-        String ids = p.getString("ringIds", "");
-        String key = "snoozes_" + HabitLock.today();
-        int n = p.getInt(key, 0);
+        List<NotoWidget.Habit> hs = pick(c, p.getString("ringIds", ""));
         stopAlarm(c);
-        if (ids.isEmpty() || n >= MAX_SNOOZES) return;
-        p.edit().putInt(key, n + 1).putLong("snoozeAt", System.currentTimeMillis() + SNOOZE).putString("snoozeIds", ids).apply();
+        JSONObject o = snoozed(p);
+        SharedPreferences.Editor e = p.edit();
+        for (NotoWidget.Habit h : hs) {
+            int n = snoozes(p, h.id);
+            if (n >= MAX_SNOOZES) continue;
+            e.putString("snz_" + h.id, HabitLock.today() + "#" + (n + 1));
+            try { o.put(h.id, System.currentTimeMillis() + SNOOZE); } catch (Exception ignored) { /* can't be */ }
+        }
+        e.putString("snoozed", o.toString()).apply();
     }
 
     private static void missed(Context c, NotificationManager nm, List<NotoWidget.Habit> hs) {
         String title = "Missed: " + short_(hs);
         String text = "Still time to do it.";
-        post(c, nm, MISSED_ID, card(c, builder(c, CHANNEL), "clock", title, text, null, 0));
+        post(c, nm, idFor(0x80000, hs), about(card(c, builder(c, CHANNEL), "clock", title, text, null, 0), hs));
     }
 
     // ── notifications ──
 
     private static void habitNote(Context c, NotificationManager nm, List<NotoWidget.Habit> hs) {
         String text = clock(hs.get(0).at) + (hs.size() > 1 ? " · " + hs.size() + " due" : nudgeOf(hs));
-        post(c, nm, HABIT_ID, card(c, builder(c, CHANNEL), "h_" + hs.get(0).color, short_(hs), text, habitIcon(c, hs.get(0)), 0));
+        post(c, nm, idFor(0x70000, hs), about(card(c, builder(c, CHANNEL), "h_" + hs.get(0).color, short_(hs), text, habitIcon(c, hs.get(0)), 0), hs));
+    }
+
+    /** Each habit's own note: a later one doesn't push it out of the list */
+    private static int idFor(int kind, List<NotoWidget.Habit> hs) { return kind | idsOf(hs).hashCode() & 0xFFFF; }
+
+    private static Notification.Builder about(Notification.Builder b, List<NotoWidget.Habit> hs) {
+        android.os.Bundle e = new android.os.Bundle();
+        e.putString("habits", idsOf(hs));
+        e.putString("day", HabitLock.today());
+        return b.addExtras(e);
+    }
+
+    /** Takes away the notes about habits that are done by now, and yesterday's */
+    private static void sweep(Context c, NotificationManager nm) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
+        try {
+            for (android.service.notification.StatusBarNotification n : nm.getActiveNotifications()) {
+                android.os.Bundle e = n.getNotification().extras;
+                String ids = e == null ? null : e.getString("habits");
+                if (ids != null && (!HabitLock.today().equals(e.getString("day")) || pick(c, ids).isEmpty())) clear(nm, n.getId());
+            }
+        } catch (Exception ignored) { /* they go when they're tapped */ }
     }
 
     /** 30 minutes before the lock: a countdown to it */
@@ -559,7 +637,7 @@ final class HabitReminders {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         if ("widget".equals(scene)) { NotoWidget.picture(c); return; }
-        nm.cancel(TRY_ID);
+        clear(nm, TRY_ID);
         if ("lock".equals(scene)) { post(c, nm, TRY_ID, card(c, builder(c, CHANNEL), "lock", "Apps lock in", "Meditate left", null, 30 * MIN)); return; }
         if ("fix".equals(scene)) { // what it says while a phone setting is off
             NotoNudge.Msg m = NotoWidget.day(c, new NotoNudge()).pick(NotoNudge.Slot.FIX);
@@ -577,7 +655,13 @@ final class HabitReminders {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && !nm.areNotificationsEnabled()) return false;
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true;
         builder(c, CHANNEL);
-        NotificationChannel ch = nm.getNotificationChannel(CHANNEL);
+        return popsUp(c, CHANNEL);
+    }
+
+    private static boolean popsUp(Context c, String channel) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || nm == null || !nm.areNotificationsEnabled()) return false;
+        NotificationChannel ch = nm.getNotificationChannel(channel);
         return ch != null && ch.getImportance() >= NotificationManager.IMPORTANCE_HIGH;
     }
 
@@ -600,7 +684,11 @@ final class HabitReminders {
             ch.setDescription("Your habits' own times, and a few nudges while habits are left. They pop up on screen.");
             ch.enableVibration(true);
             ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-            if (nm != null) { nm.createNotificationChannel(ch); nm.deleteNotificationChannel(OLD_CHANNEL); }
+            NotificationChannel shown = new NotificationChannel(SHOWN, "Reminders, while you use the phone", NotificationManager.IMPORTANCE_DEFAULT);
+            shown.setDescription("The same reminders, when Noto shows the card on screen itself");
+            shown.enableVibration(true);
+            shown.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            if (nm != null) { nm.createNotificationChannel(ch); nm.createNotificationChannel(shown); nm.deleteNotificationChannel(OLD_CHANNEL); }
         }
         Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ? new Notification.Builder(c, channel) : new Notification.Builder(c);
         b.setSmallIcon(R.drawable.ic_stat_noto).setColor(0xFF1CB0F6).setAutoCancel(true)
@@ -613,7 +701,23 @@ final class HabitReminders {
     }
 
     private static void post(Context c, NotificationManager nm, int id, Notification.Builder b) {
-        try { nm.notify(id, b.build()); } catch (Exception ignored) { /* notifications turned off */ }
+        onMain(() -> {
+            // in use: Noto shows the whole card itself, and this one goes into the shade. Else it pops up the phone's way
+            if (popsUp(c, CHANNEL) && NotoPopup.show(c, id, b.build(), c.getPackageManager().getLaunchIntentForPackage(c.getPackageName()), 9000)) b.setChannelId(SHOWN);
+            try { nm.notify(id, b.build()); } catch (Exception ignored) { /* notifications turned off */ }
+        });
+    }
+
+    /** Takes a notification away, with its card if that's still on the screen */
+    private static void clear(NotificationManager nm, int id) {
+        nm.cancel(id);
+        NotoPopup.hide(id);
+    }
+
+    /** Now if this is the main thread (an alarm woke the app), else in a moment: cards are drawn there */
+    static void onMain(Runnable r) {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) r.run();
+        else new android.os.Handler(android.os.Looper.getMainLooper()).post(r);
     }
 
     // ── pictures ──
@@ -654,6 +758,11 @@ final class HabitReminders {
                 v.setViewVisibility(R.id.card_timer, View.VISIBLE);
                 if (v != big) v.setViewVisibility(R.id.card_text, View.GONE); // the time says it all
             }
+        }
+        if (text.length() > 30) { // folded in the shade: the whole line, on two rows
+            small.setInt(R.id.card_text, "setMaxLines", 2);
+            small.setTextViewTextSize(R.id.card_text, android.util.TypedValue.COMPLEX_UNIT_DIP, 11);
+            small.setTextViewTextSize(R.id.card_title, android.util.TypedValue.COMPLEX_UNIT_DIP, 14);
         }
         b.setContentTitle(title).setContentText(text); // (what a screen reader or a watch gets)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {

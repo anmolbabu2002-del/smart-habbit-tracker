@@ -106,6 +106,15 @@ def card(name, wait):
     for i in range(0, len(text), 4000): print(f'LOOK-{name} ' + text[i:i + 4000])
 
 
+def popup():
+    """How high Noto's own pop-up is right now (dp), or None"""
+    for b in re.split(r'\n  Window #', sh('dumpsys window windows')):
+        if 'Noto reminder' in b.split('\n')[0]:
+            m = re.search(r'frame=\[\d+,(-?\d+)\]\[\d+,(-?\d+)\]', b)
+            return round((int(m[2]) - int(m[1])) / DP) if m else 1
+    return None
+
+
 def icon():
     """The app's entries on the home screen: there must always be exactly one"""
     return re.findall(re.escape(PKG) + r'/(?:' + re.escape(PKG) + r')?\.(\w+)', sh(f'cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p {PKG}'))
@@ -201,6 +210,8 @@ def put(xml):
 
 
 boot()
+DP = int(re.findall(r'(\d+)', sh('wm density'))[-1]) / 160
+W = int(re.findall(r'(\d+)x\d+', sh('wm size'))[-1])
 apps = sh('pm list packages')
 HIDER = 'com.android.settings'  # Android's own Settings hides every screen drawn over it
 LOCKED, OPEN = [p for p in ['com.google.android.contacts', 'com.google.android.apps.messaging', 'com.google.android.deskclock', 'com.android.chrome', 'com.google.android.calendar', 'com.google.android.dialer', 'com.google.android.apps.photos'] if f'package:{p}\n' in apps + '\n'][:2]
@@ -314,8 +325,18 @@ for scene in ['flame', 'trophy', 'phone']:
         there = sh('dumpsys notification --noredact')
         up = bool(re.search('NotificationRecord.*' + re.escape(PKG), there)) and 'habit_popups_v2' in there
         note('a reminder pops up', up)
+        w = popup(); note('and it is the whole card at once, nothing to pull open', w is not None and w >= 150, w)
         if not up: print('     ', sent); why()
     sh('cmd statusbar expand-notifications'); card(f'open-{scene}', 2); sh('cmd statusbar collapse'); time.sleep(1.5)
+
+show = lambda s: sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.SHOW_CARD --es scene {s}')
+time.sleep(10); note('it goes by itself', popup() is None, popup())
+home(); show('trophy'); time.sleep(2); sh(f'input tap {W // 2} {int(150 * DP)}'); time.sleep(5); note('a tap on it opens the app', front() == PKG and popup() is None, front()); home(); time.sleep(1)
+show('phone'); time.sleep(2); sh(f'input swipe {W // 2} {int(150 * DP)} {W // 2} {int(40 * DP)} 120'); time.sleep(1); note('a swipe sends it away', popup() is None, popup())
+sh('cmd statusbar expand-notifications'); card('shade', 2.5); sh('cmd statusbar collapse'); time.sleep(1)
+start(OPEN); sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1'); time.sleep(3); show('flame'); time.sleep(2); w = popup(); there = sh('dumpsys notification --noredact')
+note('on its side (a film, a game): the phone shows it its own way', w is None and re.search(r'NotificationRecord[^\n]*7338[^\n]*channel=habit_popups_v2', there) is not None, [w, re.findall(r'NotificationRecord[^\n]*7338[^\n]*', there)[:1]])
+card('sideways', 0); sh('settings put system user_rotation 0'); time.sleep(3); home()
 
 # a phone setting turned off: the icon says so before anything else, and so do the reminders. On again: as it was
 def recheck(): sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.HABIT_LOCK_CHECK'); time.sleep(5)
@@ -339,9 +360,13 @@ friday = datetime.date.today() + datetime.timedelta(days=7 + (4 - datetime.date.
 
 def state(**v):
     """The app's own state, last sent on v['day']"""
-    habits = [{'id': i, 'name': n, 'color': c, 'who': w, 'votes': 30, 'times': 5, 'week': v.pop('week_' + i), 'next': None, 'req': True, 'show': True, 'at': -1, 'own': {'at': -1, 'alarm': False}}
+    done = v.pop('did', False)  # on v['day']
+    own = {i: v.pop('own_' + i, (-1, False)) for i in ['read', 'gym']}
+    habits = [{'id': i, 'name': n, 'color': c, 'who': w, 'votes': 30, 'times': 5, 'week': v.pop('week_' + i), 'next': None, 'done': done, 'tiny': True, 'slip': False, 'req': True, 'show': True, 'at': -1, 'own': {'at': own[i][0], 'alarm': own[i][1]}}
               for i, n, c, w in [('read', 'Read 10 pages', 'blue', 'a reader'), ('gym', 'Gym', 'orange', 'an athlete')]]
-    v = {'enabled': True, 'reminders': True, 'lockFrom': 960, 'lockUntil': 1260, 'habitCount': 2, 'best': 28, 'blocked': json.dumps([LOCKED]), 'widget': json.dumps(habits), 'pending': '["Read 10 pages","Gym"]', **v}
+    habits += [{**habits[1], 'id': f'more{k}', 'name': f'Habit {k}'} for k in range(v.pop('more', 0))]
+    v = {'enabled': True, 'reminders': True, 'lockFrom': 960, 'lockUntil': 1260, 'habitCount': 2, 'best': 28, 'blocked': json.dumps([LOCKED]), 'widget': json.dumps(habits), 'pending': '["Read 10 pages","Gym"]',
+         'lockWords': '[["One thing first","Then {app} is yours."]]', 'lockSmall': '[["Just 2 minutes","{habit}. It still counts."]]', **v}
     tag = lambda k, x: f'<boolean name="{k}" value="{str(x).lower()}" />' if isinstance(x, bool) else f'<int name="{k}" value="{x}" />' if isinstance(x, int) else f'<string name="{k}">{html.escape(x)}</string>'
     sh(f'am force-stop {PKG}'); put('<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map>' + ''.join(tag(k, x) for k, x in v.items()) + '</map>'); sh(f'rm -f {DIAG}')
 
@@ -356,8 +381,19 @@ def at(day, hhmm, sec=5, wake=True):
 def sent(): return [l for l in re.findall(r'reminder: ([^\n&<]+)', sh(f'cat {DIAG}'))][::-1]
 
 
+def rows(): return re.findall(r'widget: (\d+) rows, without them: ([^\n&<]+)', sh(f'cat {DIAG}'))
+
+
+def small(): return re.findall(r'name="tinyDays">([^<]*)', sh(f'cat {PREFS}'))
+
+
+def says():
+    """What the lock screen says"""
+    return ' | '.join(re.findall(r'says (.*)', sh(f'dumpsys activity service {PKG}/.HabitLockService')))
+
+
 def widget(name):
-    sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.SHOW_CARD --es scene widget'); time.sleep(3)
+    sh(f'appwidget grantbind --package {PKG} --user 0'); sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.SHOW_CARD --es scene widget'); time.sleep(4)
     sh(f'rm -f /sdcard/w.png; cp /data/data/{PKG}/files/widget.png /sdcard/w.png; rm -f /data/data/{PKG}/files/widget.png'); subprocess.run('rm -f w.png', shell=True); adb('pull', '/sdcard/w.png', 'w.png')
     try: text = base64.b64encode(open('w.png', 'rb').read()).decode()
     except OSError: return False
@@ -378,16 +414,56 @@ note('the widget draws', widget('lost'))
 at(friday, '13:01'); note('one more at midday', len(sent()) == 2, sent()); card('lost-mid', 0)
 at(friday, '15:31'); note('the countdown to the lock', len(sent()) == 3, sent()); f = icon(); note('the icon: before the lock', f == ['IconSoon'], f)
 at(friday, '16:10'); home(); time.sleep(1); start(LOCKED); t = wait(True, 12); note('and Habit Lock holds the apps', t is not None, t); f = icon(); note('the icon: locked', f == ['IconLocked'], f); widget('locked')
+w = says(); note('the day after a miss: the lock asks for just 2 minutes', re.search('2 minutes', w) is not None and 'Read 10 pages' in w, w[:160]); look('lock-small')
 tap(LEAVE) if covered() else home(); sh(f'am force-stop {LOCKED}')
 at(friday, '21:01'); note('last call: at least 4 that day', len(sent()) >= 4, sent())
 tick = lambda i: (sh(f'am broadcast -f 32 -n {PKG}/.NotoWidget -a {PKG}.WIDGET_TICK --es id {i}'), time.sleep(5))
 tick('read'); tick('gym'); f = icon(); note('ticked on the widget, without opening the app: the day is done', f == ['IconDone'], f); widget('done')
 state(**lost); at(friday, '11:40'); n = len(sent()); at(friday, '11:50'); note('the phone held one back: sent later, once', n == 1 and len(sent()) == 1, sent())
+# an ordinary day, everything done the days before: two minutes isn't offered until it's late, and that evening is counted
+fine = {**lost, 'did': True, 'streak': 12, 'streakIfDone': 13, 'streakEnds': '', 'cryos': 2, 'lastTick': iso(ago(1)), 'doneDay': iso(ago(1)), 'weekMarks': 'dddd...'}
+state(**fine); at(friday, '16:10'); home(); time.sleep(1); start(LOCKED); wait(True, 12); w = says()
+note('an ordinary afternoon: the lock has its other words', 'Locked until' in w and '2 minutes' not in w and not [x for x in small() if 'quot' in x], [w[:160], small()])
+tap(LEAVE) if covered() else home(); sh(f'am force-stop {LOCKED}')
+at(friday, '21:05'); note('but late in the evening it does ask, and counts it', iso(friday) in ''.join(small()), small()); widget('late')
 # Monday: nothing is due yet, but it could be done
 monday = friday + datetime.timedelta(days=3)
 state(**{**lost, 'day': iso(friday)})
 for hhmm in ['10:31', '14:01', '18:31']: at(monday, hhmm)
-note('a day when nothing is due: still three', len(sent()) == 3, sent()); widget('free')
+note('a day when nothing is due: still three', len(sent()) == 3, sent()); widget('free'); r = rows(); note('the widget lists what could be done, and never says nothing is due', r[:1] == [('2', 'Tap to see today’s habits')], r)
+# changed from times a week to every day: due the next day, without opening the app
+def changed(**k):
+    state(**{**lost, 'day': iso(ago(1)), 'week_read': '5/5', 'week_gym': '5/5'})
+    s = sh(f'cat {PREFS}'); put(s.replace('&quot;times&quot;: 5', '&quot;times&quot;: 0, &quot;wk&quot;: &quot;&quot;') if k.get('daily') else s)
+changed(daily=True); at(friday, '10:31'); widget('changed'); r = rows(); note('changed to every day: on the widget the next day', r[:1] == [('2', 'Tap to see today’s habits')], r)
+changed(); at(friday, '10:31'); widget('weekdone'); r = rows(); note('the week is done: only then nothing is due', r[:1] == [('0', 'Nothing due today')], r)
+state(**{**lost, 'more': 10}); uid = sh(f'stat -c %u /data/data/{PKG}'); sh(f'cd /data/data/{PKG}/files/habit_art; for k in 0 1 2 3 4 5 6 7 8 9; do cp gym.png more$k.png; done; chown {uid}:{uid} *; restorecon -R .')
+at(friday, '10:31'); widget('many'); r = rows(); note('twelve habits: all of them in a widget placed by Android', r[:1] == [('12', 'Tap to see today’s habits')] and 'widget: placed' in sh(f'cat {DIAG}'), r)
+
+# a habit's own time, set on its calendar or in its editor. The app hasn't been opened that day: only the phone's alarm wakes it
+def own(n, secs=75):
+    """Waits for the n-th time habits' own times went off; what each one was"""
+    for _ in range(secs // 3):
+        o = re.findall(r'own time [\d:]+ [AP]M: ([^\n&<]+)', sh(f'cat {DIAG}'))[::-1]
+        if len(o) >= n: break
+        time.sleep(3)
+    return o
+def notes(kind): return sorted({int(x) for x in re.findall(r'NotificationRecord\([^\n]*pkg=' + re.escape(PKG) + r'[^\n]* id=(\d+)', sh('dumpsys notification --noredact')) if int(x) >> 16 == kind})
+send = lambda a: (sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.{a}'), time.sleep(4))
+ringing = lambda: 'AlarmActivity' in ''.join(re.findall(r'(?:topResumedActivity|mResumedActivity|ResumedActivity)[^\n]*', sh('dumpsys activity activities')))
+state(**{**lost, 'own_read': (600, False), 'own_gym': (601, False)}); home(); at(friday, '09:59', 40)
+o = own(1); w = popup(); card('own-note', 0); note('a habit’s own notification comes at its time, as the whole card', o == ['1 reminded, 0 rung'] and w is not None and w >= 150, [o, w])
+o = own(2, 90); n = notes(7); note('the next habit’s comes too, and both stay in the list', len(o) == 2 and len(n) == 2, [o, n])
+tick('read'); n = notes(7); note('done: its reminder leaves, the other stays', len(n) == 1, n)
+at(friday, '10:02'); o = own(3, 6); note('and none of them comes twice', len(o) == 2, o)
+state(**{**lost, 'own_read': (660, True), 'own_gym': (661, True)}); home(); at(friday, '10:59', 35); sh('input keyevent KEYCODE_SLEEP')
+o = own(1); time.sleep(3); up = ringing(); card('own-alarm', 0); note('an alarm with the screen off: it rings over the whole screen', o == ['0 reminded, 1 rung'] and up, [o, up])
+send('ALARM_SNOOZE'); sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'); home()
+o = own(2, 90); time.sleep(1); w = popup(); card('own-alarm-card', 0); note('the next alarm rings as the whole card, with its buttons', len(o) == 2 and w is not None and w >= 190, [o, w])
+send('ALARM_STOP'); kept = sh(f'cat {PREFS}'); note('stopping that one keeps the snoozed one', popup() is None and re.search('name="snoozed">[^<]*read', kept) is not None, re.findall('name="snoozed">[^<]*', kept))
+at(friday, '11:09', 40); o = own(3); note('the snoozed one rings again after 10 minutes', len(o) == 3 and o[2] == '0 reminded, 1 rung', o)
+time.sleep(70); n = notes(8); note('nobody answered: it leaves a note', len(n) == 1, n); card('own-missed', 0)
+tick('read'); n = notes(8); note('done: that note leaves too', not n, n)
 sh(f'am force-stop {PKG}; rm -f /data/data/{PKG}/shared_prefs/ultradian_clock.xml; date @{int(real + time.time())}'); time.sleep(2)
 
 print('\nWhat the lock wrote down:\n' + sh(f'cat /data/data/{PKG}/shared_prefs/ultradian_diag.xml').replace('&#10;', '\n')[:9000])

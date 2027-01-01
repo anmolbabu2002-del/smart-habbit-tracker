@@ -77,6 +77,7 @@ public class HabitLockService extends Service {
     private static volatile long aliveAt = 0;
     private BroadcastReceiver screen;
     private HabitLockScreen habitScreen;    // the Habit Lock screen that's up, if any
+    static volatile boolean covering = false; // a lock screen is up right now
     private int turn = 0;                   // counts lock screens, so the reason is a different one each time
     private boolean warning = false;        // its Cryo warning is open
     private long lastNotified = 0;
@@ -399,7 +400,7 @@ public class HabitLockService extends Service {
         // the old screen comes down only after the new one is up (below), so the locked app never
         // shows through, not even for a frame, and taps never reach it
         final View old = overlay;
-        overlay = null;
+        overlay = null; covering = false;
         overlayPackage = null;
         String name = appName(pkg);
         boolean focus = HabitLock.focusActive(this);
@@ -608,12 +609,12 @@ public class HabitLockService extends Service {
         lp.windowAnimations = 0; // no fade in or out (on Xiaomi the default window animation is a fade)
         try {
             windowManager.addView(screen, lp);
-            overlay = screen;
+            overlay = screen; covering = true;
             overlayPackage = pkg;
             lastAdded = System.currentTimeMillis();
             screen.sayWhenDrawn();
         } catch (Exception ignored) {
-            overlay = old; // couldn't add a new one: keep the old one rather than nothing
+            overlay = old; covering = old != null; // couldn't add a new one: keep the old one rather than nothing
             overlayPackage = old != null ? pkg : null;
             return;
         }
@@ -722,7 +723,7 @@ public class HabitLockService extends Service {
     /** Takes the lock down (after a button a touch later, so what it sent you to is drawn by then) */
     private void letGo(long ms) {
         View v = overlay;
-        overlay = null;
+        overlay = null; covering = false;
         overlayPackage = null;
         openTried = false;
         removeLater(v, ms, null);
@@ -736,7 +737,7 @@ public class HabitLockService extends Service {
                 // already gone
             }
         }
-        overlay = null;
+        overlay = null; covering = false;
         overlayPackage = null;
     }
 
@@ -820,6 +821,7 @@ public class HabitLockService extends Service {
             v.getLocationOnScreen(at);
             out.println("button " + (at[0] + v.getWidth() / 2) + " " + (at[1] + v.getHeight() / 2) + " " + ((TextView) v).getText());
         }
+        else if (v instanceof TextView) out.println("says " + ((TextView) v).getText());
         if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) buttons(((android.view.ViewGroup) v).getChildAt(i), out);
     }
 

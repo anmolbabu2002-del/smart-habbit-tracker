@@ -12,7 +12,6 @@
 :is(.pk, .pw) path { fill: none; stroke-linecap: round; stroke-linejoin: round; } .pk path[fill] { fill: #ff7a1f; }
 .pk-dots { stroke: #fff; opacity: .7; } .pk-shade { stroke: #141c3c; opacity: .28; }
 .pk-pole { stroke: #33415f; stroke-width: 2; } .pk .dark .pk-pole { stroke: #fff; }
-.pk text { font: 800 14px var(--font, inherit); font-family: inherit; fill: #fff; paint-order: stroke; stroke: rgba(43, 58, 95, .69); stroke-width: 3.4px; stroke-linejoin: round; }
 
 /* ── the tab ── */
 .screen.climb { padding: 0; min-height: 0; position: fixed; inset: 0; max-width: none; overflow: hidden; color: #26304d; } .screen.climb.dark { color: #fff; }
@@ -20,8 +19,17 @@
 .climb-head b { display: block; font-size: clamp(44px, 7.3vh, 62px); line-height: 1; font-weight: 900; letter-spacing: -1.5px; font-variant-numeric: tabular-nums; } .climb-head small { font-size: .42em; letter-spacing: 0; }
 .climb-head span { display: block; margin-top: 8px; font-size: clamp(16px, 2.2vh, 19px); font-weight: 800; }
 .climb-card { position: absolute; left: 16px; right: 16px; bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 14px); max-width: 480px; margin: 0 auto; padding: 15px 20px 17px; border-radius: 24px; background: var(--card); color: var(--ink); display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: baseline; }
-.climb-card i { grid-column: 1 / 3; font-style: normal; font-size: 14px; font-weight: 800; color: var(--ink-soft); } .climb-card b { font-size: clamp(18px, 5.4vw, 21px); line-height: 1.2; font-weight: 900; } .climb-card span { font-size: 16px; font-weight: 800; color: var(--ink-soft); white-space: nowrap; }
+.climb-card i { grid-column: 1; font-style: normal; font-size: 14px; font-weight: 800; color: var(--ink-soft); } .climb-card b { font-size: clamp(18px, 5.4vw, 21px); line-height: 1.2; font-weight: 900; } .climb-card span { font-size: 16px; font-weight: 800; color: var(--ink-soft); white-space: nowrap; }
 .climb.dark .climb-card { background: #252c5c; color: #fff; } .climb.dark .climb-card i, .climb.dark .climb-card span { color: #c3c8ea; }
+.climb-card b { grid-column: 1; } .climb-card.taps { cursor: pointer; }
+.climb-peaks { grid-column: 2; grid-row: 1; justify-self: end; display: inline-flex; align-items: center; gap: 3px; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 800; color: #b34607; } .climb.dark .climb-peaks, [data-theme="dark"] .climb-peaks { color: #ffb27a; }
+/* looking down: the whole mountain, and how far you've come on it */
+.climb-look { position: absolute; right: 0; top: -58px; width: 46px; height: 46px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--card); color: var(--ink); } .climb.dark .climb-look { background: #252c5c; color: #fff; } .climb-look:active { transform: scale(.94); }
+.climb-low { position: absolute; inset: 0; overflow: hidden; pointer-events: none; } .low-you { transition: opacity .3s; } .climb-head { animation: climb-head .4s ease-out; } @keyframes climb-head { from { opacity: 0; } }
+.pw text { font: 900 15px var(--font, inherit); font-family: inherit; fill: #fff; paint-order: stroke; stroke: rgba(43, 58, 95, .75); stroke-width: 3.6px; stroke-linejoin: round; }
+.peaks { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 18px 14px; } .peaks li { min-width: 0; }
+.peaks svg { display: block; width: 100%; aspect-ratio: 1 / 1.08; border-radius: 20px; } .peaks path { fill: none; stroke-linecap: round; stroke-linejoin: round; } .peaks-line { stroke: #ff7a1f; stroke-width: 6; } .peaks-shade { stroke: #141c3c; stroke-width: 7; opacity: .28; }
+.peaks b { display: block; margin-top: 9px; font-size: 16px; line-height: 1.2; font-weight: 900; } .peaks span { display: block; margin-top: 2px; font-size: 14px; font-weight: 700; color: var(--ink-soft); }
 .climb-card.bare, .climb.dark .climb-card.bare { display: block; padding: 0; background: none; }
 
 /* ── the small window on Today ── */

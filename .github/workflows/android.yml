@@ -70,7 +70,7 @@ jobs:
         working-directory: .github/android
         run: |
           javac -encoding UTF-8 -d "$RUNNER_TEMP/nl" NotoDay.java NotoLine.java NotoMood.java NotoNudge.java test/Noto*Test.java
-          for t in NotoLineTest NotoMoodTest NotoNudgeTest; do java -cp "$RUNNER_TEMP/nl" com.anmoljha.ultradian.$t; done
+          for t in NotoSmallTest NotoLineTest NotoMoodTest NotoNudgeTest; do java -cp "$RUNNER_TEMP/nl" com.anmoljha.ultradian.$t; done
 
       # What Gradle downloads doesn't change between builds: keep it, so they're quicker
       - uses: actions/cache@v4

@@ -32,7 +32,7 @@ public class NotoWidget extends AppWidgetProvider {
     @Override
     public void onUpdate(Context c, AppWidgetManager mgr, int[] ids) {
         for (int id : ids) mgr.updateAppWidget(id, build(c, id));
-        mgr.notifyAppWidgetViewDataChanged(ids, R.id.w_list);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) mgr.notifyAppWidgetViewDataChanged(ids, R.id.w_list);
     }
 
     @Override
@@ -54,7 +54,7 @@ public class NotoWidget extends AppWidgetProvider {
             int[] ids = mgr.getAppWidgetIds(new ComponentName(c, NotoWidget.class));
             if (ids == null || ids.length == 0) return;
             for (int id : ids) mgr.updateAppWidget(id, build(c, id));
-            mgr.notifyAppWidgetViewDataChanged(ids, R.id.w_list);
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) mgr.notifyAppWidgetViewDataChanged(ids, R.id.w_list);
         } catch (Exception ignored) {
             // the widget keeps its last picture
         }
@@ -73,6 +73,8 @@ public class NotoWidget extends AppWidgetProvider {
         boolean added;           // made today
         boolean alarm;           // ring an alarm at that time
         String nudge = "";       // the words for its reminder
+        boolean tiny;            // two minutes of it still make sense (app/src/lib/two.ts)
+        boolean slip;            // due yesterday and not done
         int times;               // times a week (its upcoming schedule), 0 = not a times-a-week habit
         int usual = -1;          // when it is mostly done (minutes), -1 = not known
         int[] weak = {};         // weekdays it slips most (0 = Sunday)
@@ -103,6 +105,7 @@ public class NotoWidget extends AppWidgetProvider {
     static List<Habit> habits(Context c, int ahead) {
         SharedPreferences p = HabitLock.prefs(c);
         java.util.Calendar on = java.util.Calendar.getInstance();
+        try { on.setTime(new java.text.SimpleDateFormat("yyyy-MM-dd HH", java.util.Locale.US).parse(HabitLock.today() + " 12")); } catch (Exception ignored) { /* the phone's own day */ } // the weekday of the day we go by, also when the phone's clock or zone was changed
         on.add(java.util.Calendar.DAY_OF_YEAR, ahead);
         String day = ahead == 0 ? HabitLock.today() : new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(on.getTime());
         boolean fresh = day.equals(p.getString("day", ""));
@@ -125,6 +128,7 @@ public class NotoWidget extends AppWidgetProvider {
                 h.at = o.optInt("at", -1);
                 h.alarm = o.optBoolean("alarm", false);
                 if (!fresh) {
+                    h.week = o.optString("wk", h.week); // it may go by another schedule from that day on
                     // another day than the one saved: the habit's own time, unless a plan was made for
                     // that day (Reflection: "when tomorrow?" after a slip, with or without an alarm)
                     JSONObject own = o.optJSONObject("own");
@@ -135,12 +139,14 @@ public class NotoWidget extends AppWidgetProvider {
                 h.added = fresh && o.optBoolean("added", false);
                 h.nudge = o.optString("nudge", "");
                 h.times = o.optInt("times", 0);
+                h.tiny = o.optBoolean("tiny", false);
                 h.usual = o.optInt("usual", -1);
                 JSONArray wk = o.optJSONArray("weak"), st = o.optJSONArray("steps");
                 if (wk != null) { h.weak = new int[wk.length()]; for (int k = 0; k < h.weak.length; k++) h.weak[k] = wk.optInt(k, -1); }
                 if (st != null) { h.steps = new String[st.length()]; for (int k = 0; k < h.steps.length; k++) h.steps[k] = st.optString(k); }
                 JSONArray nd = o.optJSONArray("next");
                 if (nd != null) { h.next = new int[nd.length()]; for (int k = 0; k < nd.length(); k++) h.next[k] = nd.optInt(k); }
+                h.slip = fresh ? o.optBoolean("slip", false) : slipped(p.getString("day", ""), o, h, on);
                 if (fresh) { if (!h.show) continue; }
                 else {
                     // a new day and the app not opened yet: work out today from what was saved
@@ -169,6 +175,18 @@ public class NotoWidget extends AppWidgetProvider {
         return out;
     }
 
+    /** Was it due the day before this one, and not done? For a day the app hasn't been opened on yet */
+    private static boolean slipped(String was, JSONObject o, Habit h, java.util.Calendar on) {
+        java.util.Calendar y = (java.util.Calendar) on.clone();
+        y.add(java.util.Calendar.DAY_OF_YEAR, -1);
+        String yesterday = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(y.getTime());
+        if (was.isEmpty() || was.compareTo(yesterday) > 0) return false;
+        if (was.equals(yesterday)) return o.optBoolean("req", true) && !o.optBoolean("done", false);
+        if (h.next == null) return h.times == 0; // every day; a times-a-week habit has no day of its own
+        for (int d : h.next) if (d == y.get(java.util.Calendar.DAY_OF_WEEK) - 1) return true;
+        return false;
+    }
+
     /** Tick a habit from the home screen (tick habits only; photo habits need the camera). */
     static void tick(Context c, String id) {
         if (id == null) return;
@@ -186,9 +204,11 @@ public class NotoWidget extends AppWidgetProvider {
                 if (id.equals(o.optString("id")) && !o.optBoolean("done") && !o.optBoolean("photo")) {
                     o.put("done", true);
                     // "1/3" becomes "2/3"
-                    String wk = o.optString("week", "");
-                    int sl = wk.indexOf('/');
-                    if (sl > 0) try { o.put("week", (Integer.parseInt(wk.substring(0, sl)) + 1) + wk.substring(sl)); } catch (Exception ignored) {}
+                    for (String k : new String[] {"week", "wk"}) {
+                        String wk = o.optString(k, "");
+                        int sl = wk.indexOf('/');
+                        if (sl > 0) try { o.put(k, (Integer.parseInt(wk.substring(0, sl)) + 1) + wk.substring(sl)); } catch (Exception ignored) {}
+                    }
                     changed = true;
                     old = !o.optBoolean("added");
                 }
@@ -230,9 +250,9 @@ public class NotoWidget extends AppWidgetProvider {
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.getJSONObject(i);
             Habit h = on.get(o.optString("id"));
-            o.put("done", false).put("added", false).put("show", h != null).put("req", h != null && h.req);
+            o.put("slip", h != null && h.slip).put("done", false).put("added", false).put("show", h != null).put("req", h != null && h.req);
             if (h == null) continue;
-            o.put("week", h.week).put("at", h.at).put("alarm", h.alarm);
+            o.put("week", h.week).put("wk", h.week).put("at", h.at).put("alarm", h.alarm);
             if (h.req) { due++; pending.put(h.name); }
         }
         for (String d : HabitLock.list(p.getString("cryoSaves", "[]"))) if (d.compareTo(today) >= 0) saves.put(d); // (the ones before are off the count below)
@@ -404,15 +424,38 @@ public class NotoWidget extends AppWidgetProvider {
         }
         d.quiet = quiet(c, today);
         d.best = Math.max(p.getInt("best", 0), d.streak);
+        d.tinyDays = tinyDays(p, today).size();
+        // (d.off, d.cryo and the rest are known by now) the first open habit a hard day makes small
+        for (Habit h : owed) { about(d, h); if (d.small()) { d.two = h.name; break; } }
         if (!owed.isEmpty()) about(d, owed.get(0));
         d.peak = p.getString("peak", "");
         d.peakDays = peakDays(p, today);
         return d;
     }
 
+    /** The other evenings this week Noto asked for just two minutes */
+    private static List<String> tinyDays(SharedPreferences p, String today) {
+        List<String> out = new ArrayList<>();
+        for (String d : HabitLock.list(p.getString("tinyDays", "[]"))) if (!d.equals(today) && mondayOf(d).equals(mondayOf(today))) out.add(d);
+        return out;
+    }
+
+    /** Counts this evening, once "just 2 minutes" is being said (the day after a miss doesn't count: NotoDay.small) */
+    static void countSmall(Context c) {
+        SharedPreferences p = HabitLock.prefs(c);
+        String today = HabitLock.today();
+        NotoDay d = day(c, new NotoDay());
+        if (d.two.isEmpty()) return;
+        for (Habit h : owed(c)) if (h.name.equals(d.two)) { about(d, h); break; }
+        List<String> all = tinyDays(p, today);
+        if (!d.afterMiss()) all.add(today);
+        String s = new JSONArray(all).toString();
+        if (!s.equals(p.getString("tinyDays", "[]"))) p.edit().putString("tinyDays", s).apply();
+    }
+
     /** The habit to talk about */
     static void about(NotoDay d, Habit h) {
-        d.first = h.name; d.votes = h.votes; d.who = h.who; d.at = h.at; d.usual = h.at >= 0 ? -1 : h.usual;
+        d.first = h.name; d.votes = h.votes; d.who = h.who; d.at = h.at; d.slip = h.slip; d.tiny = h.tiny; d.usual = h.at >= 0 ? -1 : h.usual;
         d.weak = false;
         for (int w : h.weak) if (w == d.weekday) d.weak = true;
         d.step = h.steps.length == 0 ? "" : h.steps[Math.floorMod(d.day, h.steps.length)];
@@ -458,7 +501,9 @@ public class NotoWidget extends AppWidgetProvider {
         v.setImageViewResource(R.id.w_noto, art(c, "widget_sticker_" + face, R.drawable.widget_sticker_normal));
         // one line from Noto about how the habits stand right now
         v.setTextViewText(R.id.w_head, say.say());
-        v.setTextViewText(R.id.w_empty, none ? "Tap to add a habit in Noto" : "Nothing due today");
+        // shown while the list has no rows: only a day without any may say so (the rows can also just not be there yet)
+        List<Habit> list = ordered(c);
+        v.setTextViewText(R.id.w_empty, none ? "Tap to add a habit in Noto" : list.isEmpty() ? "Nothing due today" : "Tap to see today’s habits");
         // the streak: its flame form and days; faded until today is done (it isn't extended yet). Without one: the day it starts
         boolean first = streak == 0 && !none && !say.cryo;
         v.setViewVisibility(R.id.w_streak_pill, streak > 0 || first ? View.VISIBLE : View.GONE);
@@ -474,10 +519,17 @@ public class NotoWidget extends AppWidgetProvider {
         v.setProgressBar(R.id.w_progress, Math.max(total, 1), allDone ? Math.max(total, 1) : done, false);
         v.setOnClickPendingIntent(R.id.w_banner, openIntent(c, null, 7310));
 
-        // every habit, scrolling: rows come from NotoWidgetService; taps go to WidgetActionActivity
-        Intent svc = new Intent(c, NotoWidgetService.class).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
-        svc.setData(Uri.parse("ultradian://widget/" + widgetId));
-        v.setRemoteAdapter(R.id.w_list, svc);
+        // every habit, scrolling; taps go to WidgetActionActivity. From Android 12 the rows go along with the widget itself.
+        // Before that the phone fetches them from NotoWidgetService, which a battery saver can hold back
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            RemoteViews.RemoteCollectionItems.Builder rows = new RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1);
+            for (Habit h : list) rows.addItem(h.id.hashCode(), row(c, h));
+            v.setRemoteAdapter(R.id.w_list, rows.build());
+        } else {
+            Intent svc = new Intent(c, NotoWidgetService.class).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
+            svc.setData(Uri.parse("ultradian://widget/" + widgetId));
+            v.setRemoteAdapter(R.id.w_list, svc);
+        }
         v.setEmptyView(R.id.w_list, R.id.w_empty);
         int mutable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? PendingIntent.FLAG_MUTABLE : 0;
         Intent tap = new Intent(c, WidgetActionActivity.class);
@@ -493,19 +545,46 @@ public class NotoWidget extends AppWidgetProvider {
         android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w, (int) (200 * dp), android.graphics.Bitmap.Config.ARGB_8888);
         android.graphics.Canvas on = new android.graphics.Canvas(b);
         List<RemoteViews> parts = new ArrayList<>();
-        parts.add(build(c, 0));
-        for (Habit h : ordered(c)) parts.add(row(c, h));
+        parts.add(null); // the widget itself: see placed()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) for (Habit h : ordered(c)) parts.add(row(c, h)); // (from Android 12 they are in the widget itself)
         for (int i = 0; i < parts.size(); i++) {
-            View v = parts.get(i).apply(c, new android.widget.FrameLayout(c));
+            View v = i == 0 ? placed(c) : parts.get(i).apply(c, new android.widget.FrameLayout(c));
             int wide = i == 0 ? w : w - (int) (16 * dp);
             v.measure(View.MeasureSpec.makeMeasureSpec(wide, View.MeasureSpec.EXACTLY), i == 0 ? View.MeasureSpec.makeMeasureSpec(b.getHeight(), View.MeasureSpec.EXACTLY) : View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
             v.layout(0, 0, v.getMeasuredWidth(), v.getMeasuredHeight());
+            if (i == 0) { // for the phone test: the rows really in the list
+                android.widget.ListView l = v.findViewById(R.id.w_list);
+                Diag.log(c, "widget: " + (l.getAdapter() == null ? 0 : l.getAdapter().getCount()) + " rows, without them: " + ((android.widget.TextView) v.findViewById(R.id.w_empty)).getText());
+            }
             on.save();
             if (i > 0) { on.translate(8 * dp, y); y += v.getMeasuredHeight(); }
             v.draw(on);
             on.restore();
         }
         try (java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(c.getFilesDir(), "widget.png"))) { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out); } catch (Exception e) { Diag.log(c, "no picture of the widget: " + e); }
+    }
+
+    /** For the phone test: the widget as Android itself hands it to a home screen (the test lets the app place its own) */
+    private static View placed(Context c) {
+        Context app = c.getApplicationContext();
+        AppWidgetManager mgr = AppWidgetManager.getInstance(app);
+        android.appwidget.AppWidgetHost host = new android.appwidget.AppWidgetHost(app, 77);
+        try {
+            int id = host.allocateAppWidgetId();
+            if (mgr.bindAppWidgetIdIfAllowed(id, new ComponentName(app, NotoWidget.class))) {
+                mgr.updateAppWidget(id, build(app, id));
+                View v = host.createView(app, id, mgr.getAppWidgetInfo(id));
+                Diag.log(c, "widget: placed");
+                return v;
+            }
+        } catch (Exception e) {
+            Diag.log(c, "widget: not placed, " + e);
+        } finally {
+            host.deleteHost();
+        }
+        android.appwidget.AppWidgetHostView v = new android.appwidget.AppWidgetHostView(app);
+        v.updateAppWidget(build(app, 0));
+        return v;
     }
 
     private static final int[] WEEK = {R.id.w_day0, R.id.w_day1, R.id.w_day2, R.id.w_day3, R.id.w_day4, R.id.w_day5, R.id.w_day6};
