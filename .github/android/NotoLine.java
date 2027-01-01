@@ -15,9 +15,9 @@ final class NotoLine extends NotoDay {
         if (flex > 0 && !allDone) { // nothing due, but one of these could be done
             int more = weekGoal - weekDone;
             if (!two.isEmpty()) return pick("Just 2 minutes. It counts: " + two, again() ? "Even 2 minutes lights it again: " + two : null);
-            if (again()) return pick("Nothing is due, but one day lights it again: " + it, "Today can be day 1: " + it);
+            if (again()) return pick("One day lights it again: " + it, "Today can be day 1: " + it);
             if (usualNow()) return pick("Your usual time. " + it);
-            return pick("Nothing due today. Get ahead: " + it, more == 1 ? "One more and the week is done: " + it : more > 1 ? more + " more this week. Good day for: " + it : null);
+            return pick("Good day for: " + it, more == 1 ? "One more and the week is done: " + it : more > 1 ? more + " more this week. Today? " + it : null);
         }
         if (!allDone && (rest || total == 0)) return pick("Nothing due today. Rest well.", "A day off. You’re right on track.");
         if (allDone) {

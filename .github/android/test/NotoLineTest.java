@@ -27,7 +27,7 @@ public class NotoLineTest {
             check(!n.again() || total == 0 || done > 0 || s.matches("(?s).*(day 1|Day 1|lights it again|did [0-9]+ days|apps|Still time|One left|Next at|It’s time|Still waiting|usual time|mostly do|Shoes on|lock).*"), "a lost streak, and nothing about it", n, s);
             if (n.rest) { // nothing due, but a times-a-week habit could be done
                 n.rest = false; n.flex = 2; n.first = name; n.weekGoal = 3; n.weekDone = day % 3; String g = n.say();
-                check(g.length() <= 70 && g.contains(NotoLine.name(name)) && !g.contains("null") && !g.contains(" 0 ") && !g.contains(" 1 more"), "a free day", n, g);
+                check(g.length() <= 70 && g.contains(NotoLine.name(name)) && !g.contains("null") && !g.contains(" 0 ") && !g.contains(" 1 more") && !g.toLowerCase().contains("nothing"), "a free day", n, g);
                 if (name.equals("Gym")) all.add(g); n.rest = true; n.flex = 0; n.first = "";
             } longest = Math.max(longest, s.length());
             if (!n.none && !n.allDone && !n.cryo) { // a hard day: just two minutes, as true as the rest

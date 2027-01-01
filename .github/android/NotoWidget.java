@@ -32,7 +32,7 @@ public class NotoWidget extends AppWidgetProvider {
     @Override
     public void onUpdate(Context c, AppWidgetManager mgr, int[] ids) {
         for (int id : ids) mgr.updateAppWidget(id, build(c, id));
-        mgr.notifyAppWidgetViewDataChanged(ids, R.id.w_list);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) mgr.notifyAppWidgetViewDataChanged(ids, R.id.w_list);
     }
 
     @Override
@@ -54,7 +54,7 @@ public class NotoWidget extends AppWidgetProvider {
             int[] ids = mgr.getAppWidgetIds(new ComponentName(c, NotoWidget.class));
             if (ids == null || ids.length == 0) return;
             for (int id : ids) mgr.updateAppWidget(id, build(c, id));
-            mgr.notifyAppWidgetViewDataChanged(ids, R.id.w_list);
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) mgr.notifyAppWidgetViewDataChanged(ids, R.id.w_list);
         } catch (Exception ignored) {
             // the widget keeps its last picture
         }
@@ -105,6 +105,7 @@ public class NotoWidget extends AppWidgetProvider {
     static List<Habit> habits(Context c, int ahead) {
         SharedPreferences p = HabitLock.prefs(c);
         java.util.Calendar on = java.util.Calendar.getInstance();
+        try { on.setTime(new java.text.SimpleDateFormat("yyyy-MM-dd HH", java.util.Locale.US).parse(HabitLock.today() + " 12")); } catch (Exception ignored) { /* the phone's own day */ } // the weekday of the day we go by, also when the phone's clock or zone was changed
         on.add(java.util.Calendar.DAY_OF_YEAR, ahead);
         String day = ahead == 0 ? HabitLock.today() : new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(on.getTime());
         boolean fresh = day.equals(p.getString("day", ""));
@@ -127,6 +128,7 @@ public class NotoWidget extends AppWidgetProvider {
                 h.at = o.optInt("at", -1);
                 h.alarm = o.optBoolean("alarm", false);
                 if (!fresh) {
+                    h.week = o.optString("wk", h.week); // it may go by another schedule from that day on
                     // another day than the one saved: the habit's own time, unless a plan was made for
                     // that day (Reflection: "when tomorrow?" after a slip, with or without an alarm)
                     JSONObject own = o.optJSONObject("own");
@@ -202,9 +204,11 @@ public class NotoWidget extends AppWidgetProvider {
                 if (id.equals(o.optString("id")) && !o.optBoolean("done") && !o.optBoolean("photo")) {
                     o.put("done", true);
                     // "1/3" becomes "2/3"
-                    String wk = o.optString("week", "");
-                    int sl = wk.indexOf('/');
-                    if (sl > 0) try { o.put("week", (Integer.parseInt(wk.substring(0, sl)) + 1) + wk.substring(sl)); } catch (Exception ignored) {}
+                    for (String k : new String[] {"week", "wk"}) {
+                        String wk = o.optString(k, "");
+                        int sl = wk.indexOf('/');
+                        if (sl > 0) try { o.put(k, (Integer.parseInt(wk.substring(0, sl)) + 1) + wk.substring(sl)); } catch (Exception ignored) {}
+                    }
                     changed = true;
                     old = !o.optBoolean("added");
                 }
@@ -248,7 +252,7 @@ public class NotoWidget extends AppWidgetProvider {
             Habit h = on.get(o.optString("id"));
             o.put("slip", h != null && h.slip).put("done", false).put("added", false).put("show", h != null).put("req", h != null && h.req);
             if (h == null) continue;
-            o.put("week", h.week).put("at", h.at).put("alarm", h.alarm);
+            o.put("week", h.week).put("wk", h.week).put("at", h.at).put("alarm", h.alarm);
             if (h.req) { due++; pending.put(h.name); }
         }
         for (String d : HabitLock.list(p.getString("cryoSaves", "[]"))) if (d.compareTo(today) >= 0) saves.put(d); // (the ones before are off the count below)
@@ -497,7 +501,9 @@ public class NotoWidget extends AppWidgetProvider {
         v.setImageViewResource(R.id.w_noto, art(c, "widget_sticker_" + face, R.drawable.widget_sticker_normal));
         // one line from Noto about how the habits stand right now
         v.setTextViewText(R.id.w_head, say.say());
-        v.setTextViewText(R.id.w_empty, none ? "Tap to add a habit in Noto" : "Nothing due today");
+        // shown while the list has no rows: only a day without any may say so (the rows can also just not be there yet)
+        List<Habit> list = ordered(c);
+        v.setTextViewText(R.id.w_empty, none ? "Tap to add a habit in Noto" : list.isEmpty() ? "Nothing due today" : "Tap to see today’s habits");
         // the streak: its flame form and days; faded until today is done (it isn't extended yet). Without one: the day it starts
         boolean first = streak == 0 && !none && !say.cryo;
         v.setViewVisibility(R.id.w_streak_pill, streak > 0 || first ? View.VISIBLE : View.GONE);
@@ -513,10 +519,17 @@ public class NotoWidget extends AppWidgetProvider {
         v.setProgressBar(R.id.w_progress, Math.max(total, 1), allDone ? Math.max(total, 1) : done, false);
         v.setOnClickPendingIntent(R.id.w_banner, openIntent(c, null, 7310));
 
-        // every habit, scrolling: rows come from NotoWidgetService; taps go to WidgetActionActivity
-        Intent svc = new Intent(c, NotoWidgetService.class).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
-        svc.setData(Uri.parse("ultradian://widget/" + widgetId));
-        v.setRemoteAdapter(R.id.w_list, svc);
+        // every habit, scrolling; taps go to WidgetActionActivity. From Android 12 the rows go along with the widget itself.
+        // Before that the phone fetches them from NotoWidgetService, which a battery saver can hold back
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            RemoteViews.RemoteCollectionItems.Builder rows = new RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1);
+            for (Habit h : list) rows.addItem(h.id.hashCode(), row(c, h));
+            v.setRemoteAdapter(R.id.w_list, rows.build());
+        } else {
+            Intent svc = new Intent(c, NotoWidgetService.class).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
+            svc.setData(Uri.parse("ultradian://widget/" + widgetId));
+            v.setRemoteAdapter(R.id.w_list, svc);
+        }
         v.setEmptyView(R.id.w_list, R.id.w_empty);
         int mutable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? PendingIntent.FLAG_MUTABLE : 0;
         Intent tap = new Intent(c, WidgetActionActivity.class);
@@ -533,12 +546,16 @@ public class NotoWidget extends AppWidgetProvider {
         android.graphics.Canvas on = new android.graphics.Canvas(b);
         List<RemoteViews> parts = new ArrayList<>();
         parts.add(build(c, 0));
-        for (Habit h : ordered(c)) parts.add(row(c, h));
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) for (Habit h : ordered(c)) parts.add(row(c, h)); // (from Android 12 they are in the widget itself)
         for (int i = 0; i < parts.size(); i++) {
             View v = parts.get(i).apply(c, new android.widget.FrameLayout(c));
             int wide = i == 0 ? w : w - (int) (16 * dp);
             v.measure(View.MeasureSpec.makeMeasureSpec(wide, View.MeasureSpec.EXACTLY), i == 0 ? View.MeasureSpec.makeMeasureSpec(b.getHeight(), View.MeasureSpec.EXACTLY) : View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
             v.layout(0, 0, v.getMeasuredWidth(), v.getMeasuredHeight());
+            if (i == 0) { // for the phone test: the rows really in the list
+                android.widget.ListView l = v.findViewById(R.id.w_list);
+                Diag.log(c, "widget: " + (l.getAdapter() == null ? 0 : l.getAdapter().getCount()) + " rows, without them: " + ((android.widget.TextView) v.findViewById(R.id.w_empty)).getText());
+            }
             on.save();
             if (i > 0) { on.translate(8 * dp, y); y += v.getMeasuredHeight(); }
             v.draw(on);

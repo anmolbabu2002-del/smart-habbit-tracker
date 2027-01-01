@@ -380,6 +380,9 @@ def at(day, hhmm, sec=5, wake=True):
 def sent(): return [l for l in re.findall(r'reminder: ([^\n&<]+)', sh(f'cat {DIAG}'))][::-1]
 
 
+def rows(): return re.findall(r'widget: (\d+) rows, without them: ([^\n&<]+)', sh(f'cat {DIAG}'))
+
+
 def small(): return re.findall(r'name="tinyDays">([^<]*)', sh(f'cat {PREFS}'))
 
 
@@ -426,7 +429,13 @@ at(friday, '21:05'); note('but late in the evening it does ask, and counts it', 
 monday = friday + datetime.timedelta(days=3)
 state(**{**lost, 'day': iso(friday)})
 for hhmm in ['10:31', '14:01', '18:31']: at(monday, hhmm)
-note('a day when nothing is due: still three', len(sent()) == 3, sent()); widget('free')
+note('a day when nothing is due: still three', len(sent()) == 3, sent()); widget('free'); r = rows(); note('the widget lists what could be done, and never says nothing is due', r[:1] == [('2', 'Tap to see today’s habits')], r)
+# changed from times a week to every day: due the next day, without opening the app
+def changed(**k):
+    state(**{**lost, 'day': iso(ago(1)), 'week_read': '5/5', 'week_gym': '5/5'})
+    s = sh(f'cat {PREFS}'); put(s.replace('&quot;times&quot;: 5', '&quot;times&quot;: 0, &quot;wk&quot;: &quot;&quot;') if k.get('daily') else s)
+changed(daily=True); at(friday, '10:31'); widget('changed'); r = rows(); note('changed to every day: on the widget the next day', r[:1] == [('2', 'Tap to see today’s habits')], r)
+changed(); at(friday, '10:31'); widget('weekdone'); r = rows(); note('the week is done: only then nothing is due', r[:1] == [('0', 'Nothing due today')], r)
 
 # a habit's own time, set on its calendar or in its editor. The app hasn't been opened that day: only the phone's alarm wakes it
 def own(n, secs=75):
