@@ -21,7 +21,7 @@ export interface BubbleCtx {
   streak: number;
   focusMinutes: number;     // the user's usual focus length
   usage: Usage | null;
-  reflected?: boolean;      // false = from 6 PM, tonight's Reflection card has something to do (a plan or a 1% step)
+  step?: 'result' | 'fix' | 'grow'; // the 1% page has something to look at (lib/trial.ts)
   two?: string;             // a hard day: the phone asks just two minutes of this habit (lib/two.ts)
   name?: string;            // what Noto calls you (Settings)
 }
@@ -80,11 +80,10 @@ export function bubbleFor(c: BubbleCtx): Bubble | null {
   // 1'. A hard day: two minutes of one habit. Before tonight's planning, which would give today up (that's for after 10 PM)
   if (c.two && !c.allDone && [...c.left, ...(c.optional || [])].includes(c.two) && nowMin < 22 * 60) return { title: 'Just 2 minutes.', line: `${c.two}. It still counts.`, mood: 'happy', tappable };
 
-  // 1a. From 6 PM: tonight's Reflection card is waiting (tap opens Reflection)
-  if (nowMin >= 18 * 60 && c.reflected === false) {
-    if (c.allDone) return { title: 'All done for today!', line: 'Your 1% step for tomorrow is ready. Tap to see it.', mood: 'cheer', tappable: true, reflect: true };
-    return { title: n ? `${togo}.` : 'Your 1% step is ready.', line: n ? 'If not tonight, pick when tomorrow. Tap to plan it.' : 'Tap to see it.', mood: 'happy', tappable: true, reflect: true };
-  }
+  // 1a. The 1% page has something (tap opens it): a week's change is over, or a habit could use one. Never in the way of
+  // tonight's habits: when they're done, or after the lock
+  if (c.step === 'result' && (c.allDone || nowMin < 12 * 60 || nowMin >= 21 * 60)) return { title: 'Your 7 days are up.', line: 'Did the change help? Tap to see.', mood: 'happy', tappable: true, reflect: true };
+  if (c.step && c.step !== 'result' && (c.allDone || nowMin >= 21 * 60)) return { title: c.allDone ? 'All done for today!' : 'One small change?', line: c.step === 'grow' ? 'Ready to get 1% better? Tap to see.' : 'One habit could use some help. Tap to fix it.', mood: c.allDone ? 'cheer' : 'happy', tappable: true, reflect: true };
 
   // 1b. Rest day: habits exist but none is due today (e.g. a Mon/Wed/Fri habit on a Tuesday)
   if (!c.dueToday && !c.allDone) {

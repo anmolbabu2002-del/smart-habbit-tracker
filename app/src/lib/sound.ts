@@ -7,7 +7,7 @@ import { feel, type Feel } from './native';
 
 export type Sfx =
   | 'tap' | 'toggle' | 'add' | 'pop' | 'check' | 'habit' | 'combo' | 'allDone' | 'streak' | 'evolve'
-  | 'focusStart' | 'focusEnd' | 'feat' | 'locked' | 'error' | 'giveUp' | 'shutter' | 'whoosh' | 'pass' | 'tick' | 'bowl' | 'breath' | 'chimeIn' | 'chimeOut' | 'chimeHold' | 'rustle' | 'knock' | 'count' | 'fill' | 'pip' | 'land'
+  | 'focusStart' | 'focusEnd' | 'feat' | 'locked' | 'error' | 'giveUp' | 'shutter' | 'whoosh' | 'pass' | 'tick' | 'notch' | 'bowl' | 'chimeIn' | 'chimeOut' | 'chimeHold' | 'rustle' | 'knock' | 'count' | 'fill' | 'pip' | 'land'
   | 'float' | 'camp' | 'grow' | 'summit' | 'hold';
 
 let ctx: AudioContext | null = null;
@@ -180,7 +180,7 @@ function sparkle(c: AudioContext, at: number, count = 8, spread = 0.6, vol = 0.0
   }
 }
 
-// the meditation screen's sounds (unchanged): plain sine bells
+// Noto's breathing exercise: plain sine bells
 function bell(c: AudioContext, freq: number, at: number, dur = 0.5, vol = 0.22) {
   const bus = c.createGain(); out(c, bus, 0.35);
   sine(c, freq, at, dur, vol, bus, 0.005);
@@ -194,7 +194,7 @@ function bell(c: AudioContext, freq: number, at: number, dur = 0.5, vol = 0.22) 
 const SILENT: Sfx[] = ['tap', 'toggle'];
 
 // the vibration that goes with each sound (sound and touch together, like the big apps); sounds
-// that repeat (timers, meditation bells) don't vibrate
+// that repeat (timers, breathing bells) don't vibrate
 const FEEL: Partial<Record<Sfx, Feel>> = {
   toggle: 'toggle', add: 'pop', pop: 'click', check: 'success', habit: 'rise', combo: 'success', allDone: 'party',
   streak: 'party', evolve: 'party', feat: 'party', count: 'success', fill: 'heavy', pip: 'tick', land: 'tick', focusStart: 'rise', focusEnd: 'success', pass: 'success',
@@ -218,6 +218,10 @@ export function play(name: Sfx, step = 0) {
       else if (step === 4) mallet(c, NOTE(88), t, 0.04, { dur: 0.05, send: 0.18, bright: 0.25 });
       else if (step === 5) sine(c, 92, t, 0.2, 0.09, dryBus!, 0.012);
       else noise(c, t, step === 3 ? 0.13 : 0.09, { vol: step === 1 ? 0.022 : 0.032, from: step === 3 ? 900 : 520, to: step === 3 ? 420 : 260, q: 0.5, type: 'lowpass', send: 0.04 });
+      break;
+    case 'notch': // the focus dial: a soft wooden tock, a little higher with every step; every half hour it's fuller
+      mallet(c, NOTE(60 + step * 0.5), t, step % 6 ? 0.1 : 0.15, { dur: step % 6 ? 0.07 : 0.16, send: step % 6 ? 0.02 : 0.1, bright: 0.25 });
+      if (step % 6 === 0) mallet(c, NOTE(48 + step * 0.5), t, 0.12, { dur: 0.16, send: 0.06, bright: 0.2 });
       break;
     case 'tick':
       mallet(c, NOTE(98), t, 0.035, { dur: 0.04, send: 0, bright: 0.3 });
@@ -362,9 +366,6 @@ export function play(name: Sfx, step = 0) {
       noise(c, t, 0.08, { vol: 0.05, from: 2500, q: 2 });
       break;
     }
-    case 'breath': // a soft airy swell for phase changes
-      noise(c, t, 0.9, { vol: 0.025, from: 400, to: 900, q: 0.5, type: 'lowpass' });
-      break;
     case 'chimeIn': // soft rising pair for "breathe in"
       bell(c, NOTE(76), t, 1.4, 0.07); bell(c, NOTE(81), t + 0.35, 1.6, 0.07);
       break;

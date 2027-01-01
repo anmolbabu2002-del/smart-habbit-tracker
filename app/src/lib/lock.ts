@@ -8,7 +8,7 @@ import { slipped } from './improve';
 import { identityOf, votesOf } from './identity';
 import { nudgeFor, stepsFor } from './nudge';
 import { bestRun, usualOf, weakDays } from './patterns';
-import { cryoAhead, cryoUnlocked, freezesOf, streakOf, weekDays } from './streak';
+import { cryoUnlocked, freezesOf, streakOf, weekDays } from './streak';
 import { syncHabitArt } from './habitArt';
 import { needsPhoto } from './proof';
 import { livePlans, planOf } from './improve';
@@ -99,7 +99,7 @@ export function syncLock() {
   if (!isNative) return;
   clearTimeout(timer);
   timer = window.setTimeout(() => {
-    const s = getState(), left = pendingHabits(s), a = s.focus.active, ahead = cryoAhead(s);
+    const s = getState(), left = pendingHabits(s), a = s.focus.active;
     native<{ needs?: Need[]; two?: string }>(PLUGIN, 'update', {
       enabled: s.lock.enabled,
       lockFrom: lockHours().start,
@@ -124,9 +124,7 @@ export function syncLock() {
       ...peak(s),
       streak: streakOf(s),
       streakIfDone: streakOf({ ...s, perfectDays: s.perfectDays.includes(today()) ? s.perfectDays : [...s.perfectDays, today()] }), // for the widget, when its tick finishes the day
-      streakEnds: ahead.ends, // so reminders know whether missing today really ends it
-      cryoSaves: JSON.stringify(ahead.saves), // days a Cryo will save if missed: the lock screen counts those before today as spent
-      cryos: freezesOf(s), // left this week, for the lock screen's "Use a Cryo"
+      cryos: freezesOf(s), // left this week; the phone judges the days after this by itself (HabitLock.days)
       cryoWeek: weekOf(today()), // the phone gives 2 new ones on Monday by itself (HabitLock.cryosLeft)
       cryoDay: cryoUnlocked(s) ? today() : '',
       lockWords: LOCK_WORDS,
@@ -136,7 +134,7 @@ export function syncLock() {
       focusAlarms: !!s.focus.silence && !!s.focus.blockCalls && !!s.focus.blockAlarms,
       // every habit: 'show' = on today's list; 'next' = its days from tomorrow (null = any day), 'wk' = its week as tomorrow's schedule counts it, so the
       // widget can show the right list after midnight even before the app is opened
-      widget: s.habits.map(h => { const n = upcomingSchedule(h); return { id: h.id, name: label(h), color: h.color, photo: needsPhoto(h.name), done: h.history.includes(today()), req: isRequired(h), show: isShown(h), week: weekLabel(h), wk: n.kind === 'weekly' ? `${doneThisWeek(h)}/${weekTarget(h, addDays(today(), 1))}` : '', who: identityOf(h), votes: votesOf(h), next: n.kind === 'days' ? n.days : null, times: n.kind === 'weekly' ? n.times : 0, ...timesOf(s, h), usual: usualOf(h), tiny: twoFits(h.name), slip: slipped(h, addDays(today(), -1)), weak: weakDays(h), steps: stepsFor(h), added: h.createdAt === today(), nudge: (planOf(s, h.id)?.at ?? h.at) != null ? nudgeFor(h) : '' }; })
+      widget: s.habits.map(h => { const n = upcomingSchedule(h); return { id: h.id, name: label(h), color: h.color, photo: needsPhoto(h.name), done: h.history.includes(today()), req: isRequired(h), show: isShown(h), week: weekLabel(h), wk: n.kind === 'weekly' ? `${doneThisWeek(h)}/${weekTarget(h, addDays(today(), 1))}` : '', who: identityOf(h), votes: votesOf(h), next: n.kind === 'days' ? n.days : null, times: n.kind === 'weekly' ? n.times : 0, ...timesOf(s, h), usual: usualOf(h), tiny: twoFits(h.name), slip: slipped(h, addDays(today(), -1)), weak: weakDays(h), steps: stepsFor(h), added: h.createdAt === today(), nudge: (planOf(s, h.id)?.at ?? h.at) != null ? nudgeFor(h, planOf(s, h.id)) : '' }; })
     }).then(r => { heardNeeds(r?.needs); heardTwo(r?.two); }).catch(e => console.warn('Habit Lock: update failed', e));
     syncHabitArt(s.habits).catch(() => {});
   }, 250);

@@ -227,8 +227,8 @@ public class NotoWidget extends AppWidgetProvider {
                 .putString("pending", pending.toString())
                 .putString("widgetTicks", ticks.toString())
                 .putString("lastTick", today);
-            // the last one due: apps unlock now. With nothing due, anything done wins the day (lib/streak.ts dayDone)
-            if (pending.length() == 0 && (reqCount > 0 || old)) e.putString("doneDay", today);
+            // the last one due: apps unlock now. With nothing due, anything done wins the day, but a habit made today only starts a streak (lib/streak.ts dayEarned)
+            if (pending.length() == 0 && (reqCount > 0 || old || p.getInt("streak", 0) == 0)) e.putString("doneDay", today);
             e.apply();
         } catch (Exception ignored) {
             return;
@@ -242,7 +242,7 @@ public class NotoWidget extends AppWidgetProvider {
         SharedPreferences p = HabitLock.prefs(c);
         String today = HabitLock.today(), was = p.getString("day", "");
         if (today.equals(was)) return true;
-        JSONArray a = new JSONArray(p.getString("widget", "[]")), pending = new JSONArray(), saves = new JSONArray();
+        JSONArray a = new JSONArray(p.getString("widget", "[]")), pending = new JSONArray();
         if (was.isEmpty() || was.compareTo(today) > 0 || a.length() == 0) return false;
         java.util.Map<String, Habit> on = new java.util.HashMap<>();
         for (Habit h : habits(c)) on.put(h.id, h);
@@ -255,10 +255,12 @@ public class NotoWidget extends AppWidgetProvider {
             o.put("week", h.week).put("wk", h.week).put("at", h.at).put("alarm", h.alarm);
             if (h.req) { due++; pending.put(h.name); }
         }
-        for (String d : HabitLock.list(p.getString("cryoSaves", "[]"))) if (d.compareTo(today) >= 0) saves.put(d); // (the ones before are off the count below)
-        int streak = HabitLock.streak(c);
-        p.edit().putString("weekMarks", week(c)).putInt("cryos", HabitLock.cryosLeft(c)).putString("cryoWeek", HabitLock.weekStart()).putString("cryoSaves", saves.toString())
-            .putInt("streak", streak).putInt("streakIfDone", streak + 1).putString("streakEnds", streak == 0 ? "" : p.getString("streakEnds", ""))
+        HabitLock.Days so = HabitLock.days(c); // the days since are judged here, and kept
+        int streak = so.streak;
+        // a Cryo spent on the lock screen today is still on its way to the app: not off this count, days() takes it off
+        int cryos = so.cryos + (HabitLock.cryoPending(c).contains(today) ? 1 : 0);
+        p.edit().putString("weekMarks", week(c)).putInt("cryos", cryos).putString("cryoWeek", HabitLock.weekStart())
+            .putInt("streak", streak).putInt("streakIfDone", streak + 1)
             .putInt("peakDays", peakDays(p, today)).putInt("habitCount", due).putString("pending", pending.toString()).putString("allHabits", pending.toString())
             .putString("widget", a.toString()).putString("day", today).apply();
         return true;
@@ -286,11 +288,10 @@ public class NotoWidget extends AppWidgetProvider {
      *  The app sends it; the days since are filled in here */
     static String week(Context c) {
         SharedPreferences p = HabitLock.prefs(c);
-        String today = HabitLock.today(), was = p.getString("day", ""), sent = p.getString("weekMarks", ""), monday = mondayOf(today), doneDay = p.getString("doneDay", "");
-        List<String> saves = HabitLock.list(p.getString("cryoSaves", "[]"));
+        String today = HabitLock.today(), was = p.getString("day", ""), sent = p.getString("weekMarks", ""), monday = mondayOf(today);
+        java.util.Map<String, Character> marks = HabitLock.days(c).marks;
         StringBuilder out = new StringBuilder();
         try {
-            JSONArray a = new JSONArray(p.getString("widget", "[]"));
             java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US);
             java.util.Calendar cal = java.util.Calendar.getInstance();
             cal.setTime(f.parse(monday));
@@ -299,13 +300,9 @@ public class NotoWidget extends AppWidgetProvider {
                 String d = f.format(cal.getTime());
                 int at = d.compareTo(today);
                 if (at > 0) out.append('.');
-                else if (d.equals(doneDay)) out.append('d');
-                else if (d.equals(p.getString("cryoDay", ""))) out.append('c');
+                else if (marks.containsKey(d)) out.append(marks.get(d)); // the days since the app last looked
                 else if (at == 0) out.append('t');
-                else if (d.compareTo(was) < 0 || d.equals(was) && same && sent.charAt(i) != 't') out.append(same ? sent.charAt(i) : '-');
-                else if (d.equals(was) && !saves.contains(d)) out.append(p.getInt("habitCount", 0) > 0 ? 'x' : '-');
-                else if (saves.contains(d)) out.append('c');
-                else out.append(!was.isEmpty() && dueOn(a, cal.get(java.util.Calendar.DAY_OF_WEEK) - 1) ? 'x' : '-');
+                else out.append(same && d.compareTo(was) < 0 ? sent.charAt(i) : '-');
             }
         } catch (Exception e) { return ""; }
         return out.toString();

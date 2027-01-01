@@ -58,6 +58,8 @@ public class FeelPlugin extends Plugin {
                     case "pop": k.addPrimitive(RISE, 0.5f).addPrimitive(CLICK, 0.8f); break;          // something appears
                     case "success": k.addPrimitive(CLICK, 0.6f).addPrimitive(CLICK, 1f, 70); break;  // done: a bright double tap
                     case "rise": k.addPrimitive(SLOW, 0.6f).addPrimitive(CLICK, 1f); break;           // a habit finished: swell, then click
+                    case "notch": k.addPrimitive(CLICK, 1f); break;                                   // the dial, one step: full strength
+                    case "notchBig": k.addPrimitive(CLICK, 1f).addPrimitive(THUD, 0.8f); break;       // the dial, every half hour
                     case "warning": k.addPrimitive(CLICK, 0.8f).addPrimitive(TICK, 0.6f, 110); break;
                     case "error": k.addPrimitive(THUD, 0.9f).addPrimitive(THUD, 0.7f, 90).addPrimitive(THUD, 0.5f, 90); break;
                     case "party": k.addPrimitive(RISE, 0.7f).addPrimitive(CLICK, 1f).addPrimitive(CLICK, 0.7f, 120)
@@ -81,6 +83,7 @@ public class FeelPlugin extends Plugin {
         if (Build.VERSION.SDK_INT >= 26) {
             switch (name) {
                 case "tick": return VibrationEffect.createOneShot(8, 90);
+                case "notch": return VibrationEffect.createOneShot(18, 255);
                 case "tap": case "toggle": case "pop": return VibrationEffect.createOneShot(12, 140);
                 case "click": case "warning": return VibrationEffect.createOneShot(18, 200);
                 case "success": return VibrationEffect.createWaveform(new long[] {0, 14, 60, 22}, new int[] {0, 180, 0, 255}, -1);

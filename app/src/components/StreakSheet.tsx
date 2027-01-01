@@ -54,19 +54,19 @@ export function StreakSheet({ open, onClose }: { open: boolean; onClose: () => v
       <div className="sk-stats">
         <div><b>{Math.max(s.bestStreak, streak)}</b><small>Best</small></div>
         <div><b className="ice">{freezes}<i>/{WEEK_CRYOS}</i></b><small>Cryos this week</small></div>
-        <div><b>{nxt ? toNext : '—'}</b><small>{nxt ? `${toNext === 1 ? 'Day' : 'Days'} to ${nxt.name}` : 'Final form'}</small></div>
+        <div><b>{nxt ? toNext : '—'}</b><small>{nxt ? `${toNext === 1 ? 'Day' : 'Days'} to a new form` : 'Final form'}</small></div>
       </div>
 
       <button type="button" className={'sk-more' + (more ? ' on' : '')} onClick={() => { play('tap'); setMore(v => !v); }}>
-        {more ? 'Less' : 'All forms'} <CaretDown size={14} weight="bold" />
+        {more ? 'Less' : 'Your forms'} <CaretDown size={14} weight="bold" />
       </button>
       {more && <div className="sk-details">
         <div className="sk-row"><PerfectWeekBadge size={26} earned={weeks > 0} /><span><b>{weeks} perfect {weeks === 1 ? 'week' : 'weeks'}</b></span></div>
         <div className="evo-path">
-          {STAGES.map((x, i) => (
-            <div key={x.id} className={'evo' + (i <= idx ? ' got' : '') + (i === idx ? ' now' : '')}>
-              <StreakFlame stage={i} size={52} still locked={i > idx} />
-              <b>{i <= idx ? x.name : '???'}</b>
+          {STAGES.slice(0, idx + 1).map((x, i) => (
+            <div key={x.id} className={'evo got' + (i === idx ? ' now' : '')}>
+              <StreakFlame stage={i} size={52} still />
+              <b>{x.name}</b>
               <small>{x.min} {x.min === 1 ? 'day' : 'days'}</small>
             </div>
           ))}

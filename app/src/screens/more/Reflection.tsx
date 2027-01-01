@@ -1,27 +1,27 @@
-// Reflection, kept to one question and one tap. In the evening, a habit still open is asked what got
-// in the way; the tap makes the plan that answers it (never miss twice), and "Deal" keeps it. A clean
-// day offers one small step instead (lib/improve.ts). Below: the one thing worth knowing now
-// (lib/findings.ts) and what the habits add up to. Everything else waits behind "Show more".
-// Everything stays on the phone.
-import { useEffect, useMemo, useState } from 'react';
-import { Check, Trash, CaretRight, Bell, Alarm as AlarmIcon, Lightbulb, HandHeart, BatteryLow, HourglassMedium, Question, DeviceMobile, CloudRain, Shuffle, X } from '@phosphor-icons/react';
-import { NEEDED, WHYS, daysIn, findings, sums, whyOf, type Bar, type Finding } from '../../lib/findings';
-import { AnimatePresence } from 'motion/react';
+// The 1% page: one screen, one thing, one button (rules in lib/trial.ts). The habit that struggles most, what gets in
+// the way, one change to try, its seven days, and whether it worked. Never more than one of those at a time; the weeks
+// so far and what turned out to work wait behind one quiet line at the bottom. Everything stays on the phone.
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { Alarm as AlarmIcon, BatteryLow, CaretRight, Clock, CloudRain, DeviceMobile, DeviceMobileSlash, HourglassMedium, LinkSimple, Question, Shuffle, SunHorizon, Timer, Trash, TrendUp, type Icon } from '@phosphor-icons/react';
+import { AnimatePresence, motion } from 'motion/react';
+import { WHYS } from '../../lib/findings';
+import { nextAsked, notNow, type Change, type Offer, type Trial, type Why } from '../../lib/improve';
+import { DAYS, daysOf, finish, gotOf, grow, lately, little, markSeen, needOf, nowOf, optionsFor, start, titleOf, verdict, weeksOf, worked, type Week } from '../../lib/trial';
 import { getState, useApp } from '../../lib/store';
-import { journal, takeCheckIn, type Entry } from '../../lib/reflect';
-import { pendingHabits, requiredHabits } from '../../lib/lock';
-const clockText = (m: number) => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}${mm ? ':' + String(mm).padStart(2, '0') : ''} ${h < 12 ? 'AM' : 'PM'}`; };
-import { addDays, nowDate, parseYmd, today } from '../../lib/dates';
-import { MAX_SAME_ALARM, NAME_MAX, alarmsOn, giveReason, improveOf, journeys, nextAsked, notNow, offerFor, planOf, planFor, plansKept, raiseHabit, reasonOf, slipped, stepBack, stepBackOf, type Offer, type Why } from '../../lib/improve';
-import { nameTaken, takenToast } from '../../lib/actions';
+import { journal, type Entry } from '../../lib/reflect';
+import { today } from '../../lib/dates';
+import { lockedToast, nameTaken } from '../../lib/actions';
+import { habitLocked } from '../../lib/lock';
 import { suggest } from '../../lib/noto/ask';
+import { EXPRESSIONS, REST } from '../../lib/noto/face';
 import { HabitEditor } from '../../components/HabitEditor';
+import { HabitIcon } from '../../components/HabitIcon';
+import { NotoArt } from '../../components/NotoArt';
+import { Sheet } from '../../components/Sheet';
+import { askToNotify } from '../../components/Reminder';
 import { play } from '../../lib/sound';
 import { toast } from '../../lib/celebrate';
 import { haptic } from '../../lib/native';
-import { HabitIcon } from '../../components/HabitIcon';
-import { Sheet } from '../../components/Sheet';
-import { askToNotify } from '../../components/Reminder';
 import { Page } from './Page';
 import type { Habit, State } from '../../lib/types';
 
@@ -30,310 +30,125 @@ export const htmlToText = (html: string) => {
   return (d.body.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
 };
 
-const EVENING = 18;
-const shortDay = (d: string) => parseYmd(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-const planText = (p: { at?: number; place?: string; small?: boolean }) => [p.at != null ? clockText(p.at) : '', p.small ? '2 minutes' : '', p.place || ''].filter(Boolean).join(' · ');
+const WHY_ICON: Record<Why, Icon> = { tired: BatteryLow, time: HourglassMedium, forgot: Question, phone: DeviceMobile, mood: CloudRain, life: Shuffle };
+const ICON: Record<Change, Icon> = { small: Timer, early: SunHorizon, alarm: AlarmIcon, time: Clock, phone: DeviceMobileSlash, after: LinkSimple, raise: TrendUp };
+const per = (need: number) => (need === DAYS ? 'days a week' : 'times a week');
+const NOTO = { ...REST, ...EXPRESSIONS.joy.face };
 
 export function Reflection({ onBack }: { onBack: () => void }) {
-  const s = useApp();
-  const entries = journal.use();
-  const t = today(), evening = nowDate().getHours() >= EVENING;
-  const req = requiredHabits(s), open = pendingHabits(s), clean = open.length === 0;
-  const imp = improveOf(s), checked = imp.checked === t;
-  const [again, setAgain] = useState(false);
-  const offer = useMemo(() => (clean ? offerFor(s, t) : null), [clean, t, checked]); // eslint-disable-line react-hooks/exhaustive-deps
-  const steps = journeys(s), kept = plansKept(s, t);
-  const notes = entries.filter(e => e.template !== 'week').sort((a, b) => b.date - a.date);
-  const [showNotes, setShowNotes] = useState(false);
-  const [reading, setReading] = useState<Entry | null>(null);
-  const found = useMemo(() => findings(s, t), [s, t]), adds = useMemo(() => sums(s, t), [s, t]), days = daysIn(s, t);
-  const [first, setFirst] = useState<string | null>(null); // a smaller one tapped open
-  const main = found.find(f => f.id === first) || found[0], rest = found.filter(f => f !== main).slice(0, 3);
-  const [act, setAct] = useState<Finding['act'] | null>(null); // what its button opened
-  const actH = act ? s.habits.find(h => h.id === act.habit) : undefined;
-  const [allSums, setAllSums] = useState(false);
-  const [more, setMore] = useState(false), extra = (rest.length > 0 && !(!clean && evening && (!checked || again))) || steps.length > 0 || kept.of > 0 || notes.length > 0;
-
-  // tonight's one job: plan what's still open, or take a step on a clean day
-  const job: 'plan' | 'offer' | null = !clean && evening && (!checked || again) ? 'plan' : clean && offer && !checked ? 'offer' : null;
-  const [sheet, setSheet] = useState(() => takeCheckIn());
-  const close = () => { setSheet(false); setAgain(false); };
-  useEffect(() => { if (!job) setSheet(false); }, [job]);
-  void req;
+  const s = useApp(), t = today(), [go, setGo] = useState(false); // go: asked for another one today
+  const [again, setAgain] = useState<{ id: string; why?: Why } | null>(null); // didn't help: straight to the next idea
+  const now = nowOf(s, t, go), retry = again && now.k !== 'run' && now.k !== 'result' ? s.habits.find(x => x.id === again.id) : undefined;
+  useEffect(markSeen, []);
+  const weeks = useMemo(() => weeksOf(s, t), [s, t]), up = weeks.length > 1 ? weeks[weeks.length - 1].pct - weeks[weeks.length - 2].pct : 0;
+  const notes = journal.use().filter(e => e.template !== 'week').sort((a, b) => b.date - a.date), works = worked(s).slice(0, 5);
+  const [sheet, setSheet] = useState(false), [showNotes, setShowNotes] = useState(false), [reading, setReading] = useState<Entry | null>(null);
+  const h = retry || ('h' in now ? now.h : now.k === 'grow' && now.offer.kind === 'raise' ? now.offer.h : undefined), done = () => { setAgain(null); setGo(false); };
+  const calm = !retry && now.k === 'calm';
   return (
-    <Page title="Reflection" onBack={onBack}>
-      {job === 'plan' ? <section className="card rf-ask-card"><Plan key={t} s={s} open={open} onDone={close} /></section>
-        : job === 'offer' && offer ? <CheckIn s={s} offer={offer} onGo={() => { play('tap'); setSheet(true); }} />
-          : <Tonight s={s} clean={clean} evening={evening} onChange={!clean && evening ? () => { play('tap'); setAgain(true); } : undefined} />}
-      {/* while the question waits, nothing else asks for attention */}
-      {job === 'plan' ? null : main ? <Main key={main.id} f={main.act?.do === 'plan' && planOf(s, main.act.habit, main.act.day) ? { ...main, act: undefined } : main} onAct={() => { play('tap'); setAct(main.act || null); }} />
-        : <section className="card rf-wait">
-          <span className="rf-badge"><Lightbulb size={24} weight="fill" /></span>
-          {days < NEEDED ? <><b>Noto is getting to know you</b><p>After two weeks, this page shows what helps you and what stops you.</p>
-            <span className="hero-progress"><span className="progress"><i style={{ width: `${Math.max(3, (days / NEEDED) * 100)}%` }} /></span><b>{days}/{NEEDED} days</b></span></>
-            : <><b>Nothing stands out right now</b><p>You’re steady. If something starts to slip, it shows up here first.</p></>}
-        </section>}
-      {adds.length > 0 && <>
-        <h2 className="section-title">What it adds up to</h2>
-        <section className="card rf-list">
-          {(allSums ? adds : adds.slice(0, 3)).map(x => (
-            <div key={x.h.id} className="rf-item rf-sum">
-              <span className="rf-ico" style={{ background: `var(--${x.h.color}-soft)` }}><HabitIcon icon={x.h.icon} color={x.h.color} size={24} /></span>
-              <span className="rf-item-t"><b>{x.total}</b><small>{x.sub}</small></span>
-              {x.year && <span className="rf-year"><b>{x.year.replace(' in a year', '')}</b><small>in a year like this</small></span>}
-            </div>
-          ))}
-          {adds.length > 3 && !allSums && <button type="button" className="link rf-more-sums" onClick={() => { play('tap'); setAllSums(true); }}>Show all {adds.length}</button>}
-        </section>
-      </>}
-      <Sheet open={act?.do === 'plan' && !!actH} onClose={() => setAct(null)} className="rf-check-sheet">
-        {act?.do === 'plan' && actH && <Plan s={s} open={[actH]} day={act.day} why={act.why} onDone={() => setAct(null)} />}
+    <Page title="1% better" onBack={onBack} className="one">
+      <div className="one-wash" style={{ ['--hc' as string]: h ? `var(--${h.color})` : 'var(--mint)' }} />
+      {retry || now.k === 'fix' ? <Fix key={h!.id + !!retry} s={s} h={h!} why={retry ? again!.why : undefined} onDone={done} />
+        : now.k === 'run' ? <Running t={now.t} h={now.h} />
+        : now.k === 'result' ? <Result t={now.t} h={now.h} onAgain={() => setAgain({ id: now.h.id, why: now.t.why })} />
+        : now.k === 'grow' ? (now.offer.kind === 'raise' ? <Grow key={now.offer.h.id} s={s} o={now.offer} /> : <NextHabit s={s} o={now.offer} />)
+        : now.k === 'wait' || now.k === 'empty' ? <Stage id="wait" art={<Ring n={now.k === 'wait' ? now.days : 0} of={DAYS} color="var(--mint)"><NotoArt f={NOTO} size={104} /></Ring>} title={now.k === 'wait' ? `Day ${Math.min(DAYS, now.days + 1)} of ${DAYS}` : 'Add a habit first'} line={now.k === 'wait' ? 'Keep going. Then we fix one thing together.' : 'After a week, we fix one thing together.'} />
+        : <Stage id="calm" art={weeks.length > 2 ? <Line weeks={weeks} /> : <Ring n={DAYS} of={DAYS} color="var(--mint)"><NotoArt f={NOTO} size={104} /></Ring>} title={up > 0 ? `${up}% better` : 'You’re holding up'} line={up > 0 ? 'than the week before' : 'Nothing needs fixing today.'}
+          link={now.k === 'calm' && now.more ? ['Fix another habit', () => { play('tap'); setGo(true); }] : undefined} />}
+      {(weeks.length > 1 || works.length > 0 || notes.length > 0) && <button type="button" className="one-more" onClick={() => { play('tap'); setSheet(true); }}>{!calm && up > 0 ? <><TrendUp size={17} weight="bold" />{up}% better than last week</> : 'Your progress'}<CaretRight size={14} weight="bold" /></button>}
+
+      <Sheet open={sheet} onClose={() => setSheet(false)} title="Your progress">
+        <div className="one-sheet">
+          {weeks.length > 2 && <Line weeks={weeks} ends />}
+          {works.length > 0 && <><h3>What works for you</h3>{works.map(x => { const q = s.habits.find(y => y.id === x.habit)!; return <div key={x.id} className="one-row"><HabitIcon icon={q.icon} color={q.color} size={34} /><span>{titleOf(x, q)}</span><b>{x.before} → {x.got}</b></div>; })}</>}
+          {weeks.length < 3 && !works.length && <p>Your weeks show up here as you go.</p>}
+          {notes.length > 0 && <button type="button" className="link" onClick={() => { play('tap'); setShowNotes(v => !v); }}>{showNotes ? 'Hide older notes' : `Older notes (${notes.length})`}</button>}
+          {showNotes && notes.map(e => <button key={e.date} type="button" className="one-row note" onClick={() => { play('tap'); setSheet(false); setReading(e); }}><span>{e.fields?.question || e.title || 'Untitled'}</span><small>{new Date(e.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</small></button>)}
+        </div>
       </Sheet>
-      <HabitEditor open={act?.do === 'edit' && !!actH} habit={actH || null} onClose={() => setAct(null)} />
-      <Sheet open={sheet && job === 'offer'} onClose={close} className="rf-check-sheet">
-        {job === 'offer' && offer && (offer.kind === 'raise' ? <Raise key={offer.h.id} s={s} o={offer} /> : <NextHabit s={s} o={offer} />)}
-      </Sheet>
-
-      {extra && !more && <button type="button" className="link rf-notes-link" onClick={() => { play('tap'); setMore(true); }}>Show more</button>}
-      {more && <>
-      {rest.length > 0 && job !== 'plan' && <>
-        <h2 className="section-title">Also worth knowing</h2>
-        <section className="card rf-list">
-          {rest.map(f => (
-            <button key={f.id} type="button" className="rf-item rf-note" onClick={() => { play('tap'); setFirst(f.id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
-              <Mark f={f} size={20} /><span className="rf-item-t"><b>{f.title}</b></span><CaretRight size={16} weight="bold" />
-            </button>
-          ))}
-        </section>
-      </>}
-      {(steps.length > 0 || kept.of > 0) && <>
-        <h2 className="section-title">Steps you took</h2>
-        <section className="card rf-list">
-          {steps.map(j => (
-            <div key={j.h.id} className="rf-item">
-              <span className="rf-ico" style={{ background: `var(--${j.h.color}-soft)` }}><HabitIcon icon={j.h.icon} color={j.h.color} size={20} /></span>
-              <span className="rf-item-t"><b>{(j.names.length > 3 ? ['…', ...j.names.slice(-3)] : j.names).join(' → ')}</b><small>since {shortDay(j.since)}</small></span>
-            </div>
-          ))}
-          {kept.of > 0 && <div className="rf-item rf-kept"><span className="rf-ico"><Check size={16} weight="bold" /></span><span className="rf-item-t"><b>{kept.kept} of {kept.of} plans kept</b><small>Times you set after a slip, and did it</small></span></div>}
-        </section>
-      </>}
-
-      {notes.length > 0 && <>
-        <button type="button" className="link rf-notes-link" onClick={() => { play('tap'); setShowNotes(v => !v); }}>{showNotes ? 'Hide older notes' : `Older notes (${notes.length})`}</button>
-        {showNotes && <section className="card rf-list">
-          {notes.map(e => (
-            <button key={e.date} type="button" className="rf-item rf-note" onClick={() => { play('tap'); setReading(e); }}>
-              <span className="rf-item-t"><small>{new Date(e.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</small><b>{e.fields?.question || e.title || 'Untitled'}</b></span>
-              <CaretRight size={14} weight="bold" />
-            </button>
-          ))}
-        </section>}
-      </>}
-      </>}
-
       <AnimatePresence>{reading && <Note key="note" entry={reading} onClose={() => setReading(null)} />}</AnimatePresence>
     </Page>
   );
 }
 
-/** A finding's picture: its habit, or a light (or a heart, for good news) */
-function Mark({ f, size }: { f: Finding; size: number }) {
-  if (f.habit) return <span className="rf-ico" style={{ background: `var(--${f.habit.color}-soft)` }}><HabitIcon icon={f.habit.icon} color={f.habit.color} size={size + 4} /></span>;
-  return <span className={'rf-ico ' + (f.good ? 'good' : 'tip')}>{f.good ? <HandHeart size={size} weight="fill" /> : <Lightbulb size={size} weight="fill" />}</span>;
-}
-const Bars = ({ bars }: { bars: Bar[] }) => <div className="rf-bars">{bars.map(b => (
-  <div key={b.label}><span>{b.label}</span><i><i className={b.tone || ''} style={{ width: `${Math.max(3, Math.min(1, b.v) * 100)}%` }} /></i><b>{b.text}</b></div>
-))}</div>;
-
-/** The one thing worth knowing now: what it is, what to do, the numbers, one button */
-function Main({ f, onAct }: { f: Finding; onAct: () => void }) {
+// ── the one screen ──
+type Press = [string, () => void, boolean?];
+/** A picture, a few words, one button, and at most one quiet way out */
+function Stage({ id, art, title, line, btn, link, children }: { id: string; art?: ReactNode; title: string; line?: ReactNode; btn?: Press; link?: Press; children?: ReactNode }) {
   return (
-    <section className={'card rf-main' + (f.good ? ' good' : '')}>
-      <div className="rf-main-h"><Mark f={f} size={26} /><h2>{f.title}</h2></div>
-      <p>{f.line}</p>
-      {f.bars && <Bars bars={f.bars} />}
-      {f.days && <div className="rf-days">{f.days.map((d, i) => <span key={i} className={d.v < 0 ? 'none' : d.tone}><i><i style={{ height: `${Math.max(6, d.v * 100)}%` }} /></i><b>{d.label}</b></span>)}</div>}
-      {f.act && <button type="button" className="btn block" onClick={onAct}>{f.act.label}</button>}
-    </section>
+    <motion.section key={id} className="one-stage" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease: 'easeOut' }}>
+      <div className="one-mid">{art}<h2>{title}</h2>{line && <p>{line}</p>}{children}</div>
+      <div className="one-end">{btn && <button type="button" className="btn block" disabled={btn[2]} onClick={btn[1]}>{btn[0]}</button>}{link && <button type="button" className="link" onClick={link[1]}>{link[0]}</button>}</div>
+    </motion.section>
   );
 }
-
-/** A clean day's small step, at the top: one line, one button */
-function CheckIn({ s, offer, onGo }: { s: State; offer: Offer; onGo: () => void }) {
-  const raise = offer.kind === 'raise', icons = raise ? [offer.h] : s.habits;
-  const title = raise ? offer.h.name.trim() : 'Your habits run themselves', why = raise ? 'Steady for a week. Raise the bar?' : 'Ready for one more?', go = raise ? 'Raise' : 'Ideas';
-  return (
-    <section className="card rf-ci" onClick={onGo} role="button" tabIndex={0}>
-      <span className="rf-ci-icons">{icons.slice(0, 2).map(h => <span key={h.id} className="rf-ico" style={{ background: `var(--${h.color}-soft)` }}><HabitIcon icon={h.icon} color={h.color} size={22} /></span>)}</span>
-      <span className="rf-ci-t"><b>{title}</b><span>{why}</span></span>
-      <span className="rf-ci-go">{go}</span>
-    </section>
-  );
+/** n of `of` parts of a ring, round whatever it's about */
+function Ring({ n, of, color, marks, children }: { n?: number; of: number; color: string; marks?: string[]; children: ReactNode }) {
+  const R = 84, gap = of > 1 ? 15 : 0, step = 360 / of, at = (a: number) => [95 + R * Math.sin((a * Math.PI) / 180), 95 - R * Math.cos((a * Math.PI) / 180)].map(v => v.toFixed(2)).join(',');
+  return <div className="one-ring" style={{ ['--hc' as string]: color } as CSSProperties}>
+    <svg viewBox="0 0 190 190" aria-hidden>{Array.from({ length: of }, (_, i) => <path key={i} className={marks ? marks[i] : i < n! ? 'done' : ''} style={{ animationDelay: `${0.15 + i * 0.07}s` }} d={`M${at(i * step + gap / 2)}A${R},${R} 0 ${step - gap > 180 ? 1 : 0} 1 ${at((i + 1) * step - gap / 2)}`} />)}</svg>
+    <span>{children}</span>
+  </div>;
+}
+const Big = ({ h }: { h: Habit }) => <HabitIcon icon={h.icon} color={h.color} size={92} />;
+/** How much of it got done, week by week */
+function Line({ weeks, ends }: { weeks: Week[]; ends?: boolean }) {
+  const W = 320, H = 130, lo = Math.min(...weeks.map(w => w.pct)), hi = Math.max(...weeks.map(w => w.pct)), span = Math.max(24, hi - lo), x = (i: number) => 12 + (i * (W - 24)) / (weeks.length - 1), y = (v: number) => H - 22 - ((v - lo) / span) * (H - 42);
+  const pts = weeks.map((w, i) => [x(i), y(w.pct)]), line = pts.map(([a, b], i) => { if (!i) return `M${a},${b}`; const [c, d] = pts[i - 1], m = (a + c) / 2; return `C${m},${d} ${m},${b} ${a},${b}`; }).join(''), end = pts[pts.length - 1];
+  return <div className="one-line"><svg viewBox={`0 0 ${W} ${H}`} aria-hidden><defs><linearGradient id="oneg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--mint)" stopOpacity=".26" /><stop offset="1" stopColor="var(--mint)" stopOpacity="0" /></linearGradient></defs><path d={`${line}L${end[0]},${H}L${pts[0][0]},${H}Z`} fill="url(#oneg)" /><path d={line} className="ln" /><circle cx={end[0]} cy={end[1]} r="8" /></svg>
+    {ends && <p><span>{weeks.length - 1} weeks ago <b>{weeks[0].pct}%</b></span><span>Now <b>{weeks[weeks.length - 1].pct}%</b></span></p>}</div>;
 }
 
-const WHY_ICON: Record<Why, typeof BatteryLow> = { tired: BatteryLow, time: HourglassMedium, forgot: Question, phone: DeviceMobile, mood: CloudRain, life: Shuffle };
-const PHONE = 'phone in another room', APART = 30, AT_ONCE = 2;
-/** When the habit usually happens: its own time, else the middle of its ticks, else 7 PM */
-const usually = (h: Habit) => { const l = [...(h.times || [])].sort((a, b) => a - b); return h.at ?? (l.length ? Math.round(l[l.length >> 1] / 15) * 15 : 19 * 60) % 1440; };
-
-/** Habits still open: one question, one tap, and the plan is made. Each reason brings its own fix
- *  (earlier, just 2 minutes, an alarm, the phone away), already filled in; only the time can be
- *  changed. Two habits at most, so tomorrow stays doable. Opened from a finding for another `day`,
- *  nothing is asked. */
-function Plan({ s, open, day, why: given, onDone }: { s: State; open: Habit[]; day?: string; why?: Why; onDone: () => void }) {
-  const t = today(), on = day || addDays(t, 1), ask = !day;
-  // missed yesterday too: that one first
-  const rows = [...open].sort((a, b) => +slipped(b, addDays(t, -1)) - +slipped(a, addDays(t, -1))).slice(0, AT_ONCE);
-  const [why, setWhy] = useState<Why | undefined>(() => given || (ask ? rows.map(h => reasonOf(s, h.id, t)).find(Boolean) : undefined));
-  const timesFor = (w?: Why, keep = false) => {
-    const out: Record<string, number> = {}, taken: number[] = [];
-    for (const h of rows) {
-      const was = keep ? planOf(s, h.id, on)?.at : undefined, u = usually(h);
-      let at = was ?? (w === 'tired' ? (u >= 18 * 60 ? 17 * 60 : u >= 13 * 60 ? 12 * 60 + 30 : 7 * 60) : u);
-      while (was == null && taken.some(x => Math.abs(x - at) < APART) && at + APART < 1440) at += APART;
-      taken.push(at); out[h.id] = at;
-    }
-    return out;
-  };
-  const [at, setAt] = useState(() => timesFor(why, true));
-  const small = why === 'time' || why === 'mood';
-  /** Rings for "forgot", unless two alarms are already set for that minute */
-  const rings = (h: Habit) => why === 'forgot' && alarmsOn(s, on, at[h.id], rows.map(x => x.id)) + rows.slice(0, rows.indexOf(h)).filter(x => at[x.id] === at[h.id]).length < MAX_SAME_ALARM;
-  const dayName = on === addDays(t, 1) ? 'tomorrow' : 'on ' + parseYmd(on).toLocaleDateString('en', { weekday: 'long' });
-  const pick = (w: Why) => { play('tap'); open.forEach(h => giveReason(h.id, w)); setWhy(w); setAt(timesFor(w)); };
-  const save = () => {
-    rows.forEach(h => planFor(h.id, on, at[h.id], why === 'phone' ? PHONE : '', rings(h), small));
-    if (rows.some(rings)) askToNotify();
-    play('check'); haptic.success(); toast(`Deal. See you ${dayName}.`, 'good'); onDone();
-  };
-  if (ask && !why) return (
-    <div className="rf-ask">
-      <h2>What got in the way?</h2>
-      <div className="rf-whys">{WHYS.map(w => { const I = WHY_ICON[w.id]; return <button key={w.id} type="button" className={'rf-why ' + w.id} onClick={() => pick(w.id)}><I size={26} weight="fill" /><b>{w.label}</b></button>; })}</div>
-    </div>
-  );
-  return (
-    <div className="rf-ask">
-      {ask && why && <button type="button" className="rf-said" onClick={() => { play('tap'); setWhy(undefined); }} aria-label="Change the reason">{whyOf(why).label}<X size={13} weight="bold" /></button>}
-      <h2>{why ? whyOf(why).plan.replace('tomorrow', dayName) : `When ${dayName}?`}</h2>
-      {rows.map(h => {
-        const back = stepBackOf(s, h, t), m = at[h.id], sub = small ? '2 minutes is enough' : rings(h) ? 'With an alarm' : why === 'phone' ? 'Phone in another room' : '';
-        return (
-          <div key={h.id} className="rf-deal">
-            <span className="rf-ico" style={{ background: `var(--${h.color}-soft)` }}><HabitIcon icon={h.icon} color={h.color} size={24} /></span>
-            <span className="rf-item-t"><b>{h.name.trim()}</b>{sub && <small>{sub}</small>}</span>
-            <label className="rf-at">{clockText(m)}
-              <input type="time" aria-label={`Time for ${h.name.trim()}`} value={`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`}
-                onChange={e => { const [hh, mm] = e.target.value.split(':').map(Number); if (!Number.isNaN(hh)) setAt(x => ({ ...x, [h.id]: hh * 60 + (mm || 0) })); }} />
-            </label>
-            {back && <button type="button" className="link rf-back" onClick={() => { play('tap'); stepBack(back); toast(`Back to ${back.to}. Showing up is what counts.`, 'good'); }}>Too much? Go back to “{back.to}”</button>}
-          </div>
-        );
-      })}
-      <button type="button" className="btn block" onClick={save}>Deal</button>
-    </div>
-  );
+/** The habit that struggles most → what gets in the way → one idea → go */
+function Fix({ s, h, why: given, onDone }: { s: State; h: Habit; why?: Why; onDone: () => void }) {
+  const [ask, setAsk] = useState(false), [why, setWhy] = useState<Why | undefined>(given), [i, setI] = useState(0), r = lately(h);
+  const opts = useMemo(() => (why ? optionsFor(s, h, why) : []), [s, h, why]), o = opts[i % Math.max(1, opts.length)];
+  if (why && o) { const I = ICON[o.change]; return <Stage id={o.change} art={<Ring n={0} of={DAYS} color={`var(--${h.color})`}><I size={84} weight="fill" color={`var(--${h.color})`} /></Ring>} title={o.title} line={`${h.name.trim()}, just for 7 days`}
+    btn={['Try it', () => { start(h, o, why); if (o.at != null) askToNotify(); play('check'); haptic.success(); onDone(); }]} link={opts.length > 1 ? ['Another idea', () => { play('tap'); setI(i + 1); }] : undefined} />; }
+  if (ask) return <Stage id="why" title="What gets in the way?" line={h.name.trim()}><div className="one-whys">{WHYS.map(w => { const I = WHY_ICON[w.id]; return <button key={w.id} type="button" className={w.id} onClick={() => { play('tap'); setWhy(w.id); }}><i><I size={34} weight="fill" /></i>{w.label}</button>; })}</div></Stage>;
+  return <Stage id="fix" art={<Ring n={r.week} of={needOf(h)} color={`var(--${h.color})`}><Big h={h} /></Ring>} title={`${h.name.trim()} needs a little help`} line={`${r.week} of ${needOf(h)} ${needOf(h) === DAYS ? 'days' : 'times a week'}`}
+    btn={['Fix it', () => { play('tap'); setAsk(true); }]} link={['Not now', () => { play('tap'); notNow(h.id); onDone(); }]} />;
 }
 
-/** Clean day, a habit steady for a week: raise the bar. Noto suggests better versions (only this
- *  habit's name is sent, and only on Suggest), or they write their own; the one used becomes its name. */
-function Raise({ s, o }: { s: State; o: Extract<Offer, { kind: 'raise' }> }) {
-  const name = o.h.name.trim();
-  const [phase, setPhase] = useState<'ask' | 'wait' | 'pick'>('ask');
-  const [picks, setPicks] = useState<string[]>([]);
-  const [own, setOwn] = useState('');
+/** Its seven days, filling up */
+function Running({ t, h }: { t: Trial; h: Habit }) {
+  const [sure, setSure] = useState(false), days = daysOf(t, h), n = days.filter(d => d.k !== 'ahead').length;
+  return <Stage id="run" art={<Ring of={DAYS} color={`var(--${h.color})`} marks={days.map(d => d.k)}><Big h={h} /></Ring>} title={titleOf(t, h)} line={n ? `Day ${n} of ${DAYS}` : 'Starts tomorrow'}
+    link={[sure ? 'Tap again to stop' : 'Stop', () => { play('tap'); if (sure) finish(t, false); else { setSure(true); setTimeout(() => setSure(false), 3000); } }]} />;
+}
+
+/** Seven days on: did it work? */
+function Result({ t, h, onAgain }: { t: Trial; h: Habit; onAgain: () => void }) {
+  const got = gotOf(t, h), v = verdict(t, h), up = v === 'up', raise = t.change === 'raise', back = raise ? `Back to ${t.was}` : 'Try something else';
+  const keep = () => { finish(t, true); play(up ? 'check' : 'tap'); if (up) haptic.success(); };
+  const drop = () => { play('tap'); finish(t, false); if (!raise) onAgain(); };
+  return <Stage id="result" art={<Ring n={got} of={t.need} color={`var(--${h.color})`}><Big h={h} /></Ring>} title={up ? 'It worked' : v === 'same' ? 'No change yet' : 'Not this one'}
+    line={<><b className="one-num">{t.before} → {got}</b>{per(t.need)}</>} btn={up ? ['Keep it', keep] : [back, drop]} link={up ? [back, drop] : ['Keep it anyway', keep]} />;
+}
+
+/** Nothing struggles: a steady habit, a little more. A number in its name grows by itself; else Noto suggests (only its name is sent, only on a tap) */
+function Grow({ s, o }: { s: State; o: Extract<Offer, { kind: 'raise' }> }) {
+  const name = o.h.name.trim(), up = little(name), [picks, setPicks] = useState<string[]>(() => (up && up.length <= 32 && !nameTaken(up, o.h.id) ? [up] : [])), [i, setI] = useState(0), [wait, setWait] = useState(false);
+  const v = picks[i % Math.max(1, picks.length)], art = <Ring n={DAYS} of={DAYS} color={`var(--${o.h.color})`}><Big h={o.h} /></Ring>, no: Press = ['Not now', () => { play('tap'); notNow(o.h.id); }];
   const ask = async () => {
-    play('tap'); setPhase('wait');
-    try { setPicks((await suggest('raise', { name: s.name, habit: name, past: o.past })).picks); }
-    catch { toast('Noto is busy right now. Write your own, or try again in a minute.'); }
-    setPhase('pick');
+    play('tap'); setWait(true);
+    try { setPicks((await suggest('raise', { name: s.name, habit: name, past: o.past })).picks.filter(x => x !== name && !nameTaken(x, o.h.id))); } catch { toast('Noto is busy right now. Try again in a minute.'); }
+    setWait(false);
   };
-  const v = own.trim().replace(/\s+/g, ' ');
-  const use = () => { if (!v || v === name) return; if (nameTaken(v, o.h.id)) { takenToast(v); return; } raiseHabit(o.h, v); play('check'); haptic.success(); toast(`Now: ${v}`, 'good'); };
-  return (
-    <section className="card rf-card">
-      <span className="rf-eyebrow">Clean day · raise the bar</span>
-      <h2 className="rf-title">{name} has been steady for a week.</h2>
-      <p className="rf-sub">Make it a little harder. Its streak stays.</p>
-      {phase === 'pick' ? <>
-        {picks.length > 0 && <div className="rf-picks">{picks.map(p => <button key={p} type="button" className={'rf-pick' + (v === p ? ' on' : '')} onClick={() => { play('tap'); setOwn(p); }}>{p}</button>)}</div>}
-        <label className="rf-own">
-          <input className="field" value={own} maxLength={NAME_MAX} placeholder={picks.length ? 'Or write your own' : 'The better version'} onChange={e => setOwn(e.target.value)} />
-          <small>{own.length}/{NAME_MAX}</small>
-        </label>
-        <div className="rf-two">
-          <button type="button" className="btn" disabled={!v || v === name} onClick={use}>Raise the bar</button>
-          <button type="button" className="btn white" onClick={() => { play('tap'); notNow(o.h.id); toast('Not now. Asked again next week.'); }}>Not now</button>
-        </div>
-      </> : <>
-        <div className="rf-two">
-          <button type="button" className="btn" disabled={phase === 'wait'} onClick={ask}>{phase === 'wait' ? 'Thinking…' : 'Suggest'}</button>
-          <button type="button" className="btn white" onClick={() => { play('tap'); notNow(o.h.id); toast('Not now. Asked again next week.'); }}>Not now</button>
-        </div>
-        <span className="rf-fine">Suggest sends only this habit’s name to Noto. <button type="button" className="link" onClick={() => { play('tap'); setPhase('pick'); }}>Write my own</button></span>
-      </>}
-    </section>
-  );
+  if (!v) return <Stage id="grow" art={art} title={`${name} is solid`} line="Ready for a little more?" btn={[wait ? 'Thinking…' : 'Suggest a step', ask, wait]} link={no}><small className="one-fine">Only its name is sent to Noto</small></Stage>;
+  return <Stage id={v} art={art} title={`${v}?`} line="One small step up, just for 7 days" btn={['Try it', () => { if (habitLocked()) { lockedToast('Renaming habits'); return; } grow(o.h, v); play('check'); haptic.success(); }]} link={picks.length > 1 ? ['Another idea', () => { play('tap'); setI(i + 1); }] : no} />;
 }
 
-/** Clean day, every habit automatic (three weeks steady): the next habit. Noto suggests three (only
- *  the habit names are sent, and only on Suggest); one opens Add habit with its name filled in. */
+/** Every habit runs itself: one more? Noto suggests (only the habit names are sent, only on a tap) */
 function NextHabit({ s, o }: { s: State; o: Extract<Offer, { kind: 'next' }> }) {
-  const [phase, setPhase] = useState<'ask' | 'wait' | 'pick'>('ask');
-  const [ideas, setIdeas] = useState<{ name: string; why: string }[]>([]);
-  const [add, setAdd] = useState<string | null>(null);
-  const before = s.habits.length;
-  const ask = async () => {
-    play('tap'); setPhase('wait');
-    try { setIdeas((await suggest('next', { name: s.name, names: o.names })).ideas); setPhase('pick'); }
-    catch { toast('Noto is busy right now. Try again in a minute.'); setPhase('ask'); }
-  };
-  return (
-    <section className="card rf-card">
-      <span className="rf-eyebrow">Clean day · the next habit</span>
-      <h2 className="rf-title">Your habits run themselves now.</h2>
-      <p className="rf-sub">Ready for the next one?</p>
-      {phase === 'pick' ? (
-        <div className="rf-picks">
-          {ideas.map(x => <button key={x.name} type="button" className="rf-pick idea" onClick={() => { play('tap'); setAdd(x.name); }}><b>{x.name}</b>{x.why && <small>{x.why}</small>}</button>)}
-          <button type="button" className="link rf-change" onClick={() => { play('tap'); setAdd(''); }}>Add my own</button>
-        </div>
-      ) : <>
-        <div className="rf-two">
-          <button type="button" className="btn" disabled={phase === 'wait'} onClick={ask}>{phase === 'wait' ? 'Thinking…' : 'Suggest'}</button>
-          <button type="button" className="btn white" onClick={() => { play('tap'); nextAsked(); toast('Not now. Asked again in two weeks.'); }}>Not now</button>
-        </div>
-        <span className="rf-fine">Suggest sends only your habit names to Noto.</span>
-      </>}
-      <HabitEditor open={add !== null} habit={null} initialName={add || ''} onClose={() => { setAdd(null); if (getState().habits.length > before) nextAsked(); }} />
-    </section>
-  );
-}
-
-/** Nothing waiting: one quiet line. Tomorrow's plans once made (with Change), the step taken today,
- *  or this morning, today's own plan from last night. Nothing at all when there's nothing to say. */
-function Tonight({ s, clean, evening, onChange }: { s: State; clean: boolean; evening: boolean; onChange?: () => void }) {
-  const t = today(), day = evening ? addDays(t, 1) : t, imp = improveOf(s);
-  const plans = s.habits.map(h => ({ h, p: planOf(s, h.id, day) })).filter(x => x.p && !(day === t && x.h.history.includes(t)));
-  const step = [...imp.steps].reverse().find(x => x.day === t && (x.kind === 'raise' || x.kind === 'back'));
-  const stepH = step && s.habits.find(h => h.id === step.habit);
-  let lead = '';
-  if (plans.length) lead = evening ? 'Tomorrow' : 'Today';
-  else if (step && stepH) lead = step.kind === 'raise' ? 'Bar raised' : 'Stepped back';
-  else if (clean && evening && s.habits.some(h => h.history.includes(t))) lead = 'Clean day';
-  if (!lead) return null;
-  return (
-    <div className="rf-line">
-      <span className="rf-line-ok"><Check size={14} weight="bold" /></span>
-      <span className="rf-line-m"><b>{lead}</b>
-      <span className="rf-line-t">
-        {plans.length ? plans.map(({ h, p }) => <span key={h.id}>{p!.alarm ? <AlarmIcon size={12} weight="bold" /> : <Bell size={12} weight="bold" />}{h.name.trim()} · {planText(p!)}</span>)
-          : step && stepH ? <span>{stepH.name.trim()}</span> : <span>Every habit got its vote</span>}
-      </span></span>
-      {onChange && plans.length > 0 && <button type="button" className="rf-line-edit" onClick={onChange}>Edit</button>}
-    </div>
-  );
+  const [ideas, setIdeas] = useState<{ name: string; why: string }[]>([]), [i, setI] = useState(0), [wait, setWait] = useState(false), [add, setAdd] = useState<string | null>(null), before = s.habits.length, x = ideas[i % Math.max(1, ideas.length)];
+  const ask = async () => { play('tap'); setWait(true); try { setIdeas((await suggest('next', { name: s.name, names: o.names })).ideas); } catch { toast('Noto is busy right now. Try again in a minute.'); } setWait(false); };
+  const art = <Ring n={DAYS} of={DAYS} color="var(--mint)"><NotoArt f={NOTO} size={104} /></Ring>;
+  return <>
+    {x ? <Stage id={x.name} art={art} title={x.name} line={x.why} btn={['Add it', () => { play('tap'); setAdd(x.name); }]} link={['Another idea', () => { play('tap'); setI(i + 1); }]} />
+      : <Stage id="next" art={art} title="Your habits run themselves" line="Ready for one more?" btn={[wait ? 'Thinking…' : 'Show me ideas', ask, wait]} link={['Not now', () => { play('tap'); nextAsked(); }]}><small className="one-fine">Only your habit names are sent to Noto</small></Stage>}
+    <HabitEditor open={add !== null} habit={null} initialName={add || ''} onClose={() => { setAdd(null); if (getState().habits.length > before) nextAsked(); }} />
+  </>;
 }
 
 /** An older note (from the nightly questions or free writing), to read or delete */

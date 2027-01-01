@@ -43,7 +43,9 @@ const ANY = ['Start with two minutes. Starting is the whole trick.', 'Do it now 
 /** The first small steps for this habit, short enough for a notification: it picks another one each day */
 export const stepsFor = (h: Habit) => ((c => (c && START[c]) || ANY)(classify(h.name).category)).filter(x => x.length <= 58);
 
-export function nudgeFor(h: Habit) {
+export function nudgeFor(h: Habit, plan?: { small?: boolean; place?: string }) {
+  if (plan?.small) return 'Just 2 minutes. It still counts.'; // the change being tried (lib/trial.ts)
+  if (plan?.place) return `${plan.place[0].toUpperCase()}${plan.place.slice(1)}. That’s the plan.`;
   const cat = classify(h.name).category;
   const lines = (cat && START[cat]) || ANY;
   const d = Math.floor(Date.parse(today()) / 86400000);

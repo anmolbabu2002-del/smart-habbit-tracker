@@ -17,7 +17,6 @@ import { ClimbHost } from './climb/ClimbHost';
 import { settleClimb } from './lib/climb';
 const Reflection = lazy(() => import('./screens/more/Reflection').then(m => ({ default: m.Reflection })));
 const NotoTalk = lazy(() => import('./screens/more/NotoTalk').then(m => ({ default: m.NotoTalk })));
-const Meditate = lazy(() => import('./screens/more/Meditate').then(m => ({ default: m.Meditate })));
 const Settings = lazy(() => import('./screens/more/Settings').then(m => ({ default: m.Settings })));
 import { useApp, getState, update } from './lib/store';
 import { setSoundEnabled, play } from './lib/sound';
@@ -60,8 +59,8 @@ export function App() {
     window.addEventListener('ultradian:tab', openTab);
     // A new day: refresh everything and tell Habit Lock
     let last = today();
-    // in order: the widget's ticks, a Cryo spent on the lock screen (with the days before it), then the other days that are over
-    const settle = () => takeWidgetTicks().catch(() => {}).then(creditLateFocus).then(takeCryoUnlock).catch(() => {}).then(() => settleStreak()).then(() => { update(d => settleClimb(d)); streakNews(); });
+    // in order: the widget's ticks, Cryos spent on the lock screen (with the days before them), a focus session that ended meanwhile, then the other days that are over
+    const settle = () => takeWidgetTicks().catch(() => {}).then(takeCryoUnlock).catch(() => {}).then(creditLateFocus).then(() => settleStreak()).then(() => { update(d => settleClimb(d)); streakNews(); });
     const tick = () => { const d = today(); if (d !== last) { last = d; setDay(d); settle().then(() => afterHabitsChanged()); } else { syncLock(); streakNews(); } };
     const iv = setInterval(tick, 30000);
     const vis = () => { if (!document.hidden) { settle().then(tick); } };
@@ -87,7 +86,6 @@ export function App() {
       <Suspense fallback={null}><AnimatePresence>
         {page === 'journal' && <Reflection key="journal" onBack={closePage} />}
         {page === 'noto' && <NotoTalk key="noto" onBack={closePage} />}
-        {page === 'meditate' && <Meditate key="meditate" onBack={closePage} />}
         {page === 'settings' && <Settings key="settings" onBack={closePage} />}
       </AnimatePresence></Suspense>
       <AnimatePresence>{proving && <ProofCamera key={proving.id} habit={proving} onClose={() => setProving(null)} />}</AnimatePresence>

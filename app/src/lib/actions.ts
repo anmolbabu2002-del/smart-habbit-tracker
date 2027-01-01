@@ -79,13 +79,15 @@ export function settleStreak(day = today()) {
   syncLock();
 }
 
-/** A Cryo spent on the Habit Lock screen while the app was closed: count it here too (once) */
+/** Cryos spent on the Habit Lock screen while the app was closed: count them here too (once), in order */
 export async function takeCryoUnlock() {
   if (!isNative) return;
-  const r = await native<{ day?: string }>('UltradianHabitLock', 'takeCryo').catch(() => null);
-  if (!r?.day) return;
-  settleStreak(r.day); // days missed before it take their Cryo first
-  update(s => { if (s.climb) { settleClimb(s, r.day!); s.climb.held = [r.day!, dayOf(s, r.day!)[0]]; } spendCryoUnlock(s, r.day!); }); // Noto waits where the Cryo was spent
+  const r = await native<{ days?: string[] }>('UltradianHabitLock', 'takeCryo').catch(() => null);
+  if (!r?.days?.length) return;
+  for (const day of [...r.days].sort()) {
+    settleStreak(day); // days missed before it take their Cryo first
+    update(s => { if (s.climb) { settleClimb(s, day); s.climb.held = [day, dayOf(s, day)[0]]; } spendCryoUnlock(s, day); }); // Noto waits where the Cryo was spent
+  }
   syncLock();
 }
 
@@ -235,7 +237,7 @@ export function saveHabit(input: { id?: string; name: string; icon: string; colo
 function setTime(s: State, h: Habit, at: number | null, alarm: boolean) {
   if ((h.at ?? null) === at && (at == null || !!h.alarm === alarm)) return;
   if (at == null) { delete h.at; delete h.alarm; } else { h.at = at; h.alarm = alarm; }
-  if (s.improve) s.improve = { ...s.improve, plans: s.improve.plans.map(p => p.habit === h.id && p.day >= today() ? { ...p, at: at ?? undefined, alarm: at != null && alarm } : p) };
+  if (s.improve) s.improve = { ...s.improve, trials: s.improve.trials?.map(x => x.habit === h.id && !x.end && x.at != null ? { ...x, at: at ?? undefined } : x), plans: s.improve.plans.map(p => p.habit === h.id && p.day >= today() ? { ...p, at: at ?? undefined, alarm: at != null && alarm } : p) };
 }
 
 /** A habit's own time (null = none): a reminder then, or an alarm */

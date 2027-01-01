@@ -12,7 +12,7 @@ const X0 = IN, Y0 = IN, X1 = BOX - IN, Y1 = BOX - IN, CX = BOX / 2;
 const PATH = `M${CX} ${Y0}H${X1 - R}A${R} ${R} 0 0 1 ${X1} ${Y0 + R}V${Y1 - R}A${R} ${R} 0 0 1 ${X1 - R} ${Y1}H${X0 + R}A${R} ${R} 0 0 1 ${X0} ${Y1 - R}V${Y0 + R}A${R} ${R} 0 0 1 ${X0 + R} ${Y0}Z`;
 
 // the colour each habit colour runs into later on
-const SECOND: Record<string, string> = { red: '#ff9d3c', orange: '#ffc43a', yellow: '#ff9a57', mint: '#35bdf2', blue: '#8579ff', purple: '#ff74b8' };
+export const SECOND: Record<string, string> = { red: '#ff9d3c', orange: '#ffc43a', yellow: '#ff9a57', mint: '#35bdf2', blue: '#8579ff', purple: '#ff74b8' };
 const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 const still = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const dash = (from: number, len: number) => ({ pathLength: 100, strokeDasharray: `${len * 100} 200`, strokeDashoffset: -from * 100 });

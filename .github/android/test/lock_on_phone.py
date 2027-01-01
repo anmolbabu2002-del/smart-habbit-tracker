@@ -403,7 +403,7 @@ def widget(name):
 
 iso = lambda d: d.isoformat()
 ago = lambda n: friday - datetime.timedelta(days=n)
-lost = dict(day=iso(ago(1)), week_read='1/5', week_gym='1/5', streak=28, streakIfDone=29, streakEnds=iso(ago(1)), cryos=0, cryoWeek=iso(ago(4)), lastTick=iso(ago(4)), weekMarks='dcct...')
+lost = dict(day=iso(ago(1)), week_read='1/5', week_gym='1/5', streak=28, streakIfDone=29, cryos=0, cryoWeek=iso(ago(4)), lastTick=iso(ago(4)), weekMarks='dcct...')
 state(**lost); at(friday, '10:29', 40)
 for _ in range(20): # nothing wakes it but its own alarm
     if sent(): break
@@ -421,11 +421,34 @@ tick = lambda i: (sh(f'am broadcast -f 32 -n {PKG}/.NotoWidget -a {PKG}.WIDGET_T
 tick('read'); tick('gym'); f = icon(); note('ticked on the widget, without opening the app: the day is done', f == ['IconDone'], f); widget('done')
 state(**lost); at(friday, '11:40'); n = len(sent()); at(friday, '11:50'); note('the phone held one back: sent later, once', n == 1 and len(sent()) == 1, sent())
 # an ordinary day, everything done the days before: two minutes isn't offered until it's late, and that evening is counted
-fine = {**lost, 'did': True, 'streak': 12, 'streakIfDone': 13, 'streakEnds': '', 'cryos': 2, 'lastTick': iso(ago(1)), 'doneDay': iso(ago(1)), 'weekMarks': 'dddd...'}
+fine = {**lost, 'did': True, 'streak': 12, 'streakIfDone': 13, 'cryos': 2, 'lastTick': iso(ago(1)), 'doneDay': iso(ago(1)), 'weekMarks': 'dddd...'}
 state(**fine); at(friday, '16:10'); home(); time.sleep(1); start(LOCKED); wait(True, 12); w = says()
 note('an ordinary afternoon: the lock has its other words', 'Locked until' in w and '2 minutes' not in w and not [x for x in small() if 'quot' in x], [w[:160], small()])
 tap(LEAVE) if covered() else home(); sh(f'am force-stop {LOCKED}')
 at(friday, '21:05'); note('but late in the evening it does ask, and counts it', iso(friday) in ''.join(small()), small()); widget('late')
+# a Cryo on the lock two days running, without opening the app in between: both are kept, and there isn't a third
+saved = lambda k: (re.findall(rf'name="{k}"(?: value="|>)([^"<]*)', sh(f'cat {PREFS}')) or [''])[0].replace('&quot;', '"')
+def freeze():
+    """Locked app, the small Cryo button, 30 seconds of holding. What was on offer, and whether it opened"""
+    home(); time.sleep(1); start(LOCKED); wait(True, 12); time.sleep(3)
+    find = lambda w: re.search(w, sh(f'dumpsys activity service {PKG}/.HabitLockService'))
+    if find('says No Cryos left'): return 'none left', not covered()
+    for _ in range(3):
+        m = find(r'button (\d+) (\d+) Close ')
+        if m: sh(f'input tap {m.group(1)} {int(m.group(2)) + 118}'); time.sleep(3)
+        h = find(r'hold (\d+) (\d+) ')
+        if h: break
+    else: return 'the card never opened', not covered()
+    sh(f'input swipe {h.group(1)} {h.group(2)} {h.group(1)} {h.group(2)} 34000'); t = wait(False, 8)
+    return 'held', t is not None
+state(**{**lost, 'streak': 12, 'streakIfDone': 13, 'cryos': 2, 'lastTick': iso(ago(2)), 'weekMarks': 'ddd....'})
+at(ago(1), '16:10'); r = freeze(); note('Cryo: 30 seconds and the phone opens', r == ('held', True) and iso(ago(1)) in saved('cryoPending'), [r, saved('cryoPending')])
+at(friday, '16:10'); r = freeze(); note('the next day again, app not opened: both Cryos are remembered', r == ('held', True) and iso(ago(1)) in saved('cryoPending') and iso(friday) in saved('cryoPending'), [r, saved('cryoPending')])
+widget('frozen'); at(friday + datetime.timedelta(days=1), '16:10'); r = freeze(); note('the third day there is none left to spend', r == ('none left', False), r); home()
+# done on the widget, then a day missed: the Cryo saves that day by itself
+state(**{**lost, 'day': iso(ago(2)), 'week_read': '0/5', 'week_gym': '0/5', 'streak': 5, 'streakIfDone': 6, 'cryos': 2, 'lastTick': iso(ago(4)), 'weekMarks': 'cc.....'})
+at(ago(2), '11:00'); tick('read'); tick('gym'); at(friday, '11:00'); widget('saved'); tick('read') # (the first tick of a new day writes down what became of the ones before)
+note('a missed day takes a Cryo by itself, and the streak lives', [saved('streak'), saved('cryos'), saved('weekMarks')[2:4]] == ['6', '1', 'dc'], [saved('streak'), saved('cryos'), saved('weekMarks')])
 # Monday: nothing is due yet, but it could be done
 monday = friday + datetime.timedelta(days=3)
 state(**{**lost, 'day': iso(friday)})
