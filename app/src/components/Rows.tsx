@@ -10,7 +10,6 @@ import { addDays, daysBetween, today, weekOf } from '../lib/dates';
 import { clockText } from '../lib/nudge';
 import { WeekStrip } from './WeekStrip';
 import { StageRing } from './StageRing';
-import { pieceAt } from '../lib/crown';
 import { proofOf } from '../lib/proof';
 import { play } from '../lib/sound';
 import { HabitIcon } from './HabitIcon';
@@ -57,8 +56,6 @@ export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen
   const voted = left > 0 && !inCryo(s);
   useEffect(() => { if (left > 0) { const t = setTimeout(() => rerender(n => n + 1), left); return () => clearTimeout(t); } }, [left > 0, h.doneAt]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (off) return; rowsOnScreen.add(h.id); return () => { rowsOnScreen.delete(h.id); }; }, [h.id, off]);
-  // the tick that gave the icon's badge its next look
-  const piece = left > 0 ? pieceAt(votes) : undefined;
   const hasLine = voted || strip || week || timed || votesText || offText || planText;
 
   return (
@@ -71,7 +68,7 @@ export function HabitRow({ h, onOpen, onProve, onView, off }: { h: Habit; onOpen
         <span className="habit-spot"><StageRing votes={votes} color={h.color} done={done} off={off}>{solid => <span className="habit-tile"><HabitIcon icon={h.icon} color={h.color} size={solid ? 27 : 30} light={solid} /></span>}</StageRing></span>
         {/* just ticked: for a few seconds the vote takes the name's place, then the name comes back */}
         {voted ? <motion.span key="voted" className="habit-text row-voted" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: 'easeOut' }}>
-          {piece ? <><b>{piece.name}</b><small>earned by doing it {piece.at} times</small></> : <><b>+1 vote</b><small>for being {identityOf(h)}</small></>}
+          <b>+1 vote</b><small>for being {identityOf(h)}</small>
         </motion.span> : <span className="habit-text">
           <b>{h.name}</b>
           {hasLine && <small>
