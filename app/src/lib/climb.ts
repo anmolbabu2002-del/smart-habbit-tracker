@@ -107,6 +107,18 @@ export function goalOf(s: State, m = heightOf(s)): { peak: Peak; base: number } 
   let i = PEAKS.findIndex(p => p.m > m || !s.climb?.hit.includes(p.m)); if (i < 0) i = PEAKS.length - 1;
   return { peak: PEAKS[i], base: PEAKS[i - 1]?.m ?? 0 };
 }
+/** The day you were first this high (0 m: the day it all began), or null */
+export function dayAt(s: State, m: number): string | null {
+  let h = 0;
+  for (const d of Object.keys(s.climb?.log || {}).sort()) { h += metres(s.climb!.log[d]); if (h >= m && h) return d; }
+  return heightOf(s) >= m ? today() : null;
+}
+/** The mountains you stood on, the newest first (one just reached comes in once it's celebrated) */
+export type Conquered = { peak: Peak; day: string };
+export function conquered(s: State): Conquered[] {
+  const m = heightOf(s);
+  return PEAKS.filter(p => p.m <= m && s.climb?.hit.includes(p.m)).map(peak => ({ peak, day: dayAt(s, peak.m)! })).reverse();
+}
 /** You finished a day and left before you saw yourself climb: the height you last saw, to climb on from (null: nothing missed) */
 export function missedFrom(s: State, t: Today): number | null {
   const c = s.climb, v = c?.seen; if (!c || !v || v[0] >= t.day) return null;

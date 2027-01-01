@@ -2,7 +2,7 @@
 // its foot among the trees, on its shoulder, and under the top, above the clouds. Each is a ready-made pair of pictures
 // (scripts/peaks draws them): what is far away, which stays, and the mountain, which sinks a little as you climb. So the
 // view rises with you. Only the line, you and that slow sinking ever move, and only when you climbed.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Peak as Goal } from '../lib/climb';
 import { play } from '../lib/sound';
 import { FEELS, pulls, type Feel } from './feel';
@@ -36,6 +36,8 @@ function partOf(way: Point[], u: number): { d: string; at: Point; i: number } {
   const n = way.length - 1, k = Math.min(1, Math.max(0, u)) * n, i = Math.min(n - 1, Math.floor(k)), a = way[i], b = way[i + 1], at = a.map((v, j) => lerp(v, b[j], k - i)) as Point;
   return { d: 'M' + [...way.slice(0, i + 1), at].map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('L'), at, i };
 }
+/** The way as far as u, where that is, and what's still to climb */
+export function pathTo(way: Point[], u: number) { const { d, at, i } = partOf(way, u); return { d, at, rest: line([at, ...way.slice(i + 1)]) }; }
 /** How far up this mountain a height is: it begins where the last one ended */
 export const farUp = (m: number, base: number, top: number) => Math.min(1, Math.max(0, (m - base) / (top - base)));
 const longOf = (way: Point[]) => way.slice(1).reduce((a, b, i) => a + Math.hypot(b[0] - way[i][0], b[1] - way[i][1]), 0);
@@ -128,13 +130,13 @@ function PlaceArt({ peak, n, start, u, old, z, cam, arrives = false, left = fals
 }
 
 /** The whole mountain, from the first day to the last: the rope runs to the top in ms */
-export function WholeArt({ peak, base, m, z = 1, ms = 0, style }: { peak: Goal; base: number; m: number; z?: number; ms?: number; style?: CSSProperties }) {
+export function WholeArt({ peak, base, m, z = 1, ms = 0, style, children }: { peak: Goal; base: number; m: number; z?: number; ms?: number; style?: CSSProperties; children?: ReactNode }) {
   const art = useMemo(() => artOf(peak), [peak]), { lay, svg } = useRope(art, z, 585), to = farUp(m, base, peak.m), cur = useRef(to), [ready, setReady] = useState(false);
   useLayoutEffect(() => {
     const from = cur.current; cur.current = to; if (still() || !ms || to <= from) { lay(to); return; } let r = 0; const t0 = performance.now(), go = (now: number) => { const v = Math.min(1, Math.max(0, (now - t0) / ms)); lay(from + (to - from) * (1 - Math.cos(Math.PI * v)) / 2); if (v < 1) r = requestAnimationFrame(go); }; lay(from); r = requestAnimationFrame(go); return () => cancelAnimationFrame(r);
   }, [to, z]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div className={'pw' + (ready ? ' ready' : '')} style={{ background: `linear-gradient(${art.sky}, ${art.mist} 70%)`, ...style }} aria-hidden>
     <img src={art.src} alt="" decoding="async" draggable={false} onLoad={e => { e.currentTarget.decode().then(() => setReady(true), () => setReady(true)); }} />
-    <svg viewBox={`0 0 ${PW} ${PH}`} className={art.dark ? 'dark' : ''}>{svg}</svg>
+    <svg viewBox={`0 0 ${PW} ${PH}`} className={art.dark ? 'dark' : ''}>{svg}{children}</svg>
   </div>;
 }
