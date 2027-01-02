@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A notification, folded: phones give it 48 dp. Just the habit, its line and a round button (drawn by NotoCard) -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/card"
-    android:layout_width="match_parent" android:layout_height="48dp" android:background="@drawable/card_ink_row"
-    android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="8dp" android:paddingEnd="7dp">
-    <ImageView android:id="@+id/card_icon" android:layout_width="32dp" android:layout_height="32dp" android:layout_marginEnd="9dp"
-        android:scaleType="fitCenter" android:visibility="gone" android:importantForAccessibility="no" />
-    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingStart="3dp">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="19dp" android:orientation="horizontal" android:gravity="center_vertical">
-            <Chronometer android:id="@+id/card_timer" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="5dp"
-                android:fontFamily="sans-serif-black" android:textSize="14sp" android:textColor="#FFB066" android:includeFontPadding="false" android:maxLines="1" android:visibility="gone" />
-            <TextView android:id="@+id/card_title" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center_vertical"
-                android:fontFamily="sans-serif-black" android:textSize="14sp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="10sp" android:autoSizeMaxTextSize="14sp" android:autoSizeStepGranularity="0.5sp"
+<!-- A notification, folded: phones give it 48 dp. The line, and its picture small (drawn by NotoCard) -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/card"
+    android:layout_width="match_parent" android:layout_height="48dp">
+    <ImageView android:id="@+id/card_back" android:layout_width="match_parent" android:layout_height="48dp" android:scaleType="centerCrop" android:importantForAccessibility="no" />
+    <ImageView android:id="@+id/card_front" android:layout_width="match_parent" android:layout_height="48dp" android:scaleType="centerCrop" android:importantForAccessibility="no" />
+    <ImageView android:id="@+id/card_still" android:layout_width="72dp" android:layout_height="46dp" android:layout_gravity="end|center_vertical" android:scaleType="fitXY" android:importantForAccessibility="no" />
+    <ImageView android:id="@+id/card_move" android:layout_width="72dp" android:layout_height="46dp" android:layout_gravity="end|center_vertical" android:scaleType="fitXY" android:importantForAccessibility="no" />
+    <ImageView android:id="@+id/card_habit" android:layout_width="34dp" android:layout_height="34dp" android:layout_gravity="end|center_vertical" android:layout_marginEnd="9dp" android:scaleType="fitCenter" android:visibility="gone" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:paddingStart="14dp" android:paddingEnd="44dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="20dp" android:orientation="horizontal" android:gravity="center_vertical">
+            <Chronometer android:id="@+id/card_timer" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="5dp" android:shadowColor="#66000000" android:shadowRadius="6" android:shadowDy="1"
+                android:fontFamily="sans-serif-black" android:textSize="15sp" android:textColor="#FFFFFF" android:includeFontPadding="false" android:maxLines="1" android:visibility="gone" />
+            <TextView android:id="@+id/card_title" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center_vertical" android:shadowColor="#66000000" android:shadowRadius="6" android:shadowDy="1"
+                android:fontFamily="sans-serif-black" android:textSize="15sp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="10sp" android:autoSizeMaxTextSize="15sp" android:autoSizeStepGranularity="0.5sp"
                 android:textColor="#FFFFFF" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" />
         </LinearLayout>
-        <TextView android:id="@+id/card_text" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:fontFamily="sans-serif-medium" android:textSize="12sp" android:textColor="#B4BBC9" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/card_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:shadowColor="#66000000" android:shadowRadius="6" android:shadowDy="1"
+            android:fontFamily="sans-serif-medium" android:textSize="12sp" android:textColor="#F2F5FA" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:visibility="gone" />
     </LinearLayout>
-    <ImageView android:id="@+id/card_do" android:layout_width="36dp" android:layout_height="36dp" android:layout_marginStart="8dp"
-        android:src="@drawable/card_tick" android:contentDescription="Done" android:visibility="gone" />
-</LinearLayout>
+</FrameLayout>

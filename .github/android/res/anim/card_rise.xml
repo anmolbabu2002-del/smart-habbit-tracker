@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The sun comes up, once -->
+<!-- Comes up into place -->
 <set xmlns:android="http://schemas.android.com/apk/res/android">
-    <translate android:fromYDelta="24%" android:toYDelta="0" android:duration="1500" android:interpolator="@android:interpolator/decelerate_cubic" />
-    <alpha android:fromAlpha="0" android:toAlpha="1" android:duration="500" />
+    <translate android:fromYDelta="26%" android:toYDelta="0" android:duration="1500" android:interpolator="@android:interpolator/decelerate_cubic" />
+    <alpha android:fromAlpha="0" android:toAlpha="1" android:startOffset="0" android:duration="500" />
 </set>

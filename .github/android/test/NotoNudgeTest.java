@@ -20,7 +20,7 @@ public class NotoNudgeTest {
     }
     public static void main(String[] a) {
         String[] names = {"Gym", "Read 10 pages", "Drink two full litres of water before dinner", "Quit smoking"};
-        Random pickOne = new Random(7); Set<String> all = new TreeSet<>(), keys = new HashSet<>(); int ran = 0;
+        Random pickOne = new Random(7); Set<String> all = new TreeSet<>(), keys = new HashSet<>(), pics = new TreeSet<>(); int ran = 0;
         for (NotoNudge.Slot slot : NotoNudge.Slot.values()) for (int total = 1; total <= 4; total++) for (int done = 0; done < total; done++) for (int streak : new int[]{0, 1, 3, 13, 365})
         for (int flags = 0; flags < 8; flags++) for (int lost = 0; lost < 2; lost++) for (int quiet = 0; quiet <= 8; quiet++) for (int wd = 0; wd < 7; wd += 2) for (String name : names) {
             if (pickOne.nextInt(40) != 0) continue; // a fair sample of the million mixes, the same one every time
@@ -33,45 +33,49 @@ public class NotoNudgeTest {
             if (lost == 1 && streak == 0 && done == 0 && !n.cryo && slot.ordinal() < 3) check(n.fitting(slot).stream().anyMatch(x -> x.id.startsWith("r.")), "a lost streak, and nothing about it", slot + "");
             if (done == 0 && slot.ordinal() < 3) { // nothing due, but a times-a-week habit could be done
                 n.total = 0; n.flex = total; n.weekGoal = 3; n.weekDone = wd % 3; check(n.pick(slot) != null, "nothing to say on a free day", slot + "");
-                for (NotoNudge.Msg x : n.fitting(slot)) { keys.add(x.key); if (name.equals("Gym")) all.add(String.format("%-9s%-10s%-8s%s", "free", x.id, x.scene, x.title));
-                    check(x.title.length() <= NotoNudge.LONGEST && !is(x.title, ".*(lock|midnight|tonight decides|\\{| 0 |\\b1 more this|null).*"), "a free day", x.title); }
+                for (NotoNudge.Msg x : n.fitting(slot)) { keys.add(x.key); if (name.equals("Gym")) all.add(String.format("%-9s%-10s%s%s", "free", x.id, x.all(), x.habit ? " / " + x.text : ""));
+                    check(x.title.length() <= NotoNudge.LONGEST && !is(x.all() + " " + x.text, ".*(lock|midnight|tonight decides|\\{| 0 |\\b1 more this|null).*"), "a free day", x.title); }
                 n.total = total; n.flex = n.weekGoal = n.weekDone = 0;
             }
             boolean[] two = {false, true};
             for (boolean small : two) {
                 n.two = small ? name : "";
                 for (NotoNudge.Msg x : n.fitting(slot)) {
-                    String s = x.title; keys.add(x.key); if (name.equals("Gym")) all.add(String.format("%-9s%-10s%-8s%s%s", slot, x.id, x.scene, s, own ? "" : " | " + x.text));
-                    check(s.length() <= NotoNudge.LONGEST && x.text.length() <= 62, "too long", s);
-                    check(own ? x.text.equals(it) : !x.text.isEmpty(), "what it's about", s + " | " + x.text);
+                    String s = x.habit ? x.text : x.all(); keys.add(x.key); if (name.equals("Gym")) all.add(String.format("%-9s%-10s%s%s", slot, x.id, x.all(), x.text.isEmpty() ? "" : " / " + x.text));
+                    check(x.title.length() <= NotoNudge.LONGEST && x.big.length() <= 10 && x.text.length() <= 62, "too long", s);
+                    check(x.habit ? x.title.equals(it) && !x.text.isEmpty() : own ? x.text.isEmpty() : !x.text.isEmpty(), "what's on it", x.title + " | " + x.text);
+                    check(!x.habit || !it.equals("Your habit") || slot == NotoNudge.Slot.OWN || slot == NotoNudge.Slot.MISSED, "a private habit suggested", x.id);
+                    for (String sc : n.scenes(x.scene)) { pics.add(sc); check(NotoScenes.of(sc) != null, "no such picture", sc + " for " + s); }
+                    int stays = NotoNudge.stays(slot, x); check(stays >= 3 && stays <= 105 && (stays <= 30 || slot.ordinal() >= 5), "how long it stays", x.id + " " + stays);
                     check(!is(s, ".*(\\{|\\}|null|  |!|\\bday 0\\b|\\b0 (days|to go|down)).*") && !is(s, ".*\\b1 (days|habits|left\\.|to go).*") && !is(s, "^ .*"), "a hole", s);
                     check(!(s + x.text).toLowerCase().contains("smok"), "a private habit", s + x.text);
                     check(small || !is(s, "(?i).*2 minute.*"), "two minutes on an ordinary day", s);
                     check(!s.contains("midnight") || saver, "says it ends when it doesn't", s);
-                    check(!is(s, "(Last one|One left|So close|Final one|The last piece|Close it out|This closes the day|Bring it home).*") || total - done == 1, "one left", s);
+                    check(!is(s, "(Last one|One left|So close|Final one|The last piece|Close it out|One habit from a full|Bring it home).*") || total - done == 1 || x.id.startsWith("lk.") && total - done == 1, "one left", s);
                     check(!is(s, ".*([Nn]o lock|the lock|apps (lock|open)).*") || n.lockOn || slot == NotoNudge.Slot.LOCKED || slot == NotoNudge.Slot.SOON, "a lock that's off", s);
                     check(!s.contains("record") && !s.contains("longest") || streak >= n.best - 1 && streak >= 4, "a record that isn't", s);
                     check(!x.id.equals("y.week") || n.perfect() >= 3 && streak >= n.perfect(), "a perfect week that isn't", s);
                     check(!x.id.equals("y.weak") || n.weak, "a weak day that isn't", s);
                     check(!s.contains("Instagram") || !n.app.isEmpty(), "an app that isn't open", s);
                     check(!s.contains("Yesterday") || quiet == 1 || n.slip, "yesterday", s);
-                    check(!is(s, "(Ahead of last|Better week).*") || n.paceNow > n.paceWas, "a better week that isn't", s);
+                    check(!is(s, "(Ahead of last|Better week|Last week you).*") || n.paceNow > n.paceWas, "a better week that isn't", s);
                     check(!s.contains("morning") || now < 690, "the morning", s);
-                    check(!s.contains("onight") || now >= 1080 || x.id.equals("y.big") || s.contains("you of tonight"), "tonight, by day", s);
+                    check(!s.contains("onight") || now >= 1080 || x.id.equals("y.big") || s.contains("you of tonight") || slot == NotoNudge.Slot.SAVER, "tonight, by day", s);
                 }
                 if (small && slot.ordinal() < 3) { NotoNudge.Log l = new NotoNudge.Log(); l.last = (int) n.today; n.log.put("two", l); check(n.fitting(slot).stream().noneMatch(x -> x.id.equals("two")), "twice a day", slot + ""); n.log.clear(); }
             }
         }
         // three months of ordinary days: the words keep changing, and hardly a line comes back within three weeks
         NotoNudge n = day(780, 3, 0, 20, 0, 0, "Gym"); n.votes = 40; n.peakDays = 0; n.best = 60; n.who = "an athlete"; n.usual = 430;
-        Map<String, Integer> last = new HashMap<>(), how = new TreeMap<>(); Map<String, Integer> scenes = new TreeMap<>(); int soon = 0, sent = 0; String before = ""; int same = 0;
+        Map<String, Integer> last = new HashMap<>(), how = new TreeMap<>(); Map<String, Integer> scenes = new TreeMap<>(); Map<String, Integer> pic = new HashMap<>(); int soon = 0, sent = 0, about = 0, aboutDay = -1, twice = 0, minutes = 0, picSoon = 0; String before = ""; int same = 0;
         for (int d = 0; d < 90; d++) for (NotoNudge.Slot slot : new NotoNudge.Slot[]{NotoNudge.Slot.START, NotoNudge.Slot.MID, NotoNudge.Slot.EVE, NotoNudge.Slot.LAST}) {
             n.today = 20000 + d; n.weekday = d % 7; n.streak = 20 + d % 9; n.now = slot == NotoNudge.Slot.START ? 430 : slot == NotoNudge.Slot.MID ? 840 : slot == NotoNudge.Slot.EVE ? 1110 : 1260;
             NotoNudge.Msg m = n.pick(slot); sent++; how.merge(m.id, 1, Integer::sum); scenes.merge(m.scene, 1, Integer::sum); if (m.id.equals(before)) same++; before = m.id;
-            Integer l = last.put(m.title, d); if (l != null && d - l < 21) soon++;
-            n.sent(m); if (d < 7) System.out.println("   day " + d + "  " + slot + "  " + m.title);
+            Integer l = last.put(m.all() + m.text, d); if (m.habit) { about++; if (aboutDay == d) twice++; aboutDay = d; } minutes += NotoNudge.stays(slot, m); Integer pd = pic.put(m.scene, d); if (pd != null && d - pd < 4) { picSoon++; } if (l != null && d - l < 21) soon++;
+            n.sent(m); if (d < 7) System.out.println("   day " + d + "  " + slot + "  " + m.all() + (m.habit ? " / " + m.text : "") + "   [" + m.scene + ", " + NotoNudge.stays(slot, m) + " min]");
         }
-        System.out.println("90 days: " + sent + " sent, " + last.size() + " different lines, " + how.size() + " groups, back within 3 weeks: " + soon + ", pictures " + scenes);
+        System.out.println("90 days: " + sent + " sent, " + last.size() + " different lines, " + how.size() + " groups, back within 3 weeks: " + soon + ", " + scenes.size() + " pictures (one back within 4 days: " + picSoon + "), about a habit: " + about + ", minutes a day in the list: " + minutes / 90);
+        check(twice == 0 && about <= 75 && about >= 20, "about a habit: now and then, once a day at most", about + " " + twice); check(scenes.size() >= 50, "pictures", "" + scenes.size()); check(minutes / 90 <= 70, "most of the day there is none", "" + minutes / 90);
         check(last.size() >= 130, "variety", "" + last.size()); check(soon * 100 / sent <= 8, "the same line again soon", soon + " of " + sent); check(how.size() >= 11, "groups", "" + how); check(same * 100 / sent <= 8, "one group twice in a row", "" + same);
         // someone who always answers one kind: it comes more often
         n = day(630, 3, 0, 5, 1, 0, "Gym"); n.votes = 40; n.peakDays = 0; int early = 0, late = 0;
@@ -79,7 +83,6 @@ public class NotoNudgeTest {
         check(late >= early && late >= 5, "learns what works", early + " then " + late);
         for (String x : new String[]{"No porn", "Quit smoking", "Take meds", "No alcohol", "Therapy", "Stop vaping", "Lose weight"}) check(NotoNudge.discreet(x).equals("Your habit"), "private", x);
         for (String x : new String[]{"Drink water", "Meditate", "Medal run", "Essex walk", "Gym", "Read", "No sugar"}) check(NotoNudge.discreet(x).equals(x), "not private", x);
-        for (int t = 0; t <= 3; t++) for (int st : new int[]{0, 1, 9}) for (int d = 1; d <= Math.max(1, t); d++) { n.total = t; n.done = Math.min(d, t); n.allDone = t > 0 && d == t; n.streak = st; String[] w = n.ticked(); check(!w[0].isEmpty() && !is(w[1], ".*\\b(0|1) (to go|days).*") || w[1].equals("1 to go"), "after a tick", w[0] + " " + w[1]); }
         check(NotoNudge.choose(430, new int[]{-1, 1200, 440}, new boolean[]{true, false, false}) == 2 && NotoNudge.choose(430, new int[]{-1, 1200}, new boolean[]{false, true}) == 1 && NotoNudge.choose(430, new int[]{-1}, new boolean[]{false}) == 0, "which habit", "");
         // a setting that stays off: two a day, other words than the last time, and away from the other reminders
         n = day(660, 3, 1, 9, 1, 0, "Gym"); String was = ""; int again = 0; Set<String> kinds = new TreeSet<>();
@@ -97,7 +100,8 @@ public class NotoNudgeTest {
             check(t.length == 3 && t[0] >= 300 && (t[1] - t[0] >= 60 && t[2] - t[1] >= 60 || from < 11 * 60 && lock == 1), "times", Arrays.toString(t) + " lock " + lock + " from " + from + " usual " + usual + " and " + other);
         }}
         if (a.length > 0) for (String s : all) System.out.println(s);
-        System.out.println(ran + " situations, " + keys.size() + " lines, " + (bad == 0 ? "all fine" : bad + " wrong"));
+        System.out.println(ran + " situations, " + keys.size() + " lines, " + pics.size() + " pictures used of " + NotoScenes.ALL.length + ", " + (bad == 0 ? "all fine" : bad + " wrong"));
+        for (String[] sc : NotoScenes.ALL) if (!pics.contains(sc[0])) System.out.println("   not used here: " + sc[0]);
         if (bad > 0) System.exit(1);
     }
 }

@@ -44,7 +44,6 @@ final class NotoPopup {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static View up;            // what's on the screen now
     private static int upId;           // which notification it belongs to
-    private static FrameLayout inside; // the card in it
     private static WindowManager host;
     private static final Runnable LEAVE = () -> leave(0, -1);
 
@@ -107,7 +106,7 @@ final class NotoPopup {
             box.addView(from);
 
             FrameLayout card = new FrameLayout(c);
-            fill(c, card, n, id);
+            card.addView(n.bigContentView.apply(c, card));
             card.setOutlineProvider(new ViewOutlineProvider() {
                 @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), 19 * d); }
             });
@@ -151,7 +150,6 @@ final class NotoPopup {
             host.addView(root, lp);
             up = root;
             upId = id;
-            inside = card;
             box.animate().translationY(0).alpha(1f).setDuration(340).setInterpolator(new DecelerateInterpolator(1.8f)).start();
             root.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED);
             MAIN.postDelayed(LEAVE, stays);
@@ -161,36 +159,6 @@ final class NotoPopup {
             take();
             return false;
         }
-    }
-
-    /** Draws the card, and makes its button work here too: Done stays and says so, the camera opens */
-    private static void fill(Context c, FrameLayout card, Notification n, int id) {
-        View v = n.bigContentView.apply(c, card);
-        card.removeAllViews();
-        card.addView(v);
-        final PendingIntent does = n.extras.getParcelable(NotoCard.DO);
-        final boolean camera = n.extras.getBoolean(NotoCard.CAMERA);
-        View b = v.findViewById(R.id.card_do);
-        if (does == null || b == null) return;
-        b.setOnClickListener(x -> {
-            x.setEnabled(false); // (once)
-            x.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
-            try { does.send(); } catch (Exception ignored) { /* gone */ }
-            MAIN.removeCallbacks(LEAVE);
-            if (camera) leave(0, -1); else MAIN.postDelayed(LEAVE, 5000);
-        });
-    }
-
-    /** The same card with something else on it, if it's still up */
-    static void update(Context c, int id, Notification n, long stays) {
-        if (up == null || upId != id || inside == null || n.bigContentView == null) return;
-        try {
-            fill(c.getApplicationContext(), inside, n, id);
-            inside.setAlpha(.3f);
-            inside.animate().alpha(1f).setDuration(220).start();
-            MAIN.removeCallbacks(LEAVE);
-            MAIN.postDelayed(LEAVE, stays);
-        } catch (Exception e) { leave(0, -1); }
     }
 
     /** A tap opens, a swipe up or to a side sends it away, holding it keeps it */

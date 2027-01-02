@@ -741,7 +741,7 @@ public class HabitLockService extends Service {
         overlayPackage = null;
     }
 
-    /** Shown while the lock is on: the next habit with its Done button, and how many stand between you and your apps */
+    /** Shown while the lock is on (Android wants one): how many habits stand between you and your apps */
     private Notification buildNotification() {
         boolean focus = HabitLock.focusActive(this);
         Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
@@ -749,15 +749,16 @@ public class HabitLockService extends Service {
                 : new Notification.Builder(this);
         b.setOngoing(true).setShowWhen(false).setOnlyAlertOnce(true).setSmallIcon(R.drawable.ic_stat_noto).setColor(0xFF1CB0F6).setContentIntent(NotoWidget.openIntent(this, null, 7303));
         try {
-            List<NotoWidget.Habit> open = focus ? new ArrayList<>() : NotoWidget.owed(this);
-            if (!open.isEmpty()) {
+            NotoCard.Face f;
+            if (!focus && !NotoWidget.owed(this).isEmpty()) {
                 NotoNudge n = NotoWidget.day(this, new NotoNudge());
                 n.today = HabitReminders.dayNumber();
-                NotoNudge.Msg m = n.pick(NotoNudge.Slot.LOCKED); // (the same line until something is ticked)
-                NotoCard.Of of = new NotoCard.Of(NOTIFICATION_ID, NotoNudge.Slot.LOCKED.name(), 0);
-                of.habit = open.get(0);
-                NotoCard.draw(this, b, m.scene, m.title, NotoNudge.discreet(of.habit.name), of);
-            } else NotoCard.draw(this, b, "ring", focus ? "Focus is on." : "Your apps are resting.", focus ? "Your apps are back when it ends" : "They open when today is done", null);
+                f = new NotoCard.Face(n.pick(NotoNudge.Slot.LOCKED)); // (the same line until something is ticked)
+            } else {
+                f = new NotoCard.Face(focus ? "hour" : "key", focus ? "Focus is on." : "Your apps are resting.");
+                f.text = focus ? "Your apps are back when it ends" : "They open when today is done";
+            }
+            NotoCard.draw(this, b, f);
         } catch (Exception e) { // (the lock needs a notification, whatever happens)
             b.setContentTitle(focus ? "Focus is on" : "Habit Lock is on");
         }

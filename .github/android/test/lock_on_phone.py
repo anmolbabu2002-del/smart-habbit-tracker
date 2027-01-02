@@ -318,10 +318,10 @@ for i, late in enumerate([None, 0, 0.8, 2, 4]): # None: nothing woke it first, s
     stay.append(all(seen[-4:])); print('      opened', 'with an old icon' if late is None else f'{late} s after a change', ''.join('x' if s else '.' for s in seen), icon())
 note('opened just when its icon changes: it stays open', all(stay), stay)
 home(); time.sleep(3); sh(f'am force-stop {PKG}'); lock_on(DONE); allow(); time.sleep(4)
-for scene in ['flame', 'gold', 'phone', 'night', 'dawn']:
+for scene in ['flame3', 'm_everest', 'p_bonsai', 'n_smug', 'habit', 'city']:
     sent = sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.SHOW_CARD --es scene {scene}')
     card(f'pop-{scene}', 1.6)
-    if scene == 'flame':
+    if scene == 'flame3':
         there = sh('dumpsys notification --noredact')
         up = bool(re.search('NotificationRecord.*' + re.escape(PKG), there)) and 'habit_popups_v2' in there
         note('a reminder pops up', up)
@@ -334,7 +334,7 @@ time.sleep(10); note('it goes by itself', popup() is None, popup())
 home(); show('gold'); time.sleep(2); sh(f'input tap {W // 2} {int(150 * DP)}'); time.sleep(5); note('a tap on it opens the app', front() == PKG and popup() is None, front()); home(); time.sleep(1)
 show('phone'); time.sleep(2); sh(f'input swipe {W // 2} {int(150 * DP)} {W // 2} {int(40 * DP)} 120'); time.sleep(1); note('a swipe sends it away', popup() is None, popup())
 sh('cmd statusbar expand-notifications'); card('shade', 2.5); sh('cmd statusbar collapse'); time.sleep(1)
-start(OPEN); sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1'); time.sleep(3); show('flame'); time.sleep(2); w = popup(); there = sh('dumpsys notification --noredact')
+start(OPEN); sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1'); time.sleep(3); show('flame3'); time.sleep(2); w = popup(); there = sh('dumpsys notification --noredact')
 note('on its side (a film, a game): the phone shows it its own way', w is None and re.search(r'NotificationRecord[^\n]*7338[^\n]*channel=habit_popups_v2', there) is not None, [w, re.findall(r'NotificationRecord[^\n]*7338[^\n]*', there)[:1]])
 card('sideways', 0); sh('settings put system user_rotation 0'); time.sleep(3); home()
 
@@ -476,7 +476,7 @@ def press(words):
     return None
 
 
-# a reminder is one card that stays: fixed, for half an hour, with its own Done button. After Done the next habit takes its place
+# a reminder is one card that stays a while: fixed, and its time only starts once it's been seen
 def cards():
     """Noto's own reminders in the list: number, fixed or not, how long they stay (minutes)"""
     out = []
@@ -498,17 +498,17 @@ def frames(name, n=5):
 good = {**lost, 'did': True, 'streak': 12, 'streakIfDone': 13, 'cryos': 2, 'lastTick': iso(ago(1)), 'doneDay': iso(ago(1)), 'weekMarks': 'dddd...'}
 state(**good); home(); at(friday, '10:31'); c = cards(); card('fixed', 0)
 note('a reminder is fixed in the list', len(c) == 1 and c[0][1] is True, c)
-time.sleep(9); sh('cmd statusbar expand-notifications'); time.sleep(2); card('fixed-shade', 0)
-was = saved('widget').count('"done": true') + saved('widget').count('"done":true'); b = press(['Done']); card('fixed-done', 0)
-now = saved('widget').count('"done": true') + saved('widget').count('"done":true'); note('Done ticks the habit right in the list', b is not None and now > 0 and len(saved('widgetTicks')) > 4, [b, was, now, saved('widgetTicks')])
-time.sleep(3); c = cards(); card('fixed-next', 0); note('and the next habit takes its place', len(c) == 1 and c[0][1] is True and c[0][0] == 7330, c)
-b = press(['Done']); card('fixed-all', 0); time.sleep(6); c = cards(); f = icon(); note('the last one done: it says so and leaves', not c and f == ['IconDone'], [c, f]); sh('cmd statusbar collapse')
-state(**good); home(); at(friday, '10:31'); time.sleep(10); tick('read'); tick('gym'); note('done somewhere else: the card leaves too', not cards(), cards())
-state(**good); home(); at(friday, '15:31'); card('soon', 1); time.sleep(8); sh('cmd statusbar expand-notifications'); card('soon-shade', 2); sh('cmd statusbar collapse')
-at(friday, '16:05'); sh('cmd statusbar expand-notifications'); card('locked-shade', 3); c = cards(); note('the lock has its own card, and the countdown is gone', not c, c)
-b = press(['Done']); time.sleep(3); card('locked-next', 0); press(['Done']); time.sleep(1); card('locked-open', 0); time.sleep(6); start(LOCKED); time.sleep(3); note('everything done from the lock’s card: the apps are open', not covered(), ''); home()
-state(**good); at(friday, '10:02')
-for name in ['dawn', 'flame', 'ring']: frames(name); time.sleep(3)
+time.sleep(9); sh('cmd statusbar expand-notifications'); time.sleep(2); card('fixed-shade', 0); sh('cmd statusbar collapse')
+at(friday, '11:25'); note('its time is over: it leaves', not cards(), cards())
+state(**good); home(); sh('input keyevent KEYCODE_SLEEP'); time.sleep(2); at(friday, '10:58'); c = cards(); note('nobody there: after a while it comes anyway', len(c) == 1, c)
+at(friday, '11:50'); c = cards(); note('and it waits until someone sees it', len(c) == 1, [c, saved('cardsUp')])
+sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'); time.sleep(2); home(); at(friday, '11:55'); w = popup(); card('seen-now', 0); c = cards(); note('picked up: there it is, on the screen', w is not None and w >= 150 and len(c) == 1, [w, c, saved('cardsUp')])
+at(friday, '12:30'); note('and now its time runs out', not cards(), [cards(), saved('cardsUp')])
+state(**good); home(); at(friday, '10:31'); time.sleep(10); tick('read'); tick('gym'); f = icon(); note('the day is done: the card leaves too', not cards() and f == ['IconDone'], [cards(), f])
+state(**good); home(); at(friday, '15:31'); card('soon', 1); time.sleep(8); c = cards(); note('before the lock: the countdown', len(c) == 1 and c[0][0] == 7332, c); sh('cmd statusbar expand-notifications'); card('soon-shade', 2); sh('cmd statusbar collapse')
+at(friday, '16:05'); sh('cmd statusbar expand-notifications'); card('locked-shade', 3); sh('cmd statusbar collapse'); c = cards(); note('the lock has its own card, and the countdown is gone', not c, c)
+state(**good); home(); at(friday, '10:02')
+for name in ['dawn', 'flame3', 'p_cherry', 'm_fuji']: frames(name); time.sleep(3)
 sh('cmd uimode night yes'); time.sleep(3); home(); show('night'); card('dark-night', 2); sh('cmd statusbar expand-notifications'); card('dark-shade', 2); sh('cmd statusbar collapse; cmd uimode night no'); time.sleep(3)
 
 # a habit's own time, set on its calendar or in its editor. The app hasn't been opened that day: only the phone's alarm wakes it

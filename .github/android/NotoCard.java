@@ -1,118 +1,105 @@
 package com.anmoljha.ultradian;
 
 import android.app.Notification;
-import android.app.PendingIntent;
 import android.content.Context;
-import android.content.Intent;
 import android.graphics.Bitmap;
-import android.net.Uri;
 import android.os.Build;
 import android.os.SystemClock;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 
 /**
- * How a notification looks: a calm dark card with one line, one habit and one button, and a quiet picture that moves
- * once when the card appears (Android plays that by itself, from the layout) and then rests. Folded it's just a row.
- * The words: NotoNudge. When, and for how long: HabitReminders. Pictures: tools/notify-art.
+ * How a notification looks: one picture from Noto's world with one line on it. One thing in the picture moves once when
+ * the card appears (Android plays that by itself, from the layout) and then rests. A tap opens the app: habits are done
+ * there. Folded it's a row. The words and which picture: NotoNudge. When, and for how long: HabitReminders.
  */
 final class NotoCard {
     private NotoCard() {}
 
-    static final String ACTION_DONE = "com.anmoljha.ultradian.CARD_DONE";
-    /** In a notification's extras: what its button does, and whether that opens the camera */
-    static final String DO = "noto.do", CAMERA = "noto.camera";
-
-    /** What a card is about, and what its button needs to know */
-    static final class Of {
-        final int note;               // the notification's number
-        final String kind;            // which moment it belongs to (a NotoNudge.Slot, OWN or TRY)
-        final long until;             // it leaves at this time (epoch ms)
-        String habits = "";           // for OWN: the habits due at that time
-        long countdown;               // a clock running down from this many ms, 0 = none
-        NotoWidget.Habit habit;       // the one to do, null = only words
-        Of(int note, String kind, long until) { this.note = note; this.kind = kind; this.until = until; }
+    /** What's on it */
+    static final class Face {
+        String scene, big = "", title, text = "";
+        long countdown;             // a clock running down from this many ms, 0 = none
+        NotoWidget.Habit habit;     // about this one: its icon is the picture, and it leaves once that's done
+        String habits = "";         // (about several: all of them)
+        Face(String scene, String title) { this.scene = scene; this.title = title; }
+        Face(NotoNudge.Msg m) { scene = m.scene; big = m.big; title = m.title; text = m.text; }
     }
 
-    // how the one moving thing of each picture moves (tools/notify-art/scenes.cjs)
-    private static final int[][] WAYS = {
-        {R.id.card_rise, R.id.card_rise_art}, {R.id.card_sink, R.id.card_sink_art}, {R.id.card_pop, R.id.card_pop_art}, {R.id.card_flick, R.id.card_flick_art},
-        {R.id.card_turn, R.id.card_turn_art}, {R.id.card_slide, R.id.card_slide_art}, {R.id.card_shake, R.id.card_shake_art}};
-    private static int way(String scene) {
-        switch (scene) {
-            case "dawn": case "day": case "noto": return 0;
-            case "dusk": case "night": case "phone": return 1;
-            case "flame": return 3;
-            case "ring": return 4;
-            case "switch": case "page": return 5;
-            case "alarm": return 6;
-            default: return 2;
+    /** The moving thing's place in the layout (res/anim/card_*) */
+    private static int[] way(String w) {
+        switch (w) {
+            case "rise": return new int[] {R.id.card_rise, R.id.card_rise_art};
+            case "sink": return new int[] {R.id.card_sink, R.id.card_sink_art};
+            case "flick": return new int[] {R.id.card_flick, R.id.card_flick_art};
+            case "turn": return new int[] {R.id.card_turn, R.id.card_turn_art};
+            case "slide": return new int[] {R.id.card_slide, R.id.card_slide_art};
+            case "shake": return new int[] {R.id.card_shake, R.id.card_shake_art};
+            case "grow": return new int[] {R.id.card_grow, R.id.card_grow_art};
+            case "swing": return new int[] {R.id.card_swing, R.id.card_swing_art};
+            case "flag": return new int[] {R.id.card_flag, R.id.card_flag_art};
+            case "launch": return new int[] {R.id.card_launch, R.id.card_launch_art};
+            case "wide": return new int[] {R.id.card_wide, R.id.card_wide_art};
+            default: return new int[] {R.id.card_pop, R.id.card_pop_art};
         }
     }
 
-    private static int art(Context c, String scene, String layer) {
-        return c.getResources().getIdentifier("art_" + scene + "_" + layer, "drawable", c.getPackageName());
-    }
+    private static int pic(Context c, String name) { return c.getResources().getIdentifier(name, "drawable", c.getPackageName()); }
 
-    static Notification.Builder draw(Context c, Notification.Builder b, String scene, String title, String text, Of of) {
+    static Notification.Builder draw(Context c, Notification.Builder b, Face f) {
         RemoteViews small = new RemoteViews(c.getPackageName(), R.layout.notif_card_small);
         RemoteViews pop = new RemoteViews(c.getPackageName(), R.layout.notif_card);
         RemoteViews big = new RemoteViews(c.getPackageName(), R.layout.notif_card_big);
-        NotoWidget.Habit h = of == null ? null : of.habit;
-        PendingIntent does = h == null ? null : button(c, of);
-        Bitmap icon = h == null || NotoNudge.discreet(h.name).equals("Your habit") ? null : HabitReminders.habitIcon(c, h);
-        boolean camera = h != null && h.photo && !"TRY".equals(of.kind);
-        if (art(c, scene, "m") == 0) scene = "spark";
-        int back = art(c, scene, "b"), front = art(c, scene, "f"), moving = art(c, scene, "m");
-        int[] way = WAYS[way(scene)];
+        Bitmap icon = f.habit == null || f.title.equals("Your habit") ? null : HabitReminders.habitIcon(c, f.habit);
+        String scene = f.scene;
+        if (icon != null && scene.equals("h_" + ("yellow".equals(f.habit.color) ? "gold" : f.habit.color))) scene = "h_night"; // (its icon would sink into its own colour)
+        String[] s = NotoScenes.of(scene);
+        if (s == null) s = NotoScenes.of("spark");
+        int back = pic(c, s[1]), still = pic(c, "art_" + s[0] + "_s"), moves = pic(c, "art_" + s[0] + "_m"), front = pic(c, "art_" + s[0] + "_f");
+        if (icon == null && moves == 0) moves = pic(c, "art_i_star_m");
+        boolean view = s[1].startsWith("art_"); // a whole view, not a thing on a colour
+        String line = f.big.isEmpty() ? f.title : f.big + (Character.isUpperCase(f.title.charAt(0)) ? ". " : " ") + f.title;
         for (RemoteViews v : new RemoteViews[] {small, pop, big}) {
-            v.setTextViewText(R.id.card_title, title);
-            v.setTextViewText(R.id.card_text, text);
-            if (v != small) {
-                v.setImageViewResource(R.id.card_back, back);
-                v.setImageViewResource(way[1], moving);
+            v.setImageViewResource(R.id.card_back, v == small && s[0].startsWith("week") ? R.drawable.bg_mint : back);
+            if (front != 0) v.setImageViewResource(R.id.card_front, front);
+            if (still != 0) v.setImageViewResource(R.id.card_still, still);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) v.setViewOutlinePreferredRadius(R.id.card, v == big ? 18 : 14, TypedValue.COMPLEX_UNIT_DIP);
+            if (v == small) {
+                if (icon != null) { v.setImageViewBitmap(R.id.card_habit, icon); v.setViewVisibility(R.id.card_habit, View.VISIBLE); }
+                else if (!view) v.setImageViewResource(R.id.card_move, moves);
+                v.setTextViewText(R.id.card_title, line);
+            } else {
+                int[] way = icon != null ? new int[] {R.id.card_habit, R.id.card_habit_art} : way(s[2]);
+                if (icon != null) v.setImageViewBitmap(way[1], icon); else v.setImageViewResource(way[1], moves);
                 v.setViewVisibility(way[0], View.VISIBLE);
-                if (front != 0) v.setImageViewResource(R.id.card_front, front);
+                boolean large = !f.big.isEmpty() || f.countdown > 0;
+                if (large) {
+                    if (!f.big.isEmpty()) { v.setTextViewText(R.id.card_big, f.big); v.setViewVisibility(R.id.card_big, View.VISIBLE); }
+                    v.setViewVisibility(R.id.card_sub, View.VISIBLE);
+                    v.setViewVisibility(R.id.card_title, View.GONE);
+                }
+                v.setTextViewText(large ? R.id.card_sub : R.id.card_title, f.title);
             }
-            if (icon != null) {
-                v.setImageViewBitmap(R.id.card_icon, icon);
-                v.setViewVisibility(R.id.card_icon, View.VISIBLE);
-            }
-            if (of != null && of.countdown > 0) {
-                v.setChronometer(R.id.card_timer, SystemClock.elapsedRealtime() + of.countdown, null, true);
+            if (!f.text.isEmpty()) { v.setTextViewText(R.id.card_text, f.text); v.setViewVisibility(R.id.card_text, View.VISIBLE); }
+            if (f.countdown > 0) {
+                v.setChronometer(R.id.card_timer, SystemClock.elapsedRealtime() + f.countdown, null, true);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) v.setChronometerCountDown(R.id.card_timer, true);
                 v.setViewVisibility(R.id.card_timer, View.VISIBLE);
             }
-            if (does != null) {
-                v.setViewVisibility(R.id.card_do, View.VISIBLE);
-                v.setOnClickPendingIntent(R.id.card_do, does);
-                if (camera && v == small) { v.setImageViewResource(R.id.card_do, R.drawable.card_cam); v.setContentDescription(R.id.card_do, "Take a photo"); }
-                else if (camera) v.setTextViewText(R.id.card_do, "Photo");
-            }
         }
-        b.setContentTitle(title).setContentText(text); // (what a screen reader or a watch gets)
+        b.setContentTitle(line).setContentText(f.text); // (what a screen reader or a watch gets)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             b.setStyle(new Notification.DecoratedCustomViewStyle()).setCustomContentView(small).setCustomBigContentView(big).setCustomHeadsUpContentView(pop);
         } else {
-            b.setContent(small).setStyle(new Notification.BigTextStyle().bigText(text));
+            b.setContent(small).setStyle(new Notification.BigTextStyle().bigText(f.text));
         }
-        android.os.Bundle e = new android.os.Bundle();
-        if (does != null) { e.putParcelable(DO, does); e.putBoolean(CAMERA, camera); }
-        if (h != null && !"TRY".equals(of.kind)) { // it leaves once these are done, and never stays into the next day (HabitReminders.sweep)
-            e.putString("habits", of.habits.isEmpty() ? h.id : of.habits);
+        if (f.habit != null) { // it leaves once that's done, and never stays into the next day (HabitReminders.sweep)
+            android.os.Bundle e = new android.os.Bundle();
+            e.putString("habits", f.habits.isEmpty() ? f.habit.id : f.habits);
             e.putString("day", HabitLock.today());
+            b.addExtras(e);
         }
-        return b.addExtras(e);
-    }
-
-    /** Done: ticks it right here. A photo habit: straight to its camera */
-    private static PendingIntent button(Context c, Of of) {
-        int code = 0x50000 | (of.note + of.habit.id).hashCode() & 0xFFFF;
-        if (of.habit.photo && !"TRY".equals(of.kind)) return NotoWidget.openIntent(c, of.habit.id, code);
-        if (!"TRY".equals(of.kind) && !NotoNeeds.off(c).isEmpty()) return NotoWidget.openIntent(c, null, code); // paused: the app shows what to turn on
-        Intent i = new Intent(c, HabitLockReceiver.class).setAction(ACTION_DONE)
-            .setData(Uri.parse("noto://done/" + of.note + "/" + Uri.encode(of.habit.id)))
-            .putExtra("habit", of.habit.id).putExtra("note", of.note).putExtra("kind", of.kind).putExtra("until", of.until).putExtra("habits", of.habits).putExtra("day", HabitLock.today());
-        return PendingIntent.getBroadcast(c, code, i, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0));
+        return b;
     }
 }
