@@ -67,7 +67,7 @@ export function NotoArt({ f, fx = [], t = 0, size = 160, className, wink = 0, we
     }
     const rx = 6.5 * f.eyeSize, ry = 8.5 * f.eyeSize * Math.min(open, 1.25);
     const lid = clamp(f.lidTop, 0, 0.9), top = ey - ry, h = ry * 2;
-    const tiltY = f.lidAngle * 4 * mirror; // positive: the inner side lower
+    const tiltY = f.lidAngle * 4; // positive: the inner side lower
     const yIn = top + lid * h + tiltY, yOut = top + lid * h - tiltY;
     const xIn = ex + 10 * mirror, xOut = ex - 10 * mirror;
     return (

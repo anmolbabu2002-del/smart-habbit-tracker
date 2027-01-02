@@ -11,12 +11,12 @@ import { planVisit, visitDue, visitEnded, type Visit, type Trip, type Outcome } 
 import { at, hop, pop } from '../lib/noto/act';
 import { play } from '../lib/sound';
 import { haptic } from '../lib/native';
+import { settled } from '../lib/showrow';
 import type { Habit } from '../lib/types';
 
 type Pt = { x: number; y: number };
 type Phase = 'out' | 'talk' | 'cheer' | 'bye' | 'back';
 const SIZE = 50, ART = 78, TALK_MS = 7000, BYE_MS = 750;
-const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 // ── the jump ──
 type Flight = { frames: Keyframe[]; ms: number };
@@ -100,11 +100,6 @@ function fit(lines: string[], room: number, host: HTMLElement) {
   return out;
 }
 
-/** The page has stopped scrolling (two looks in the same place), so what's measured stays true */
-async function settled(el: HTMLElement) {
-  for (let i = 0, y = NaN; i < 14; i++) { await wait(70); const n = el.getBoundingClientRect().top; if (Math.abs(n - y) < 0.5) return; y = n; }
-}
-
 /** The habit's button goes down under Noto's finger, springs back, and a ring runs out of it */
 function press(b: HTMLElement) {
   b.animate([{ transform: 'none' }, { transform: 'translateY(4px) scale(0.93)', offset: 0.22 }, { transform: 'translateY(-3px) scale(1.07)', offset: 0.55 }, { transform: 'none' }], { duration: 460, easing: 'ease-out' });
@@ -163,6 +158,7 @@ export function NotoVisit({ targets, ctx, home, doneCount }: { targets: Habit[];
   const start = useCallback(async (force = false) => {
     if (busy.current || document.hidden || document.querySelector('.sheet-wrap, .party')) return;
     if (document.querySelector('.peek')) { later(() => void start(force), 1200); return; } // one thing at a time: first the climb
+    if (!force && home.current?.closest<HTMLElement>('.hero')?.dataset.say || document.querySelector('.card.shown')) { later(() => void start(), 400); return; } // Noto is saying something on the card: that first (NotoSays)
     const h = latest.current.targets[0];
     if (!h || !visitDue(force)) return;
     const el = document.querySelector<HTMLElement>(`[data-habit="${h.id}"]`), homeEl = home.current;

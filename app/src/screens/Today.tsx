@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { LockSimple, Plus, ArrowRight, CaretDown } from '@phosphor-icons/react';
-import { Mascot } from '../components/Mascot';
 import { NotoVisit, type VisitCtx } from '../components/NotoVisit';
 import { HabitRow } from '../components/Rows';
 import { StreakFlame } from '../components/StreakFlame';
@@ -17,12 +16,17 @@ import { isNative } from '../lib/native';
 import { inCryo, litToday, perfectOf, stageIndex, streakOf, stageProgress , cryoUnlocked } from '../lib/streak';
 import { nowDate, today } from '../lib/dates';
 import { isRequired } from '../lib/schedule';
+import { showRow } from '../lib/showrow';
 import { openReflection } from '../lib/reflect';
-import { planOf } from '../lib/improve';
+import { planOf, withFirst } from '../lib/improve';
 import { stepReady } from '../lib/trial';
 import { play } from '../lib/sound';
 import { readUsage, type Usage } from '../lib/usage';
 import { bubbleFor } from '../lib/bubble';
+import { turn } from '../lib/noto/turn';
+import { momentary } from '../lib/insight';
+import { NotoSays } from '../components/NotoSays';
+import { NotoSeat, type Voice } from '../components/NotoSeat';
 import { useTwo } from '../lib/two';
 import { GapArt } from '../components/GapArt';
 import type { Habit } from '../lib/types';
@@ -64,16 +68,17 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
   // what counts today (the progress above and the 4 PM lock) vs times-a-week habits that can be done any day
   // habits with a time come first, in the order of the day; the rest keep their own order
   const byTime = (list: Habit[]) => [...list.filter(h => h.at != null).sort((a, b) => (a.at as number) - (b.at as number)), ...list.filter(h => h.at == null)];
-  const dueList = byTime(shown.filter(h => isRequired(h)));
-  const weekList = byTime(shown.filter(h => !isRequired(h)));
+  const dueList = withFirst(s, byTime(shown.filter(h => isRequired(h))));
+  const weekList = withFirst(s, byTime(shown.filter(h => !isRequired(h))));
   const offToday = s.habits.filter(h => !shown.includes(h));
   const [showOff, setShowOff] = useState(false);
-  const [usage, setUsage] = useState<Usage | null>(null);
+  const [usage, setUsage] = useState<Usage | null>(null), [ready, setReady] = useState(false); // ready: screen time is known (or took too long), so what Noto says won't change halfway
+  useEffect(() => { const t = setTimeout(() => setReady(true), 900); return () => clearTimeout(t); }, []);
   const [now, setNow] = useState(() => nowDate());
   // screen time: on open, when coming back to the app, and every 2 minutes
   useEffect(() => {
     let alive = true;
-    const load = () => { setNow(nowDate()); askTwo(); readUsage().then(u => { if (alive) setUsage(u); }); };
+    const load = () => { setNow(nowDate()); askTwo(); readUsage().then(u => { if (alive) { setUsage(u); setReady(true); } }); };
     load();
     let n = 0;
     const t = setInterval(() => { if (++n % 2) setNow(nowDate()); else load(); }, 60000); // clock every minute, screen time every 2
@@ -88,12 +93,17 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
   const bubble = bubbleFor({
     two,
     habits: s.habits.length, dueToday: required.length, optional: shown.filter(h => !required.includes(h) && !doneToday(h)).map(h => h.name.trim()), hadHabits: !!s.hadHabits, bestStreak: s.bestStreak, left: pendingHabits(s).map(h => h.name.trim()), allDone, lockOn, lockFrom: lockHours().start, lockUntil: lockHours().end,
-    lockApps: lockedAppNames(s).length, now, streak, focusMinutes: s.focus.lastPlanned || 50, usage, step: stepReady(s), name: s.name
+    lockApps: lockedAppNames(s).length, now, streak, focusMinutes: s.focus.lastPlanned || 50, usage, step: stepReady(s), turn: turn().n, seen: turn().seen, doable: pendingHabits(s).find(momentary)?.name.trim(), cryo, name: s.name
   });
 
   // Noto's visits: the next habit to do (in the order they're shown)
-  const notoHome = useRef<HTMLSpanElement>(null);
+  const notoHome = useRef<HTMLSpanElement>(null), voice = useRef<Voice | null>(null);
   const todo = [...dueList.filter(h => !doneToday(h)), ...(dueList.some(h => !doneToday(h)) ? [] : weekList.filter(h => !doneToday(h)))];
+  // a tap on what Noto says takes you to it: the 1% page, the first habit to add, or the row of the habit it's about
+  const about = bubble?.about && [...dueList, ...weekList].find(h => !doneToday(h) && h.name.trim() === bubble.about);
+  const onSaid = bubble?.reflect ? () => { play('tap'); openReflection(); }
+    : !s.habits.length ? () => { play('tap'); setEditHabit(null); }
+    : about ? () => { play('tap'); void showRow(about.id); } : undefined;
   const visitCtx: VisitCtx = h => ({ left: Math.max(left, 1), streak, lit, plan: planOf(s, h.id) });
 
   return (
@@ -114,11 +124,9 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
       <section className={'card hero' + (allDone ? ' won' : '') + (fed ? ' fed' : '')}>
         <div className="hero-top">
           <span className="noto-home" ref={notoHome}>
-            <Mascot key={fed ? 'cheer' : 'rest'} size={58} mood={fed ? 'cheer' : bubble?.mood || 'happy'} arms={fed ? 'up' : undefined} className={fed ? 'jump' : undefined} />
+            <NotoSeat feel={fed ? 'cheer' : bubble?.feel || 'keen'} voice={voice} />
           </span>
-          {bubble?.reflect
-            ? <button type="button" className="bubble tap" onClick={() => { play('tap'); openReflection(); }}><b>{bubble.title}</b><span>{bubble.line}</span>{fed > 0 && <b key={cheer} className="cheer">{cheer}</b>}</button>
-            : <div className="bubble"><b>{bubble?.title}</b><span>{bubble?.line}</span>{fed > 0 && <b key={cheer} className="cheer">{cheer}</b>}</div>}
+          <NotoSays bubble={bubble} ready={ready} fed={fed} cheer={cheer} voice={voice} onTap={onSaid} />
         </div>
         {required.length > 0 && (
           <div className="hero-progress">

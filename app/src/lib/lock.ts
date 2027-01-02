@@ -11,7 +11,7 @@ import { bestRun, usualOf, weakDays } from './patterns';
 import { cryoUnlocked, dayMark, freezesOf, streakBefore, streakOf, weekDays } from './streak';
 import { syncHabitArt } from './habitArt';
 import { needsPhoto } from './proof';
-import { livePlans, planOf } from './improve';
+import { livePlans, planOf, withFirst } from './improve';
 import { doneThisWeek, isRequired, isShown, scheduleOn, setCoverage, upcomingSchedule, weekTarget } from './schedule';
 /** "1/3" for times-a-week habits (shown on the widget), else empty */
 /** A habit's time for the phone: today's (a plan made last night replaces its own time), its own
@@ -19,6 +19,7 @@ import { doneThisWeek, isRequired, isShown, scheduleOn, setCoverage, upcomingSch
 function timesOf(s: State, h: import('./types').Habit) {
   const p = planOf(s, h.id), at = p?.at ?? h.at, t = today();
   const plans = Object.fromEntries(livePlans(s).filter(x => x.habit === h.id && x.day > t && x.at != null).map(x => [x.day, { at: x.at, alarm: !!x.alarm }]));
+  for (let i = 1, d = addDays(t, 1); i <= 7; i++, d = addDays(d, 1)) { const q = planOf(s, h.id, d); if (q?.at != null && q.at !== h.at && !plans[d]) plans[d] = { at: q.at, alarm: !!q.alarm }; } // (an early start to its week, even if the app isn't opened)
   return { at: at ?? -1, alarm: at != null && (p?.at != null ? !!p.alarm : !!h.alarm), own: { at: h.at ?? -1, alarm: h.at != null && !!h.alarm }, plans };
 }
 const weekLabel = (h: import('./types').Habit) => { const s = scheduleOn(h); return s.kind === 'weekly' ? `${doneThisWeek(h)}/${weekTarget(h)}` : ''; };
@@ -159,7 +160,7 @@ export function syncLock() {
       focusAlarms: !!s.focus.silence && !!s.focus.blockCalls && !!s.focus.blockAlarms,
       // every habit: 'show' = on today's list; 'next' = its days from tomorrow (null = any day), 'wk' = its week as tomorrow's schedule counts it, so the
       // widget can show the right list after midnight even before the app is opened
-      widget: s.habits.map(h => { const n = upcomingSchedule(h); return { id: h.id, name: label(h), color: h.color, photo: needsPhoto(h.name), done: h.history.includes(today()), req: isRequired(h), show: isShown(h), week: weekLabel(h), wk: n.kind === 'weekly' ? `${doneThisWeek(h)}/${weekTarget(h, addDays(today(), 1))}` : '', who: identityOf(h), votes: votesOf(h), last7: last7(h), next: n.kind === 'days' ? n.days : null, times: n.kind === 'weekly' ? n.times : 0, ...timesOf(s, h), usual: usualOf(h), tiny: twoFits(h.name), slip: slipped(h, addDays(today(), -1)), weak: weakDays(h), steps: stepsFor(h), added: h.createdAt === today(), nudge: (planOf(s, h.id)?.at ?? h.at) != null ? nudgeFor(h, planOf(s, h.id)) : '' }; })
+      widget: withFirst(s, s.habits).map(h => { const n = upcomingSchedule(h); return { id: h.id, name: label(h), color: h.color, photo: needsPhoto(h.name), done: h.history.includes(today()), req: isRequired(h), show: isShown(h), week: weekLabel(h), wk: n.kind === 'weekly' ? `${doneThisWeek(h)}/${weekTarget(h, addDays(today(), 1))}` : '', who: identityOf(h), votes: votesOf(h), last7: last7(h), next: n.kind === 'days' ? n.days : null, times: n.kind === 'weekly' ? n.times : 0, ...timesOf(s, h), usual: usualOf(h), tiny: twoFits(h.name), slip: slipped(h, addDays(today(), -1)), weak: weakDays(h), steps: stepsFor(h), added: h.createdAt === today(), nudge: (planOf(s, h.id)?.at ?? h.at) != null ? nudgeFor(h, planOf(s, h.id)) : '' }; })
     }).then(r => { heardNeeds(r?.needs); heardTwo(r?.two); }).catch(e => console.warn('Habit Lock: update failed', e));
     syncHabitArt(s.habits).catch(() => {});
   }, 250);

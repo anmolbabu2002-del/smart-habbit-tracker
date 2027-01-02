@@ -15,6 +15,8 @@ export const dayOf = (ms: number) => ymd(new Date(ms + zoneShift));
 
 /** Local calendar day as "2026-11-25" */
 export const ymd = (d: Date = nowDate()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** Minutes after midnight of a moment: from realNow(), or (phone) straight from the phone's own clock */
+export const minuteOf = (ms: number, phone = false) => { const d = new Date(ms + (phone ? clockShift : zoneShift)); return d.getHours() * 60 + d.getMinutes(); };
 export const parseYmd = (s: string) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 export const addDays = (s: string, n: number) => { const d = parseYmd(s); d.setDate(d.getDate() + n); return ymd(d); };
 export const today = () => ymd();

@@ -5,7 +5,8 @@ import { native, isNative, listenNative } from './native';
 import { getState, update } from './store';
 import { completeHabit, afterHabitsChanged, takeCryoUnlock } from './actions';
 import { requestProof } from './celebrate';
-import { today } from './dates';
+import { minuteOf, today } from './dates';
+import { stamp } from './clock';
 import { isShown } from './schedule';
 import { rescueDay } from './streak';
 
@@ -24,14 +25,14 @@ export async function takeWidgetTicks() {
     update(s => {
       for (const t of past) {
         const h = s.habits.find(x => x.id === t.id);
-        if (h && !h.history.includes(t.day) && isShown(h, t.day)) h.history.push(t.day); // only if it was on that day's list
+        if (h && !h.history.includes(t.day) && isShown(h, t.day)) { h.history.push(t.day); stamp(h, t.day, minuteOf(t.at, true)); } // only if it was on that day's list
       }
       for (const d of [...new Set(past.map(t => t.day))].sort()) rescueDay(s, d);
     });
   }
   await takeCryoUnlock(); // before today's ticks: those judge the days that are over, and a Cryo spent on one of them must count first
   for (const t of ticks.filter(t => t.day === day)) {
-    completeHabit(t.id);
+    completeHabit(t.id, false, t.at);
     // the undo window counts from the real tick on the widget, not from now
     update(s => { const h = s.habits.find(x => x.id === t.id); if (h) h.doneAt = t.at; });
   }
