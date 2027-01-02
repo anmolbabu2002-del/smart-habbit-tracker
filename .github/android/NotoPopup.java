@@ -49,14 +49,18 @@ final class NotoPopup {
 
     /** In use, unlocked, upright, nothing that asks for quiet, and not over Habit Lock's own screen */
     static boolean can(Context c) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !HabitLock.canDrawOverlays(c) || HabitLockService.covering) return false;
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && HabitLock.canDrawOverlays(c) && !HabitLockService.covering && free(c);
+    }
+
+    /** Someone is looking, and isn't in a call, in a film or in Do Not Disturb */
+    static boolean free(Context c) {
         try {
             PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
             KeyguardManager km = (KeyguardManager) c.getSystemService(Context.KEYGUARD_SERVICE);
             NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
             AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
             if (!pm.isInteractive() || km.isKeyguardLocked()) return false;
-            if (nm.getCurrentInterruptionFilter() > NotificationManager.INTERRUPTION_FILTER_ALL) return false; // Do Not Disturb
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && nm.getCurrentInterruptionFilter() > NotificationManager.INTERRUPTION_FILTER_ALL) return false; // Do Not Disturb
             if (am.getMode() != AudioManager.MODE_NORMAL) return false; // ringing, or in a call
             DisplayMetrics m = size(c);
             return m.heightPixels > m.widthPixels; // (lying on its side: a film or a game)
@@ -138,7 +142,7 @@ final class NotoPopup {
             root.setPadding(p, (int) (4 * d), p, (int) (16 * d)); // (room for the shadow)
             root.addView(box, new FrameLayout.LayoutParams(-1, -2));
             root.setContentDescription(n.extras.getCharSequence(Notification.EXTRA_TITLE) + ". " + n.extras.getCharSequence(Notification.EXTRA_TEXT));
-            touch(c, root, box, id, tap, n.actions == null || n.actions.length == 0, stays, d);
+            touch(c, root, box, id, tap, (n.flags & Notification.FLAG_ONGOING_EVENT) == 0, stays, d); // (a fixed one stays until it's done or over)
 
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -2, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT);

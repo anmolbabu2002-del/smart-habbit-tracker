@@ -44,6 +44,7 @@ final class NotoCard {
     private static int pic(Context c, String name) { return id(c, name, "drawable"); }
 
     static Notification.Builder draw(Context c, Notification.Builder b, Face f) {
+        if (f.head.isEmpty()) f.head = "Your habit";
         String line = f.sub.isEmpty() ? f.head : f.head + (Character.isUpperCase(f.sub.charAt(0)) && !".?!".contains(f.head.substring(f.head.length() - 1)) ? ". " : " ") + f.sub;
         b.setContentTitle(f.head).setContentText(f.sub); // (also what a screen reader or a watch gets)
         Bitmap icon = f.habit == null || f.head.equals("Your habit") ? null : HabitReminders.habitIcon(c, f.habit);

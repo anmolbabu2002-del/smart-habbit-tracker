@@ -487,7 +487,7 @@ def cards():
     out = []
     for b in re.split(r'\n\s*NotificationRecord\(', sh('dumpsys notification --noredact'))[1:]:
         m = re.search(r'pkg=' + re.escape(PKG) + r'[^\n]* id=(\d+)', b); f = re.search(r'flags=([^\n]*)', b); t = re.search(r'timeout=(\d+|[\w+]+)', b)
-        if m and 7330 <= int(m[1]) <= 7339: out.append((int(m[1]), 'ONGOING' in f[1] if f else None, t[1] if t else None, [x for x in re.findall(r'android\.(?:title|text)=\w+ \(([^)]*)\)', b)][:2]))
+        if m and 7330 <= int(m[1]) <= 7339: out.append((int(m[1]), (('ONGOING' in f[1] or bool(int((re.match(r'0x([0-9a-f]+)', f[1]) or [0, '0'])[1], 16) & 2)) if f else None), t[1] if t else None, [x for x in re.findall(r'android\.(?:title|text)=\w+ \(([^)]*)\)', b)][:2]))
     return out
 def frames(name, n=5):
     """The card arriving, a few moments after each other: its picture moves once and then rests"""
@@ -506,7 +506,8 @@ note('an ordinary one waits in the list like any notification', len(c) == 1 and 
 time.sleep(9); sh('cmd statusbar expand-notifications'); time.sleep(2); card('ordinary-shade', 0); sh('cmd statusbar collapse')
 late = {**good, 'cryos': 0, 'cryoWeek': iso(ago(4)), 'lockUntil': 1260}
 state(**late); home(); sh('input keyevent KEYCODE_SLEEP'); time.sleep(2); at(friday, '22:12', look=False); later(friday, '22:42'); c = cards(); note('a streak that ends tonight: fixed, and it waits for you to see it', len(c) == 1 and c[0][1] is True and ':[0,' in html.unescape(saved('cardsUp')), [c, saved('cardsUp')])
-sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'); time.sleep(2); home(); later(friday, '22:50'); w = popup(); card('seen-now', 0); c = cards(); note('picked up: there it is on the screen, and its time starts', w is not None and w >= 150 and len(c) == 1 and ':[0,' not in html.unescape(saved('cardsUp')), [w, c, saved('cardsUp')])
+sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'); time.sleep(4); w = popup(); card('seen-now', 0); c = cards(); note('picked up: there it is on the screen, and its time starts', w is not None and w >= 150 and len(c) == 1 and ':[0,' not in html.unescape(saved('cardsUp')), [w, c, saved('cardsUp')])
+state(**good); home(); at(friday, '10:31'); time.sleep(10); a = cards(); tick('read'); time.sleep(3); b = cards(); note('one habit ticked: what it said may not be true any more, so it leaves', len(a) == 1 and not b, [a, b])
 state(**good); home(); at(friday, '10:31'); time.sleep(10); tick('read'); tick('gym'); f = icon(); note('the day is done: the card leaves too', not cards() and f == ['IconDone'], [cards(), f])
 state(**good); home(); at(friday, '15:31'); card('soon', 1); time.sleep(8); c = cards(); note('before the lock: the countdown, fixed', len(c) == 1 and c[0][0] == 7332 and c[0][1] is True, c); sh('cmd statusbar expand-notifications'); card('soon-shade', 2); sh('cmd statusbar collapse')
 at(friday, '16:05'); sh('cmd statusbar expand-notifications'); card('locked-shade', 3); sh('cmd statusbar collapse'); c = cards(); note('the lock has its own card, and the countdown is gone', not c, c)
@@ -525,7 +526,7 @@ def page(name, looks):
     for k in range(0, len(text), 4000): print(f'LOOK-page-{name} ' + text[k:k + 4000])
 page('a', ['lt_right:i_shoe:Less_thinking._More_doing.', 'lt_left:p_bonsai:Steady_wins.', 'lt_top:i_target:Your_turn.', 'lt_huge:p_cherry:Small_thing._Big_pattern.', 'blocks:i_star:One_step._Then_see.', 'discs:i_star:Push_on.', 'slab:i_star:Keep_your_word.', 'ring:i_star:One_more_and_the_day_is_yours.', 'num3d:i_star:12_days~Tonight_decides.', 'numcut:i_star:12_days~Tonight_decides.', 'grid:i_star:12_days~Keep_the_flame.', 'date:i_star:New_week._First_mark.'])
 page('b', ['sayorange:i_star:Boring_works.', 'sayecho:i_star:Your_turn.', 'sayunder:i_star:Quiet_work.', 'viewlow:lake:Quiet_start._Strong_day.', 'viewflip:m_k2:Keep_climbing.', 'meshday:i_star:Your_turn.', 'shapes:i_star:Small_thing._Big_pattern.', 'ticks:i_star:Proof_over_plans.', 'says:n_smug:Instagram?_Already?', 'peeks:n_hi:Look_who_is_back.', 'page:i_star:Your_turn.', 'note:i_star:You_said_you_would.'])
-page('c', ['chat:i_star:Just_begin.', 'onright:p_maple:Slow_is_fine.', 'onleft:medal:Enjoy_this_one.', 'onhuge:flame3:12_days~Keep_the_flame.', 'week:week5:5_perfect_days._Keep_it.', 'lt_left:habit:Gym~Your_usual_time.', 'onright:habit:Gym~Your_usual_time.', 'lockink:ring:until_your_apps_lock', 'lockorange:ring:until_your_apps_lock', 'plain:i_star:Ahead_of_last_week.', 'plainpic:i_trophy:Level_with_your_best_today.', 'dots:i_star:Aim_small._Hit_daily.'])
+page('c', ['chat:i_star:Just_begin.', 'onright:p_maple:Slow_is_fine.', 'onleft:medal:Enjoy_this_one.', 'onhuge:flame3:12_days~Keep_the_flame.', 'week:week5:5_perfect_days._Keep_it.', 'lt_left:habit:बिहान_हिँड्नु~Your_usual_time.', 'onright:habit:Gym~Your_usual_time.', 'lockink:ring:until_your_apps_lock', 'lockorange:ring:until_your_apps_lock', 'plain:i_star:Ahead_of_last_week.', 'plainpic:i_trophy:Level_with_your_best_today.', 'dots:i_star:Aim_small._Hit_daily.'])
 sh('cmd uimode night yes'); time.sleep(3); home(); show('night'); card('dark-night', 2); sh('cmd statusbar expand-notifications'); card('dark-shade', 2); sh('cmd statusbar collapse; cmd uimode night no'); time.sleep(3)
 
 # a habit's own time, set on its calendar or in its editor. The app hasn't been opened that day: only the phone's alarm wakes it

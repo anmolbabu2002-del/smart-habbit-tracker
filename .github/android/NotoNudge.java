@@ -51,8 +51,12 @@ final class NotoNudge extends NotoDay {
     /** A name as it may be seen by whoever sits next to you: a few habits are nobody else's business */
     static String discreet(String name) {
         String n = " " + (name == null ? "" : name.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", " ").trim()) + " ";
-        return n.matches(".* (porn\\w*|nofap|no fap|fap\\w*|masturbat\\w*|sex\\w*|smok\\w*|cigarette\\w*|vap(e|es|ing)|nicotine|weed|drugs?|alcohol|beer|booze|sober|sobriety|drinking|gambl\\w*|betting|therap\\w*|antidepress\\w*|pills?|meds?|medication|medicine|lose weight|weigh( in| myself)?|calories|diet|anxiety|depress\\w*) .*") ? "Your habit" : NotoLine.name(name);
+        return n.matches(".* (porn\\w*|nofap|no fap|fap\\w*|masturbat\\w*|sex\\w*|smok\\w*|cigarette\\w*|vap(e|es|ing)|nicotine|weed|drugs?|alcohol|beer|booze|sober|sobriety|drinking|gambl\\w*|betting|therap\\w*|antidepress\\w*|pills?|meds?|medication|medicine|lose weight|weigh( in| myself)?|calories|diet|anxiety|depress\\w*|panic|adhd|ocd|suicid\\w*|self harm|insulin|hiv|pregnan\\w*|ovulat\\w*|fertility|rehab|detox|cocaine|heroin|marijuana|cannabis|ganja|wine|whiske?y|vodka|tobacco|gutkh?a|khaini|surti|churot|raksi|onlyfans|nsfw|hookups?) .*")
+            || name != null && name.matches(".*(चुरोट|सुर्ती|रक्सी|जाँड|औषधि|सिगरेट|शराब|दवा|गुटखा|गाँजा|पोर्न|बियर).*") ? "Your habit" : NotoLine.name(name);
     }
+
+    /** Words someone wrote for themselves: may they be seen too? */
+    static boolean open(String words) { return !discreet(words).equals("Your habit"); }
 
     /** The view of this hour, behind the everyday lines */
     String sky() { return now < 11 * 60 + 30 ? "dawn,lake,pines,m" : now < 16 * 60 + 30 ? "day,dunes,pines,m,plane" : now < 20 * 60 ? "dusk,sea,city,dunes" : "night,aurora,lights,rain"; }
@@ -131,7 +135,7 @@ final class NotoNudge extends NotoDay {
         }
         if (slot == Slot.SOON) { // the countdown to the lock: what the big clock is for
             say(one, "so.one", "ring", 0, "until your apps lock|left to skip the lock|to keep your apps open");
-            say(!one, "so.more", "ring", 0, "until your apps lock|left to beat the lock|for {n} habits, then no lock");
+            say(!one, "so.more", "ring", 0, "until your apps lock|left to beat the lock|left to keep your apps");
             return out;
         }
         if (slot == Slot.OWN || slot == Slot.MISSED) {
@@ -179,7 +183,7 @@ final class NotoNudge extends NotoDay {
         say(paceWas >= 3 && paceNow * 3 <= paceWas * 2 && fresh, "y.down", "compass,steps,domino", .35, "Last week was stronger. Today?|Turn the week around.@compass|The week is still fixable.|One good day changes the week.@domino|Slow week. Good time to move.");
         say(!app.isEmpty() && slot != Slot.LAST, "y.app", "phone,n_smug,n_listen", .6, "{app} can wait.|You first. Then {app}.|{app} will still be there.|Earn your {app} time.|Less {app}. More you.|{app}? Already?@n_smug|I saw that, {app}.@n_smug");
         say(weak && slot != Slot.EVE && slot != Slot.LAST, "y.weak", "i_chess,i_shoe,i_target", .5, "{day}s are tricky. Go early.|Beat {day}.@i_chess|{day}s slip. Not today.|Your hardest day. Best win.|{day}? Handled.|Don’t let {day} win.@i_chess");
-        say(!who.isEmpty(), "y.who", "i_star,spark,p_oak,p_golden", .1, "Be {who} today.|{Who} would.|One more vote for {who}.@i_checklist|That’s what {who} does.|Today you’re {who}.");
+        say(!who.isEmpty() && open(who) && !about.equals("Your habit"), "y.who", "i_star,spark,p_oak,p_golden", .1, "Be {who} today.|{Who} would.|One more vote for {who}.@i_checklist|That’s what {who} does.|Today you’re {who}.");
 
         // ── one habit, now and then: the one this hour is good for ──
         for (int r : ROUND) if (votes + 1 == r) habit(true, "h.round", .7, "Number {r}. Today.|Today makes {r} times.|{r} times. That’s real.|One more and it’s {r}.");
@@ -190,7 +194,7 @@ final class NotoNudge extends NotoDay {
         habit(tight && more >= 2, "h.tight", .6, "{more} days left, {more} to go.|No spare days left this week.|From here, every day counts.");
         habit(tight && more == 1, "h.tight1", .6, "Last day for it this week.|Today closes its week.|This week’s last chance.");
         habit(turn && slot != Slot.LAST, "h.day", .4, "It’s {day}. This one’s up.|Its day is here.|{day} is for this.|Back on the list today.");
-        habit(!step.isEmpty() && step.length() <= LONGEST, "h.step", .18, step.replace("|", " "));
+        habit(!step.isEmpty() && step.length() <= LONGEST && open(step), "h.step", .18, step.replace("|", " "));
         habit(slot != Slot.LAST, "h.any", .05, "Good time for it.|How about now?|Start here.|One small thing.|This one first.|Quick win.|Fits right here.|Your move.|Worth a few minutes.|Nobody’s stopping you.");
         say(tiny && about.length() <= 14 && !about.equals("Your habit"), "h.name", sky(), .14, slot == Slot.START ? "{it} first. Then the world.|{it}, then everything else.|{it} before the noise.|The day starts with {it}."
             : slot == Slot.MID ? "{it}, then back to it.|Room for {it}? I think so.|{it} would fit right here." : slot == Slot.EVE ? "{it}. Then the evening is yours.|{it}, then the couch.|{it} now, no guilt later." : "{it}, then sleep.|{it}. Then lights out.");
@@ -214,7 +218,7 @@ final class NotoNudge extends NotoDay {
         say(streak >= 14 && open, "k.hot", "flame,p_golden,n_proud,p_crystal,p_starlight,p_galaxy", .1, "{s} days~That’s not luck.|Most people stop. You didn’t.|You make this look normal.|{s} days~Unbothered.|At this point it’s just you.|{s} days~Quietly.|This is your normal now.|{s} days~Say less.");
         say(lockOn && now < lockFrom, "m.lock", "key,ring,n_wink", .1, "Done before {lock}? No lock.|Beat the lock.|Keep your apps open today.|Finish early. Skip the lock.|Be done before {lock}.|No lock today. Your call.");
         say(slot == Slot.LAST && streak >= 1 && cryos > 0 && !cryo && !ends, "l.cryo", "ice", .1, "Keep your Cryo for later.|Save the Cryo. Finish today.|No need to spend a Cryo.");
-        say(slot == Slot.LAST && streak >= 3 && ends && !cryo, "l.streak", "flame", .3, "{s} days~are on the line.|{s} days~Keep them alive.|Tonight makes it {s1}.|{s} days~need tonight.");
+        say(slot == Slot.LAST && streak >= 3 && ends && !cryo, "l.streak", "flame", 3, "{s} days~are on the line.|{s} days~Keep them alive.|Tonight makes it {s1}.|{s} days~need tonight.|{s} days~No Cryo left. Just you.|{s} days~Too good to lose tonight.|{s} days~Worth one more push.|Tonight protects {s} days.");
 
         // ── any day ──
         boolean am = now < 11 * 60 + 30;
@@ -241,20 +245,25 @@ final class NotoNudge extends NotoDay {
         say(more >= 2, "w.more", "steps,i_calendar", .15, "{more} more this week.|{more} to go this week. One today?|Make today one of {more}.|This week needs {more} more.");
         say(more == 1, "w.last", "i_target,i_puzzle", .4, "One more and the week is done.|Close the week today.|Last one for this week.|Finish the week early.");
         habit(usualNow(), "h.usual", .42, "Your usual time.|Right on time.|You usually do this now.|Same time as always.");
-        habit(!step.isEmpty() && step.length() <= LONGEST, "h.step", .18, step.replace("|", " "));
+        habit(!step.isEmpty() && step.length() <= LONGEST && open(step), "h.step", .18, step.replace("|", " "));
         habit(true, "h.free", .1, "Not due. Nice anyway.|Good day for it.|If you feel like it.|An easy one for today.");
         say(!app.isEmpty(), "y.app", "phone,n_smug", .5, "{app} can wait.|You first. Then {app}.|Less {app}. More you.");
         say(slot == Slot.EVE, "w.eve", "dusk,sea,city", .1, "The evening is still open.|No rush. Nice way to end it.|A calm one for tonight.");
     }
 
-    /** Stays in the list, fixed, for a while: only when it really matters. The others are like any notification */
-    static boolean fixed(Slot slot, Msg m) { return slot == Slot.SAVER || slot == Slot.SOON || m.id.equals("l.streak") || m.id.equals("p.last") && slot.ordinal() >= Slot.EVE.ordinal(); }
+    /** Tonight really ends the streak, and nothing else can save it */
+    boolean danger(Slot slot) { return slot == Slot.SAVER || slot == Slot.LAST && streak >= 3 && ends && !cryo && flex == 0; }
+
+    /** Stays in the list, fixed, for a while: only when it really matters, whatever the words are. The others are like
+     *  any notification: apps about to lock, a streak ending tonight, or one habit left in the evening */
+    boolean fixed(Slot slot) { return slot == Slot.SOON || danger(slot) || (slot == Slot.EVE || slot == Slot.LAST) && done > 0 && left() == 1; }
 
     /** How long it stays once you've seen it (minutes). 0 = like any notification: until the next one, a swipe or a full day */
-    static int stays(Slot slot, Msg m) {
+    int stays(Slot slot, Msg m) {
         if (slot == Slot.SAVER) return 105;            // (until midnight)
-        if (m.id.equals("y.app")) return 3;            // (about the app that's open this minute)
-        return m.id.equals("l.streak") ? 60 : fixed(slot, m) ? 30 : 0;
+        if (danger(slot)) return 60;
+        if (fixed(slot)) return 30;
+        return m.id.equals("y.app") ? 3 : 0;           // (about the app that's open this minute)
     }
 
     // ── the picture ──
@@ -280,7 +289,7 @@ final class NotoNudge extends NotoDay {
     }
     /** How it looks: by luck, one that hasn't been there for long and isn't like the last one */
     private String design(Slot slot, Msg m, String pic, Random luck) {
-        boolean heavy = slot == Slot.SAVER || slot == Slot.SOON || slot == Slot.LOCKED || slot == Slot.EMPTY || m.id.equals("l.streak");
+        boolean heavy = fixed(slot) || slot == Slot.LOCKED || slot == Slot.EMPTY;
         if (!heavy && luck.nextDouble() < .3 && was("f.plain") < (int) today - 1) return m.habit || !pic.startsWith("m_") && !NotoScenes.of(pic)[1].startsWith("art_") && luck.nextBoolean() ? "plainpic" : "plain";
         List<NotoDesigns.D> all = new ArrayList<>(java.util.Arrays.asList(NotoDesigns.ALL));
         java.util.Collections.shuffle(all, luck);

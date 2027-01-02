@@ -42,6 +42,8 @@ public class NotoNudgeTest {
             n.paceNow = wd; n.paceWas = total + done - 1; n.last7 = quiet < 8 ? quiet % 8 : -1;
             String it = NotoNudge.discreet(name); boolean saver = streak >= 3 && n.ends && !n.cryo, own = slot != NotoNudge.Slot.FIX && slot != NotoNudge.Slot.EMPTY;
             NotoNudge.Msg p = n.pick(slot); ran++;
+            if (slot == NotoNudge.Slot.LAST && saver) check(p.id.equals("l.streak"), "a streak ends tonight, and it talks about something else", p.id);
+            if (p != null && n.fixed(slot)) check(!p.design.startsWith("plain"), "an important one looks plain", p.id);
             check(slot == NotoNudge.Slot.SAVER ? (p != null) == saver : p != null, "nothing to say", slot + " " + total + "/" + done + " streak " + streak);
             if (lost == 1 && streak == 0 && done == 0 && !n.cryo && slot.ordinal() < 3) check(n.fitting(slot).stream().anyMatch(x -> x.id.startsWith("r.")), "a lost streak, and nothing about it", slot + "");
             if (done == 0 && slot.ordinal() < 3) { // nothing due, but a times-a-week habit could be done
@@ -59,7 +61,7 @@ public class NotoNudgeTest {
                     check(x.habit ? x.title.equals(it) && !x.text.isEmpty() : own ? x.text.isEmpty() : !x.text.isEmpty(), "what's on it", x.title + " | " + x.text);
                     check(!x.habit || !it.equals("Your habit") || slot == NotoNudge.Slot.OWN || slot == NotoNudge.Slot.MISSED, "a private habit suggested", x.id);
                     for (String sc : n.scenes(x.scene)) { pics.add(sc); check(NotoScenes.of(sc) != null, "no such picture", sc + " for " + s); }
-                    int stays = NotoNudge.stays(slot, x); check(stays >= 0 && stays <= 105 && (stays > 0 || !NotoNudge.fixed(slot, x)), "how long it stays", x.id + " " + stays);
+                    int stays = n.stays(slot, x); boolean ending = streak >= 3 && n.ends && !n.cryo; check(n.fixed(slot) == (slot == NotoNudge.Slot.SOON || slot == NotoNudge.Slot.SAVER || slot == NotoNudge.Slot.LAST && ending || (slot == NotoNudge.Slot.EVE || slot == NotoNudge.Slot.LAST) && done > 0 && total - done == 1), "fixed only when it matters", slot + " " + x.id); check(stays >= 0 && stays <= 105 && (stays > 0 || !n.fixed(slot)), "how long it stays", x.id + " " + stays);
                     if (looked.add(slot + x.key + it + (streak >= 2 && streak < 30) + (total >= 2 && done >= 1))) for (String sc : n.scenes(x.scene)) { int fit = 0; for (NotoDesigns.D d : NotoDesigns.ALL) if (n.suits(d, slot, x, sc)) { fit++; used.merge(d.name, 1, Integer::sum); } check(fit >= (slot == NotoNudge.Slot.SOON ? 3 : 2), "hardly a design for it", slot + " " + x.id + " " + sc + " " + fit + ": " + s); }
                     check(!is(x.id, "r.ended|c.saved|b.back|n.first|n.early|y.full|peak.new|n.year|n.month|h.tight1?|h.day|o.looked") || truth(n, x.id), "a story that isn't true", x.id);
                     check(!is(s, ".*(\\{|\\}|null|  |!|\\bday 0\\b|\\b0 (days|to go|down)).*") && !is(s, ".*\\b1 (days|habits|left\\.|to go).*") && !is(s, "^ .*"), "a hole", s);
@@ -86,9 +88,9 @@ public class NotoNudgeTest {
         for (int d = 0; d < 90; d++) for (NotoNudge.Slot slot : new NotoNudge.Slot[]{NotoNudge.Slot.START, NotoNudge.Slot.MID, NotoNudge.Slot.EVE, NotoNudge.Slot.LAST}) {
             n.today = 20000 + d; n.weekday = d % 7; n.streak = 20 + d % 9; n.now = slot == NotoNudge.Slot.START ? 430 : slot == NotoNudge.Slot.MID ? 840 : slot == NotoNudge.Slot.EVE ? 1110 : 1260;
             NotoNudge.Msg m = n.pick(slot); sent++; how.merge(m.id, 1, Integer::sum); scenes.merge(m.scene, 1, Integer::sum); if (m.id.equals(before)) same++; before = m.id;
-            Integer l = last.put(m.all() + m.text, d); if (m.habit) { about++; if (aboutDay == d) twice++; aboutDay = d; } minutes += NotoNudge.stays(slot, m); Integer pd = pic.put(m.scene, d); if (pd != null && d - pd < 4) { picSoon++; } if (l != null && d - l < 21) soon++;
+            Integer l = last.put(m.all() + m.text, d); if (m.habit) { about++; if (aboutDay == d) twice++; aboutDay = d; } minutes += n.stays(slot, m); Integer pd = pic.put(m.scene, d); if (pd != null && d - pd < 4) { picSoon++; } if (l != null && d - l < 21) soon++;
             if (m.design.equals(wasLook)) looksSame++; NotoDesigns.D dd = NotoDesigns.of(m.design); String fam = dd == null ? "plain" : dd.family; if (fam.equals(wasFam)) famSame++; wasFam = fam; wasLook = m.design; Integer ld = look.put(m.design, d); if (dd != null && ld != null && d - ld < 7) lookSoon++; if (dd == null) plain++; looks.merge(m.design, 1, Integer::sum);
-            n.sent(m); if (d < 7) System.out.println("   day " + d + "  " + slot + "  " + m.all() + (m.habit ? " / " + m.text : "") + "   [" + m.design + " " + m.scene + (NotoNudge.stays(slot, m) > 0 ? ", " + NotoNudge.stays(slot, m) + " min" : "") + "]");
+            n.sent(m); if (d < 7) System.out.println("   day " + d + "  " + slot + "  " + m.all() + (m.habit ? " / " + m.text : "") + "   [" + m.design + " " + m.scene + (n.stays(slot, m) > 0 ? ", " + n.stays(slot, m) + " min" : "") + "]");
         }
         System.out.println("90 days: " + sent + " sent, " + last.size() + " different lines, " + how.size() + " groups, back within 3 weeks: " + soon + ", " + scenes.size() + " pictures (one back within 4 days: " + picSoon + "), about a habit: " + about + ", minutes a day in the list: " + minutes / 90);
         System.out.println("   designs: " + looks.size() + " of " + NotoDesigns.ALL.length + ", plain " + plain + " of " + sent + ", the same twice in a row " + looksSame + ", the same kind twice in a row " + famSame + ", back within a week " + lookSoon + "  " + looks);
@@ -99,6 +101,11 @@ public class NotoNudgeTest {
         n = day(630, 3, 0, 5, 1, 0, "Gym"); n.votes = 40; n.peakDays = 0; int early = 0, late = 0;
         for (int d = 0; d < 120; d++) { n.today = 20000 + d; n.weekday = d % 7; n.streak = 8 + d % 4; n.best = 99; NotoNudge.Msg m = n.pick(NotoNudge.Slot.START); n.sent(m); if (m.id.equals("k.run")) { n.log.get("k.run").won++; if (d < 30) early++; else if (d >= 90) late++; } }
         check(late >= early && late >= 5, "learns what works", early + " then " + late);
+        // what's private stays private: who it makes you, and your own words
+        NotoNudge q = day(780, 2, 0, 6, 1, 0, "Quit smoking"); q.who = "a non-smoker"; q.step = "Throw the cigarettes away"; for (NotoNudge.Msg x : q.fitting(NotoNudge.Slot.MID)) check(!(x.all() + x.text).toLowerCase().matches(".*(smok|cigar).*"), "private", x.all());
+        q = day(780, 2, 0, 6, 1, 0, "Evening routine"); q.who = "a sober person"; q.step = "Take my pills"; for (NotoNudge.Msg x : q.fitting(NotoNudge.Slot.MID)) check(!(x.all() + x.text).toLowerCase().matches(".*(sober|pill).*"), "private", x.all());
+        for (String x : new String[]{"चुरोट नपिउने", "No raksi", "Insulin", "Stop wine"}) check(NotoNudge.discreet(x).equals("Your habit"), "private", x);
+        for (String x : new String[]{"बिहान हिँड्नु", "Meal prep", "Study", "Spanish"}) check(NotoNudge.discreet(x).equals(x), "not private", x);
         for (String x : new String[]{"No porn", "Quit smoking", "Take meds", "No alcohol", "Therapy", "Stop vaping", "Lose weight"}) check(NotoNudge.discreet(x).equals("Your habit"), "private", x);
         for (String x : new String[]{"Drink water", "Meditate", "Medal run", "Essex walk", "Gym", "Read", "No sugar"}) check(NotoNudge.discreet(x).equals(x), "not private", x);
         check(NotoNudge.choose(430, new int[]{-1, 1200, 440}, new boolean[]{true, false, false}) == 2 && NotoNudge.choose(430, new int[]{-1, 1200}, new boolean[]{false, true}) == 1 && NotoNudge.choose(430, new int[]{-1}, new boolean[]{false}) == 0, "which habit", "");
