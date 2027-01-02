@@ -371,11 +371,16 @@ def state(**v):
     sh(f'am force-stop {PKG}'); put('<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map>' + ''.join(tag(k, x) for k, x in v.items()) + '</map>'); sh(f'rm -f {DIAG}')
 
 
-def at(day, hhmm, sec=5, wake=True):
+def at(day, hhmm, sec=5, wake=True, look=True):
     """It's this time now (the app's own clock doesn't follow a clock set by hand, so it starts afresh), and the phone is in use"""
     time.sleep(3); sh(f'am force-stop {PKG}; rm -f /data/data/{PKG}/shared_prefs/ultradian_clock.xml'); sh(f"date {day:%m%d}{hhmm.replace(':', '')}{day:%Y}.{sec:02d}")
-    sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard')
+    if look: sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard')
     if wake: sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.HABIT_LOCK_CHECK'); time.sleep(4)
+
+
+def later(day, hhmm):
+    """Time goes by: the app isn't stopped (that would take its notifications away), and nobody touches the phone"""
+    sh(f"date {day:%m%d}{hhmm.replace(':', '')}{day:%Y}.05; am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.HABIT_LOCK_CHECK"); time.sleep(4)
 
 
 def sent(): return [l for l in re.findall(r'reminder: ([^\n&<]+)', sh(f'cat {DIAG}'))][::-1]
@@ -499,11 +504,11 @@ good = {**lost, 'did': True, 'streak': 12, 'streakIfDone': 13, 'cryos': 2, 'last
 state(**good); home(); at(friday, '10:31'); c = cards(); card('fixed', 0)
 note('a reminder is fixed in the list', len(c) == 1 and c[0][1] is True, c)
 time.sleep(9); sh('cmd statusbar expand-notifications'); time.sleep(2); card('fixed-shade', 0); sh('cmd statusbar collapse')
-at(friday, '11:25'); note('its time is over: it leaves', not cards(), cards())
-state(**good); home(); sh('input keyevent KEYCODE_SLEEP'); time.sleep(2); at(friday, '10:58'); c = cards(); note('nobody there: after a while it comes anyway', len(c) == 1, c)
-at(friday, '11:50'); c = cards(); note('and it waits until someone sees it', len(c) == 1, [c, saved('cardsUp')])
-sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'); time.sleep(2); home(); at(friday, '11:55'); w = popup(); card('seen-now', 0); c = cards(); note('picked up: there it is, on the screen', w is not None and w >= 150 and len(c) == 1, [w, c, saved('cardsUp')])
-at(friday, '12:30'); note('and now its time runs out', not cards(), [cards(), saved('cardsUp')])
+later(friday, '11:25'); note('its time is over: it leaves', not cards(), cards())
+state(**good); home(); sh('input keyevent KEYCODE_SLEEP'); time.sleep(2); at(friday, '10:58', look=False); c = cards(); note('nobody there: after a while it comes anyway', len(c) == 1, c)
+later(friday, '11:50'); c = cards(); note('and it waits until someone sees it', len(c) == 1, [c, saved('cardsUp')])
+sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'); time.sleep(2); home(); later(friday, '11:55'); w = popup(); card('seen-now', 0); c = cards(); note('picked up: there it is, on the screen', w is not None and w >= 150 and len(c) == 1, [w, c, saved('cardsUp')])
+later(friday, '12:30'); note('and now its time runs out', not cards(), [cards(), saved('cardsUp')])
 state(**good); home(); at(friday, '10:31'); time.sleep(10); tick('read'); tick('gym'); f = icon(); note('the day is done: the card leaves too', not cards() and f == ['IconDone'], [cards(), f])
 state(**good); home(); at(friday, '15:31'); card('soon', 1); time.sleep(8); c = cards(); note('before the lock: the countdown', len(c) == 1 and c[0][0] == 7332, c); sh('cmd statusbar expand-notifications'); card('soon-shade', 2); sh('cmd statusbar collapse')
 at(friday, '16:05'); sh('cmd statusbar expand-notifications'); card('locked-shade', 3); sh('cmd statusbar collapse'); c = cards(); note('the lock has its own card, and the countdown is gone', not c, c)
