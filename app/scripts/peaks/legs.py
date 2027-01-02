@@ -4,6 +4,7 @@
 #   python3 legs.py <out dir> <width> [id[:leg] ...]     PLAIN=1: also one flat picture of each, to look at
 import heapq,os,sys,json; from draw import *; import terrain
 from looks import LOOK
+import sculpt
 def gb(a,s):
     """Blur, by three box blurs (fast at any size)"""
     a=a.astype(float)
@@ -20,7 +21,7 @@ CACHE=os.environ.get('PEAKS_TMP','/tmp/peaks'); os.makedirs(CACHE,exist_ok=True)
 def ground(k,p):
     f=f'{CACHE}/{k}.npz'
     if os.path.exists(f): z=np.load(f); return z['X'],z['Y'],z['H']
-    X,Y,H=build(p); np.savez(f,X=X,Y=Y,H=H); return X,Y,H
+    X,Y,H=build(p); H=sculpt.carve(H,X,Y,p); np.savez(f,X=X,Y=Y,H=H); return X,Y,H
 def cam_of(p,leg,H,X,Y):
     """Where you look from. The peak is always in the picture, near its top edge; the horizon is where your eyes are"""
     a=Y.shape[0]; mid=p.get('mid',0); t=np.unravel_index(np.argmax(H-mid*np.abs(X-p['peaks'][0][0])),H.shape); tx,ty,tz=X[t],Y[t],H[t]
@@ -30,21 +31,9 @@ class Fine:
     """The ground close by: the same mountain, with the small folds and stones you only see when you stand on it"""
     def __init__(s,p,X,Y,H,x0,x1,y0,y1,st):
         c=2*EXT/(N-1); s.x=np.arange(x0,x1,st); s.y=np.arange(y0,y1,st); s.st=st; gx,gy=np.meshgrid((s.x+EXT)/c,(s.y+EXT)/c); s.X,s.Y=np.meshgrid(s.x,s.y); s.H=gb(mc(H,[gy,gx]),c*.6/st); s.gx,s.gy=gx,gy
-        a,b=np.gradient(gb(s.H,.012/st),st); st_=np.hypot(a,b); k=np.clip(st_/1.1,.12,1.2); d=np.zeros_like(s.H); wx=s.X+.02*noise(p['seed']+71,9,s.X,s.Y); wy=s.Y+.02*noise(p['seed']+72,9,s.X,s.Y)
-        for i,(f,am) in enumerate(((17,.0125),(36,.0068),(74,.0034),(150,.0016))): n=1-np.abs(noise(p['seed']+50+i,f,wx,wy))*2.0; d+=am*(n-.55)
-        s.d=d*k*.55*p.get('fine',1)*(1-.72*sm(p['snow']-.10,p['snow']+.05,s.H/H.max())); s.H=s.H+s.d
+        sculpt.lie(p,s,H.max())
     def at(s,x,y,A): return mc(A,[(y-s.y[0])/s.st,(x-s.x[0])/s.st],order=1,mode='nearest')
-def colours(p,F,Hc,top):
-    st=F.st; gy,gx=np.gradient(F.H,st); n=np.stack([-gx,-gy,np.ones_like(F.H)],-1); n/=np.linalg.norm(n,axis=-1,keepdims=True); S=np.array(p['sun'],float); S/=np.linalg.norm(S); lam=np.clip(n@S,0,1)
-    cell=2*EXT/(N-1); jj,ii=np.mgrid[0:N,0:N].astype(float); hx=np.hypot(S[0],S[1]); sh=np.ones_like(Hc)
-    for t in np.concatenate([np.arange(3,60,3),np.arange(60,260,8)]): sh=np.minimum(sh,1-np.clip((bil(Hc,ii+S[0]/hx*t,jj+S[1]/hx*t)-(Hc+t*cell*S[2]/hx))*46/(1+t*.05),0,1))
-    sh=mc(gb(sh,1.2),[F.gy,F.gx],order=1,mode='nearest'); ao=np.clip(1+(F.H-gb(F.H,.034/st))*7+F.d*16,.52,1.22); L=(np.clip(lam*1.25,0,1)*sh)[...,None]; mix=lambda a,b,t:a*(1-t)+b*t; c2=lambda s:[C(v) for v in s.split()]
-    steep=1-n[...,2]; soft=1-gb(n[...,2],.01/st); nz=noise(p['seed']+60,14,F.X,F.Y)*.5+noise(p['seed']+61,34,F.X,F.Y)*.35+noise(p['seed']+62,90,F.X,F.Y)*.25; hh=F.H/top
-    rs,rl=c2(p['rock']); band=noise(p['seed']+63,1,F.X*2,F.H*15+noise(p['seed']+64,3,F.X,F.Y)*.8); rock=mix(rs,rl,L)*(1+.12*nz+.10*band*np.clip(soft*2.4,0,1))[...,None]; ss,sl=c2(p['ice']); sn=mix(ss,sl,np.clip(L*1.15,0,1)); gs,gl=c2(p['grass']); gr=mix(gs,gl,L)*(1+.16*nz)[...,None]
-    ks=sm(p['snow']-.05,p['snow']+.07,hh+nz*.10-np.clip(soft-.30,0,1)*p.get('bare',.8)-np.clip(steep-soft-.05,0,1)*1.1)[...,None]; kg=(1-sm(p['tree']-.12,p['tree']+.12,hh+nz*.16+np.clip(soft-.25,0,1)*.5))[...,None]; col=mix(mix(rock,gr,kg),sn,ks)
-    if p.get('cloth'):   # Table Mountain's cloud pours over its edge and fades on the way down
-        e,cc=p['cloth']; m=sm(e-.20,e+.02,hh+.13*noise(p['seed']+90,3.1,F.X,F.H*.6)+.07*noise(p['seed']+91,9,F.X,F.H*1.4))*.94; col=mix(col,C(cc)*np.clip(.86+.2*lam+.10*noise(p['seed']+92,7,F.X,F.H*3),0,1.0)[...,None],m[...,None])
-    return np.clip(col*np.clip(ao,0,1.14)[...,None],0,1),kg[...,0]*(1-ks[...,0]),steep,L[...,0]
+colours=sculpt.colours
 def look(q,F,col,W,Hh,Hc,Cc):
     """What you see: colour and distance of every pixel. The fine ground where it reaches, the coarse one behind it"""
     cam=Cam(q,W,Hh); cam.hor=q['cam'][3]; far=EXT-cam.y-.002; near=max(.22,F.y[0]-cam.y+.002); D=np.r_[np.geomspace(near,F.y[-1]-cam.y,2100),np.linspace(F.y[-1]-cam.y+.004,far,260)]; img=np.zeros((Hh,W,3)); dep=np.full((Hh,W),np.inf); rows=-np.arange(Hh).astype(float); cell=2*EXT/(N-1)
@@ -98,22 +87,10 @@ def one(p,G,seed):
     soft=lambda v,h:np.convolve(np.pad(v,h,mode='edge'),np.ones(2*h+1)/(2*h+1),'valid'); n=soft(n,9); n=np.clip((np.median(n)/n)**.6*1.12,.86,1.3); return [[round(float(u),1),round(float(v),1),round(float(w),2),round(float(z),2)] for u,v,w,z in zip(x,y,np.clip(soft(lit,2),0,1),n)]
 
 # ── trees and stones: they tell you how high you are ──
-def sprite(kind,seed,lo,hi,sun):
-    """One tree or stone, 128 px high, lit from the sun's side"""
-    r=np.random.default_rng(seed); S=128; Y,X=np.mgrid[0:S,0:S]/S; X=(X-.5)*sun; a=np.zeros((S,S)); l=np.zeros((S,S)); g=lambda m:np.clip(m*S/1.6+.5,0,1)
-    if kind=='pine':
-        t=np.clip((Y-.03)/.89,0,1); saw=(t*6.2+r.uniform())%1; w=(.03+.25*t**.85)*(.70+.36*saw)+.012*np.sin(Y*90+r.uniform(0,6)); a=g(w-np.abs(X))*(Y<.93)*(Y>.03); l=np.clip(.40+X/(w+.05)*.52-.30*saw+.10*(1-t),0,1); tr=g(.022-np.abs(X))*(Y>=.9)*(Y<.99); l=np.where(a<tr,.05,l); a=np.maximum(a,tr)
-    elif kind=='stone':
-        for _ in range(3): cx,cy,q=r.uniform(-.16,.16),r.uniform(.62,.74),r.uniform(.17,.30); th=np.arctan2((Y-cy)*1.35,X-cx); d=np.hypot(X-cx,(Y-cy)*1.35)/(1+.13*np.cos(3*th+r.uniform(0,6))+.08*np.cos(5*th+r.uniform(0,6))); m=g(q-d)*(Y<.93); v=np.clip(.62+(X-cx)/q*.42-(Y-cy)/q*.36,0,1); v=np.where(v>.56,.86,np.where(v>.30,.50,.16))+0*v; l=l*(1-m)+v*m; a=np.maximum(a,m)
-        l=np.asarray(Image.fromarray((l*255).astype('u1')).filter(ImageFilter.GaussianBlur(2.2)))/255.
-    else:   # round: a leafy crown; flat: an acacia's umbrella
-        fl=kind=='flat'; tr=g(.020+.012*(Y>.85)-np.abs(X-.02*np.sin(Y*7)))*(Y>.38)*(Y<.97); a=tr.copy(); l=tr*.15
-        for _ in range(15 if fl else 13):
-            an=r.uniform(0,6.28); q=r.uniform(0,1)**.5; cx,cy,z=(np.cos(an)*q*.33,.30+np.sin(an)*q*.055,r.uniform(.075,.12)) if fl else (np.cos(an)*q*.20,.40+np.sin(an)*q*.22,r.uniform(.11,.17)); d=np.hypot(X-cx,(Y-cy)*(1.7 if fl else 1.05)); m=g(z-d); v=np.clip(.50+(X-cx)/z*.24-(Y-cy)/z*.30+cx*.7-(cy-(.30 if fl else .40))*1.1,0,1); l=l*(1-m)+v*m; a=np.maximum(a,m)
-    a=np.clip(a,0,1); o=np.concatenate([(lo*(1-l[...,None])+hi*l[...,None])*255,a[...,None]*255],-1).astype('u1'); return Image.fromarray(o,'RGBA')
+sprite=sculpt.sprite
 def scatter(p,leg,F,cam,dep,kg,steep,lit,T,W,ks=None):
     """Where they stand: clumps on the gentle ground, never on your way. Far ones first"""
-    r=np.random.default_rng(p['seed']+17+leg); K=W/390; kinds=[]; out=[]; kind,size,many=p.get('wood',('pine',.052,1)); size*=(1,.52,.4)[leg]; many*=(1,1.6,1.6)[leg]; edge=dep.copy(); edge[~np.isfinite(edge)]=99; back=np.full_like(edge,0); back[int(9*K):]=edge[:-int(9*K)]; stony=F.H/F.H.max()<p['snow']-.12; w=np.array(T)
+    r=np.random.default_rng(p['seed']+17+leg); K=W/390; kinds=[]; out=[]; kind,size,many=p.get('wood',('pine',.052,1)); size*=(1.75,1.1,.9)[leg]; many*=(.34,.5,.5)[leg]; edge=dep.copy(); edge[~np.isfinite(edge)]=99; back=np.full_like(edge,0); back[int(9*K):]=edge[:-int(9*K)]; stony=F.H/F.H.max()<p['snow']-.12; w=np.array(T)
     for kd,sz,n,ok in ((kind,size,int(26000*many),lambda i:kg[i]>.55),('stone',p.get('stone',.020),int(3400*p.get('rocks',1)),lambda i:(kg[i]<.8)&stony[i])):
         if not n: continue
         j=r.integers(0,F.H.shape[0],n); i=r.integers(0,F.H.shape[1],n); q=(j,i); x,y=F.X[q],F.Y[q]; cl=noise(p['seed']+75,2.6,x,y)+.5*noise(p['seed']+76,7,x,y); keep=ok(q)&(steep[q]<(.40 if kd!='stone' else .34))&(y>cam.y+.42)
@@ -177,9 +154,9 @@ def isles(o,p,W,Hh,hz,mist,cov,Y):
     return o
 def near(p,leg,img,dep,cam,F,kg,steep,lit,T,W):
     """The mountain, with nothing behind it"""
-    Hh,_=dep.shape; s=W/390; on=np.isfinite(dep); mk=C(p['mist']); peakd=-cam.y+.2; hz0,hz1=p.get('haze',(.0,.34)); fog=lambda d:np.clip(hz0+(hz1-hz0)*np.clip((d-.6)/(peakd*1.15-.6),0,1.5),0,.85); al=np.asarray(Image.fromarray((on*255).astype('u1')).filter(ImageFilter.GaussianBlur(.55*s)))/255.*on; f=fog(np.where(on,dep,0))[...,None]; o=img*(1-f)+mk*f
+    Hh,_=dep.shape; s=W/390; on=np.isfinite(dep); mk=C(p['mist']); peakd=-cam.y+.2; hz0,hz1=p.get('haze',(.0,.34)); hz1*=.55; fog=lambda d:np.clip(hz0+(hz1-hz0)*np.clip((d-.6)/(peakd*1.15-.6),0,1.5),0,.85); al=np.asarray(Image.fromarray((on*255).astype('u1')).filter(ImageFilter.GaussianBlur(.55*s)))/255.*on; f=fog(np.where(on,dep,0))[...,None]; o=img*(1-f)+mk*f
     things=scatter(p,leg,F,cam,dep,kg,steep,lit,T,W); full=np.where(on[...,None],o,mk); I=Image.fromarray((np.clip(full,0,1)*255).astype('u1')).convert('RGBA'); sun=1 if p['sun'][0]>0 else -1; gs,gl=[C(c) for c in p['grass'].split()]; rs,rl=[C(c) for c in p['rock'].split()]; sprites={}; A=Image.fromarray((al*255).astype('u1'))
-    dk=p.get('leaf') and [C(c) for c in p['leaf'].split()] or (gs*.62,gs*.35+gl*.62); tone=lambda kd,v:(dk if kd!='stone' else (rs*.80,rl*.98))
+    dk=p.get('leaf') and [sculpt.rich(C(c),1.45) for c in p['leaf'].split()] or (gs*.62,gs*.35+gl*.62); tone=lambda kd,v:(dk if kd!='stone' else (rs*.80,rl*.98))
     for d,x,y,sz,kd,l in things:
         q=int(d*5+x)%6; b=int(np.clip(fog(d)*12,0,10)); lt=int(l>.35); key=(kd,q,b,lt)
         if key not in sprites: a,c=tone(kd,0); c=c if lt else a*.45+c*.55; sprites[key]=sprite(kd,q*7+3,a*(1-b/12)+mk*b/12,c*(1-b/12)+mk*b/12,sun)
@@ -216,7 +193,7 @@ def whole(k,out,W,to):
     Image.fromarray((np.clip(o+np.random.default_rng(1).uniform(-.5,.5,o.shape)*1.4/255,0,1)*255).astype('u1')).save(f'{to}/{k}.webp',quality=86,method=4); json.dump(dict(sky=q['sky'].split()[0],mist=q['mist'],dark=bool(q.get('dark')),sun=1 if q['sun'][0]>0 else -1,way=j['way']),open(f'{to}/{k}.json','w'),separators=(',',':')); print(k,'whole KB',os.path.getsize(f'{to}/{k}.webp')//1024,flush=True)
 def coarse(q,X,Y,H):
     class G: pass
-    g=G(); g.X,g.Y,g.H=X,Y,H; g.st=2*EXT/(N-1); g.d=np.zeros_like(H); g.gx,g.gy=np.meshgrid(np.arange(N).astype(float),np.arange(N).astype(float)); return colours(q,g,H,H.max())[0]
+    g=G(); g.X,g.Y,g.H=X,Y,H; g.st=2*EXT/(N-1); g.gx,g.gy=np.meshgrid(np.arange(N).astype(float),np.arange(N).astype(float)); sculpt.lie(q,g,H.max()); return colours(q,g,H,H.max())[0]
 if __name__=='__main__':
     os.makedirs(sys.argv[1],exist_ok=True)
-    for a in sys.argv[3:] or M: k,_,l=a.partition(':'); whole(k,os.path.dirname(os.path.abspath(__file__))+'/../../src/climb/art',int(sys.argv[2]),sys.argv[1]) if l=='0' else three(k,sys.argv[1],int(sys.argv[2]),[int(l)-1] if l else (0,1,2))
+    for a in sys.argv[3:] or M: k,_,l=a.partition(':'); whole(k,sys.argv[1],int(sys.argv[2]),sys.argv[1]) if l=='0' else three(k,sys.argv[1],int(sys.argv[2]),[int(l)-1] if l else (0,1,2))

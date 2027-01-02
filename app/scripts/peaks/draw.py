@@ -1,4 +1,5 @@
-# The mountains of Climb and the way up each (needs numpy and Pillow). legs.py paints the pictures, looks.py has the light.
+# The mountains of Climb and the way up each (needs numpy, Pillow and scipy). sculpt.py
+# gives them their clean faces, legs.py paints the pictures, looks.py has the light.
 # Everything new, in the app: python3 draw.py ../../src/climb/art 1080 && python3 legs.py ../../src/climb/art 1080 && python3 legs.py ../../src/climb/art 1080 <id>:0 ...
 import heapq,sys,json,os; from terrain import *
 SIDE=[(-.70,.5,.60,.85,1.25,1.1),(.80,.4,.52,.8,1.25,1.1)]
@@ -6,7 +7,7 @@ BASE=dict(tall=1.45,spur=.30,arms=5,turn=.4,rough=.125,rain=5,soft=1.0,oct=6,sta
 EAST=dict(sun=(.88,-.28,.5))
 S=lambda h,k: [(x*1.0,y,a*k,r,p,s) for x,y,a,r,p,s in SIDE]
 M={
-'sugarloaf':dict(way=3,seed=3,peaks=[(.0,.2,.92,.62,.42,.92),(-.85,.55,.40,.6,.6,1.3),(.80,.35,.30,.6,.6,1.3)],spur=.05,rough=.035,rain=2,mid=.8,tall=1.38,snow=2,tree=.40,cam=(-3.3,.72,1.95,.58),steep=8,
+'sugarloaf':dict(round=1,calm=7,way=3,seed=3,peaks=[(.0,.2,.92,.62,.42,.92),(-.85,.55,.40,.6,.6,1.3),(.80,.35,.30,.6,.6,1.3)],spur=.05,rough=.035,rain=2,mid=.8,tall=1.38,snow=2,tree=.40,cam=(-3.3,.72,1.95,.58),steep=8,
   rock='#7d8fa8 #f3dcc2',grass='#2f7d6c #9fd28c',sky='#8ecbe8 #c8e8ee #fdf1da #ffe6c4',mist='#f3efe0',sunat=(.76,.20,'#fff6dc'),far='#a9cfd8 #8fbfca'),
 'table':dict(way=8,seed=9,peaks=[(.0,.45,1.75,.95,.80,1.25),(-1.25,.35,.80,.62,1.1,.8),(1.3,.55,.62,.6,1.2,.8)],flat=.86,mid=.5,spur=.10,arms=9,rough=.038,tall=1.42,snow=2,tree=.60,cam=(-3.3,.78,1.95,.60),steep=14,**EAST,
   rock='#6f83ad #f6dcc4',grass='#3d8478 #b5d79a',sky='#6fb2e8 #a9d6f3 #e4f2f2 #fdf0d8',mist='#eff0e4',sunat=(.80,.16,'#fffaf0'),far='#a8c6e2 #8fb4d6'),
@@ -50,7 +51,7 @@ def clouds(p,cam,dep):
     its foot and behind its sides. cloud=(height, how closed it is 0..1, lit colour, shadow colour). Colour and cover per pixel"""
     z,full,hi,lo=p['cloud']; Hh,W=dep.shape; fw=cam.f*W; sun=-1 if p['sun'][0]<0 else 1; D=np.geomspace(.35,400,1400); x=((np.arange(W)+.5-W/2)/fw)[:,None]*D[None]; y=np.broadcast_to(D[None],x.shape)
     foot=D*np.gradient(np.log(D))+D*D/(fw*max(.12,cam.z-z))      # far away, small billows melt together
-    def F(x,y,soft=1): return sum(a*np.abs(noise(p['seed']+80+i,f,x,y))*np.exp(-(foot*f*1.6)**2)+a*.2*(1-np.exp(-(foot*f*1.6)**2)) for i,(f,a) in enumerate(((.55,.70),(1.15,.55),(2.4,.30),(5,.15),(10.5,.075),(22,.035))[:6 if soft else 4]))
+    def F(x,y,soft=1): return sum(a*np.abs(noise(p['seed']+80+i,f,x,y))*np.exp(-(foot*f*1.6)**2)+a*.2*(1-np.exp(-(foot*f*1.6)**2)) for i,(f,a) in enumerate(((.55,.70),(1.15,.62),(2.4,.34),(5,.10))))
     b=F(x,y*.9); h=z+(b-.34)*.42*np.clip(1.2-D/60,.3,1); e=.035; dx=(F(x+e,y*.9)-F(x-e,y*.9))/(2*e)*.42; dy=(F(x,y*.9+e)-F(x,y*.9-e))/(2*e)*.42; nn=1/np.sqrt(1+dx*dx+dy*dy)
     lit=np.clip(.30+.62*(-dx*sun*.8+dy*.35+.45)*nn+(b-.34)*1.15,0,1); den=np.ones_like(b) if full>=1 else sm(.52-full*.6,.80-full*.6,b)
     sy=cam.hor*Hh-(h-cam.z)*fw/D; up=np.minimum.accumulate(sy,1); col=np.tile(C(p['mist']),(Hh,W,1)); a=np.zeros((Hh,W)); rows=-np.arange(Hh).astype(float); far=np.clip((D-2.2)/16,0,1)**.7*(.7+.3*np.clip((D-12)/50,0,1)); c0,c1,m=C(lo),C(hi),C(p['mist']); dd=np.where(np.isfinite(dep),dep,99)
@@ -92,7 +93,7 @@ def path(p,G,img,dep):
     return [[round(float(u),1),round(float(v),1),round(float(w),2),round(float(z),2)] for u,v,w,z in zip(x,y,q,n)]
 def make(k,out,W):
     """The way up the whole mountain (legs.py paints it: python3 legs.py <out> <width> <id>:0)"""
-    p={**BASE,**M[k]}; p.setdefault('ice','#ffffff #ffffff'); Hh=W*844//390; X,Y,H=build(p)
+    p={**BASE,**M[k]}; p.setdefault('ice','#ffffff #ffffff'); Hh=W*844//390; X,Y,H=build(p); import sculpt; H=sculpt.carve(H,X,Y,p)
     for a,b in (('rock','rock'),('ice','snow'),('grass','grass')): p[b+'S'],p[b+'L']=p[a].split()
     img,dep,cam,n,_=shade(p,X,Y,H,W,Hh); img=np.clip(img,0,1); T=path(p,ends(p,X,Y,H,cam,dep),img,dep)
     json.dump(dict(sky=p['sky'].split()[0],mist=p['mist'],dark=bool(p.get('dark')),sun=1 if p['sun'][0]>0 else -1,way=T),open(f'{out}/{k}.json','w'),separators=(',',':')); print(k,'top',T[-1],flush=True)
