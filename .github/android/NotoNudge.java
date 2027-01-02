@@ -104,134 +104,134 @@ final class NotoNudge extends NotoDay {
         about = discreet(first);
         if (slot == Slot.EMPTY) {
             tell(true, "empty.pick", "p_sprout", "Pick one small habit.", "I’ll remind you every day.", 0);
-            tell(true, "empty.page", "page", "Your page is still empty.", "What’s worth doing every day?", 0);
+            tell(true, "empty.page", "page", "You have no habits yet.", "Add one and I’ll remind you.", 0);
             tell(true, "empty.tiny", "steps", "Start smaller than you think.", "A few minutes a day is plenty.", 0);
-            tell(true, "empty.noto", "n_listen", "So, what’s it going to be?", "One habit. I’ll remember it for you.", 0);
+            tell(true, "empty.noto", "n_listen", "Which habit will you start?", "Pick one. I’ll remember it for you.", 0);
             return out;
         }
         if (slot == Slot.FIX) { // a phone setting is off: what it's good for, never a telling-off
             String on = "Turn on “" + offName + "”";
             boolean guard = !offName.startsWith("Pop");
             tell(true, "f.paused", "n_sleepy", "Noto is paused.", on + " and I’m back.", 0);
-            tell(true, "f.minute", "hour", "A minute for future you.", on + ". I do the rest.", 0);
-            tell(true, "f.tap", "switch", off == 1 ? "One switch, that’s all." : off + " switches, that’s all.", off == 1 ? on + "." : on + " first.", 0);
-            tell(guard, "f.gap", "i_target", "Your focus has a gap.", on + " and it’s closed.", .05);
-            tell(guard && lockOn, "f.guard", "key", "I can’t hold your apps.", on + " and I will.", .05);
-            tell(!guard, "f.quiet", "phone", "You might not hear me.", on + ", so nothing slips by.", .05);
-            tell(streak >= 3, "f.streak", "flame", streak + " days worth guarding.", on + " to keep them safe.", .15);
+            tell(true, "f.minute", "hour", "Noto needs one setting.", on + ". I do the rest.", 0);
+            tell(true, "f.tap", "switch", off == 1 ? "One setting is off." : off + " settings are off.", off == 1 ? on + "." : on + " first.", 0);
+            tell(guard, "f.gap", "i_target", "Habit Lock can’t fully work.", on + " to fix it.", .05);
+            tell(guard && lockOn, "f.guard", "key", "I can’t lock your apps now.", on + " and I will.", .05);
+            tell(!guard, "f.quiet", "phone", "You could miss a reminder.", on + " to see them all.", .05);
+            tell(streak >= 3, "f.streak", "flame", "Protect your " + streak + " day streak.", on + " to keep it safe.", .15);
             return out;
         }
         if (slot == Slot.AWAY) {
-            say(true, "away", "p_lavender,p_bonsai,lake,pines,p_lotus", 0, "Your spot is saved.@i_home|Still here. No rush.|One small thing. That’s all.@p_sprout|No catching up. Just today.|Today can be day one.@i_sunrise|Pick it up where you like.@i_book|It’s been quiet. Start small.|Nothing to explain. Just begin.|The door’s open.@i_home|Seeds wait. So do I.@p_sprout");
-            say(quiet >= 21, "away.long", "lake,i_home,p_sprout,pines,page", .25, "Everything’s where you left it.|The page kept your place.|It’s been a while. That’s okay.|Start from zero. Zero’s fine.@p_sprout|One tick and you’re back.@match");
-            say(true, "away.noto", "n_hi,n_listen,n_wink", .1, "Hey. Good to see you.|Still got your page.|Saved you a seat.|Ready when you are.");
+            say(true, "away", "p_lavender,p_bonsai,lake,pines,p_lotus", 0, "Your habits are still here.@i_home|One small habit. That’s all.@p_sprout|No catching up. Just do today.|Today can be day 1.@i_sunrise|Pick one habit and start again.@i_book|It’s been quiet. Start small today.|A new streak can start today.@p_sprout");
+            say(quiet >= 21, "away.long", "lake,i_home,p_sprout,pines,page", .25, "Your habits are where you left them.|It’s been a while. That’s okay.|Starting over is fine.@p_sprout|One habit today and you’re back.@match");
+            say(true, "away.noto", "n_hi,n_listen,n_wink", .1, "Hey. Good to see you.|I kept your habits safe.|Hi again. One small habit?|Ready when you are.");
             return out;
         }
         if (slot == Slot.LOCKED) { // during Habit Lock
-            say(one && !two.isEmpty(), "lk.two", "key", 1, "2 minutes opens your apps.|Just 2 minutes. Then they open.");
-            say(one, "lk.one", "key,ring", 0, "One habit from your apps.|One thing, then your apps.|Last one. Then it all opens.|You’re holding the key.");
-            say(!one, "lk.more", "key,ring", 0, "{n} to go, then your apps.|{n} things, then your apps.|{n} habits from your apps.");
+            say(one && !two.isEmpty(), "lk.two", "key", 1, "Do 2 minutes to open your apps.|Just 2 minutes. Then your apps open.");
+            say(one, "lk.one", "key,ring", 0, "Finish one habit to open your apps.|Last habit. Then your apps open.|One habit left. Then your apps open.");
+            say(!one, "lk.more", "key,ring", 0, "Do {n} habits to open your apps.|{n} habits left. Then your apps open.|{n} habits, then your apps open.");
             return out;
         }
         if (slot == Slot.SOON) { // the countdown to the lock: what the big clock is for
-            say(one, "so.one", "ring", 0, "until your apps lock|left to skip the lock|to keep your apps open");
-            say(!one, "so.more", "ring", 0, "until your apps lock|left to beat the lock|left to keep your apps");
+            say(one, "so.one", "ring", 0, "until your apps lock");
+            say(!one, "so.more", "ring", 0, "until your apps lock");
             return out;
         }
         if (slot == Slot.OWN || slot == Slot.MISSED) {
             boolean late = slot == Slot.MISSED; // its alarm rang and nobody answered
-            add(true, late ? "o.missed" : "o.time", late ? "h_ink,h_night" : BEHIND, 0, late ? "Still time for this.|The alarm gave up. You didn’t.|A little late still counts.|Missed the alarm. Not the habit."
-                : "It’s time.|You picked this time.|Right on time.|Your time, your habit.|This is the slot you saved.|Now’s good.|As planned.|You planned this. Nice.|The moment you set aside.|On the dot.|Here we go.|Time for this one.", true);
-            if (!late && streak >= 3 && open) add(true, "o.run", BEHIND, 0, "It’s time. Day {s1}.|Right on time for day {s1}.|On the dot. {s} days strong.", true);
+            add(true, late ? "o.missed" : "o.time", late ? "h_ink,h_night" : BEHIND, 0, late ? "There’s still time for this.|You missed the alarm. Do it now?|A little late still counts.|Missed the alarm, not the habit."
+                : "It’s time.|This is the time you picked.|Right on time.|You planned this for now.|Time for this one.|Ready? It’s time.|You set this time for it.|It’s time. Go for it.|Now is the time you chose.", true);
+            if (!late && streak >= 3 && open) add(true, "o.run", BEHIND, 0, "It’s time. Make it day {s1}.|Right on time for day {s1}.|It’s time. {s} days in a row so far.", true);
             return out;
         }
         boolean two2 = gentle();
         if (slot == Slot.SAVER) {
             boolean ending = streak >= 3 && ends && !cryo;
-            say(ending, "x.ends", "flame", 0, "{s} days~Tonight decides.|{s} days~Don’t let it end here.|{s} days~need you tonight.|{s} days~Keep the flame.|{s} days~One last push.|{s} days~Still time to save them.|{s} days~end at midnight.|Day {s1}~if you move before midnight.");
-            if (ending && one && two2) { about = discreet(two); say(true, "two", "flame", .5, "{s} days~2 minutes saves them.|2 minutes~for {s} days.|2 minutes~and {s} days are safe."); }
+            say(ending, "x.ends", "flame", 0, "{s} days~in a row end at midnight.|{s} days~in a row. Save them tonight.|{s} days~Don’t let your streak end.|{s} days~You can still save your streak.|Your streak ends at midnight.|{s} days~in a row. Finish today.|{s1} days~in a row if you finish today.");
+            if (ending && one && two2) { about = discreet(two); say(true, "two", "flame", .5, "{s} days~Just 2 minutes saves your streak.|2 minutes~keeps your streak alive.|2 minutes~can save your streak."); }
             return out;
         }
         if (two2) { // a hard day: a small way in. At most once a day, whatever the slot
             about = discreet(two);
-            habit(slot != Slot.LAST, "two", .6, "Just 2 minutes of it.|Start it. Stop after 2 minutes.|The 2 minute version counts.|The easy version: 2 minutes.");
-            say(true, "two", "i_clock,hour,match,p_sprout", .6, "2 minutes~That’s the whole ask.|2 minutes~still counts.|2 minutes~Nobody’s timing it.|2 minutes~Then stop if you like.|2 minutes~beats zero.|Low battery? 2 minutes is enough.|Too tired? 2 minutes is enough."
-                + (lockOn && one && now < lockFrom && flex == 0 ? "|2 minutes, no lock today.@key" : ""));
+            habit(slot != Slot.LAST, "two", .6, "Just do 2 minutes of it.|Start it. Stop after 2 minutes.|Even 2 minutes counts.|Do the easy version: 2 minutes.");
+            say(true, "two", "i_clock,hour,match,p_sprout", .6, "2 minutes~of a habit is enough.|2 minutes~still counts as done.|2 minutes~Then you can stop.|2 minutes~is better than zero.|Hard day? Do just 2 minutes.|Low on energy? Do 2 minutes.|Too tired? 2 minutes is enough."
+                + (lockOn && one && now < lockFrom && flex == 0 ? "|Do 2 minutes and skip Habit Lock.@key" : ""));
             about = discreet(first);
         }
         if (flex > 0) { free(slot); return out; }
 
         // ── last night, and how it started ──
-        say(ended >= 2 && fresh, "r.ended", "match,flame0,i_sunrise,p_phoenix,p_sprout", .95, "{lost} days~Still yours. Start again.|{lost} days~You did that. Go again.|{lost} days~was no accident.|It ended. You didn’t.|The run is over. You’re not.|{lost} days~Now build the next one.@bricks");
-        say(saved && fresh && streak >= 2 && !cryo, "c.saved", "ice", .8, "Your Cryo saved {s} days.|Saved by a Cryo. Back to it.|{s} days~kept on ice.|The streak lived. Your turn.|{s} days~still alive. Barely.");
-        say(looked && fresh && slot != Slot.START && !never, "o.looked", "n_smug,n_wink,i_target,i_checklist", .35, "You looked. Now do one.|You opened it. Now do it.|Checking isn’t ticking.@i_checklist|You were this close.@i_target|The list won’t tick itself.@n_smug|Seen it? Do it.");
-        say(gap >= 7, "b.back", "n_hi,n_proud,i_sunrise,p_sprout", .6, "Good to have you back.|Look who’s back.|Back like you never left.|You came back. That’s the hard part.|Right where you belong.@i_home");
-        say(never, "n.first", "page,match,domino,p_sprout,i_pencil", .9, "The first one is the hardest.|First tick. Then it’s real.@i_pencil|One tick starts it all.@match|Make the first mark.@page|Push the first one.@domino|Everything starts as day one.@p_sprout");
-        say(!never && age >= 1 && age <= 3 && !again() && quiet == 0, "n.early", "p_sprout,steps,bricks,i_footsteps,match", .55, "Day {d}~This is where it gets real.|Day {d}~Still here. Good.|Day {d}~Keep it small. Keep it going.|Fresh habit. Handle with care.@p_sprout|The start is the hard part.@i_footsteps|Roots first.@p_sprout");
-        say(weekday == 1 && clean >= 7 && !cryo, "y.full", "medal,i_trophy,gold,p_golden", .75, "7 for 7~last week. Again?|Last week was perfect. Again?|A perfect week behind you.|That was a clean week. Next.");
-        say(newPeak && !peak.isEmpty(), "peak.new", "peak,peak,i_mountain", .65, "New mountain. Same you.|Next up: {peak}.|{peak} starts today.|One summit down. Next.");
-        say(date == 1 && month == 1, "n.year", "page,i_calendar,dawn,rocket", .9, "New year. Skip the speech.|The year starts with one tick.|Page one of the year.@page|New year. Same you, sharper.");
-        say(date == 1 && month > 1, "n.month", "page,i_calendar,dawn", .55, "New month. First mark.|{month}, page one.@page|Start {month} with a tick.|A whole month, still blank.@i_calendar");
+        say(ended >= 2 && fresh, "r.ended", "match,flame0,i_sunrise,p_phoenix,p_sprout", .95, "{lost} days~in a row. You can do it again.|{lost} days~Now start the next streak.@bricks|Your streak ended. Start a new one.|A new streak starts today.|You did {lost} days in a row. Go again.");
+        say(saved && fresh && streak >= 2 && !cryo, "c.saved", "ice", .8, "Your Cryo saved {s} days.|A Cryo saved your streak.|{s} days~saved by your Cryo.|Your streak is safe. Keep it going.");
+        say(looked && fresh && slot != Slot.START && !never, "o.looked", "n_smug,n_wink,i_target,i_checklist", .35, "You looked. Now do one habit.|You opened Noto. Now do one habit.|Looking is not doing. Do one now.@i_checklist|Your habits are still waiting.@i_target|The list won’t tick itself.@n_smug|Seen your habits? Do one.");
+        say(gap >= 7, "b.back", "n_hi,n_proud,i_sunrise,p_sprout", .6, "Good to have you back.|Look who’s back.|Welcome back. One habit today?|You came back. That’s the hard part.");
+        say(never, "n.first", "page,match,domino,p_sprout,i_pencil", .9, "Your first habit is the hardest.|Do your first habit today.@i_pencil|One habit starts it all.@match|Make your first mark today.@page|Your first tick is waiting.@domino|Day 1 starts with one habit.@p_sprout");
+        say(!never && age >= 1 && age <= 3 && !again() && quiet == 0, "n.early", "p_sprout,steps,bricks,i_footsteps,match", .55, "Day {d}~of building your habits.|Day {d}~You’re still here. Good.|Your habits just started growing.@p_sprout|The first days are the hardest.@i_footsteps");
+        say(weekday == 1 && clean >= 7 && !cryo, "y.full", "medal,i_trophy,gold,p_golden", .75, "7 of 7~days done last week.|Last week was perfect. Do it again?|You did everything last week. Again?");
+        say(newPeak && !peak.isEmpty(), "peak.new", "peak,peak,i_mountain", .65, "A new mountain starts today.|Next mountain: {peak}.|Your climb up {peak} starts.|You reached the top. Next mountain.");
+        say(date == 1 && month == 1, "n.year", "page,i_calendar,dawn,rocket", .9, "New year. Start with one habit.|Start the year with one habit.@page|A new year, a fresh page.@page");
+        say(date == 1 && month > 1, "n.month", "page,i_calendar,dawn", .55, "New month, fresh start.|Start {month} with one habit.@page|A new month to fill.@i_calendar");
 
         // ── how you're doing ──
-        for (int b : BIG) if (streak + 1 == b && open) say(true, "y.big", "gold,medal,i_trophy,p_golden", .65, "Day {s1}~Enjoy this one.|{s1} days~if you finish today.|{s1} days~is within reach.|Tonight it says {s1}.");
-        say(open && best >= 5 && streak == best, "y.record", "gold,medal,i_trophy,rocket,p_phoenix", .6, "Today is a new record.|Day {s1}~Your longest run ever.|New ground today.@compass|Day {s1}~Further than ever.@rocket|Beat your best today.");
-        say(open && best >= 5 && streak == best - 1, "y.tie", "medal,i_trophy,i_target", .5, "One day from your best.|Level with your best today.|Your record is in reach.@i_target|{best} days~was your best. Today: {s1}.");
-        say(open && perfect() >= 3, "y.week", "week", .3, "{p} for {p} this week.|Clean week so far.|{p} perfect days. Keep it.|Perfect week, still alive.|{p} down. Don’t stop now.");
-        say(paceWas >= 2 && paceNow > paceWas, "y.up", "rocket,steps,plane,p_bamboo", .4, "Ahead of last week.|Better week than the last.|{now} done~Last week: {was}.|You’re trending up.@rocket|This week looks sharp.@i_pencil|Last week you, passed.@i_shoe");
-        say(paceWas >= 3 && paceNow * 3 <= paceWas * 2 && !fresh, "y.back", "compass,steps", .3, "This is how a week turns.|The week is still fixable.|Turning it around. Good.");
-        say(paceWas >= 3 && paceNow * 3 <= paceWas * 2 && fresh, "y.down", "compass,steps,domino", .35, "Last week was stronger. Today?|Turn the week around.@compass|The week is still fixable.|One good day changes the week.@domino|Slow week. Good time to move.");
-        say(!app.isEmpty() && slot != Slot.LAST, "y.app", "phone,n_smug,n_listen", .6, "{app} can wait.|You first. Then {app}.|{app} will still be there.|Earn your {app} time.|Less {app}. More you.|{app}? Already?@n_smug|I saw that, {app}.@n_smug");
-        say(weak && slot != Slot.EVE && slot != Slot.LAST, "y.weak", "i_chess,i_shoe,i_target", .5, "{day}s are tricky. Go early.|Beat {day}.@i_chess|{day}s slip. Not today.|Your hardest day. Best win.|{day}? Handled.|Don’t let {day} win.@i_chess");
-        say(!who.isEmpty() && open(who) && !about.equals("Your habit"), "y.who", "i_star,spark,p_oak,p_golden", .1, "Be {who} today.|{Who} would.|One more vote for {who}.@i_checklist|That’s what {who} does.|Today you’re {who}.");
+        for (int b : BIG) if (streak + 1 == b && open) say(true, "y.big", "gold,medal,i_trophy,p_golden", .65, "{s1} days~in a row if you finish today.|A {s1} day streak is within reach.|Finish today for {s1} days in a row.|One more day for a {s1} day streak.");
+        say(open && best >= 5 && streak == best, "y.record", "gold,medal,i_trophy,rocket,p_phoenix", .6, "Today is a new record.|Finish today for a new record.|Day {s1}~Your longest streak ever.|Your best streak yet. Keep going.@compass|Beat your best streak today.@rocket");
+        say(open && best >= 5 && streak == best - 1, "y.tie", "medal,i_trophy,i_target", .5, "One day from your best streak.|Match your best streak today.|Your record is one day away.@i_target|Match your best streak: {best} days.");
+        say(open && perfect() >= 3, "y.week", "week", .3, "A perfect week so far.|{p} perfect days this week.|{p} perfect days. Keep going.|No bad day yet this week.");
+        say(paceWas >= 2 && paceNow > paceWas, "y.up", "rocket,steps,plane,p_bamboo", .4, "You’re ahead of last week.|A better week than the last one.|{now} habits this week. Last week: {was}.|You’re doing more than last week.@rocket|You’re beating last week.@i_shoe");
+        say(paceWas >= 3 && paceNow * 3 <= paceWas * 2 && !fresh, "y.back", "compass,steps", .3, "Your week is getting better.|You can still fix this week.|You’re turning your week around.");
+        say(paceWas >= 3 && paceNow * 3 <= paceWas * 2 && fresh, "y.down", "compass,steps,domino", .35, "Last week was better. Do one now?|Turn your week around today.@compass|You can still fix this week.|One good day changes the week.@domino|Slow week? Do one habit now.");
+        say(!app.isEmpty() && slot != Slot.LAST, "y.app", "phone,n_smug,n_listen", .6, "{app} can wait.|One habit first. Then {app}.|One habit before {app}?|{app} will still be there.|Less {app}. More you.|{app}? Already?@n_smug|{app} again? Do a habit first.@n_smug");
+        say(weak && slot != Slot.EVE && slot != Slot.LAST, "y.weak", "i_chess,i_shoe,i_target", .5, "{day}s are hard. Go early.|Beat {day}, your hardest day.@i_chess|You often miss {day}s. Not today.|{day} is your hardest day.|Don’t let {day} win.@i_chess");
+        say(!who.isEmpty() && open(who) && !about.equals("Your habit"), "y.who", "i_star,spark,p_oak,p_golden", .1, "Be {who} today.|Your habits make you {who}.|You said you’d be {who}.@i_checklist|Live like {who} today.");
 
         // ── one habit, now and then: the one this hour is good for ──
-        for (int r : ROUND) if (votes + 1 == r) habit(true, "h.round", .7, "Number {r}. Today.|Today makes {r} times.|{r} times. That’s real.|One more and it’s {r}.");
-        habit(usualNow() && slot != Slot.LAST, "h.usual", .42, "Your usual time.|Right on time.|You usually do this now.|Same time as always.|This is your hour for it.|Like clockwork.");
-        habit(last7 >= 6, "h.solid", .15, "{l7} of the last 7 days. Solid.|You barely miss this one.|Automatic by now.|{l7} out of 7. Keep the tone.");
-        habit(last7 >= 0 && last7 <= 2 && votes >= 3, "h.rare", .38, "It’s been waiting.|Give it some love.|The one you keep skipping.|It needs you today.|Start with the hard one.|Overdue. In a good way.");
+        for (int r : ROUND) if (votes + 1 == r) habit(true, "h.round", .7, "Today makes it {r} times.|Do it today and it’s {r} times.|One more and you’ve done it {r} times.");
+        habit(usualNow() && slot != Slot.LAST, "h.usual", .42, "You usually do this now.|This is your usual time.|Same time as always.|You mostly do it around now.");
+        habit(last7 >= 6, "h.solid", .15, "Done {l7} of the last 7 days.|You almost never miss this one.|{l7} days out of 7. Keep going.");
+        habit(last7 >= 0 && last7 <= 2 && votes >= 3, "h.rare", .38, "Give this one some love today.|You keep skipping this one. Today?|It needs you today.|Do the hard one first.|It’s been waiting for you.");
         int more = weekGoal - weekDone;
-        habit(tight && more >= 2, "h.tight", .6, "{more} days left, {more} to go.|No spare days left this week.|From here, every day counts.");
-        habit(tight && more == 1, "h.tight1", .6, "Last day for it this week.|Today closes its week.|This week’s last chance.");
-        habit(turn && slot != Slot.LAST, "h.day", .4, "It’s {day}. This one’s up.|Its day is here.|{day} is for this.|Back on the list today.");
+        habit(tight && more >= 2, "h.tight", .6, "{more} days left, {more} more to do.|No free days left for it this week.|Every day counts for it this week.");
+        habit(tight && more == 1, "h.tight1", .6, "Last day to do it this week.|Do it today to finish its week.|This week’s last chance for it.");
+        habit(turn && slot != Slot.LAST, "h.day", .4, "It’s {day}. Time for this one.|You do this on {day}s.|It’s on your list today.|{day} is the day for it.");
         habit(!step.isEmpty() && step.length() <= LONGEST && open(step), "h.step", .18, step.replace("|", " "));
-        habit(slot != Slot.LAST, "h.any", .05, "Good time for it.|How about now?|Start here.|One small thing.|This one first.|Quick win.|Fits right here.|Your move.|Worth a few minutes.|Nobody’s stopping you.");
-        say(tiny && about.length() <= 14 && !about.equals("Your habit"), "h.name", sky(), .14, slot == Slot.START ? "{it} first. Then the world.|{it}, then everything else.|{it} before the noise.|The day starts with {it}."
-            : slot == Slot.MID ? "{it}, then back to it.|Room for {it}? I think so.|{it} would fit right here." : slot == Slot.EVE ? "{it}. Then the evening is yours.|{it}, then the couch.|{it} now, no guilt later." : "{it}, then sleep.|{it}. Then lights out.");
+        habit(slot != Slot.LAST, "h.any", .05, "Good time to do it?|How about doing it now?|Start with this one.|Do this one first.|A quick win for today.|Even a few minutes counts.|Do it now and it’s done.|Ready for this one?");
+        say(tiny && about.length() <= 14 && !about.equals("Your habit"), "h.name", sky(), .14, slot == Slot.START ? "{it} first. Then your day.|{it}, then everything else.|Start your day with {it}."
+            : slot == Slot.MID ? "Time for {it}?|{it}, then back to your day.|Good moment for {it}." : slot == Slot.EVE ? "{it}, then your evening is free.|{it}, then the couch.|{it} now, then relax." : "{it}, then sleep.|{it} before bed?");
 
         boolean back = fresh && quiet >= 1, near = peakDays >= 1 && peakDays <= 4 && !peak.isEmpty() && !cryo;
-        say(fresh && (back && quiet == 1 || slip) && !again(), "b.one", sky(), .4, "Yesterday is over.|Missed one. Not two.@p_bamboo|New day. Same you.|Shake it off. Go.@i_shoe|Back on it.|One miss is nothing.|The comeback starts here.@rocket|Yesterday doesn’t get a vote.@i_checklist|Clean slate.@page|Right back in.");
-        say(back && quiet >= 2, "b.more", "p_sprout,p_bonsai,lake,pines,steps", .4, "No catching up. Just today.|Easy way back in.|Start again, smaller.@p_sprout|Nothing to explain. Just start.|One is enough to be back.|Pick it back up.|Only today matters.|Back in, one step.@steps");
-        say(again() && fresh && slot != Slot.LAST, "r.one", "match,flame0,i_sunrise,p_phoenix", .45, "Day 1~Clean.|Every run starts at one.|Round two.|Light it again.@match|Restart. No speech needed.|Fresh start. Same standard.|Start the next one.|Zero is just a start line.@i_shoe");
-        say(again() && fresh && best >= 3, "r.best", "medal,i_trophy,p_phoenix", .45, "{best} days~You know how.|{best} days~wasn’t luck.|{best} once. Again.|{best} days~is the number to beat.");
-        say(again() && fresh && (slot == Slot.EVE || slot == Slot.LAST), "r.night", "match,flame0,night,lights", .45, "Day 1 is still open.|Tonight can be day 1.@match|Start the streak tonight.");
+        say(fresh && (back && quiet == 1 || slip) && !again(), "b.one", sky(), .4, "Yesterday is over. Start fresh.|You missed one. Don’t miss two.@p_bamboo|New day, new chance.|Missed yesterday? Start again today.@i_shoe|One miss is nothing. Go again.|Your comeback starts today.@rocket|Forget yesterday. Do one today.@i_checklist|A clean start today.@page");
+        say(back && quiet >= 2, "b.more", "p_sprout,p_bonsai,lake,pines,steps", .4, "No catching up. Just do today.|Do one habit and you’re back.|Start again with something small.@p_sprout|One habit is enough today.|Only today matters.|Take one small step back in.@steps");
+        say(again() && fresh && slot != Slot.LAST, "r.one", "match,flame0,i_sunrise,p_phoenix", .45, "Day 1~of your new streak.|Every long streak starts at day 1.|Start a new streak today.@match|One good day starts a new streak.|Your next streak starts now.|A fresh start, from today.|Everyone starts from zero.@i_shoe");
+        say(again() && fresh && best >= 3, "r.best", "medal,i_trophy,p_phoenix", .45, "{best} days~was your best streak. Beat it.|You did {best} days in a row. Go again.|{best} days~is the streak to beat.");
+        say(again() && fresh && (slot == Slot.EVE || slot == Slot.LAST), "r.night", "match,flame0,night,lights", .45, "Today can still be day 1.|Tonight can be day 1.@match|Start a new streak tonight.");
 
         // ── how far today is ──
-        say(!fresh && one, "p.last", "i_puzzle,i_target,steps,domino", .4, "Last one.|One left. Finish it.|Bring it home.@i_home|One habit from a full day.|One more and the day is yours.|So close.@i_target|Final one. Then you’re free.@plane|The last piece.@i_puzzle|Close it out.|{done} of {total}~You know the rest.");
-        say(!fresh && !one, "p.next", "domino,steps,bricks,rocket", .15, "{done} down~Keep rolling.@domino|{done} of {total}~Keep going.|You’re warm. Keep going.@match|Good pace.@i_shoe|That’s {done}. Make it {done1}.|Momentum’s on your side.@domino|Don’t cool down yet.@cup|{n} to go.|You’ve started. That’s the hard part.");
-        say(near && peakDays == 1 && slot != Slot.LAST, "peak.one", "peak", .45, "Top of {peak} today.|{peak}. Last stretch.|Summit day.|The view is one day away.");
-        say(near && peakDays > 1 && slot == Slot.START, "peak.near", "peak", .25, "{pd} days to the top.|{peak} is close.|You can see the top.|{pd} days to {peak}.");
-        say(!near && !peak.isEmpty() && open && (streak >= 2 || votes > 5), "peak.way", "peak,peak,i_mountain", .1, "{peak}, one day at a time.|Higher than yesterday.|Keep climbing.|Somewhere on {peak}.|No shortcuts up here.");
+        say(!fresh && one, "p.last", "i_puzzle,i_target,steps,domino", .4, "One habit left today.|One habit left. Finish it.|Last habit of the day.|One habit from a full day.|One more habit and you’re done.|So close. One habit left.@i_target|Finish the last one and relax.@plane|The last piece of your day.@i_puzzle|{done} of {total}~habits done. One left.");
+        say(!fresh && !one, "p.next", "domino,steps,bricks,rocket", .15, "{done} of {total}~habits done. Keep going.|Good start. Now the next habit.@match|You’re on a roll. Do one more.@domino|That’s {done} done. One more?|{n} habits to go today.|You’ve started. Keep going.@i_shoe|Good pace. Do the next one.");
+        say(near && peakDays == 1 && slot != Slot.LAST, "peak.one", "peak", .45, "Reach the top of {peak} today.|You can reach the summit today.|The mountain top is one day away.");
+        say(near && peakDays > 1 && slot == Slot.START, "peak.near", "peak", .25, "{pd} days to the mountain top.|{pd} days to the top of {peak}.|The top of {peak} is close.|Almost at the top. Keep climbing.");
+        say(!near && !peak.isEmpty() && open && (streak >= 2 || votes > 5), "peak.way", "peak,peak,i_mountain", .1, "Each habit takes you up {peak}.|Your mountain is waiting.|You’re climbing {peak}.|Do a habit, climb a bit higher.");
 
         // ── the streak ──
-        say(streak >= 2 && open, "k.run", "flame", .1, "Day {s1}~Let’s go.|{s} days~deep.|{s} in a row~Make it {s1}.|{s} days~Keep walking.|{s} days~of proof.|{s1} looks better than {s}.|{s} days~You’re on a run.|{s} days~Don’t overthink {s1}.|{s} days~strong.|{s} days~Keep it burning.|{s} days~Protect it.|Another day, another number.|One more on the board.");
-        say(streak >= 14 && open, "k.hot", "flame,p_golden,n_proud,p_crystal,p_starlight,p_galaxy", .1, "{s} days~That’s not luck.|Most people stop. You didn’t.|You make this look normal.|{s} days~Unbothered.|At this point it’s just you.|{s} days~Quietly.|This is your normal now.|{s} days~Say less.");
-        say(lockOn && now < lockFrom, "m.lock", "key,ring,n_wink", .1, "Done before {lock}? No lock.|Beat the lock.|Keep your apps open today.|Finish early. Skip the lock.|Be done before {lock}.|No lock today. Your call.");
-        say(slot == Slot.LAST && streak >= 1 && cryos > 0 && !cryo && !ends, "l.cryo", "ice", .1, "Keep your Cryo for later.|Save the Cryo. Finish today.|No need to spend a Cryo.");
-        say(slot == Slot.LAST && streak >= 3 && ends && !cryo, "l.streak", "flame", 3, "{s} days~are on the line.|{s} days~Keep them alive.|Tonight makes it {s1}.|{s} days~need tonight.|{s} days~No Cryo left. Just you.|{s} days~Too good to lose tonight.|{s} days~Worth one more push.|Tonight protects {s} days.");
+        say(streak >= 2 && open, "k.run", "flame", .1, "{s} days~in a row. Keep going.|{s} days~in a row. Make it {s1}.|{s} days~in a row. Don’t stop now.|{s} days~Protect your streak.|{s} days~Keep your streak burning.|One more day for your streak.|Do today and it’s {s1} days in a row.|Keep your {s} day streak going.|A {s1} day streak sounds better.|Your streak needs you today.");
+        say(streak >= 14 && open, "k.hot", "flame,p_golden,n_proud,p_crystal,p_starlight,p_galaxy", .1, "{s} days~in a row. That’s not luck.|Most people stop. You didn’t.|{s} days in a row. Impressive.|{s} days~in a row. That’s who you are.|Your habits are part of you now.|{s} days~in a row. Few get this far.");
+        say(lockOn && now < lockFrom, "m.lock", "key,ring,n_wink", .1, "Done by {lock}? Your apps stay open.|Finish early, keep your apps open.|Do your habits and skip Habit Lock.|Your apps lock at {lock}. Go early.|Finish by {lock}. No Habit Lock.");
+        say(slot == Slot.LAST && streak >= 1 && cryos > 0 && !cryo && !ends, "l.cryo", "ice", .1, "Save your Cryo. Finish today.|Finish tonight and keep your Cryo.|Finish today. No Cryo needed.");
+        say(slot == Slot.LAST && streak >= 3 && ends && !cryo, "l.streak", "flame", 3, "{s} days~Save your streak tonight.|{s} days~in a row. Last chance tonight.|Finish today to keep your streak.|{s} days~No Cryo left for your streak.|{s} days~in a row. Don’t lose it tonight.|Tonight saves your {s} day streak.");
 
         // ── any day ──
         boolean am = now < 11 * 60 + 30;
-        say(slot == Slot.START && am, "a.early", "dawn,lake,pines,i_sunrise,cup,m", 0, "Win the morning.|First move of the day.@i_chess|Set the tone.@i_headphones|Start before the noise.@i_headphones|Before the world gets loud.|Own the first hour.@hour|Quiet start. Strong day.|One good thing before noon.|Make today easy to be proud of.|Get one in early.|Move first. Think later.@i_shoe|The day hasn’t started. You can.|Open strong.|Coffee. Then greatness.@cup|Good morning. Small win first?|Start clean.@page|A good day starts small.@p_sprout|Handled before lunch.@i_checklist|Early looks good on you.|While it’s still quiet.|Sun’s up. So are you.");
-        say(slot == Slot.START && weekday == 1, "a.monday", "page,i_calendar,rocket,dawn", .25, "New week. First mark.|Monday, handled.|Start the week ahead.|A clean new week.|Mondays set the pace.");
-        say(weekday == 5 && slot != Slot.LAST, "a.friday", "plane,dusk,sea", .12, "Finish the week clean.|Friday. End it well.|Then the weekend is yours.");
-        say((weekday == 6 || weekday == 0) && slot != Slot.LAST, "a.weekend", "p_palm,sea,cup,p_umbrella,i_guitar", .12, "Weekends count too.|Easy day. Still counts.|No rush. Just don’t skip.|Weekend mode, habits included.|Slow day, good habit.");
-        say(slot == Slot.MID, "a.mid", "day,dunes,i_tea,hour,plane", 0, "Half the day is still yours.@hour|Good time for a quick win.|Small gap? Small win.|Beat the afternoon slump.@i_tea|Take the afternoon back.|Reset. Then move.@i_tea|Between two things? Perfect.|Midday check. All good?@n_listen|Still early enough to be early.|Make the afternoon count.|The day’s not done. Nor are you.|A good break looks like progress.@i_tea");
-        say(slot == Slot.EVE, "a.eve", "dusk,sea,city,dunes", 0, "The evening is still open.|End it on a high.@i_note|Still time. Plenty of it.@hour|Before you get comfortable.|One thing before the couch.@i_home|Finish like you mean it.|Close the gap.@i_puzzle|Make tonight easy. Start now.|Then the evening is yours.|Golden hour. Use it.|Don’t carry it into the night.|Wrap it up well.");
-        say(slot == Slot.LAST, "a.last", "night,aurora,lights,rain,p_moontree,p_galaxy,p_starlight,p_crystal,n_sleepy", 0, "Last call.|One thing before bed.|Close the day well.|Don’t leave it open.@i_book|Finish, then rest.|You’ll sleep better.|Lights out after one thing.@i_candle|A few quiet minutes.@i_candle|End the day on your terms.|Still today. Just about.@hour|Then you can switch off.@switch|Do it now, rest easy.|The day has one more in it.|Tomorrow you says thanks.@n_sleepy");
-        say(slot == Slot.MID || slot == Slot.EVE, "a.scroll", "phone,n_smug", .02, "Before you scroll.|The feed will wait.|Scroll later. Win first.|Good timing. Phone’s in your hand.@n_wink|Phone down. Chin up.|Be hard to distract.@i_target|Five minutes off the feed.|Your time. Not theirs.@hour|Nothing new on there.|Put it to good use.");
-        say(slot != Slot.LAST, "a.grow", "p_bonsai,p_maple,p_cherry,p_oak,p_baobab,p_orchid,p_cactus,p_sunflower,p_magnolia,p_lilies,p_poppies,p_lavender,p_lotus,p_pinetree,p_lanterns,p_bamboo", .05, "Slow is fine. Stopping isn’t.|Nobody saw this grow.@p_oak|Started small.@p_baobab|Roots first.@p_baobab|A little every day.@i_leaf|Patience looks like this.@p_bonsai|Good things take seasons.@p_cherry|Tough beats perfect.@p_cactus|Face the light. Keep going.@p_sunflower|It was a seed once.@p_oak|Still growing.|Shaped daily.@p_bonsai");
-        say(slot != Slot.LAST, "a.any", sky(), .05, "You said you would.|Keep your word.@i_chess|Small thing. Big pattern.@i_puzzle|You won’t regret it.|Boring works.@bricks|Motivation is optional.@n_idea|Not in the mood? Go anyway.@i_shoe|The mood comes after.@i_headphones|Quiet work.@i_candle|Stack another one.@bricks|Proof over plans.@i_checklist|You know what to do.@compass|Show up. That’s the trick.|Starting is most of it.@match|Make it look easy.@n_smug|Consistency looks good on you.@n_wink|Your turn.@i_chess|No drama. Just do it.@n_go|Do it for the you of tonight.|One more brick.@bricks|Less thinking. More doing.@i_brain|Good idea: today.@i_bulb|Nobody’s watching. Do it anyway.|Keep it simple.@page|Future you is counting on today.@hour|Be that person today.@i_star|It counts even when it’s messy.@i_palette|Just begin. It gets easier.@domino|Before you feel like it.|You’re closer than it feels.@i_target|Make the next minute count.@i_clock|The version that shows up wins.@i_trophy|Steady wins.@p_bonsai|Small coins. Big jar.@i_coin|Think long. Act small.@i_chess|One step. Then see.@i_footsteps|Be your own experiment.@i_flask|Play it again.@i_guitar|Aim small. Hit daily.@i_target|Write today well.@i_pencil|Great days are built.@bricks|You’ve done harder things.@m|Push the first one.@domino|Direction beats speed.@compass|Main character energy.@i_mic|Read the room. Then win it.@n_smug");
+        say(slot == Slot.START && am, "a.early", "dawn,lake,pines,i_sunrise,cup,m", 0, "Start your day with one habit.|Win the morning with one habit.|First move of the day: one habit.@i_chess|One habit before the day gets busy.@i_headphones|Coffee first. Then one habit.@cup|Good morning. One small habit?|A good day starts small.@p_sprout|One good habit before noon.|Get one habit in early.|Make today easy to be proud of.|The sun is up. Time for a habit.|Do it early and be free later.@hour|Tick off one habit before lunch.@i_checklist|While it’s quiet, do one habit.|A new day. Start with one habit.@page|One habit first.@i_shoe|Start early today.|Mornings are the easiest time.");
+        say(slot == Slot.START && weekday == 1, "a.monday", "page,i_calendar,rocket,dawn", .25, "New week. Start with one habit.|Start your week strong today.|Monday sets up your whole week.|A clean new week. Do one habit.");
+        say(weekday == 5 && slot != Slot.LAST, "a.friday", "plane,dusk,sea", .12, "Finish your week well.|It’s Friday. Finish strong.|One habit, then the weekend.");
+        say((weekday == 6 || weekday == 0) && slot != Slot.LAST, "a.weekend", "p_palm,sea,cup,p_umbrella,i_guitar", .12, "Weekends count too.|Easy day. One habit still counts.|Take it slow, but don’t skip.|Weekend? Do one small habit.|Slow day, good habit.");
+        say(slot == Slot.MID, "a.mid", "day,dunes,i_tea,hour,plane", 0, "Half the day is still yours.@hour|Good time for one habit.|Got a small gap? Do one habit.|Need a break? Do one habit.@i_tea|Do one habit this afternoon.|Do a habit now, relax this evening.|A habit break?@cup|One habit this afternoon?|How’s today going? One habit?@n_listen|Beat the afternoon slump.@i_tea|A quick habit, then back to work.|Make the afternoon count.|There’s still plenty of day left.");
+        say(slot == Slot.EVE, "a.eve", "dusk,sea,city,dunes", 0, "The evening is still yours.|End your day on a high.@i_note|There’s still plenty of time.@hour|One habit before the couch.@i_home|Do it now, then relax.|Finish your day well.@i_puzzle|A habit now, a free evening later.|Start now and be done early.|Make tonight an easy win.|One habit before you get comfy.|One habit tonight?");
+        say(slot == Slot.LAST, "a.last", "night,aurora,lights,rain,p_moontree,p_galaxy,p_starlight,p_crystal,n_sleepy", 0, "Last call for today’s habits.|One habit before bed.|Finish your day.|Finish today, then sleep well.|You’ll sleep better with it done.|One small habit, then lights out.@i_candle|There’s still time to finish today.@hour|Do it now and rest easy.|Close the day with one habit.@i_book|Finish today, then switch off.@switch|Tomorrow you will be glad you did.@n_sleepy");
+        say(slot == Slot.MID || slot == Slot.EVE, "a.scroll", "phone,n_smug", .02, "One habit before you scroll.|Scroll later. Habit first.|Your feed can wait.|Phone in hand? Do a habit first.@n_wink|Put the phone down. Do one habit.|5 minutes for you, not your feed.@hour|Be hard to distract today.@i_target");
+        say(slot != Slot.LAST, "a.grow", "p_bonsai,p_maple,p_cherry,p_oak,p_baobab,p_orchid,p_cactus,p_sunflower,p_magnolia,p_lilies,p_poppies,p_lavender,p_lotus,p_pinetree,p_lanterns,p_bamboo", .05, "Slow is fine. Stopping isn’t.|Big trees start small. So do habits.@p_oak|Small habits grow big.@p_baobab|A little every day adds up.@i_leaf|Be patient. Keep showing up.@p_bonsai|Good things take time.@p_cherry|Keep going, even when it’s hard.@p_cactus|Your habits grow a little each day.@p_sunflower|Habits need time to grow roots.@p_baobab");
+        say(slot != Slot.LAST, "a.any", sky(), .05, "You said you would.|Keep your promise to yourself.@i_chess|Small habits, big changes.@i_puzzle|You won’t regret doing it.|Simple habits work.@bricks|No motivation needed. Just start.@n_idea|Not in the mood? Do it anyway.@i_shoe|Start first. The mood comes later.@i_headphones|Show up today. That’s enough.|Starting is the hardest part.@match|Consistency looks good on you.@n_wink|Your habits are waiting.@i_checklist|Don’t overthink it. Just start.@n_go|Good idea: one habit now.@i_bulb|Your future self is counting on you.@hour|It counts even if it’s not perfect.@i_palette|Just start. It gets easier.@domino|You’re closer than you think.@i_target|Got 5 minutes? Do one habit.@i_clock|Showing up is how you win.@i_trophy|Slow and steady wins.@p_bonsai|Small steps, every day.@i_footsteps|Aim small. Do it daily.@i_target|You’ve done harder things.@m|Do one thing you’ll be proud of.@i_star|Done is better than perfect.@i_pencil|Make today count.|Small wins add up.@i_coin|Pick one habit and do it now.|You’ll feel better after it.@i_guitar|Every day adds one more brick.@bricks|Do it even if nobody sees it.|Do it now, not later.@hour|Don’t skip today.|Show up today.|Just start.|One habit now?@n_hi|Keep going.@compass|Start small.@p_sprout|Less thinking. More doing.@i_brain|Ready for one habit?@rocket");
         return out;
     }
 
@@ -239,16 +239,16 @@ final class NotoNudge extends NotoDay {
     private void free(Slot slot) {
         int more = weekGoal - weekDone;
         if (slot == Slot.LAST) return;
-        say(again(), "r.any", "match,flame0,i_sunrise", .5, "Light it again today.@match|Nothing due. Start anyway.|A free day. Good day to restart.|Day 1~on your own terms.");
-        say(again() && best >= 3, "r.best", "medal,i_trophy,p_phoenix", .45, "{best} days~You know how.|{best} days~wasn’t luck.|{best} once. Again.");
-        say(true, "w.free", sky(), 0, "Get ahead of your week.@plane|No pressure. Good day for it.|Bonus round.@i_star|Do it now, rest later.|Not due. Still worth it.|Free day. Your call.|Ahead feels good.@rocket|Make the week easier.|An easy win, if you want it.|Nothing’s due. Surprise yourself.@n_wink");
-        say(more >= 2, "w.more", "steps,i_calendar", .15, "{more} more this week.|{more} to go this week. One today?|Make today one of {more}.|This week needs {more} more.");
-        say(more == 1, "w.last", "i_target,i_puzzle", .4, "One more and the week is done.|Close the week today.|Last one for this week.|Finish the week early.");
-        habit(usualNow(), "h.usual", .42, "Your usual time.|Right on time.|You usually do this now.|Same time as always.");
+        say(again(), "r.any", "match,flame0,i_sunrise", .5, "Nothing due, but you can start.@match|A free day. Good day to restart.|Day 1~can be today.");
+        say(again() && best >= 3, "r.best", "medal,i_trophy,p_phoenix", .45, "{best} days~was your best streak. Beat it.|You did {best} days in a row. Go again.");
+        say(true, "w.free", sky(), 0, "Get ahead of your week.@plane|Nothing due today. Do one anyway?|A bonus habit today?@i_star|Do one now, rest later.|Make your week easier today.|An easy win, if you want it.|Free day. Do one if you like.@rocket|Nothing due. Surprise yourself.@n_wink");
+        say(more >= 2, "w.more", "steps,i_calendar", .15, "{more} more to do this week.|{more} left this week. One today?|Do one of this week’s {more} today.");
+        say(more == 1, "w.last", "i_target,i_puzzle", .4, "One more and your week is done.|Finish your week today.|Last one for this week.");
+        habit(usualNow(), "h.usual", .42, "You usually do this now.|This is your usual time.|Same time as always.");
         habit(!step.isEmpty() && step.length() <= LONGEST && open(step), "h.step", .18, step.replace("|", " "));
-        habit(true, "h.free", .1, "Not due. Nice anyway.|Good day for it.|If you feel like it.|An easy one for today.");
-        say(!app.isEmpty(), "y.app", "phone,n_smug", .5, "{app} can wait.|You first. Then {app}.|Less {app}. More you.");
-        say(slot == Slot.EVE, "w.eve", "dusk,sea,city", .1, "The evening is still open.|No rush. Nice way to end it.|A calm one for tonight.");
+        habit(true, "h.free", .1, "Not due today. Do it anyway?|A good day for it.|If you feel like it today.|An easy one for today.");
+        say(!app.isEmpty(), "y.app", "phone,n_smug", .5, "{app} can wait.|One habit first. Then {app}.|Less {app}. More you.");
+        say(slot == Slot.EVE, "w.eve", "dusk,sea,city", .1, "The evening is still yours.|No rush. A nice way to end today.|One calm habit for tonight.");
     }
 
     /** Tonight really ends the streak, and nothing else can save it */
@@ -298,7 +298,7 @@ final class NotoNudge extends NotoDay {
         for (NotoDesigns.D d : all) {
             if (!suits(d, slot, m, pic)) continue;
             int rest = (int) today - was("d." + d.name), kin = (int) today - was("f." + d.family);
-            double v = Math.min(rest, 30) / 30. + luck.nextDouble() * .45 - (kin <= 0 ? .8 : kin == 1 ? .25 : 0) - (was("a." + d.words.charAt(0)) == (int) today ? .12 : 0);
+            double v = Math.min(rest, 30) / 30. + luck.nextDouble() * .45 - (kin <= 0 ? .8 : kin == 1 ? .25 : 0) - (rest < 7 ? .4 : 0) - (was("a." + d.words.charAt(0)) == (int) today ? .12 : 0);
             String way = d.row.split(" ")[0];                                                       // how it's laid out in the list: another way each time
             int again = (int) today - was("r." + way);
             v -= again <= 0 ? 1 : again == 1 ? .45 : again < 4 ? .2 : 0;
@@ -324,7 +324,7 @@ final class NotoNudge extends NotoDay {
         if (own && (high < 80 || wide < 150)) return false;                                     // (your own words can be long)
         if (head.length() > 26 && (rows == 1 || high < 60) || sub.length() > 30 && (high < 60 || wide < 150)) return false;
         switch (d.name) { // the ones with a joke or a meaning of their own
-            case "chat": case "page": return (id.equals("a.any") || id.equals("a.scroll") || id.equals("a.mid") || id.equals("a.eve") || id.equals("o.looked") || id.equals("h.name")) && sub.isEmpty() && head.length() <= 24;
+            case "blooms": case "dots": case "waves": case "way": case "shapes": if (id.startsWith("peak")) return false; break; // (about your mountain: no flowers)
             case "sayecho": return sub.isEmpty() && head.length() <= 18;
             case "sayunder": case "note": if (!sub.isEmpty()) return false; break;
             case "sayorange": if (head.length() > 24) return false; break;

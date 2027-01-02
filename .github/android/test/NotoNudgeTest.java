@@ -49,7 +49,7 @@ public class NotoNudgeTest {
             if (done == 0 && slot.ordinal() < 3) { // nothing due, but a times-a-week habit could be done
                 n.total = 0; n.flex = total; n.weekGoal = 3; n.weekDone = wd % 3; check(n.pick(slot) != null, "nothing to say on a free day", slot + "");
                 for (NotoNudge.Msg x : n.fitting(slot)) { keys.add(x.key); if (name.equals("Gym")) all.add(String.format("%-9s%-10s%s%s", "free", x.id, x.all(), x.habit ? " / " + x.text : ""));
-                    check(x.title.length() <= NotoNudge.LONGEST && !is(x.all() + " " + x.text, ".*(lock|midnight|tonight decides|\\{| 0 |\\b1 more this|null).*"), "a free day", x.title); }
+                    check(x.title.length() <= NotoNudge.LONGEST && !is(x.all() + " " + x.text, ".*(lock|midnight|last chance|\\{| 0 |\\b1 more this|null).*"), "a free day", x.title); }
                 n.total = total; n.flex = 0; n.weekGoal = n.tight ? 3 : 0; n.weekDone = n.tight ? 1 + wd % 2 : 0;
             }
             boolean[] two = {false, true};
@@ -66,16 +66,18 @@ public class NotoNudgeTest {
                     check(!is(x.id, "r.ended|c.saved|b.back|n.first|n.early|y.full|peak.new|n.year|n.month|h.tight1?|h.day|o.looked") || truth(n, x.id), "a story that isn't true", x.id);
                     check(!is(s, ".*(\\{|\\}|null|  |!|\\bday 0\\b|\\b0 (days|to go|down)).*") && !is(s, ".*\\b1 (days|habits|left\\.|to go).*") && !is(s, "^ .*"), "a hole", s);
                     check(!(s + x.text).toLowerCase().contains("smok"), "a private habit", s + x.text);
+                    // someone who reads only this, without knowing anything, knows what it's about
+                    check(!is(s, ".*\\d+ days?\\b.*") || is(s, ".*(in a row|streak|Cryo|[Ll]ast week|this week|of the last|perfect days|top|out of 7|days left).*"), "days of what", s);
                     check(small || !is(s, "(?i).*2 minute.*"), "two minutes on an ordinary day", s);
                     check(!s.contains("midnight") || saver, "says it ends when it doesn't", s);
-                    check(!is(s, "(Last one|One left|So close|Final one|The last piece|Close it out|One habit from a full|Bring it home).*") || total - done == 1 || x.id.startsWith("lk.") && total - done == 1, "one left", s);
+                    check(!is(s, "(Last habit|One left|One habit left|So close|The last piece|Finish the last|One more habit and|One habit from a full).*") || total - done == 1 || x.id.startsWith("lk.") && total - done == 1, "one left", s);
                     check(!is(s, ".*([Nn]o lock|the lock|apps (lock|open)).*") || n.lockOn || slot == NotoNudge.Slot.LOCKED || slot == NotoNudge.Slot.SOON, "a lock that's off", s);
                     check(!s.contains("record") && !s.contains("longest") || streak >= n.best - 1 && streak >= 4, "a record that isn't", s);
                     check(!x.id.equals("y.week") || n.perfect() >= 3 && streak >= n.perfect(), "a perfect week that isn't", s);
                     check(!x.id.equals("y.weak") || n.weak, "a weak day that isn't", s);
                     check(!s.contains("Instagram") || !n.app.isEmpty(), "an app that isn't open", s);
                     check(!s.contains("Yesterday") || quiet == 1 || n.slip, "yesterday", s);
-                    check(!is(s, "(Ahead of last|Better week|Last week you).*") || n.paceNow > n.paceWas, "a better week that isn't", s);
+                    check(!is(s, "(You’re ahead of last|\\d+ habits this week|A better week|You’re doing more than|You’re beating last).*") || n.paceNow > n.paceWas, "a better week that isn't", s);
                     check(!s.contains("morning") || now < 690, "the morning", s);
                     check(!s.contains("onight") || now >= 1080 || x.id.equals("y.big") || s.contains("you of tonight") || slot == NotoNudge.Slot.SAVER, "tonight, by day", s);
                 }

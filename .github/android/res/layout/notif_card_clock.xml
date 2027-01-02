@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The countdown to the lock as a whole card (NotoPopup): NotoRow draws it, the phone's own clock runs on it -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/card" android:layout_width="312dp" android:layout_height="128dp" android:layout_gravity="center_horizontal">
+    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:layoutAnimation="@anim/row_drop_once">
+        <ImageView android:id="@+id/part_art" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitStart" android:importantForAccessibility="no" />
+    </FrameLayout>
+    <ImageView android:id="@+id/words_day" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitStart" android:importantForAccessibility="no" />
+    <Chronometer android:id="@+id/card_timer" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-black" android:textSize="46dp" android:textColor="@color/notif_ink" android:includeFontPadding="false" android:maxLines="1" />
+</FrameLayout>
