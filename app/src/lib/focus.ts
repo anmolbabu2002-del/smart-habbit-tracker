@@ -1,7 +1,8 @@
 // Focus sessions: a timer, on its own or tied to a habit, with social apps locked while it runs.
 // Time is kept as timestamps, so it stays right if the app is closed or the phone sleeps.
 import { getState, update, uid } from './store';
-import { addDays, dayOf, realNow, today, weekOf } from './dates';
+import { addDays, dayOf, realNow, today, weekOf, minuteOf } from './dates';
+import { stamp } from './clock';
 import { play } from './sound';
 import { haptic } from './native';
 import { party } from './celebrate';
@@ -67,7 +68,7 @@ export function creditLateFocus() {
   if (!a || a.pausedAt || remainingMs(a) > 0 || a.ref?.kind !== 'habit') return;
   const day = endDay(a), h = getState().habits.find(x => x.id === a.ref!.id);
   if (day >= today() || !h || proofOf(h.name).mode === 'photo' || h.history.includes(day) || !isShown(h, day)) return;
-  update(s => { s.habits.find(x => x.id === h.id)!.history.push(day); rescueDay(s, day); });
+  update(s => { const x = s.habits.find(q => q.id === h.id)!; x.history.push(day); stamp(x, day, minuteOf(a.start + a.pausedMs + a.planned * 60000)); rescueDay(s, day); });
 }
 
 export function endFocus(finished: boolean) {

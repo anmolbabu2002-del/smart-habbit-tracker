@@ -18,7 +18,7 @@ import { inCryo, litToday, perfectOf, stageIndex, streakOf, stageProgress , cryo
 import { nowDate, today } from '../lib/dates';
 import { isRequired } from '../lib/schedule';
 import { openReflection } from '../lib/reflect';
-import { planOf } from '../lib/improve';
+import { planOf, withFirst } from '../lib/improve';
 import { stepReady } from '../lib/trial';
 import { play } from '../lib/sound';
 import { readUsage, type Usage } from '../lib/usage';
@@ -64,8 +64,8 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
   // what counts today (the progress above and the 4 PM lock) vs times-a-week habits that can be done any day
   // habits with a time come first, in the order of the day; the rest keep their own order
   const byTime = (list: Habit[]) => [...list.filter(h => h.at != null).sort((a, b) => (a.at as number) - (b.at as number)), ...list.filter(h => h.at == null)];
-  const dueList = byTime(shown.filter(h => isRequired(h)));
-  const weekList = byTime(shown.filter(h => !isRequired(h)));
+  const dueList = withFirst(s, byTime(shown.filter(h => isRequired(h))));
+  const weekList = withFirst(s, byTime(shown.filter(h => !isRequired(h))));
   const offToday = s.habits.filter(h => !shown.includes(h));
   const [showOff, setShowOff] = useState(false);
   const [usage, setUsage] = useState<Usage | null>(null);

@@ -1,7 +1,8 @@
 // Everything that changes data goes through here, so the sounds, haptics, celebrations,
 // streak and Habit Lock always stay in step.
 import { getState, update, uid } from './store';
-import { today, addDays, nowDate } from './dates';
+import { today, addDays, minuteOf, nowDate } from './dates';
+import { stamp, unstamp } from './clock';
 import { proofOf } from './proof';
 import { play } from './sound';
 import { haptic, isNative, native } from './native';
@@ -26,8 +27,8 @@ export const VOTE_MS = 4200;
 /** Days in a row this one habit was done (ending today, or yesterday if not done yet) */
 export const habitStreak = (h: Habit, day = today()) => habitStreakIn(getState(), h, day).n;
 
-/** `quiet`: the sound already played (the camera's own "looks like it!"), so just the buzz here */
-export function completeHabit(id: string, quiet = false) {
+/** `quiet`: the sound already played (the camera's own "looks like it!"), so just the buzz here. at: ticked then (the widget), not now */
+export function completeHabit(id: string, quiet = false, at?: number) {
   const day = today();
   const h = getState().habits.find(x => x.id === id);
   if (!h || doneToday(h) || !isShown(h, day)) return; // not on today's list (e.g. a Mon/Wed/Fri habit on Tuesday)
@@ -36,7 +37,7 @@ export function completeHabit(id: string, quiet = false) {
     const x = s.habits.find(y => y.id === id)!;
     x.history.push(day);
     x.doneAt = Date.now();
-    const n = nowDate(); x.times = [...(x.times || []), n.getHours() * 60 + n.getMinutes()].slice(-30);
+    const n = nowDate(); stamp(x, day, at ? minuteOf(at, true) : n.getHours() * 60 + n.getMinutes());
   });
   // the day is one tune: each habit's sound starts a step higher, and the last one lands on top
   const need = requiredHabits(getState(), day), did = need.filter(x => doneToday(x)).length, counts = need.some(x => x.id === id);
@@ -63,7 +64,7 @@ export function undoHabit(id: string) {
     const x = s.habits.find(y => y.id === id);
     if (!x || !x.history.includes(day)) return;
     x.history = x.history.filter(d => d !== day);
-    x.times = (x.times || []).slice(0, -1); // that tick's time goes with it
+    unstamp(x, day); // that tick's time goes with it
   });
   play('pop');
   haptic.tap();

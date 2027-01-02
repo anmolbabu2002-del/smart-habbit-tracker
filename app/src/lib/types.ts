@@ -14,6 +14,7 @@ export interface Habit {
   passDays?: string[];    // days a free pass covered it (older versions)
   doneAt?: number;        // when it was last ticked off (undo only shortly after)
   times?: number[];       // what time of day it was ticked (minutes after midnight), the last 30, for "usually around"
+  clock?: Record<string, number>; // the same by day, the last 90 (lib/clock.ts)
   identity?: string;      // who it makes you, in the user's words (else from the icon, lib/identity.ts)
   side?: number;          // which days its row in the garden grows a tree (0 or 2, lib/weekGarden.ts)
   bed?: string;           // its colour in the garden (lib/weekGarden.ts)

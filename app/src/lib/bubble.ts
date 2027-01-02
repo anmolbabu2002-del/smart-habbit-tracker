@@ -21,7 +21,7 @@ export interface BubbleCtx {
   streak: number;
   focusMinutes: number;     // the user's usual focus length
   usage: Usage | null;
-  step?: 'result' | 'fix' | 'grow'; // the 1% page has something to look at (lib/trial.ts)
+  step?: 'result' | 'find' | 'grow'; // the 1% page has something to look at (lib/trial.ts)
   two?: string;             // a hard day: the phone asks just two minutes of this habit (lib/two.ts)
   name?: string;            // what Noto calls you (Settings)
 }
@@ -82,8 +82,8 @@ export function bubbleFor(c: BubbleCtx): Bubble | null {
 
   // 1a. The 1% page has something (tap opens it): a week's change is over, or a habit could use one. Never in the way of
   // tonight's habits: when they're done, or after the lock
-  if (c.step === 'result' && (c.allDone || nowMin < 12 * 60 || nowMin >= 21 * 60)) return { title: 'Your 7 days are up.', line: 'Did the change help? Tap to see.', mood: 'happy', tappable: true, reflect: true };
-  if (c.step && c.step !== 'result' && (c.allDone || nowMin >= 21 * 60)) return { title: c.allDone ? 'All done for today!' : 'One small change?', line: c.step === 'grow' ? 'Ready to get 1% better? Tap to see.' : 'One habit could use some help. Tap to fix it.', mood: c.allDone ? 'cheer' : 'happy', tappable: true, reflect: true };
+  if (c.step === 'result' && (c.allDone || nowMin < 12 * 60 || nowMin >= 21 * 60)) return { title: 'Your change is done.', line: 'Did it help? Tap to see.', mood: 'happy', tappable: true, reflect: true };
+  if (c.step && c.step !== 'result' && (c.allDone || nowMin >= 21 * 60)) return { title: c.step === 'find' ? 'I noticed something.' : c.allDone ? 'All done for today!' : 'One small step?', line: c.step === 'grow' ? 'Ready to get 1% better? Tap to see.' : 'It’s about your days. Tap to see.', mood: c.allDone ? 'cheer' : 'happy', tappable: true, reflect: true };
 
   // 1b. Rest day: habits exist but none is due today (e.g. a Mon/Wed/Fri habit on a Tuesday)
   if (!c.dueToday && !c.allDone) {
