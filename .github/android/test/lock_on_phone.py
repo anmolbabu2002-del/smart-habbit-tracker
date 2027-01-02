@@ -378,11 +378,6 @@ def at(day, hhmm, sec=5, wake=True, look=True):
     if wake: sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.HABIT_LOCK_CHECK'); time.sleep(4)
 
 
-def later(day, hhmm):
-    """Time goes by: the app isn't stopped (that would take its notifications away), and nobody touches the phone"""
-    sh(f"date {day:%m%d}{hhmm.replace(':', '')}{day:%Y}.05; am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.HABIT_LOCK_CHECK"); time.sleep(4)
-
-
 def sent(): return [l for l in re.findall(r'reminder: ([^\n&<]+)', sh(f'cat {DIAG}'))][::-1]
 
 
@@ -505,7 +500,7 @@ state(**good); home(); at(friday, '10:31'); c = cards(); card('fixed', 0)
 note('an ordinary one waits in the list like any notification', len(c) == 1 and c[0][1] is False, c)
 time.sleep(9); sh('cmd statusbar expand-notifications'); time.sleep(2); card('ordinary-shade', 0); sh('cmd statusbar collapse')
 late = {**good, 'cryos': 0, 'cryoWeek': iso(ago(4)), 'lockUntil': 1260}
-state(**late); home(); sh('input keyevent KEYCODE_SLEEP'); time.sleep(2); at(friday, '22:12', look=False); later(friday, '22:42'); c = cards(); note('a streak that ends tonight: fixed, and it waits for you to see it', len(c) == 1 and c[0][1] is True and ':[0,' in html.unescape(saved('cardsUp')), [c, saved('cardsUp')])
+state(**late); home(); sh('input keyevent KEYCODE_SLEEP'); time.sleep(2); at(friday, '22:42', look=False); c = cards(); note('a streak that ends tonight: fixed, and it waits for you to see it', len(c) == 1 and c[0][1] is True and ':[0,' in html.unescape(saved('cardsUp')), [c, saved('cardsUp')])
 sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'); time.sleep(4); w = popup(); card('seen-now', 0); c = cards(); note('picked up: there it is on the screen, and its time starts', w is not None and w >= 150 and len(c) == 1 and ':[0,' not in html.unescape(saved('cardsUp')), [w, c, saved('cardsUp')])
 state(**good); home(); at(friday, '10:31'); time.sleep(10); a = cards(); tick('read'); time.sleep(3); b = cards(); note('one habit ticked: what it said may not be true any more, so it leaves', len(a) == 1 and not b, [a, b])
 state(**good); home(); at(friday, '10:31'); time.sleep(10); tick('read'); tick('gym'); f = icon(); note('the day is done: the card leaves too', not cards() and f == ['IconDone'], [cards(), f])

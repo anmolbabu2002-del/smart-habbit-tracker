@@ -55,6 +55,7 @@ final class NotoCard {
             b.addExtras(e);
         }
         if (f.design.startsWith("plain")) { // like any other notification
+            if (!f.sub.isEmpty() && Character.isLowerCase(f.sub.charAt(0))) { f.head = line; f.sub = ""; b.setContentTitle(line).setContentText(""); } // (one sentence, one row)
             if (f.design.equals("plainpic")) {
                 int art = pic(c, "art_" + f.scene + "_m");
                 Bitmap large = icon != null ? icon : art == 0 ? null : android.graphics.BitmapFactory.decodeResource(c.getResources(), art);

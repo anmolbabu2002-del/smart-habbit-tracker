@@ -498,7 +498,7 @@ public class NotoWidget extends AppWidgetProvider {
         d.weekDone = d.weekGoal = 0;
         int cut = h.week.indexOf('/');
         try { if (cut > 0) { d.weekDone = Integer.parseInt(h.week.substring(0, cut).trim()); d.weekGoal = Integer.parseInt(h.week.substring(cut + 1).trim()); } } catch (NumberFormatException ignored) { /* not known */ }
-        d.tight = h.req && !h.done && d.weekGoal > d.weekDone && d.weekGoal - d.weekDone >= 7 - (d.weekday + 6) % 7;
+        d.tight = h.req && !h.done && d.weekGoal > d.weekDone && d.weekGoal - d.weekDone == 7 - (d.weekday + 6) % 7; // (more than that can't be reached any more)
     }
 
     /** Days in a row before today with something due and nothing ticked (a day off isn't one of them).
