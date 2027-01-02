@@ -28,12 +28,13 @@ final class NotoRow {
     static final class In {
         String row = "big", head = "", sub = "", scene = "i_star";
         int done, total, streak, luck, weekday = 1, date = 1;
-        boolean full, night, clock;
+        boolean full, night, big; // big: for the whole card (312 x 128)
+        float left = 1; int open;  // the countdown: how much of its time is left, and habits
         float wide = 234, k = 3;
         Art art; Typeface heavy, medium; Bitmap icon;
     }
 
-    private static final float H = 48;
+    private final float H;
     private static final int INK = 0xFF1D2433;
     static final int ORANGE = 0xFFFF8426;
     /** The app's colours for a word: on white, and the side of a thick letter */
@@ -53,7 +54,7 @@ final class NotoRow {
 
     NotoRow(In in) {
         this.in = in;
-        W = in.wide;
+        W = in.wide; H = in.big ? 128 : 48;
         q = pen(still = Bitmap.createBitmap(Math.round(W * in.k), Math.round(H * in.k), Bitmap.Config.ARGB_8888));
         a = pen(art = Bitmap.createBitmap(Math.round(W * in.k), Math.round(H * in.k), Bitmap.Config.ARGB_8888));
         luck = new Random(in.luck * 7919L + 17);
@@ -402,7 +403,7 @@ final class NotoRow {
     }
     private void chat() {
         enter = "right";
-        String no = NotoDesigns.PUT_OFF[Math.floorMod(in.luck, NotoDesigns.PUT_OFF.length)];
+        String no = NotoFit.excuse(head);
         float s = Math.min(15, (W - 30) / q.wide(head, 1, true)), w = q.wide(head, s, true) + 24, n = q.wide(no, 11, false) + 18;
         q.box(1, 2.5f, n, 18, 9, in.night ? 0xFF2B3140 : 0xFFD3DAE6); q.box(1, 1, n, 18, 9, in.night ? 0xFF3A4152 : 0xFFEBEEF4); q.text(no, 10, 13.8f, 11, quiet, false, 's');
         Pen o = a; // (the answer comes in)
@@ -420,21 +421,51 @@ final class NotoRow {
         float e = Math.min(W - 40, 24 + q.wide(head, s, true) + 3);
         a.g.save(); a.g.rotate(-40, e, 40); fit(a, "pen", e, 36.5f, 54, 7.1f); a.g.restore();
     }
-    /** Beside a clock that runs down (the phone draws it, 27 dp, on the left) */
-    private static final String[][] CLOCKS = {{"alarm", "hour", "phone"}, {"alarm", "hour", "i_target"}, {"phone", "i_target", "i_clock"}};
-    private static int tint(int luck) { return Math.floorMod(luck, 3); }
-    /** The whole box of an important one: the lock's orange, and for the countdown also Noto's blue or its gold */
-    static int box(int luck, boolean countdown, boolean blue, boolean night) {
-        int t = blue ? 1 : countdown ? tint(luck) : 0;
-        return night ? new int[] {0xFFB04A10, 0xFF0B5F92, 0xFF8A5600}[t] : new int[] {0xFFFF9A50, 0xFF5CC6F8, 0xFFFFC93C}[t];
+    // the countdown to the lock: what it is, the clock (the phone draws it and lets it run), what's left to do, and the time
+    // that's left as a ring or a bar that empties. On most days, so another way in another colour each time
+    private static final int[] WARM = {0xFFFF8426, 0xFF1CB0F6, 0xFF9A63EC}, LIGHT = {0xFFFFB45C, 0xFF6CD0FF, 0xFFC39BFF}, TEXT = {0xFFE8640C, 0xFF0B84C4, 0xFF7B46D6};
+    private static final String[] LOCKS = {"lock_o", "lock_b", "lock_v"};
+    /** The clock's left, middle and size, in dp, for a layout. big: on the whole card */
+    static float[] clockAt(String row, boolean big) {
+        String how = row.substring(row.indexOf(' ') + 1);
+        if (big) return how.equals("ring") ? new float[] {134, 64, 46} : how.equals("bar") ? new float[] {20, 52, 48} : new float[] {20, 64, 50};
+        return how.equals("ring") ? new float[] {55, 31, 26} : how.equals("bar") ? new float[] {1, 14, 27} : new float[] {1, 31, 27};
     }
-    private void clock(String pic) {
+    private void clock(String how) {
         enter = "drop";
-        if (!pic.isEmpty()) pic = CLOCKS[tint(in.luck)][Math.floorMod(in.luck / 3, 3)]; // (it comes on most days: another thing in another colour)
-        boolean with = !pic.isEmpty() && W > 210;
-        if (with) sprite(a, pic, W - 21, 24, 46, 0);
-        block(85, 2, W - 86 - (with ? 42 : 0), 44, 19, 3, 's', false);
+        int t = Math.floorMod(in.luck, 3), c = WARM[t], c2 = LIGHT[t], word = in.night ? lift(TEXT[t]) : TEXT[t], rest = in.night ? 0xFF3A4152 : 0xFFE9EDF4;
+        float[] at = clockAt("clock " + how, in.big); // (the clock is 2.3 to 2.7 times as wide as it's high: each phone has its own letters)
+        float z = at[2], x = at[0], past = x + z * 2.75f, gone = Math.max(.02f, Math.min(1, in.left)), b = in.big ? 1 : 0;
+        String what = "Your apps lock in", todo = in.open < 1 ? "" : in.open == 1 ? "1 habit left" : in.open + " habits left";
+        if (how.equals("bar")) {
+            float s = in.big ? 17 : 13.5f, y = in.big ? 92 : 34, h = in.big ? 14 : 9, end = W - (in.big ? 20 : 1), from = in.big ? 20 : 1, lock = in.big ? 52 : 29, stop = end - lock * .84f;
+            if (in.big) { q.text(what, x, 24, 17, quiet, false, 's'); tell(todo, past + 8, at[1] + 6, 17, end - past - 8, word); }
+            else { tell("until your apps lock", past + 4, todo.isEmpty() ? 18 : 12, s, end - past - 4, ink); tell(todo, past + 4, 26, s, end - past - 4, word); }
+            q.box(from, y, stop - from, h, h / 2, rest);
+            float w = Math.max(h, (stop - from) * gone);
+            q.p.setShader(shade(from, 0, from + w, 0, c2, c)); q.g.drawRoundRect(new RectF(from, y, from + w, y + h), h / 2, h / 2, q.p); q.p.setShader(null);
+            q.line(from + h / 2, y + h * .3f, from + w - h / 2, y + h * .3f, h * .14f, 0x77FFFFFF);
+            ratio(a, LOCKS[t], end - lock * .37f, in.big ? y + 2 : 32.5f, lock);
+            return;
+        }
+        if (how.equals("ring")) {
+            float r = in.big ? 43 : 20.5f, l = in.big ? 9.5f : 5, cx = in.big ? 70 : 24, cy = H / 2;
+            q.arc(cx, cy, r, 0, 360, l, rest);
+            for (int i = 0, n = Math.max(1, Math.round(60 * gone)); i < n; i++) q.arc(cx, cy, r, -90 + 360 * gone * i / n, 360 * gone / n + (i < n - 1 ? 1 : 0), l, mix(c2, c, i / (float) n));
+            ratio(a, LOCKS[t], cx, cy - (in.big ? 1 : .5f), in.big ? 54 : 26);
+        } else {
+            String[] things = {"hour", "phone", "alarm"};
+            sprite(a, things[Math.floorMod(in.luck / 3, 3)], in.big ? W - 66 : W - 26, in.big ? 62 : 24, in.big ? 124 : 56, 0);
+        }
+        float end = how.equals("ring") ? W - (in.big ? 14 : 0) : W - (in.big ? 120 : 52), s = in.big ? 17 : 13;
+        q.text(what, x + .6f, in.big ? 36 : 13.5f, s, quiet, false, 's');
+        if (in.big) tell(todo, x + .6f, 106, 18, end - x, word); else tell(todo, past, 36.5f, s, end - past, word);
     }
+    /** One row of words that gives way when there's no room */
+    private void tell(String t, float x, float y, float s, float w, int colour) { if (!t.isEmpty() && w > 20) q.text(t, x, y, Math.min(s, w / q.wide(t, 1, true)), colour, true, 's'); }
+
+    /** The whole box of an important one that's going on right now: the lock's orange, or Noto's blue */
+    static int box(boolean blue, boolean night) { return night ? blue ? 0xFF0B5F92 : 0xFFB04A10 : blue ? 0xFF5CC6F8 : 0xFFFF9A50; }
 
     // ── tools ──
 

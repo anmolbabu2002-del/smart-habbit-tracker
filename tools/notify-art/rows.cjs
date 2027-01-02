@@ -7,15 +7,15 @@ const ROWS = {
   num3d: 'num s', numcut: 'num e', numbig: 'numtext', grid: 'cubes', date: 'date', sayorange: 'thick', sayink: 'plainbig', saysnow: 'big', sayyellow: 'mark', sayblue: 'lean', sayunder: 'under', sayecho: 'echo',
   viewtop: 'side e', viewlow: 'floor view', viewflip: 'huge s', viewflop: 'mid', meshday: 'curve', meshsun: 'fade s', meshnight: 'wave', meshmilk: 'fade c', shapes: 'floor w_balls', sunrise: 'sunny', stairs: 'floor w_steps',
   blooms: 'floor w_flowers', pulse: 'path', way: 'floor w_domino', ticks: 'dot tick', dots: 'floor w_trees', waves: 'floor w_sea', says: 'talk s', saysr: 'talk e', peeks: 'huge e', page: 'page', note: 'note', chat: 'chat',
-  onright: 'dot', onleft: 'trio', ontop: 'mid', onhuge: 'huge s', lockring: 'clock alarm', lockink: 'clock', lockorange: 'clock hour', week: 'week'
+  onright: 'dot', onleft: 'trio', ontop: 'mid', onhuge: 'huge s', lockring: 'clock ring', lockink: 'clock bar', lockorange: 'clock thing', week: 'week'
 };
 /** Draws a list of jobs with the phone's code */
-function draw(pictures, out, jobs, cols = 3) {
+function draw(pictures, out, jobs, cols = 3, big) {
   const { execFileSync } = require('child_process'), fs = require('fs'), path = require('path'), os = require('os'), here = `${__dirname}/phone`, and = path.resolve(__dirname, '../../.github/android'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rows-'));
   const env = { ...process.env, JAVA_TOOL_OPTIONS: '-Djava.awt.headless=true' }, run = (c, a) => execFileSync(c, a, { env, stdio: ['ignore', 'inherit', 'pipe'] });
   try { run('javac', ['-encoding', 'UTF-8', '-d', tmp, ...fs.readdirSync(`${here}/android/graphics`).map(f => `${here}/android/graphics/${f}`), `${and}/NotoRow.java`, `${and}/NotoFit.java`, `${and}/NotoDesigns.java`, `${here}/com/anmoljha/ultradian/RowPreview.java`]); } catch (e) { console.error('' + e.stderr); throw new Error('does not compile'); }
   fs.writeFileSync(`${tmp}/jobs`, jobs.map(j => [j.row, j.scene || 'i_star', j.head, j.sub || '', j.luck ?? 1, j.done ?? 3, j.total ?? 4, j.streak ?? 9, j.width || 234, j.night ? 1 : 0, j.full ? 1 : 0, j.icon || '-', j.label || ''].join('\t')).join('\n'));
-  try { run('java', ['-cp', tmp, 'com.anmoljha.ultradian.RowPreview', pictures, `${and}/res/font`, `${tmp}/jobs`, out, '' + cols]); } catch (e) { console.error('' + e.stderr); throw e; }
+  try { run('java', ['-cp', tmp, 'com.anmoljha.ultradian.RowPreview', pictures, `${and}/res/font`, `${tmp}/jobs`, out, '' + cols, ...(big ? ['big'] : [])]); } catch (e) { console.error('' + e.stderr); throw e; }
   fs.rmSync(tmp, { recursive: true });
 }
 module.exports = { ROWS, draw };

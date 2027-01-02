@@ -440,7 +440,7 @@ final class HabitReminders {
         JSONObject up = upNow(c);
         try { up.put("" + id, new JSONArray().put(seen ? end : 0).put(stays).put(now).put(latest).put(until)); } catch (Exception ignored) { /* can't be */ }
         HabitLock.prefs(c).edit().putString("cardsUp", up.toString()).apply();
-        if (id == LOCK_ID) { f.full = true; NotoHold.keep(c, id, f, latest); }
+        if (id == LOCK_ID) NotoHold.keep(c, id, f, latest);
         Notification.Builder b;
         try { b = NotoCard.draw(c, builder(c, CHANNEL), f); }
         catch (Exception | OutOfMemoryError e) { // (the words matter more than the picture)
@@ -496,6 +496,7 @@ final class HabitReminders {
             up.remove("" + id);
         }
         p.edit().putString("cardsUp", up.toString()).apply();
+        NotoHold.look(); // (how many habits are left)
     }
 
     /** Takes away the cards whose time is over. One that nobody has seen yet is shown as soon as someone looks at the
@@ -820,7 +821,7 @@ final class HabitReminders {
         NotoCard.Face f = m == null ? new NotoCard.Face("viewtop", n.now < 18 * 60 ? "pines" : "night", "You said you would.") : new NotoCard.Face(m, n);
         if (m != null && m.habit) f.habit = all.get(0);
         String[] as = scene == null ? new String[0] : scene.split(":"); // "design:picture:words", for looking at one of them
-        if ("lock".equals(scene)) { f = new NotoCard.Face("lockring", "ring", "until your apps lock"); f.countdown = 30 * MIN; }
+        if ("lock".equals(scene)) { f = new NotoCard.Face(new String[] {"lockring", "lockink", "lockorange"}[(int) (n.today % 3)], "ring", "until your apps lock"); f.countdown = 30 * MIN; }
         else if (as.length > 1) {
             f.design = as[0]; f.scene = as[1];
             if (as.length > 2) { String[] say = as[2].replace('_', ' ').split("~"); f.head = say[0]; f.sub = say.length > 1 ? say[1] : ""; }

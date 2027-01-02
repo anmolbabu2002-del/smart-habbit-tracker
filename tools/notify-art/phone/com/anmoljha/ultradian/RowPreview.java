@@ -31,19 +31,22 @@ final class RowPreview {
             in.row = v[0]; in.scene = v[1]; in.head = v[2]; in.sub = v[3]; in.luck = Integer.parseInt(v[4]); in.done = Integer.parseInt(v[5]); in.total = Integer.parseInt(v[6]); in.streak = Integer.parseInt(v[7]);
             in.wide = Float.parseFloat(v[8]); in.night = v[9].equals("1"); in.full = v[10].equals("1"); in.k = k; in.art = art; in.heavy = black; in.medium = bold; in.weekday = 7; in.date = 12;
             if (!v[11].equals("-")) in.icon = art.get(v[11]);
-            in.clock = v[0].startsWith("clock");
+            boolean clock = v[0].startsWith("clock"); if (clock) { in.open = in.total - in.done; in.left = .62f + .1f * (in.luck % 4); }
+            in.big = a.length > 5;
             NotoRow r = new NotoRow(in);
+            if (in.big) { BufferedImage i = new BufferedImage(330 * k, 146 * k, BufferedImage.TYPE_INT_RGB); Graphics2D g = i.createGraphics(); g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON); g.setColor(new Color(0xC9CCD3)); g.fillRect(0, 0, 999, 999); g.setColor(new Color(in.night ? 0x1B2029 : 0xFFFFFF)); g.fillRoundRect(9 * k, 9 * k, 312 * k, 128 * k, 44, 44); g.drawImage(r.art.i, 9 * k, 9 * k, null); g.drawImage(r.still.i, 9 * k, 9 * k, null);
+                float[] c = NotoRow.clockAt(v[0], true); g.setColor(new Color(in.night ? 0xF1F4FA : 0x1D2433)); g.setFont(new Font("SansSerif", Font.BOLD, 10).deriveFont(c[2] * k * .97f)); g.drawString("18:42", (9 + c[0]) * k, (9 + c[1] + c[2] * .36f) * k); out.add(i); names.add(v[12]); dark.add(in.night); continue; }
             int W = (int) ((in.wide + 98) * k), H = 78 * k;
             BufferedImage i = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB);
             Graphics2D g = i.createGraphics(); g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.setColor(new Color(in.night ? 0x000000 : 0xC9CCD3)); g.fillRect(0, 0, W, H);
-            g.setColor(new Color(in.full ? NotoRow.box(in.luck, in.clock, false, in.night) : in.night ? 0x22252C : 0xFCFCFC)); g.fillRoundRect(3 * k, 2 * k, W - 6 * k, H - 4 * k, 48 * k, 48 * k);
+            g.setColor(new Color(in.full ? NotoRow.box(false, in.night) : in.night ? 0x22252C : 0xFCFCFC)); g.fillRoundRect(3 * k, 2 * k, W - 6 * k, H - 4 * k, 48 * k, 48 * k);
             g.setColor(new Color(0x1CB0F6)); g.fillOval(16 * k, 27 * k, 24 * k, 24 * k); g.setColor(new Color(in.night ? 0x3A3F4A : 0xE8EAEF)); g.fillOval(W - 40 * k, 27 * k, 24 * k, 24 * k);
             g.drawImage(r.art.i, 52 * k, 15 * k, null); g.drawImage(r.still.i, 52 * k, 15 * k, null);
-            if (in.clock) { g.setColor(new Color(in.night ? 0xF1F4FA : 0x1D2433)); g.setFont(new Font("SansSerif", Font.BOLD, 26 * k)); g.drawString("28:50", 53 * k, 48 * k); }
+            if (clock) { float[] c = NotoRow.clockAt(v[0], false); g.setColor(new Color(in.night ? 0xF1F4FA : 0x1D2433)); g.setFont(new Font("SansSerif", Font.BOLD, 10).deriveFont(c[2] * k * .97f)); g.drawString("18:42", (52 + c[0]) * k, (15 + c[1] + c[2] * .36f) * k); }
             out.add(i); names.add(v[12]); dark.add(in.night);
         }
-        int cols = Integer.parseInt(a[4]), w = 0, h = 78 * k + (names.get(0).isEmpty() ? 0 : 20);
+        int cols = Integer.parseInt(a[4]), w = 0, h = (a.length > 5 ? 146 : 78) * k + (names.get(0).isEmpty() ? 0 : 20);
         for (BufferedImage i : out) w = Math.max(w, i.getWidth());
         BufferedImage all = new BufferedImage(w * cols, h * ((out.size() + cols - 1) / cols), BufferedImage.TYPE_INT_RGB);
         Graphics2D g = all.createGraphics(); g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);

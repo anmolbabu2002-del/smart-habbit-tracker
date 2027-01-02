@@ -113,6 +113,9 @@ for (const [k, c, d] of [['o', 'OR', 'OD'], ['b', 'BL', 'BD'], ['m', 'MI', 'MD']
   MODELS['key_' + k] = { glsl: `vec3 q=p-vec3(0,.88,0); float s=1.-.12*clamp(q.z*1.6,-1.,1.); put(box(vec3(q.xy/s,q.z),vec3(.84,.84,.4),.2)*.85,${c},.6); put(box(q-vec3(0,0,.35),vec3(.62,.62,.12),.14),${c},.4); put(box(q-vec3(0,-.02,-.34),vec3(.92,.92,.14),.12),${d},.4);`, turn: [0, .34], y: .84, zoom: 1.1, w: 200, h: 200, ground: false, crop: 1 };
   if (k === 'o') MODELS['cube_' + k] = { glsl: `put(box(p-vec3(0,.72,0),vec3(.7),.16),${c},.6);`, turn: [.5, .45], y: .7, zoom: 1.2, w: 160, h: 160, ground: false, crop: 1 };
 }
+// a padlock that's still open, in the countdown's three colours
+for (const [k, c, d] of [['o', 'OR', 'OD'], ['b', 'BL', 'BD'], ['v', 'VI', 'VD']]) MODELS['lock_' + k] = { glsl: `vec3 q=p-vec3(0,.62,0); put(box(q,vec3(.72,.58,.3),.2),${c},.75); put(coin(q-vec3(0,.08,.28),.17,.05,.03),WH,.6); put(coin(q-vec3(0,.08,.31),.085,.05,.02),${d},.4); put(box(q-vec3(0,-.14,.3),vec3(.055,.15,.04),.03),WH,.6);
+  vec3 s=p-vec3(0,1.44,0); float a=abs(length(vec2(s.x,max(s.y,0.)))-.42)-.01; float leg=s.x>0.?-.14:-.5; put((length(vec2(max(abs(length(vec2(s.x,max(s.y,0.)))-.42),0.),s.z))-.115)*.9+max(0.,leg-s.y)*.9,GY,.95);`, turn: [.42, .16], y: .98, zoom: 1.2, w: 240, h: 240, ground: false, crop: 1 };
 Object.assign(MODELS, {
   cube_off: { glsl: `put(box(p-vec3(0,.72,0),vec3(.7),.16),hex(0xc2cbdc),.3);`, turn: [.5, .45], y: .7, zoom: 1.2, w: 160, h: 160, ground: false, crop: 1 },
   bulb_off: { glsl: MODELS.i_bulb.glsl.replace('put(g,YE,1.0)', 'put(g,hex(0xb9c4d8),.9)').replace(/for\(int i[^}]*}/, ''), y: 1.0, zoom: 1.16, w: 200, h: 200, ground: false, crop: 1 }, bulb_on: { glsl: MODELS.i_bulb.glsl.replace(/for\(int i[^}]*}/, ''), y: 1.0, zoom: 1.16, w: 200, h: 200, ground: false, crop: 1 },

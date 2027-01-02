@@ -33,6 +33,7 @@ final class NotoCard {
         NotoWidget.Habit habit;     // about this one: its icon is the picture, and it leaves once that's done
         String habits = "";         // (about several: all of them)
         int done, total, streak, luck;
+        boolean again;              // only brought up to date: nothing comes in once more
         boolean full;               // the whole box in colour: Android allows that only for what's going on right now
         Face(String design, String scene, String head) { this.design = design; this.scene = scene; this.head = head; }
         Face(NotoNudge.Msg m, NotoNudge n) {
@@ -81,8 +82,8 @@ final class NotoCard {
         RemoteViews row = row(c, d, f, s, icon, line);
         if (f.full && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) { // (a phone that doesn't do it shows the same on its own white or black)
             boolean night = (c.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
-            boolean blue = f.countdown == 0 && s[1].matches("bg_(ember|orange|gold|red)"); // (so its picture stands out)
-            b.setColorized(true).setColor(NotoRow.box(f.luck, f.countdown > 0, blue, night));
+            boolean blue = s[1].matches("bg_(ember|orange|gold|red)"); // (so its picture stands out)
+            b.setColorized(true).setColor(NotoRow.box(blue, night));
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) { // (the same folded, opened, and popped up by the phone: there's nothing to pull open)
             b.setStyle(new Notification.DecoratedCustomViewStyle()).setCustomContentView(row).setCustomBigContentView(row);
@@ -110,6 +111,18 @@ final class NotoCard {
     }
 
     private static RemoteViews card(Context c, NotoDesigns.D d, Face f, String[] s, Bitmap icon, String line) {
+        if (f.countdown > 0) { // the countdown: the same as in the list, with room
+            boolean dark = (c.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+            NotoRow.In in = in(c, d, f, s, icon, dark);
+            in.big = true; in.wide = Math.min(312, c.getResources().getConfiguration().screenWidthDp - 36);
+            NotoRow r = new NotoRow(in);
+            RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.notif_card_clock);
+            v.setImageViewBitmap(R.id.part_art, r.art);
+            v.setImageViewBitmap(R.id.words_day, r.still);
+            v.setContentDescription(R.id.card, line);
+            clock(c, v, d.row, true, f.countdown);
+            return v;
+        }
         boolean view = s[1].startsWith("art_") && !s[0].startsWith("week"), own = d.behind.isEmpty(), flip = d.needs.equals("U") || own && d.pic.startsWith("s");
         int still = pic(c, "art_" + s[0] + "_s"), moves = pic(c, "art_" + s[0] + "_m"), front = pic(c, "art_" + s[0] + "_f");
         if (moves == 0 && icon == null) moves = pic(c, "art_i_star_m");
@@ -143,10 +156,6 @@ final class NotoCard {
         words.setImageViewBitmap(R.id.part_art, words(c, d, f));
         big.addView(R.id.card_words, words);
         big.setContentDescription(R.id.card, line);
-        if (f.countdown > 0) {
-            int t = d.words.startsWith("s") ? R.id.card_timer_s : d.words.startsWith("c") ? R.id.card_timer_c : R.id.card_timer_e;
-            clock(big, t, f.countdown);
-        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) big.setViewOutlinePreferredRadius(R.id.card, 18, TypedValue.COMPLEX_UNIT_DIP);
         return big;
     }
@@ -171,27 +180,32 @@ final class NotoCard {
     private static RemoteViews row(Context c, NotoDesigns.D d, Face f, String[] s, Bitmap icon, String line) {
         NotoRow day = drawn(c, d, f, s, icon, false), night = drawn(c, d, f, s, icon, true);
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.notif_card_small);
-        int l = id(c, "notif_row_" + day.enter, "layout");
-        RemoteViews art = new RemoteViews(c.getPackageName(), l != 0 ? l : R.layout.notif_row_rise);
-        art.setImageViewBitmap(R.id.part_art, day.art);
-        v.addView(R.id.row_art, art);
+        if (f.again) for (NotoRow r : new NotoRow[] {day, night}) new Canvas(r.still).drawBitmap(r.art, 0, 0, null);
+        else {
+            int l = id(c, "notif_row_" + day.enter, "layout");
+            RemoteViews art = new RemoteViews(c.getPackageName(), l != 0 ? l : R.layout.notif_row_rise);
+            art.setImageViewBitmap(R.id.part_art, day.art);
+            v.addView(R.id.row_art, art);
+        }
         v.setImageViewBitmap(R.id.words_day, day.still); // (the phone shows the one that fits its light or dark look)
         v.setImageViewBitmap(R.id.words_night, night.still);
         v.setContentDescription(R.id.card, line);
-        if (f.countdown > 0) clock(v, R.id.card_timer, f.countdown);
+        if (f.countdown > 0) clock(c, v, d.row, false, f.countdown);
         return v;
     }
-    private static NotoRow drawn(Context c, NotoDesigns.D d, Face f, String[] s, Bitmap icon, boolean night) {
+    private static NotoRow drawn(Context c, NotoDesigns.D d, Face f, String[] s, Bitmap icon, boolean night) { return new NotoRow(in(c, d, f, s, icon, night)); }
+    private static NotoRow.In in(Context c, NotoDesigns.D d, Face f, String[] s, Bitmap icon, boolean night) {
         NotoRow.In in = new NotoRow.In();
         in.row = d.row; in.head = f.head; in.sub = f.sub; in.scene = s[0];
         in.done = f.done; in.total = f.total; in.streak = f.streak; in.luck = f.luck;
         java.util.Calendar t = TrustedClock.calendar();
         in.weekday = t.get(java.util.Calendar.DAY_OF_WEEK); in.date = t.get(java.util.Calendar.DAY_OF_MONTH);
-        in.full = f.full; in.night = night; in.clock = f.countdown > 0;
+        in.full = f.full; in.night = night; in.left = f.countdown / (30 * 60_000f);
+        if (f.countdown > 0) in.open = NotoWidget.owed(c).size();
         in.wide = room(c); in.k = Math.min(3, Math.max(2, c.getResources().getDisplayMetrics().density));
         in.heavy = font(c, true); in.medium = font(c, false); in.icon = icon;
         in.art = name -> art(c, name);
-        return new NotoRow(in);
+        return in;
     }
     /** A picture for the row: one of its own, or the thing of a scene with what stands still under it */
     private static Bitmap art(Context c, String name) {
@@ -212,7 +226,12 @@ final class NotoCard {
         if (icon != null) v.setImageViewBitmap(R.id.part_art, icon); else v.setImageViewResource(R.id.part_art, art);
         return v;
     }
-    private static void clock(RemoteViews v, int id, long ms) {
+    /** The phone's own clock, running down, in its place on the drawing (NotoRow.clockAt) */
+    private static void clock(Context c, RemoteViews v, String row, boolean big, long ms) {
+        int id = R.id.card_timer;
+        float[] at = NotoRow.clockAt(row, big);
+        v.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, at[2]);
+        v.setViewPadding(id, px(c, at[0]), px(c, Math.max(0, at[1] - at[2] * .572f)), 0, 0); // (the middle of its digits)
         v.setChronometer(id, SystemClock.elapsedRealtime() + ms, null, true);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) v.setChronometerCountDown(id, true);
         v.setViewVisibility(id, View.VISIBLE);
@@ -301,7 +320,7 @@ final class NotoCard {
                 g.translate(-156, -64);
                 break;
             case "chat": {
-                String no = NotoDesigns.PUT_OFF[Math.floorMod(f.luck, NotoDesigns.PUT_OFF.length)];
+                String said = NotoFit.excuse(f.head), no = said == null ? NotoDesigns.PUT_OFF[0] : said;
                 q.box(16, 16, q.wide(no, 15, false) + 32, 36, 18, 0xFFE9EDF4); q.text(no, 32, 39, 15, 0xFF5B6272, false, 's');
                 q.box(312 - 32 - wide - 18, 64, wide + 36, 44, 20, 0xFF1CB0F6);
                 break;

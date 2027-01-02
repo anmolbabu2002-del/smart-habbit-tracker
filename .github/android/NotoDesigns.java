@@ -63,9 +63,9 @@ final class NotoDesigns {
         new D("onleft", "thing", "T", "", "", "e 18 14 166 100 m 24 3 #ffffff - #ffffff s", "s 66 62 0.98", "glow", "", "trio"),
         new D("ontop", "thing", "T", "", "", "c 0 80 280 38 m 22 1 #ffffff - #ffffff c", "c 0 41 0.62", "glow", "", "mid"),
         new D("onhuge", "thing", "T", "", "", "s 20 14 134 100 m 24 3 #ffffff - #ffffff s", "e 78 0 2", "glow", "", "huge s"),
-        new D("lockring", "clock", "C", "", "", "s 20 78 170 34 m 18 2 #ffffff - #ffffff s", "e 64 62 0.98", "glow", "", "clock alarm"),
-        new D("lockink", "clock", "C", "ink", "e", "c 0 80 276 30 m 18 1 #ffb27a - #ffb27a c", "", "", "", "clock"),
-        new D("lockorange", "clock", "C", "orange", "e", "e 20 78 250 34 m 18 1 #7c3208 - #7c3208 e", "", "", "", "clock hour"),
+        new D("lockring", "clock", "C", "", "", "s 20 78 170 34 m 18 2 #ffffff - #ffffff s", "e 64 62 0.98", "glow", "", "clock ring"),
+        new D("lockink", "clock", "C", "ink", "e", "c 0 80 276 30 m 18 1 #ffb27a - #ffb27a c", "", "", "", "clock bar"),
+        new D("lockorange", "clock", "C", "orange", "e", "e 20 78 250 34 m 18 1 #7c3208 - #7c3208 e", "", "", "", "clock thing"),
         new D("week", "number", "K", "", "", "s 20 66 272 50 m 24 1 #ffffff - #ffffff s", "", "glow", "", "week")
     };
     static D of(String name) {
