@@ -60,6 +60,8 @@ public class FeelPlugin extends Plugin {
                     case "rise": k.addPrimitive(SLOW, 0.6f).addPrimitive(CLICK, 1f); break;           // a habit finished: swell, then click
                     case "notch": k.addPrimitive(CLICK, 1f); break;                                   // the dial, one step: full strength
                     case "notchBig": k.addPrimitive(CLICK, 1f).addPrimitive(THUD, 0.8f); break;       // the dial, every half hour
+                    case "hey": k.addPrimitive(CLICK, 0.7f); break;                                   // Noto begins to speak: a tap on the shoulder
+                    case "heyBig": k.addPrimitive(CLICK, 0.8f).addPrimitive(CLICK, 1f, 120); break;   // and it can't wait
                     case "warning": k.addPrimitive(CLICK, 0.8f).addPrimitive(TICK, 0.6f, 110); break;
                     case "error": k.addPrimitive(THUD, 0.9f).addPrimitive(THUD, 0.7f, 90).addPrimitive(THUD, 0.5f, 90); break;
                     case "party": k.addPrimitive(RISE, 0.7f).addPrimitive(CLICK, 1f).addPrimitive(CLICK, 0.7f, 120)
@@ -74,8 +76,8 @@ public class FeelPlugin extends Plugin {
             switch (name) {
                 case "tick": return VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK);
                 case "tap": case "toggle": case "pop": return VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK);
-                case "click": case "warning": return VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK);
-                case "success": case "error": return VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK);
+                case "click": case "warning": case "hey": return VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK);
+                case "success": case "error": case "heyBig": return VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK);
                 default: return VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK);
             }
         }
@@ -85,7 +87,8 @@ public class FeelPlugin extends Plugin {
                 case "tick": return VibrationEffect.createOneShot(8, 90);
                 case "notch": return VibrationEffect.createOneShot(18, 255);
                 case "tap": case "toggle": case "pop": return VibrationEffect.createOneShot(12, 140);
-                case "click": case "warning": return VibrationEffect.createOneShot(18, 200);
+                case "click": case "warning": case "hey": return VibrationEffect.createOneShot(18, 200);
+                case "heyBig": return VibrationEffect.createWaveform(new long[] {0, 18, 110, 26}, new int[] {0, 200, 0, 255}, -1);
                 case "success": return VibrationEffect.createWaveform(new long[] {0, 14, 60, 22}, new int[] {0, 180, 0, 255}, -1);
                 case "error": return VibrationEffect.createWaveform(new long[] {0, 30, 60, 30, 60, 30}, new int[] {0, 230, 0, 180, 0, 140}, -1);
                 case "party": return VibrationEffect.createWaveform(new long[] {0, 20, 90, 20, 90, 20, 90, 45}, new int[] {0, 160, 0, 200, 0, 230, 0, 255}, -1);

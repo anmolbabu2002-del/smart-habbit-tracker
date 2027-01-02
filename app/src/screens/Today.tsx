@@ -16,6 +16,7 @@ import { isNative } from '../lib/native';
 import { inCryo, litToday, perfectOf, stageIndex, streakOf, stageProgress , cryoUnlocked } from '../lib/streak';
 import { nowDate, today } from '../lib/dates';
 import { isRequired } from '../lib/schedule';
+import { showRow } from '../lib/showrow';
 import { openReflection } from '../lib/reflect';
 import { planOf, withFirst } from '../lib/improve';
 import { stepReady } from '../lib/trial';
@@ -98,6 +99,11 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
   // Noto's visits: the next habit to do (in the order they're shown)
   const notoHome = useRef<HTMLSpanElement>(null), voice = useRef<Voice | null>(null);
   const todo = [...dueList.filter(h => !doneToday(h)), ...(dueList.some(h => !doneToday(h)) ? [] : weekList.filter(h => !doneToday(h)))];
+  // a tap on what Noto says takes you to it: the 1% page, the first habit to add, or the row of the habit it's about
+  const about = bubble?.about && [...dueList, ...weekList].find(h => !doneToday(h) && h.name.trim() === bubble.about);
+  const onSaid = bubble?.reflect ? () => { play('tap'); openReflection(); }
+    : !s.habits.length ? () => { play('tap'); setEditHabit(null); }
+    : about ? () => { play('tap'); void showRow(about.id); } : undefined;
   const visitCtx: VisitCtx = h => ({ left: Math.max(left, 1), streak, lit, plan: planOf(s, h.id) });
 
   return (
@@ -120,7 +126,7 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
           <span className="noto-home" ref={notoHome}>
             <NotoSeat feel={fed ? 'cheer' : bubble?.feel || 'keen'} voice={voice} />
           </span>
-          <NotoSays bubble={bubble} ready={ready} fed={fed} cheer={cheer} voice={voice} onTap={() => { play('tap'); openReflection(); }} />
+          <NotoSays bubble={bubble} ready={ready} fed={fed} cheer={cheer} voice={voice} onTap={onSaid} />
         </div>
         {required.length > 0 && (
           <div className="hero-progress">

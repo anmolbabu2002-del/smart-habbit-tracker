@@ -4,7 +4,9 @@ import { fmtTime, levelOf, MIN, type Usage } from './usage';
 import { gistOf } from './noto/turn';
 import type { Feel } from './noto/feel';
 
-export interface Bubble { title: string; line: string; feel: Feel; tappable: boolean; reflect?: boolean }
+export interface Bubble { title: string; line: string; feel: Feel; reflect?: boolean;
+  about?: string;  // the habit it's about: a tap on the bubble shows you its row
+  big?: boolean }  // it can't wait: the lock is near, or tonight a streak ends
 
 export interface BubbleCtx {
   habits: number;           // habits in total
@@ -47,12 +49,19 @@ function clock(min: number) {
 
 /** What can be said right now: the one you haven't heard for the longest */
 type Say = [title: string, line: string, feel?: Feel];
-const oneOf = (list: (Say | false | undefined | '' | 0)[], seen: string[], feel: Feel, tappable: boolean): Bubble => {
+const oneOf = (list: (Say | false | undefined | '' | 0)[], seen: string[], feel: Feel): Bubble => {
   const l = list.filter((x): x is Say => !!x), age = l.map(x => seen.lastIndexOf(gistOf(x[0], x[1]))), x = l[age.indexOf(Math.min(...age))];
-  return { title: x[0], line: x[1], feel: x[2] || feel, tappable };
+  return { title: x[0], line: x[1], feel: x[2] || feel };
 };
 
 export function bubbleFor(c: BubbleCtx): Bubble | null {
+  const b = messageFor(c); if (!b || b.reflect || c.allDone) return b;
+  const m = c.now.getHours() * 60 + c.now.getMinutes(), toLock = c.lockFrom - m;
+  return { ...b, about: b.about || (c.dueToday ? c.doable || c.left[0] : c.optional?.[0]),
+    big: c.left.length > 0 && c.dueToday > 0 && ((c.lockOn && toLock > 0 && toLock <= 60) || (c.streak >= 3 && !c.cryo && m >= 21 * 60)) };
+}
+
+function messageFor(c: BubbleCtx): Bubble | null {
   const nowMin = c.now.getHours() * 60 + c.now.getMinutes();
   const n = c.left.length;
   const first = c.left[0] || '';
@@ -66,38 +75,38 @@ export function bubbleFor(c: BubbleCtx): Bubble | null {
   // Screen time phrasing: name the app when one clearly leads, else the total
   const top = u?.apps[0];
   const subject = u && top && top.today >= 0.6 * u.today ? `${top.name}: ${fmtTime(top.today)} today` : u ? `${fmtTime(u.today)} on social media today` : '';
-  const tappable = !!u, turn = c.turn || 0, seen = c.seen || [], todo = c.doable, brief = todo && todo.length <= 18 ? todo : '', late = nowMin >= 21 * 60 || nowMin < 5 * 60, did = Math.max(0, c.dueToday - n);
+  const turn = c.turn || 0, seen = c.seen || [], todo = c.doable, brief = todo && todo.length <= 18 ? todo : '', late = nowMin >= 21 * 60 || nowMin < 5 * 60, did = Math.max(0, c.dueToday - n);
   const waits = todo ? `${todo} is waiting.` : n === 1 ? 'One habit is waiting.' : 'Your habits are waiting.';
   const days = c.streak + 1, grows = c.streak >= 2 && !c.cryo; // finishing today makes it this many days
 
   // 1. No habits yet: invite the first one (the "No habits yet" screen sits below)
   if (!c.habits) {
-    if (u && (level === 'veryHigh' || level === 'high')) return { title: `${subject}.`, line: 'Add one habit and win some of that time back.', feel: 'aside', tappable };
+    if (u && (level === 'veryHigh' || level === 'high')) return { title: `${subject}.`, line: 'Add one habit and win some of that time back.', feel: 'aside' };
     if (c.hadHabits) return {
       title: 'A clean slate.',
       line: c.bestStreak > 2 ? `Your best run was ${c.bestStreak} days. Pick one habit and beat it.` : 'Pick one habit you’ll actually keep. Small beats perfect.',
-      feel: 'fresh', tappable
+      feel: 'fresh'
     };
     return {
       title: hi('Let’s build your day'),
       line: c.lockOn ? `Add your first habit. ${c.lockApps} apps lock at ${clock(c.lockFrom)} until it’s done.` : 'Start with one small thing you’ll do every day.',
-      feel: 'welcome', tappable
+      feel: 'welcome'
     };
   }
 
   // 1'. A hard day: two minutes of one habit. Before tonight's planning, which would give today up (that's for after 10 PM)
-  if (c.two && !c.allDone && [...c.left, ...(c.optional || [])].includes(c.two) && nowMin < 22 * 60) return oneOf([['Just 2 minutes.', `${c.two}. It still counts.`], ['Make today small.', `2 minutes of ${c.two} is enough.`], ['A short one today?', `${c.two}, just 2 minutes.`]], seen, 'gentle', tappable);
+  if (c.two && !c.allDone && [...c.left, ...(c.optional || [])].includes(c.two) && nowMin < 22 * 60) return { about: c.two, ...oneOf([['Just 2 minutes.', `${c.two}. It still counts.`], ['Make today small.', `2 minutes of ${c.two} is enough.`], ['A short one today?', `${c.two}, just 2 minutes.`]], seen, 'gentle') };
 
   // 1a. The 1% page has something (tap opens it): a week's change is over, or a habit could use one. Never in the way of
   // tonight's habits: when they're done, or after the lock
-  if (c.step === 'result' && (c.allDone || nowMin < 12 * 60 || nowMin >= 21 * 60)) return { title: 'Your change is done.', line: 'Did it help? Tap to see.', feel: 'curious', tappable: true, reflect: true };
-  if (c.step && c.step !== 'result' && (c.allDone || nowMin >= 21 * 60)) return { title: c.step === 'find' ? 'I noticed something.' : c.allDone ? 'All done for today!' : 'One small step?', line: c.step === 'grow' ? 'Ready to get 1% better? Tap to see.' : 'It’s about your days. Tap to see.', feel: c.step === 'find' ? 'noticed' : 'eager', tappable: true, reflect: true };
+  if (c.step === 'result' && (c.allDone || nowMin < 12 * 60 || nowMin >= 21 * 60)) return { title: 'Your change is done.', line: 'Did it help? Tap to see.', feel: 'curious', reflect: true };
+  if (c.step && c.step !== 'result' && (c.allDone || nowMin >= 21 * 60)) return { title: c.step === 'find' ? 'I noticed something.' : c.allDone ? 'All done for today!' : 'One small step?', line: c.step === 'grow' ? 'Ready to get 1% better? Tap to see.' : 'It’s about your days. Tap to see.', feel: c.step === 'find' ? 'noticed' : 'eager', reflect: true };
 
   // 1b. Rest day: habits exist but none is due today (e.g. a Mon/Wed/Fri habit on a Tuesday)
   if (!c.dueToday && !c.allDone) {
     const opt = c.optional || [];
     const line = opt.length ? `Nothing due today. Want to get ahead on ${names(opt)}?` : c.streak > 0 ? `Nothing due today. Your ${c.streak}-day streak is safe.` : 'Nothing due today. Back at it tomorrow.';
-    return oneOf([['Rest day.', line], ['Nothing due today.', opt.length ? `You could get ahead on ${names(opt)}.` : 'Enjoy it. You’ve earned a slow one.'], ['Take it easy today.', opt.length ? `Or get ahead on ${names(opt)}.` : c.streak > 0 ? `Your ${c.streak}-day streak is safe.` : 'Back at it tomorrow.']], seen, 'relaxed', tappable);
+    return oneOf([['Rest day.', line], ['Nothing due today.', opt.length ? `You could get ahead on ${names(opt)}.` : 'Enjoy it. You’ve earned a slow one.'], ['Take it easy today.', opt.length ? `Or get ahead on ${names(opt)}.` : c.streak > 0 ? `Your ${c.streak}-day streak is safe.` : 'Back at it tomorrow.']], seen, 'relaxed');
   }
 
   // 2. All done: habits matter more than screen time, so no screen time here
@@ -109,7 +118,7 @@ export function bubbleFor(c: BubbleCtx): Bubble | null {
       [c.dueToday > 1 ? `${c.dueToday} out of ${c.dueToday}.` : 'Done for today.', nowMin >= 17 * 60 ? 'The evening is yours.' : 'The rest of the day is yours.'],
       ['Nothing left to do.', nowMin >= 20 * 60 ? 'Rest well. See you tomorrow.' : 'Enjoy the rest of your day.', 'relaxed'],
       grows && [`Day ${c.streak}, done.`, `Tomorrow is day ${c.streak + 1}.`]
-    ], seen, 'proud', false);
+    ], seen, 'proud');
   }
 
   // 3. Apps are locked right now
@@ -124,13 +133,13 @@ export function bubbleFor(c: BubbleCtx): Bubble | null {
       brief && [`${brief} now?`, n === 1 ? 'Then your apps are back.' : `Then ${n - 1} more and your apps are back.`],
       did > 0 && [`${did} done already.`, `${plural(n, 'more', 'more')} and your apps are back.`],
       grows && [`Make it ${days} days in a row.`, `${togo}, and your apps open.`]
-    ], seen, 'focused', tappable);
+    ], seen, 'focused');
   }
 
   // 4. The lock starts within the hour
   const toLock = c.lockFrom - nowMin;
   if (c.lockOn && toLock > 0 && toLock <= 60) {
-    return oneOf([[`Apps lock in ${plural(toLock, 'min', 'min')}.`, `Left: ${names(c.left)}.`], [`Apps lock at ${clock(c.lockFrom)}.`, todo ? `Want to start with ${todo}?` : `${togo}.`], [`${plural(toLock, 'minute')} until the lock.`, n === 1 ? 'Just one habit left.' : `${n} habits left.`]], seen, 'alert', tappable);
+    return oneOf([[`Apps lock in ${plural(toLock, 'min', 'min')}.`, `Left: ${names(c.left)}.`], [`Apps lock at ${clock(c.lockFrom)}.`, todo ? `Want to start with ${todo}?` : `${togo}.`], [`${plural(toLock, 'minute')} until the lock.`, n === 1 ? 'Just one habit left.' : `${n} habits left.`]], seen, 'alert');
   }
 
   // 5. Screen time way above the usual
@@ -140,30 +149,30 @@ export function bubbleFor(c: BubbleCtx): Bubble | null {
     const sessions = Math.floor(u.today / (Math.max(c.focusMinutes, 10) * MIN));
     if (sessions >= 2) options.push(`That’s ${sessions} focus sessions of ${c.focusMinutes} min. ${todo ? `Start ${todo} instead?` : 'Put it down for now?'}`);
     if (u.usualByNow) options.push(`More than double your usual by now. ${waits}`);
-    return { title: `${subject}.`, line: options[turn % options.length], feel: 'aside', tappable };
+    return { title: `${subject}.`, line: options[turn % options.length], feel: 'aside' };
   }
 
   // 6. Screen time above the usual
   if (u && level === 'high') {
     const line = u.usualByNow ? `${fmtTime(u.today - u.usualByNow)} more than usual by now. ${waits}` : `Time to put it down. ${waits}`;
-    return { title: `${subject}.`, line, feel: 'aside', tappable };
+    return { title: `${subject}.`, line, feel: 'aside' };
   }
 
   // 7. A fresh morning
   if (c.dueToday > 0 && n === c.dueToday && nowMin < 12 * 60) {
-const go = todo ? `Begin with ${todo}.` : `${togo} today.`;
+    const go = todo ? `Begin with ${todo}.` : `${togo} today.`;
     return oneOf([
       [hi('Good morning', '.'), go], ['Fresh start.', go],
       grows && [`Day ${days} starts now.`, go],
       ['New day.', n === 1 ? 'One habit, and it’s yours.' : `${n} habits. One at a time.`],
       brief && [`${brief} first?`, n === 1 ? 'Then the day is done.' : 'The first one gets the day going.'],
       grows && days > c.bestStreak && ['Today can be your best streak.', `${days} days in a row. ${togo}.`]
-    ], seen, c.cryo ? 'cold' : 'morning', tappable);
+    ], seen, c.cryo ? 'cold' : 'morning');
   }
 
   // 8. Light day on the phone
   if (u && level === 'low') {
-    if (turn % 3 === 0) return { title: `${togo}!`, line: `Only ${fmtTime(u.today)} on social media today. Keep it that way.`, feel: 'pleased', tappable };
+    if (turn % 3 === 0) return { title: `${togo}!`, line: `Only ${fmtTime(u.today)} on social media today. Keep it that way.`, feel: 'pleased' };
   }
 
   // 9. Everything else
@@ -178,5 +187,5 @@ const go = todo ? `Begin with ${todo}.` : `${togo} today.`;
     late && ['Before you sleep.', n === 1 ? `Only ${first} left.` : `${togo}.`],
     grows && days > c.bestStreak && ['Today can be your best streak.', `${days} days in a row. ${togo}.`],
     c.cryo && ['Let’s warm up your streak.', `${togo} today.`]
-  ], seen, late ? 'sleepy' : c.cryo ? 'cold' : 'keen', tappable);
+  ], seen, late ? 'sleepy' : c.cryo ? 'cold' : 'keen');
 }
