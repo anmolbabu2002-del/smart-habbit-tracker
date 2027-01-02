@@ -110,7 +110,5 @@ const DESIGNS = {
 };
 /** What you'd say instead, crossed out or answered */
 const LATER = ['Later.', 'Tomorrow.', 'Someday.', 'Maybe.', 'Not now.', 'In a minute.', 'Next week.'], PUT_OFF = ['I’ll do it later', 'Maybe tomorrow?', 'Not in the mood', 'Just 5 more minutes', 'I’m a bit tired'];
-/** Things too pale for a white card */
-const PALE = ['spark', 'ring', 'steps', 'cup', 'plane', 'switch', 'ice'];
-module.exports = { BEHIND, DESIGNS, LATER, PUT_OFF, PALE, fill };
+module.exports = { BEHIND, DESIGNS, LATER, PUT_OFF, fill };
 if (require.main === module) require('./preview.cjs');

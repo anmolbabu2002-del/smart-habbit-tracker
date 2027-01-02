@@ -118,6 +118,10 @@ for (const p of PEAKS) if (!seen.has(p.art)) { seen.add(p.art);
   S['m_' + p.art] = { back: () => { const i = `<image href="${pic(`src/climb/art/${p.art}.webp`)}" width="390" height="844"/>`; return `<g transform="translate(${x} ${y}) scale(${k})">${i}</g><g transform="translate(${x + .6} ${y}) scale(${-k} ${k})">${i}</g><g transform="translate(${x + 390 * k * 2 - .6} ${y}) scale(${-k} ${k})">${i}</g>` + edge(info.sky); }, scrim: .2,
     move: () => stroke('M134 35V14', 2, info.dark ? '#fff' : '#2b3653') + '<path d="M135 14.500q7 -3 12 0t9 0v10.500q-5 3 -9 0t-12 0z" fill="#ff7a1f"/>', way: 'flag' }; }
 
+// the things as small 2.5D models (models.cjs), photographed by clay.cjs: with their own shadow, so nothing else stands still
+const { CLAY } = require('./clay.cjs');
+for (const k of Object.keys(require('./models.cjs').MODELS)) if (S[k] && !S[k].back && fs.existsSync(`${CLAY}/${k}.png`)) Object.assign(S[k], { still: null, move: () => `<image href="data:image/png;base64,${fs.readFileSync(`${CLAY}/${k}.png`).toString('base64')}" x="82" y="-2" width="128" height="128"/>` });
+
 // this week so far: a mark for every whole day
 const week = n => ({ on: 'mint', still: null, wide: () => Array.from({ length: n }, (_, i) => dot(-102 + i * 45, 38, 15, '#fff') + stroke(`M${-102 + i * 45 - 6} 38.500l4.300 4.500l7.800 -8.800`, 3.6, '#0c8467')).join(''), under: () => Array.from({ length: 7 }, (_, i) => `<circle cx="${-102 + i * 45}" cy="38" r="${i === n ? 13.6 : 15}" fill="#fff" fill-opacity="${i === n ? 0 : .16}" ${i === n ? 'stroke="#fff" stroke-width="2.800"' : ''}/><text x="${-102 + i * 45}" y="42.500" text-anchor="middle" font-family="Nunito, sans-serif" font-weight="900" font-size="13" fill="#fff" opacity="${i === n ? 1 : .6}">${'MTWTFSS'[i]}</text>`).join(''), way: 'wide' });
 for (const n of [3, 4, 5, 6]) S['week' + n] = week(n);

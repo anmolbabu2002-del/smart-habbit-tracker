@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- The words of a row, for the phone's light look and for its dark one -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="48dp">
-    <ImageView android:id="@+id/words_day" android:layout_width="match_parent" android:layout_height="48dp" android:scaleType="fitCenter" android:alpha="@dimen/notif_day" android:importantForAccessibility="no" />
-    <ImageView android:id="@+id/words_night" android:layout_width="match_parent" android:layout_height="48dp" android:scaleType="fitCenter" android:alpha="@dimen/notif_night" android:importantForAccessibility="no" />
-</FrameLayout>

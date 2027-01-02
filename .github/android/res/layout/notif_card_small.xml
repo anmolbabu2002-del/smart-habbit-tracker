@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- A notification at the size it normally has (phones give it 48 dp), complete as it is, with no card of its own:
-     it stands on the phone's white or black. NotoCard.row puts in the picture (it pops once) and the words -->
+     it stands on the phone's white or black. NotoRow draws both layers: the pictures (they come in once) and the words,
+     for the phone's light look and for its dark one -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/card" android:layout_width="match_parent" android:layout_height="48dp">
-    <FrameLayout android:id="@+id/row_at_s" android:layout_width="112dp" android:layout_height="48dp" android:layout_gravity="top|start" android:layout_marginStart="-6dp" />
-    <FrameLayout android:id="@+id/row_at_e" android:layout_width="112dp" android:layout_height="48dp" android:layout_gravity="top|end" android:layout_marginEnd="-6dp" />
-    <FrameLayout android:id="@+id/row_words" android:layout_width="match_parent" android:layout_height="48dp" />
+    <FrameLayout android:id="@+id/row_art" android:layout_width="match_parent" android:layout_height="48dp" />
+    <ImageView android:id="@+id/words_day" android:layout_width="match_parent" android:layout_height="48dp" android:scaleType="fitStart" android:alpha="@dimen/notif_day" android:importantForAccessibility="no" />
+    <ImageView android:id="@+id/words_night" android:layout_width="match_parent" android:layout_height="48dp" android:scaleType="fitStart" android:alpha="@dimen/notif_night" android:importantForAccessibility="no" />
     <Chronometer android:id="@+id/card_timer" android:layout_width="wrap_content" android:layout_height="48dp" android:layout_marginStart="1dp" android:gravity="center_vertical"
         android:fontFamily="sans-serif-black" android:textSize="27dp" android:textColor="@color/notif_ink" android:includeFontPadding="false" android:maxLines="1" android:visibility="gone" />
 </FrameLayout>

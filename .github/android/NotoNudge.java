@@ -299,6 +299,10 @@ final class NotoNudge extends NotoDay {
             if (!suits(d, slot, m, pic)) continue;
             int rest = (int) today - was("d." + d.name), kin = (int) today - was("f." + d.family);
             double v = Math.min(rest, 30) / 30. + luck.nextDouble() * .45 - (kin <= 0 ? .8 : kin == 1 ? .25 : 0) - (was("a." + d.words.charAt(0)) == (int) today ? .12 : 0);
+            String way = d.row.split(" ")[0];                                                       // how it's laid out in the list: another way each time
+            int again = (int) today - was("r." + way);
+            v -= again <= 0 ? 1 : again == 1 ? .45 : again < 4 ? .2 : 0;
+            if (way.equals("side")) v -= .25;                                                       // (words here, picture there: now and then)
             switch (d.needs) { // made for just this
                 case "#": case "G": case "F": v += .2; break;
                 case "R": case "K": v += .3; break;
@@ -315,6 +319,7 @@ final class NotoNudge extends NotoDay {
         boolean view = NotoScenes.of(pic)[1].startsWith("art_") && !pic.startsWith("week"), face = pic.startsWith("n_"), own = slot == Slot.OWN || slot == Slot.MISSED;
         int wide = d.wide, high = d.high, rows = d.rows;
         if (d.needs.equals("C") != (slot == Slot.SOON)) return false;
+        if (!NotoFit.suits(d.row, head, sub)) return false;                  // (at its normal size)
         if (m.habit && !d.needs.equals("L") && !d.needs.equals("T")) return false;              // (its icon is the picture)
         if (own && (high < 80 || wide < 150)) return false;                                     // (your own words can be long)
         if (head.length() > 26 && (rows == 1 || high < 60) || sub.length() > 30 && (high < 60 || wide < 150)) return false;
@@ -329,7 +334,7 @@ final class NotoNudge extends NotoDay {
             default:
         }
         switch (d.needs) {
-            case "L": return !view && !pic.startsWith("week") && !NotoDesigns.PALE.contains(pic);
+            case "L": return !view && !pic.startsWith("week");
             case "T": return !view && !pic.startsWith("week");
             case "V": case "U": return view;
             case "F": return face;
@@ -387,7 +392,7 @@ final class NotoNudge extends NotoDay {
         NotoDesigns.D d = NotoDesigns.of(m.design);
         keys.add("d." + m.design);
         keys.add("f." + (d == null ? "plain" : d.family));
-        if (d != null) keys.add("a." + d.words.charAt(0));
+        if (d != null) { keys.add("a." + d.words.charAt(0)); keys.add("r." + d.row.split(" ")[0]); }
         for (String k : keys) {
             Log l = log.computeIfAbsent(k, x -> new Log());
             l.last = (int) today;
