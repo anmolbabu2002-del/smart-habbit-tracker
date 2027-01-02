@@ -82,7 +82,6 @@ final class NotoCard {
                 v.setChronometer(R.id.card_timer, SystemClock.elapsedRealtime() + of.countdown, null, true);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) v.setChronometerCountDown(R.id.card_timer, true);
                 v.setViewVisibility(R.id.card_timer, View.VISIBLE);
-                if (v != small) v.setTextViewTextSize(R.id.card_title, android.util.TypedValue.COMPLEX_UNIT_SP, v == big ? 14 : 12);
             }
             if (does != null) {
                 v.setViewVisibility(R.id.card_do, View.VISIBLE);
