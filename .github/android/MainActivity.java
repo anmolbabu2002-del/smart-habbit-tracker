@@ -57,6 +57,7 @@ public class MainActivity extends BridgeActivity {
         // the app is off screen: now it's safe to change Noto's mood on the home screen
         AppIcon.appVisible = false;
         AppIcon.leftAt = SystemClock.elapsedRealtime();
+        HabitLock.prefs(getApplicationContext()).edit().putString("openedDay", HabitLock.today()).apply(); // (looked in today: NotoDay.looked)
         AppIcon.sync(getApplicationContext());
     }
 

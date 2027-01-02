@@ -159,7 +159,18 @@ def tap(words):
     return None
 
 
-def boot():
+def usable():
+    """The phone itself works: its own lock screen is away and stays away, and the screen isn't just black (its system screen can hang)"""
+    from PIL import Image
+    for _ in range(4):
+        time.sleep(4)
+        if phone() != 'screen Awake, its own lock screen false': return False
+    sh('screencap -p /sdcard/is.png'); adb('pull', '/sdcard/is.png', 'is.png')
+    try: return max(b for a, b in Image.open('is.png').convert('RGB').getextrema()) > 20
+    except Exception: return False
+
+
+def boot(again=3):
     adb('wait-for-device', timeout=240)
     for _ in range(120):
         if sh('getprop sys.boot_completed') == '1':
@@ -168,6 +179,9 @@ def boot():
     adb('root'); time.sleep(2); adb('wait-for-device')
     time.sleep(30)  # (it's very busy just after starting)
     sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'); settle(); home(); time.sleep(3)
+    if not usable():   # not the app's doing: the test phone hangs now and then
+        settle()
+        if not usable() and again: print('      the test phone itself hangs (black, or stuck on its own lock screen): started again', flush=True); adb('reboot'); time.sleep(5); boot(again - 1)
 
 
 def allow():
@@ -318,10 +332,10 @@ for i, late in enumerate([None, 0, 0.8, 2, 4]): # None: nothing woke it first, s
     stay.append(all(seen[-4:])); print('      opened', 'with an old icon' if late is None else f'{late} s after a change', ''.join('x' if s else '.' for s in seen), icon())
 note('opened just when its icon changes: it stays open', all(stay), stay)
 home(); time.sleep(3); sh(f'am force-stop {PKG}'); lock_on(DONE); allow(); time.sleep(4)
-for scene in ['flame', 'trophy', 'phone']:
+for scene in ['flame3', 'habit', 'city']:
     sent = sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.SHOW_CARD --es scene {scene}')
     card(f'pop-{scene}', 1.6)
-    if scene == 'flame':
+    if scene == 'flame3':
         there = sh('dumpsys notification --noredact')
         up = bool(re.search('NotificationRecord.*' + re.escape(PKG), there)) and 'habit_popups_v2' in there
         note('a reminder pops up', up)
@@ -331,10 +345,10 @@ for scene in ['flame', 'trophy', 'phone']:
 
 show = lambda s: sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.SHOW_CARD --es scene {s}')
 time.sleep(10); note('it goes by itself', popup() is None, popup())
-home(); show('trophy'); time.sleep(2); sh(f'input tap {W // 2} {int(150 * DP)}'); time.sleep(5); note('a tap on it opens the app', front() == PKG and popup() is None, front()); home(); time.sleep(1)
+home(); show('gold'); time.sleep(2); sh(f'input tap {W // 2} {int(150 * DP)}'); time.sleep(5); note('a tap on it opens the app', front() == PKG and popup() is None, front()); home(); time.sleep(1)
 show('phone'); time.sleep(2); sh(f'input swipe {W // 2} {int(150 * DP)} {W // 2} {int(40 * DP)} 120'); time.sleep(1); note('a swipe sends it away', popup() is None, popup())
 sh('cmd statusbar expand-notifications'); card('shade', 2.5); sh('cmd statusbar collapse'); time.sleep(1)
-start(OPEN); sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1'); time.sleep(3); show('flame'); time.sleep(2); w = popup(); there = sh('dumpsys notification --noredact')
+start(OPEN); sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1'); time.sleep(3); show('flame3'); time.sleep(2); w = popup(); there = sh('dumpsys notification --noredact')
 note('on its side (a film, a game): the phone shows it its own way', w is None and re.search(r'NotificationRecord[^\n]*7338[^\n]*channel=habit_popups_v2', there) is not None, [w, re.findall(r'NotificationRecord[^\n]*7338[^\n]*', there)[:1]])
 card('sideways', 0); sh('settings put system user_rotation 0'); time.sleep(3); home()
 
@@ -371,10 +385,10 @@ def state(**v):
     sh(f'am force-stop {PKG}'); put('<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map>' + ''.join(tag(k, x) for k, x in v.items()) + '</map>'); sh(f'rm -f {DIAG}')
 
 
-def at(day, hhmm, sec=5, wake=True):
+def at(day, hhmm, sec=5, wake=True, look=True):
     """It's this time now (the app's own clock doesn't follow a clock set by hand, so it starts afresh), and the phone is in use"""
     time.sleep(3); sh(f'am force-stop {PKG}; rm -f /data/data/{PKG}/shared_prefs/ultradian_clock.xml'); sh(f"date {day:%m%d}{hhmm.replace(':', '')}{day:%Y}.{sec:02d}")
-    sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard')
+    if look: sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard')
     if wake: sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.HABIT_LOCK_CHECK'); time.sleep(4)
 
 
@@ -463,6 +477,83 @@ changed(); at(friday, '10:31'); widget('weekdone'); r = rows(); note('the week i
 state(**{**lost, 'more': 10}); uid = sh(f'stat -c %u /data/data/{PKG}'); sh(f'cd /data/data/{PKG}/files/habit_art; for k in 0 1 2 3 4 5 6 7 8 9; do cp gym.png more$k.png; done; chown {uid}:{uid} *; restorecon -R .')
 at(friday, '10:31'); widget('many'); r = rows(); note('twelve habits: all of them in a widget placed by Android', r[:1] == [('12', 'Tap to see today’s habits')] and 'widget: placed' in sh(f'cat {DIAG}'), r)
 
+def press(words):
+    """Taps a button or row of any screen by its words"""
+    for _ in range(8):
+        seen = sh('uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; cat /data/local/tmp/ui.xml')
+        for text, x1, y1, x2, y2 in re.findall(r'text="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', seen):
+            if any(w.lower() in text.lower() for w in words):
+                sh(f'input tap {(int(x1) + int(x2)) // 2} {(int(y1) + int(y2)) // 2}'); time.sleep(2)
+                return text
+        time.sleep(1.5)
+    print('      not on screen:', words, re.findall(r'text="([^"]+)"', seen)[:25], flush=True)
+    return None
+
+
+# a reminder is one card that stays a while: fixed, and its time only starts once it's been seen
+def cards():
+    """Noto's own reminders in the list: number, fixed or not, how long they stay (minutes)"""
+    out = []
+    for b in re.split(r'\n\s*NotificationRecord\(', sh('dumpsys notification --noredact'))[1:]:
+        m = re.search(r'pkg=' + re.escape(PKG) + r'[^\n]* id=(\d+)', b); f = re.search(r'flags=([^\n]*)', b); t = re.search(r'timeout=(\d+|[\w+]+)', b)
+        if m and 7330 <= int(m[1]) <= 7339: out.append((int(m[1]), (('ONGOING' in f[1] or bool(int((re.match(r'0x([0-9a-f]+)', f[1]) or [0, '0'])[1], 16) & 2)) if f else None), t[1] if t else None, [x for x in re.findall(r'android\.(?:title|text)=\w+ \(([^)]*)\)', b)][:2]))
+    return out
+def frames(name, n=5):
+    """The card arriving, a few moments after each other: its picture moves once and then rests"""
+    sh('am broadcast -f 32 -n %s/.HabitLockReceiver -a %s.SHOW_CARD --es scene %s >/dev/null; for i in %s; do screencap -p /sdcard/f$i.png; done' % (PKG, PKG, name, ' '.join(map(str, range(n)))))
+    for i in range(n):
+        sh(f'cp /sdcard/f{i}.png /sdcard/card.png'); adb('pull', '/sdcard/card.png', 'card.png')
+        try:
+            from PIL import Image
+            im = Image.open('card.png').convert('RGB'); im.crop((0, 0, im.width, im.height // 4)).resize((im.width // 2, im.height // 8)).save('card.jpg', quality=80)
+            text = base64.b64encode(open('card.jpg', 'rb').read()).decode()
+            for k in range(0, len(text), 4000): print(f'LOOK-move-{name}-{i} ' + text[k:k + 4000])
+        except Exception as e: print('      no picture:', e)
+good = {**lost, 'did': True, 'streak': 12, 'streakIfDone': 13, 'cryos': 2, 'lastTick': iso(ago(1)), 'doneDay': iso(ago(1)), 'weekMarks': 'dddd...'}
+state(**good); home(); at(friday, '10:31'); c = cards(); card('fixed', 0)
+note('an ordinary one waits in the list like any notification', len(c) == 1 and c[0][1] is False, c)
+time.sleep(9); sh('cmd statusbar expand-notifications'); time.sleep(2); card('ordinary-shade', 0); sh('cmd statusbar collapse')
+late = {**good, 'cryos': 0, 'cryoWeek': iso(ago(4)), 'lockUntil': 1260}
+state(**late); home(); sh('input keyevent KEYCODE_SLEEP'); time.sleep(2); at(friday, '22:42', look=False); c = cards(); note('a streak that ends tonight: fixed, and it waits for you to see it', len(c) == 1 and c[0][1] is True and ':[0,' in html.unescape(saved('cardsUp')), [c, saved('cardsUp')])
+sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'); w = None
+for _ in range(40): # (within a minute, even if Android keeps the unlock from a sleeping app)
+    time.sleep(2); w = popup()
+    if w: break
+card('seen-now', 1); c = cards(); note('picked up: there it is on the screen, and its time starts', w is not None and w >= 150 and len(c) == 1 and ':[0,' not in html.unescape(saved('cardsUp')), [w, c, saved('cardsUp')])
+state(**good); home(); at(friday, '10:31'); time.sleep(10); a = cards(); tick('read'); time.sleep(3); b = cards(); note('one habit ticked: what it said may not be true any more, so it leaves', len(a) == 1 and not b, [a, b])
+state(**good); home(); at(friday, '10:31'); time.sleep(10); tick('read'); tick('gym'); f = icon(); note('the day is done: the card leaves too', not cards() and f == ['IconDone'], [cards(), f])
+state(**good); home(); at(friday, '15:31'); card('soon', 1); time.sleep(8); c = cards(); note('before the lock: the countdown, fixed', len(c) == 1 and c[0][0] == 7332 and c[0][1] is True, c); sh('cmd statusbar expand-notifications'); card('soon-shade', 2); sh('cmd statusbar collapse')
+at(friday, '16:05'); sh('cmd statusbar expand-notifications'); card('locked-shade', 3); sh('cmd statusbar collapse'); c = cards(); note('the lock has its own card, and the countdown is gone', not c, c)
+state(**good); home(); at(friday, '10:02')
+for name in ['dawn', 'flame3']: frames(name); time.sleep(3)
+# what the designs look like on a phone: one under the other on a few pages
+def page(name, looks):
+    from PIL import Image
+    shots = []
+    for s in looks:
+        sh(f"am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.SHOW_CARD --es scene '{s}'"); time.sleep(2.2); sh('screencap -p /sdcard/card.png'); adb('pull', '/sdcard/card.png', 'card.png')
+        im = Image.open('card.png').convert('RGB'); shots.append(im.crop((0, int(28 * DP), im.width, int(228 * DP))).resize((im.width // 3, int(200 * DP) // 3)))
+    w, h = shots[0].size; out = Image.new('RGB', (w * 3, h * ((len(shots) + 2) // 3)))
+    for i, x in enumerate(shots): out.paste(x, (i % 3 * w, i // 3 * h))
+    out.save('card.jpg', quality=72); text = base64.b64encode(open('card.jpg', 'rb').read()).decode()
+    for k in range(0, len(text), 4000): print(f'LOOK-page-{name} ' + text[k:k + 4000])
+page('a', ['lt_right:i_shoe:Less_thinking._More_doing.', 'lt_left:p_bonsai:Steady_wins.', 'lt_top:i_target:Your_turn.', 'lt_huge:p_cherry:Small_thing._Big_pattern.', 'blocks:i_star:One_step._Then_see.', 'discs:i_star:Push_on.', 'slab:i_star:Keep_your_word.', 'ring:i_star:One_more_and_the_day_is_yours.', 'num3d:i_star:12_days~Tonight_decides.', 'numcut:i_star:12_days~Tonight_decides.', 'grid:i_star:12_days~Keep_the_flame.', 'date:i_star:New_week._First_mark.'])
+page('b', ['sayorange:i_star:Boring_works.', 'sayecho:i_star:Your_turn.', 'sayunder:i_star:Quiet_work.', 'viewlow:lake:Quiet_start._Strong_day.', 'viewflip:m_k2:Keep_climbing.', 'meshday:i_star:Your_turn.', 'shapes:i_star:Small_thing._Big_pattern.', 'ticks:i_star:Proof_over_plans.', 'says:n_smug:Instagram?_Already?', 'peeks:n_hi:Look_who_is_back.', 'page:i_star:Your_turn.', 'note:i_star:You_said_you_would.'])
+page('c', ['chat:i_star:Just_begin.', 'onright:p_maple:Slow_is_fine.', 'onleft:medal:Enjoy_this_one.', 'onhuge:flame3:12_days~Keep_the_flame.', 'week:week5:5_perfect_days._Keep_it.', 'lt_left:habit:बिहान_हिँड्नु~Your_usual_time.', 'onright:habit:Gym~Your_usual_time.', 'lockink:ring:until_your_apps_lock', 'lockorange:ring:until_your_apps_lock', 'plain:i_star:Ahead_of_last_week.', 'plainpic:i_trophy:Level_with_your_best_today.', 'dots:i_star:Aim_small._Hit_daily.'])
+# the same in the list, at the size it normally has: complete, without pulling anything open
+def inlist(name, looks):
+    from PIL import Image
+    shots = []
+    for s in looks:
+        sh(f"am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.SHOW_CARD --es scene '{s}'"); time.sleep(1.5); sh('cmd statusbar expand-notifications'); time.sleep(2); sh('screencap -p /sdcard/card.png; cmd statusbar collapse'); adb('pull', '/sdcard/card.png', 'card.png'); time.sleep(.7)
+        im = Image.open('card.png').convert('RGB'); shots.append(im.crop((0, int(184 * DP), im.width, int(304 * DP))).resize((im.width // 2, int(120 * DP) // 2)))
+    w, h = shots[0].size; out = Image.new('RGB', (w * 2, h * ((len(shots) + 1) // 2)))
+    for i, x in enumerate(shots): out.paste(x, (i % 2 * w, i // 2 * h))
+    out.save('card.jpg', quality=78); text = base64.b64encode(open('card.jpg', 'rb').read()).decode()
+    for k in range(0, len(text), 4000): print(f'LOOK-rows-{name} ' + text[k:k + 4000])
+inlist('a', ['blocks:i_star:No_shortcuts_up_here.', 'ring:i_star:One_left._Finish_it.', 'num3d:i_star:12_days~Tonight_decides.', 'numcut:i_star:12_days~Keep_the_flame.', 'sayyellow:i_star:Turn_the_week_around.', 'viewflop:city:Friday._End_it_well.', 'viewlow:m_k2:Keep_climbing.', 'stairs:i_star:Somewhere_on_Mount_Fuji.', 'meshsun:i_star:Get_one_in_early.', 'says:n_smug:Instagram?_Already?', 'note:i_star:Not_in_the_mood?_Go_anyway.', 'chat:i_star:The_mood_comes_after.', 'onright:spark:Close_it_out.', 'onleft:habit:बिहान_हिँड्नु~Your_usual_time.', 'week:week5:5_perfect_days._Keep_it.', 'date:i_star:New_week._First_mark.', 'sayunder:i_star:Better_week_than_the_last.', 'discs:i_star:Turning_it_around._Good.'])
+sh('cmd uimode night yes'); time.sleep(3); home(); inlist('night', ['lt_huge:p_cherry:Small_thing._Big_pattern.', 'dots:i_star:Day_10~Further_than_ever.', 'meshday:i_star:Be_that_person_today.', 'sunrise:i_star:Last_week_you,_passed.', 'plain:i_star:Ahead_of_last_week.', 'sayorange:i_star:So_close.']); show('night'); card('dark-night', 2); sh('cmd statusbar expand-notifications'); card('dark-shade', 2); sh('cmd statusbar collapse; cmd uimode night no'); time.sleep(3)
+
 # a habit's own time, set on its calendar or in its editor. The app hasn't been opened that day: only the phone's alarm wakes it
 def own(n, secs=75):
     """Waits for the n-th time habits' own times went off; what each one was"""
@@ -491,19 +582,6 @@ sh(f'am force-stop {PKG}; rm -f /data/data/{PKG}/shared_prefs/ultradian_clock.xm
 
 print('\nWhat the lock wrote down:\n' + sh(f'cat /data/data/{PKG}/shared_prefs/ultradian_diag.xml').replace('&#10;', '\n')[:9000])
 # uninstall protection: with it on Android refuses, and its own way out still works
-def press(words):
-    """Taps a button or row of any screen by its words"""
-    for _ in range(8):
-        seen = sh('uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; cat /data/local/tmp/ui.xml')
-        for text, x1, y1, x2, y2 in re.findall(r'text="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', seen):
-            if any(w.lower() in text.lower() for w in words):
-                sh(f'input tap {(int(x1) + int(x2)) // 2} {(int(y1) + int(y2)) // 2}'); time.sleep(2)
-                return text
-        time.sleep(1.5)
-    print('      not on screen:', words, re.findall(r'text="([^"]+)"', seen)[:25], flush=True)
-    return None
-
-
 home(); time.sleep(2)
 print('     ', sh(f'dpm set-active-admin --user 0 {PKG}/.NotoGuard'))
 said = sh(f'pm uninstall {PKG}'); note('protected: Android refuses to uninstall it', 'Success' not in said and PKG in sh('pm list packages'), said[-160:])

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notifications stand on the phone's own white or black: each look has its own words (notif_row_words_*) -->
+<resources>
+    <color name="notif_ink">#1D2433</color>
+    <item name="notif_day" type="dimen" format="float">1</item>
+    <item name="notif_night" type="dimen" format="float">0</item>
+</resources>

@@ -741,39 +741,29 @@ public class HabitLockService extends Service {
         overlayPackage = null;
     }
 
+    /** Shown while the lock is on (Android wants one): how many habits stand between you and your apps */
     private Notification buildNotification() {
-        List<String> pending = HabitLock.pending(this);
         boolean focus = HabitLock.focusActive(this);
-        String text = focus
-                ? "Focus session: social apps unlock when the timer ends"
-                : pending.isEmpty()
-                ? "Social apps unlock when today's habits are done"
-                : pending.size() + (pending.size() == 1 ? " habit" : " habits") + " left: " + joinShort(pending);
-        Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
-        int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
-        PendingIntent pi = open == null ? null : PendingIntent.getActivity(this, 7303, open, flags);
         Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ? new Notification.Builder(this, CHANNEL)
                 : new Notification.Builder(this);
-        b.setContentTitle(focus ? "Focus mode is on" : "Habit Lock is on")
-                .setContentText(text)
-                .setStyle(new Notification.BigTextStyle().bigText(text + "\nYour locked apps stay locked until then."))
-                .setOngoing(true)
-                .setShowWhen(false);
-        int icon = R.drawable.ic_stat_noto;
-        b.setSmallIcon(icon != 0 ? icon : android.R.drawable.ic_lock_lock);
-        if (pi != null) b.setContentIntent(pi);
-        return b.build();
-    }
-
-    private static String joinShort(List<String> items) {
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < items.size() && i < 3; i++) {
-            if (i > 0) sb.append(", ");
-            sb.append(items.get(i));
+        b.setOngoing(true).setShowWhen(false).setOnlyAlertOnce(true).setSmallIcon(R.drawable.ic_stat_noto).setColor(0xFF1CB0F6).setContentIntent(NotoWidget.openIntent(this, null, 7303));
+        try {
+            NotoCard.Face f;
+            if (!focus && !NotoWidget.owed(this).isEmpty()) {
+                NotoNudge n = NotoWidget.day(this, new NotoNudge());
+                n.today = HabitReminders.dayNumber();
+                f = new NotoCard.Face(n.pick(NotoNudge.Slot.LOCKED), n); // (the same line until something is ticked)
+            } else {
+                f = new NotoCard.Face("onright", focus ? "hour" : "key", focus ? "Focus is on." : "Your apps are resting.");
+                f.sub = focus ? "Your apps are back when it ends" : "They open when today is done";
+            }
+            f.full = true;
+            NotoCard.draw(this, b, f);
+        } catch (Exception e) { // (the lock needs a notification, whatever happens)
+            b.setContentTitle(focus ? "Focus is on" : "Habit Lock is on");
         }
-        if (items.size() > 3) sb.append(" and ").append(items.size() - 3).append(" more");
-        return sb.toString();
+        return b.build();
     }
 
     private void stopEverything() {

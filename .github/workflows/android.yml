@@ -68,7 +68,7 @@ jobs:
       - name: What Noto says and shows (widget, icon, notifications), in every situation
         working-directory: .github/android
         run: |
-          javac -encoding UTF-8 -d "$RUNNER_TEMP/nl" NotoDay.java NotoLine.java NotoMood.java NotoNudge.java test/Noto*Test.java
+          javac -encoding UTF-8 -d "$RUNNER_TEMP/nl" NotoDay.java NotoScenes.java NotoDesigns.java NotoFit.java NotoLine.java NotoMood.java NotoNudge.java test/Noto*Test.java
           for t in NotoSmallTest NotoLineTest NotoMoodTest NotoNudgeTest; do java -cp "$RUNNER_TEMP/nl" com.anmoljha.ultradian.$t; done
 
       # What Gradle downloads doesn't change between builds: keep it, so they're quicker

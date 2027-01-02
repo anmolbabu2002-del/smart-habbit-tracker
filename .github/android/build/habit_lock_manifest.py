@@ -60,6 +60,14 @@ components = '''
                 android:value="Blocks the user's chosen social media apps until their daily habits are done" />
         </service>
         <service
+            android:name="com.anmoljha.ultradian.NotoHold"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Counts down the last half hour before the apps the user chose are locked" />
+        </service>
+        <service
             android:name="com.anmoljha.ultradian.NotoWidgetService"
             android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />

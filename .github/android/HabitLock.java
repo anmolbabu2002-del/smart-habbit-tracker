@@ -48,6 +48,7 @@ final class HabitLock {
 
     /** How things stand this morning. marks: each day since the app last looked, d done, c a Cryo, x missed, - nothing due */
     static final class Days {
+        int lost; String lostDay = ""; // the streak that ended since the app was last open, and on which day
         int cryos = 2, streak;
         final java.util.Map<String, Character> marks = new java.util.HashMap<>();
     }
@@ -86,7 +87,7 @@ final class HabitLock {
             for (NotoWidget.Habit h : NotoWidget.habits(c, -k)) if (h.req && !(h.added && o.streak > 0)) due = true; // a habit made that day can't cost a streak
             if (!due) { o.marks.put(d, '-'); continue; }
             if (o.streak > 0 && o.cryos > 0) { o.cryos--; o.marks.put(d, 'c'); }
-            else { o.streak = 0; o.marks.put(d, 'x'); }
+            else { if (o.streak > 0) { o.lost = o.streak; o.lostDay = d; } o.streak = 0; o.marks.put(d, 'x'); }
         }
         return o;
     }
@@ -360,6 +361,22 @@ final class HabitLock {
     static void cancelBeat(Context c) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         if (am != null) am.cancel(beatIntent(c));
+    }
+
+    /** A message waits for someone to look at the phone: check again in a minute. Like the safety catch it never wakes a
+     *  sleeping phone, so it goes off when the phone is next picked up; then it looks again until it's unlocked */
+    static void lookSoon(Context c) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager) c.getSystemService(Context.POWER_SERVICE);
+            android.app.KeyguardManager km = (android.app.KeyguardManager) c.getSystemService(Context.KEYGUARD_SERVICE);
+            long at = android.os.SystemClock.elapsedRealtime() + (pm.isInteractive() && km.isKeyguardLocked() ? 10_000 : 60_000);
+            PendingIntent pi = PendingIntent.getBroadcast(c, ALARM_REQUEST + 5, new Intent(c, HabitLockReceiver.class).setAction("com.anmoljha.ultradian.HABIT_LOCK_CHECK"), PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0));
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) am.set(AlarmManager.ELAPSED_REALTIME, at, pi);
+            else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME, at, pi);
+            else am.setExact(AlarmManager.ELAPSED_REALTIME, at, pi);
+        } catch (Exception ignored) { /* the regular check looks too */ }
     }
 
     /** The safety catch rang */

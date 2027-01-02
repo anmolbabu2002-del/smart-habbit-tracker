@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Swings out -->
+<set xmlns:android="http://schemas.android.com/apk/res/android">
+    <rotate android:fromDegrees="-22" android:toDegrees="0" android:pivotX="50%" android:pivotY="11%" android:startOffset="150" android:duration="1500" android:interpolator="@android:interpolator/bounce" />
+    <alpha android:fromAlpha="0" android:toAlpha="1" android:startOffset="150" android:duration="250" />
+</set>
