@@ -758,6 +758,7 @@ public class HabitLockService extends Service {
                 f = new NotoCard.Face("onright", focus ? "hour" : "key", focus ? "Focus is on." : "Your apps are resting.");
                 f.sub = focus ? "Your apps are back when it ends" : "They open when today is done";
             }
+            f.full = true;
             NotoCard.draw(this, b, f);
         } catch (Exception e) { // (the lock needs a notification, whatever happens)
             b.setContentTitle(focus ? "Focus is on" : "Habit Lock is on");

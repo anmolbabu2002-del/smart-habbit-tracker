@@ -52,7 +52,7 @@ final class HabitReminders {
     private static final String CHANNEL = "habit_popups_v2", OLD_CHANNEL = "habit_reminders";
     private static final String ALARM_CHANNEL = "habit_alarm_v1";
     // the same, when Noto shows the card itself (NotoPopup): they sound, but don't pop up a second time
-    private static final String SHOWN = "habit_shown_v1", ALARM_SHOWN = "habit_alarm_shown_v1";
+    static final String SHOWN = "habit_shown_v1", ALARM_SHOWN = "habit_alarm_shown_v1";
     private static final int ID = 7330, LOCK_ID = 7332, ALARM_ID = 7335, LAST_ID = 7337, TRY_ID = 7338, FIX_ID = 7339;
     private static final long MIN = 60_000L, WINDOW = 30 * MIN, RING = MIN, SNOOZE = 10 * MIN;
     private static final int MAX_SNOOZES = 3;
@@ -131,7 +131,7 @@ final class HabitReminders {
 
     private static void fix(Context c, NotificationManager nm, int m) {
         SharedPreferences p = HabitLock.prefs(c);
-        if (NotoNeeds.off(c).isEmpty()) { clear(nm, FIX_ID); return; }
+        if (NotoNeeds.off(c).isEmpty()) { clear(c, nm, FIX_ID); return; }
         if (!p.getBoolean("reminders", true)) return;
         int[] t = fixTimes(c);
         for (int i = 0; i < t.length; i++) {
@@ -305,7 +305,7 @@ final class HabitReminders {
         int m = HabitLock.minutesNow();
         boolean allDone = done(c);
         learn(c, now);
-        if (allDone) for (int id : new int[] {ID, LOCK_ID, LAST_ID}) clear(nm, id);
+        if (allDone) for (int id : new int[] {ID, LOCK_ID, LAST_ID}) clear(c, nm, id);
         sweep(c, nm);
         untrue(c, nm, now);
         timeUp(c, nm, now);
@@ -314,7 +314,7 @@ final class HabitReminders {
         String ringing = p.getString("ringIds", "");
         long ringAt = p.getLong("ringAt", 0);
         if (!ringing.isEmpty() && now >= ringAt + RING) {
-            clear(nm, ALARM_ID);
+            clear(c, nm, ALARM_ID);
             p.edit().remove("ringIds").remove("ringAt").apply();
             List<NotoWidget.Habit> left = pick(c, ringing);
             if (!left.isEmpty()) missed(c, nm, left);
@@ -434,12 +434,13 @@ final class HabitReminders {
     /** Puts one up. stays: so long once it's been seen (0 = like any notification, until the next one comes).
      *  The day's general ones take each other's place, so there's never a pile */
     private static void stay(Context c, NotificationManager nm, int id, NotoCard.Face f, long stays, long latest, boolean fixed, int until) {
-        if (id == ID || id == LOCK_ID || id == LAST_ID) for (int other : new int[] {ID, LOCK_ID, LAST_ID}) if (other != id) clear(nm, other);
+        if (id == ID || id == LOCK_ID || id == LAST_ID) for (int other : new int[] {ID, LOCK_ID, LAST_ID}) if (other != id) clear(c, nm, other);
         long now = System.currentTimeMillis(), end = ends(now, stays, latest);
         boolean seen = NotoPopup.free(c);
         JSONObject up = upNow(c);
         try { up.put("" + id, new JSONArray().put(seen ? end : 0).put(stays).put(now).put(latest).put(until)); } catch (Exception ignored) { /* can't be */ }
         HabitLock.prefs(c).edit().putString("cardsUp", up.toString()).apply();
+        if (id == LOCK_ID) { f.full = true; NotoHold.keep(c, id, f, latest); }
         Notification.Builder b;
         try { b = NotoCard.draw(c, builder(c, CHANNEL), f); }
         catch (Exception | OutOfMemoryError e) { // (the words matter more than the picture)
@@ -491,7 +492,7 @@ final class HabitReminders {
                 if (moved) p.edit().remove("reminderSent2").apply(); // (it comes again before the new time)
             }
             if (!gone) continue;
-            clear(nm, id);
+            clear(c, nm, id);
             up.remove("" + id);
         }
         p.edit().putString("cardsUp", up.toString()).apply();
@@ -520,7 +521,7 @@ final class HabitReminders {
                 double v = (stays > 0 ? 2 : now - since < 90 * MIN ? 1 : -2) + since / 1e13; // (an old ordinary one just waits in the list)
                 if (there.get(id) != null && v > most) { most = v; show = id; }
             }
-            if (end > 0 && now >= end || now >= latest) { clear(nm, id); continue; }
+            if (end > 0 && now >= end || now >= latest) { clear(c, nm, id); continue; }
             try { keep.put(k, new JSONArray().put(end).put(stays).put(since).put(latest).put(a.optInt(4, ALWAYS))); } catch (Exception ignored) { /* can't be */ }
         }
         HabitLock.prefs(c).edit().putString("cardsUp", keep.toString()).apply();
@@ -531,6 +532,7 @@ final class HabitReminders {
         Diag.log(c, "seen now: " + id);
         if (popsUp(c, CHANNEL)) onMain(() -> { // the first thing you see
             if (NotoPopup.show(c, id, n, c.getPackageManager().getLaunchIntentForPackage(c.getPackageName()), 9000)) return;
+            if (id == LOCK_ID && NotoHold.start(c, id, CHANNEL)) return;
             try { nm.notify(id, n); } catch (Exception ignored) { /* notifications turned off */ } // (the phone pops it up its own way)
         });
     }
@@ -714,7 +716,7 @@ final class HabitReminders {
 
     static void stopAlarm(Context c) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm != null) clear(nm, ALARM_ID);
+        if (nm != null) clear(c, nm, ALARM_ID);
         HabitLock.prefs(c).edit().remove("ringIds").remove("ringAt").apply();
     }
 
@@ -774,7 +776,7 @@ final class HabitReminders {
             for (android.service.notification.StatusBarNotification n : nm.getActiveNotifications()) {
                 android.os.Bundle e = n.getNotification().extras;
                 String ids = e == null ? null : e.getString("habits");
-                if (ids != null && (!HabitLock.today().equals(e.getString("day")) || pick(c, ids).isEmpty())) clear(nm, n.getId());
+                if (ids != null && (!HabitLock.today().equals(e.getString("day")) || pick(c, ids).isEmpty())) clear(c, nm, n.getId());
             }
         } catch (Exception ignored) { /* they go when they're tapped */ }
     }
@@ -801,7 +803,7 @@ final class HabitReminders {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         if ("widget".equals(scene)) { NotoWidget.picture(c); return; }
-        clear(nm, TRY_ID);
+        clear(c, nm, TRY_ID);
         NotoNudge n = NotoWidget.day(c, new NotoNudge());
         n.today = dayNumber() + n.now; // (another line every time)
         NotoNudge.Msg m = null;
@@ -859,7 +861,7 @@ final class HabitReminders {
         return NotoNeeds.go(c, i);
     }
 
-    private static Notification.Builder builder(Context c, String channel) {
+    static Notification.Builder builder(Context c, String channel) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && CHANNEL.equals(channel)) {
             NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
             NotificationChannel ch = new NotificationChannel(CHANNEL, "Habit reminders", NotificationManager.IMPORTANCE_HIGH);
@@ -885,13 +887,16 @@ final class HabitReminders {
     private static void post(Context c, NotificationManager nm, int id, Notification.Builder b) {
         onMain(() -> {
             // in use: Noto shows the whole card itself, and this one goes into the shade. Else it pops up the phone's way
-            if (popsUp(c, CHANNEL) && NotoPopup.show(c, id, b.build(), c.getPackageManager().getLaunchIntentForPackage(c.getPackageName()), 9000)) b.setChannelId(SHOWN);
+            String channel = CHANNEL;
+            if (popsUp(c, CHANNEL) && NotoPopup.show(c, id, b.build(), c.getPackageManager().getLaunchIntentForPackage(c.getPackageName()), 9000)) b.setChannelId(channel = SHOWN);
+            if (id == LOCK_ID && NotoHold.start(c, id, channel)) return;
             try { nm.notify(id, b.build()); } catch (Exception e) { Diag.log(c, "not sent: " + e.getClass().getSimpleName()); }
         });
     }
 
     /** Takes a notification away, with its card if that's still on the screen */
-    private static void clear(NotificationManager nm, int id) {
+    private static void clear(Context c, NotificationManager nm, int id) {
+        NotoHold.stop(c, id);
         nm.cancel(id);
         NotoPopup.hide(id);
     }

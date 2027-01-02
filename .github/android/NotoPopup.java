@@ -73,11 +73,13 @@ final class NotoPopup {
         return m;
     }
 
-    /** Shows this notification's opened card. tap: what a tap opens. On the main thread. False = it couldn't */
+    /** Shows this notification as a whole card. tap: what a tap opens. On the main thread. False = it couldn't */
     static boolean show(Context context, int id, Notification n, Intent tap, long stays) {
-        if (n.bigContentView == null || !can(context)) return false;
+        if (!can(context)) return false;
         final Context c = context.getApplicationContext();
         try {
+            android.widget.RemoteViews whole = NotoCard.card(c, n);
+            if (whole == null) return false; // (a plain one)
             take();
             host = (WindowManager) c.getSystemService(Context.WINDOW_SERVICE);
             final float d = size(c).density;
@@ -110,7 +112,7 @@ final class NotoPopup {
             box.addView(from);
 
             FrameLayout card = new FrameLayout(c);
-            card.addView(n.bigContentView.apply(c, card));
+            card.addView(whole.apply(c, card));
             card.setOutlineProvider(new ViewOutlineProvider() {
                 @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), 19 * d); }
             });

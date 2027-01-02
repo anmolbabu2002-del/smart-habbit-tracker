@@ -501,7 +501,11 @@ note('an ordinary one waits in the list like any notification', len(c) == 1 and 
 time.sleep(9); sh('cmd statusbar expand-notifications'); time.sleep(2); card('ordinary-shade', 0); sh('cmd statusbar collapse')
 late = {**good, 'cryos': 0, 'cryoWeek': iso(ago(4)), 'lockUntil': 1260}
 state(**late); home(); sh('input keyevent KEYCODE_SLEEP'); time.sleep(2); at(friday, '22:42', look=False); c = cards(); note('a streak that ends tonight: fixed, and it waits for you to see it', len(c) == 1 and c[0][1] is True and ':[0,' in html.unescape(saved('cardsUp')), [c, saved('cardsUp')])
-sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'); time.sleep(4); w = popup(); card('seen-now', 0); c = cards(); note('picked up: there it is on the screen, and its time starts', w is not None and w >= 150 and len(c) == 1 and ':[0,' not in html.unescape(saved('cardsUp')), [w, c, saved('cardsUp')])
+sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'); w = None
+for _ in range(40): # (within a minute, even if Android keeps the unlock from a sleeping app)
+    time.sleep(2); w = popup()
+    if w: break
+card('seen-now', 1); c = cards(); note('picked up: there it is on the screen, and its time starts', w is not None and w >= 150 and len(c) == 1 and ':[0,' not in html.unescape(saved('cardsUp')), [w, c, saved('cardsUp')])
 state(**good); home(); at(friday, '10:31'); time.sleep(10); a = cards(); tick('read'); time.sleep(3); b = cards(); note('one habit ticked: what it said may not be true any more, so it leaves', len(a) == 1 and not b, [a, b])
 state(**good); home(); at(friday, '10:31'); time.sleep(10); tick('read'); tick('gym'); f = icon(); note('the day is done: the card leaves too', not cards() and f == ['IconDone'], [cards(), f])
 state(**good); home(); at(friday, '15:31'); card('soon', 1); time.sleep(8); c = cards(); note('before the lock: the countdown, fixed', len(c) == 1 and c[0][0] == 7332 and c[0][1] is True, c); sh('cmd statusbar expand-notifications'); card('soon-shade', 2); sh('cmd statusbar collapse')
@@ -522,7 +526,19 @@ def page(name, looks):
 page('a', ['lt_right:i_shoe:Less_thinking._More_doing.', 'lt_left:p_bonsai:Steady_wins.', 'lt_top:i_target:Your_turn.', 'lt_huge:p_cherry:Small_thing._Big_pattern.', 'blocks:i_star:One_step._Then_see.', 'discs:i_star:Push_on.', 'slab:i_star:Keep_your_word.', 'ring:i_star:One_more_and_the_day_is_yours.', 'num3d:i_star:12_days~Tonight_decides.', 'numcut:i_star:12_days~Tonight_decides.', 'grid:i_star:12_days~Keep_the_flame.', 'date:i_star:New_week._First_mark.'])
 page('b', ['sayorange:i_star:Boring_works.', 'sayecho:i_star:Your_turn.', 'sayunder:i_star:Quiet_work.', 'viewlow:lake:Quiet_start._Strong_day.', 'viewflip:m_k2:Keep_climbing.', 'meshday:i_star:Your_turn.', 'shapes:i_star:Small_thing._Big_pattern.', 'ticks:i_star:Proof_over_plans.', 'says:n_smug:Instagram?_Already?', 'peeks:n_hi:Look_who_is_back.', 'page:i_star:Your_turn.', 'note:i_star:You_said_you_would.'])
 page('c', ['chat:i_star:Just_begin.', 'onright:p_maple:Slow_is_fine.', 'onleft:medal:Enjoy_this_one.', 'onhuge:flame3:12_days~Keep_the_flame.', 'week:week5:5_perfect_days._Keep_it.', 'lt_left:habit:बिहान_हिँड्नु~Your_usual_time.', 'onright:habit:Gym~Your_usual_time.', 'lockink:ring:until_your_apps_lock', 'lockorange:ring:until_your_apps_lock', 'plain:i_star:Ahead_of_last_week.', 'plainpic:i_trophy:Level_with_your_best_today.', 'dots:i_star:Aim_small._Hit_daily.'])
-sh('cmd uimode night yes'); time.sleep(3); home(); show('night'); card('dark-night', 2); sh('cmd statusbar expand-notifications'); card('dark-shade', 2); sh('cmd statusbar collapse; cmd uimode night no'); time.sleep(3)
+# the same in the list, at the size it normally has: complete, without pulling anything open
+def inlist(name, looks):
+    from PIL import Image
+    shots = []
+    for s in looks:
+        sh(f"am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.SHOW_CARD --es scene '{s}'"); time.sleep(1.5); sh('cmd statusbar expand-notifications'); time.sleep(2); sh('screencap -p /sdcard/card.png; cmd statusbar collapse'); adb('pull', '/sdcard/card.png', 'card.png'); time.sleep(.7)
+        im = Image.open('card.png').convert('RGB'); shots.append(im.crop((0, int(184 * DP), im.width, int(304 * DP))).resize((im.width // 2, int(120 * DP) // 2)))
+    w, h = shots[0].size; out = Image.new('RGB', (w * 2, h * ((len(shots) + 1) // 2)))
+    for i, x in enumerate(shots): out.paste(x, (i % 2 * w, i // 2 * h))
+    out.save('card.jpg', quality=78); text = base64.b64encode(open('card.jpg', 'rb').read()).decode()
+    for k in range(0, len(text), 4000): print(f'LOOK-rows-{name} ' + text[k:k + 4000])
+inlist('a', ['lt_left:p_bonsai:Nothing_to_explain._Just_start.', 'blocks:i_star:Proof_over_plans.', 'ring:i_star:One_more_and_the_day_is_yours.', 'num3d:i_star:12_days~Tonight_decides.', 'numcut:i_star:12_days~Tonight_decides.', 'sayyellow:i_star:Less_thinking._More_doing.', 'viewflip:m_k2:Keep_climbing.', 'viewlow:lake:Quiet_start._Strong_day.', 'viewflop:city:Your_turn.', 'meshsun:i_star:Steady_wins.', 'says:n_smug:Instagram?_Already?', 'note:i_star:You_said_you_would.', 'chat:i_star:Just_begin.', 'onright:spark:Slow_is_fine.', 'onleft:habit:बिहान_हिँड्नु~Your_usual_time.', 'week:week5:5_perfect_days._Keep_it.', 'date:i_star:New_week._First_mark.', 'sayecho:i_star:You_came_back._That’s_the_hard_part.'])
+sh('cmd uimode night yes'); time.sleep(3); home(); inlist('night', ['lt_huge:p_cherry:Small_thing._Big_pattern.', 'grid:i_star:12_days~Keep_the_flame.', 'meshday:i_star:Your_turn.', 'page:i_star:Your_turn.', 'plain:i_star:Ahead_of_last_week.', 'plainpic:i_trophy:Level_with_your_best_today.']); show('night'); card('dark-night', 2); sh('cmd statusbar expand-notifications'); card('dark-shade', 2); sh('cmd statusbar collapse; cmd uimode night no'); time.sleep(3)
 
 # a habit's own time, set on its calendar or in its editor. The app hasn't been opened that day: only the phone's alarm wakes it
 def own(n, secs=75):

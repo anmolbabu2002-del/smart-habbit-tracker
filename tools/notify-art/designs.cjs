@@ -7,7 +7,7 @@ let N = 0;
 const lin = (a, b, v = 'x1="0" y1="0" x2="0" y2="1"') => { const id = 'd' + ++N; return [`url(#${id})`, `<defs><linearGradient id="${id}" ${v}><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>`]; };
 const blur = (x, y, r, c, o, ry = r) => { const id = 'd' + ++N; return `<defs><radialGradient id="${id}"><stop offset="0" stop-color="${c}" stop-opacity="${o}"/><stop offset=".5" stop-color="${c}" stop-opacity="${o * .42}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient></defs><ellipse cx="${x}" cy="${y}" rx="${r}" ry="${ry}" fill="url(#${id})"/>`; };
 const fill = (a, b = a, v) => { const [g, d] = lin(a, b, v); return `${d}<rect width="420" height="128" fill="${g}"/>`; };
-const soft = (x, y, r, o = .24) => blur(x, y, r, '#3a4664', o, r * .34);
+const soft = (x, y, r, o = .24) => blur(x, y, r, '#3a4664', o, r * .34).replace('<ellipse', '<ellipse data-soft="1"');
 const white = () => fill('#ffffff', '#e8ecf4') + blur(300, 24, 200, '#ffffff', 1);
 /** A block seen from one corner */
 const block = (x, y, w, h, c) => { const e = w * .5, [a, d] = lin(mix(c, '#ffffff', .52), mix(c, '#ffffff', .22)), [b, f] = lin(c, mix(c, '#000000', .1)), [g, i] = lin(mix(c, '#000000', .16), mix(c, '#000000', .32)); return d + f + i + `<path d="M${x} ${y}l${-w} ${-e}v${-h}l${w} ${e}z" fill="${b}"/><path d="M${x} ${y}l${w} ${-e}v${-h}l${-w} ${e}z" fill="${g}"/><path d="M${x} ${y - h}l${-w} ${-e}l${w} ${-e}l${w} ${e}z" fill="${a}"/>`; };
@@ -45,68 +45,68 @@ const BEHIND = {
 };
 
 const INK = '#1d2433', W = '#ffffff', OR = '#f2711f';
-/** name: [family, needs, behind, its side, words, picture, extra, the words' own move, a row's colour]
+/** name: [family, needs, behind, its side, words, picture, extra, the words' own move]
  *  needs: - = nothing   L = a thing that looks good on white   T = any thing, on its own colour   V/U = a view, as it is or mirrored
  *         F = Noto   # = a number ("12 days")   G = a streak   R = some of today done   K = this week's marks
  *  words: [side, x, y, width, height, t/m/b = top, middle, bottom, biggest letters, rows, colour, colour of the last word, colour of the small line, s/c/e = lined up] */
 const w = (a, x, y, wd, h, v, max, rows, c, last = '', sub = c, al = a) => [a, x, y, wd, h, v, max, rows, c, last, sub, al];
 const o = (a, cx, cy, k) => [a, cx, cy, k];
 const DESIGNS = {
-  lt_right: ['lit', 'L', 'white', 'e', w('s', 20, 12, 168, 104, 'm', 26, 3, INK, '', '#6b7690'), o('e', 66, 62, .96), '', '', '#f1f4f9'],
-  lt_left: ['lit', 'L', 'cream', 's', w('e', 18, 12, 168, 104, 'm', 26, 3, INK, '', '#8a6a4c', 's'), o('s', 66, 62, .96), '', '', '#fff3e4'],
-  lt_top: ['lit', 'L', 'white', 'e', w('c', 0, 80, 276, 38, 'm', 22, 1, INK, '', '#6b7690'), o('c', 0, 41, .62), '', '', '#f1f4f9'],
-  lt_huge: ['lit', 'L', 'white', 'e', w('s', 20, 12, 134, 104, 'b', 25, 3, INK, OR, '#6b7690'), o('e', 78, 0, 2), '', '', '#f1f4f9'],
-  blocks: ['three', '-', 'blocks', 'e', w('s', 20, 12, 142, 104, 'm', 27, 3, INK, '', '#6b7690'), null, '', '', '#ff9a55'],
-  orbs: ['three', '-', 'orbs', 'e', w('s', 20, 12, 130, 104, 'm', 27, 3, INK, '', '#6b7690'), null, '', 'pop', '#1cb0f6'],
-  tiles: ['three', '-', 'tiles', 'e', w('s', 20, 12, 114, 104, 'm', 26, 3, INK, '', '#6b7690'), null, '', '', '#12c79b'],
-  arch: ['three', '-', 'arch', 'e', w('s', 20, 12, 142, 104, 'm', 27, 3, INK, '', '#6b7690'), null, '', '', '#ff9f5a'],
-  discs: ['three', '-', 'discs', 'e', w('s', 20, 12, 134, 104, 'm', 27, 3, INK, '', '#6b7690'), null, '', '', '#1cb0f6'],
-  slab: ['three', '-', 'white', 'e', w('c', 0, 24, 224, 62, 'm', 27, 2, W, '', '#ffe3cf'), null, 'slab', 'pop', '#ff8c42'],
-  ring: ['three', 'R', 'white', 'e', w('e', 16, 14, 168, 100, 'm', 23, 3, INK, '', '#6b7690', 's'), null, 'ring', '', '#ff9a55'],
-  num3d: ['number', '#', 'white', 'e', w('c', 0, 88, 276, 32, 'm', 19, 1, INK, '', '#6b7690'), null, 'num3d', 'pop', '#ff8c42'],
-  numcut: ['number', '#', 'ink', 'e', w('s', 20, 20, 138, 90, 'b', 27, 3, W, '', '#aab6d6'), null, 'numcut', '', '#101628'],
-  numbig: ['number', '#', 'orange', 'e', w('e', 18, 14, 134, 100, 'm', 24, 3, W, '#7c3208', '#ffe7d6', 's'), null, 'numbig', '', '#ff8c42'],
-  grid: ['number', 'G', 'cream', 'e', w('s', 20, 76, 272, 42, 'm', 20, 1, '#5a2a0c', '', '#a06a40'), null, 'grid', '', '#ff9a55'],
-  date: ['number', '-', 'sky', 's', w('e', 18, 12, 170, 104, 'm', 25, 3, INK, '', '#4f6b82', 's'), null, 'date', '', '#1cb0f6'],
-  sayorange: ['words', '-', 'orange', 'e', w('c', 0, 12, 280, 104, 'm', 48, 2, W, '#7c3208', '#ffe7d6'), null, 'caps', 'pop', '#ff8c42'],
-  sayink: ['words', '-', 'ink', 'e', w('s', 20, 14, 272, 100, 'b', 42, 2, W, '#ff8c42', '#8e9bbd'), null, '', '', '#151b2c'],
-  saysnow: ['words', '-', 'snow', 'e', w('s', 20, 12, 272, 104, 'm', 42, 2, INK, OR, '#6b7690'), null, '', '', '#ffffff'],
-  sayyellow: ['words', '-', 'yellow', 'e', w('e', 20, 14, 272, 100, 'b', 42, 2, INK, '', '#6b4f00'), null, '', 'pop', '#ffc93c'],
-  sayblue: ['words', '-', 'blue', 'e', w('s', 20, 14, 272, 100, 't', 40, 2, W, '#ffe06b', '#dff3ff'), null, '', '', '#1ca7ee'],
-  sayunder: ['words', '-', 'snow', 'e', w('c', 0, 12, 272, 88, 'm', 34, 2, INK, '', '#6b7690'), null, 'under', '', '#ffffff'],
-  sayecho: ['words', '-', 'violet', 'e', w('c', 0, 44, 290, 40, 'm', 36, 1, W, '', W), null, 'echo', '', '#7a4ce6'],
-  viewtop: ['view', 'V', '', '', w('s', 20, 14, 190, 100, 't', 24, 3, W), null, 'glow', '', ''],
-  viewlow: ['view', 'V', '', '', w('s', 20, 14, 200, 100, 'b', 24, 3, W), null, 'glow', '', ''],
-  viewflip: ['view', 'U', '', '', w('e', 20, 14, 190, 100, 't', 24, 3, W), null, 'glow', '', ''],
-  viewflop: ['view', 'U', '', '', w('e', 20, 14, 200, 100, 'b', 24, 3, W), null, 'glow', '', ''],
-  meshday: ['light', '-', 'meshday', 'e', w('c', 0, 12, 270, 104, 'm', 34, 2, W), null, '', 'rise', '#1db8cf'],
-  meshsun: ['light', '-', 'meshsun', 'e', w('s', 20, 14, 240, 100, 'b', 32, 2, W), null, '', '', '#ff7a55'],
-  meshnight: ['light', '-', 'meshnight', 'e', w('e', 20, 14, 240, 100, 't', 32, 2, W), null, '', 'rise', '#2a2050'],
-  meshmilk: ['light', '-', 'meshmilk', 'e', w('c', 0, 12, 270, 104, 'm', 32, 2, INK, '', '#5b6272'), null, '', '', '#eef3fb'],
-  shapes: ['flat', '-', 'shapes', 'e', w('s', 20, 12, 122, 104, 'm', 25, 3, W), null, '', '', '#12c79b'],
-  sunrise: ['flat', '-', 'sunrise', 'e', w('s', 18, 12, 146, 104, 't', 25, 3, '#6b2f08', '', '#a8622c'), null, '', '', '#ffc98e'],
-  stairs: ['flat', '-', 'stairs', 'e', w('s', 20, 12, 142, 104, 'm', 25, 3, W), null, '', '', '#1499e0'],
-  blooms: ['flat', '-', 'blooms', 'e', w('s', 20, 12, 124, 104, 'b', 25, 3, W, '#ffc800'), null, '', '', '#2b1f4d'],
-  pulse: ['flat', '-', 'pulse', 'e', w('s', 20, 14, 180, 54, 't', 20, 2, W), null, '', '', '#6c3bb0'],
-  way: ['flat', '-', 'way', 'e', w('s', 20, 14, 196, 66, 't', 24, 2, W), null, '', '', '#ff8c42'],
-  ticks: ['flat', '-', 'ticks', 'e', w('s', 32, 36, 200, 56, 'm', 20, 1, '#c2500f', '', '#a8622c'), null, 'pill', 'pop', '#ff8c42'],
-  dots: ['flat', '-', 'dots', 'e', w('s', 20, 12, 126, 104, 'm', 26, 3, W), null, '', '', '#101628'],
-  waves: ['flat', '-', 'waves', 'e', w('s', 20, 12, 250, 42, 't', 24, 1, W), null, '', '', '#1b95d8'],
-  says: ['noto', 'F', 'sky', 's', w('s', 130, 24, 160, 80, 'm', 21, 3, INK, '#1480c4', '#4f6b82'), o('s', 60, 64, .9), 'bubble', '', '#cdeeff'],
-  saysr: ['noto', 'F', 'cream', 'e', w('e', 130, 24, 160, 80, 'm', 21, 3, INK, OR, '#8a6a4c', 's'), o('e', 60, 64, .9), 'bubbler', '', '#ffe9d2'],
-  peeks: ['noto', 'F', 'meshsun', 'e', w('s', 20, 12, 120, 104, 'm', 24, 3, W), o('e', 78, 0, 2), '', '', '#ff7a55'],
-  page: ['paper', '-', 'lines', 's', w('s', 84, 57, 212, 44, 'm', 22, 1, INK, '', '#6b7690'), null, 'page', '', '#fffdf6'],
-  note: ['paper', '-', 'blue', 'e', w('c', 0, 24, 180, 78, 'm', 23, 3, '#5a4300', '', '#8a6c10'), null, 'note', 'pop', '#ffd84d'],
-  chat: ['paper', '-', 'snow', 'e', w('e', 32, 66, 210, 40, 'm', 19, 1, W, '', W), null, 'chat', 'rise', '#ffffff'],
-  onright: ['thing', 'T', '', '', w('s', 20, 14, 170, 100, 'b', 24, 3, W), o('e', 64, 62, .98), 'glow', '', ''],
-  onleft: ['thing', 'T', '', '', w('e', 18, 14, 166, 100, 'm', 24, 3, W, '', W, 's'), o('s', 66, 62, .98), 'glow', '', ''],
-  ontop: ['thing', 'T', '', '', w('c', 0, 80, 280, 38, 'm', 22, 1, W), o('c', 0, 41, .62), 'glow', '', ''],
-  onhuge: ['thing', 'T', '', '', w('s', 20, 14, 134, 100, 'm', 24, 3, W), o('e', 78, 0, 2), 'glow', '', ''],
+  lt_right: ['lit', 'L', 'white', 'e', w('s', 20, 12, 168, 104, 'm', 26, 3, INK, '', '#6b7690'), o('e', 66, 62, .96), '', ''],
+  lt_left: ['lit', 'L', 'cream', 's', w('e', 18, 12, 168, 104, 'm', 26, 3, INK, '', '#8a6a4c', 's'), o('s', 66, 62, .96), '', ''],
+  lt_top: ['lit', 'L', 'white', 'e', w('c', 0, 80, 276, 38, 'm', 22, 1, INK, '', '#6b7690'), o('c', 0, 41, .62), '', ''],
+  lt_huge: ['lit', 'L', 'white', 'e', w('s', 20, 12, 134, 104, 'b', 25, 3, INK, OR, '#6b7690'), o('e', 78, 0, 2), '', ''],
+  blocks: ['three', '-', 'blocks', 'e', w('s', 20, 12, 142, 104, 'm', 27, 3, INK, '', '#6b7690'), null, '', ''],
+  orbs: ['three', '-', 'orbs', 'e', w('s', 20, 12, 130, 104, 'm', 27, 3, INK, '', '#6b7690'), null, '', 'pop'],
+  tiles: ['three', '-', 'tiles', 'e', w('s', 20, 12, 114, 104, 'm', 26, 3, INK, '', '#6b7690'), null, '', ''],
+  arch: ['three', '-', 'arch', 'e', w('s', 20, 12, 142, 104, 'm', 27, 3, INK, '', '#6b7690'), null, '', ''],
+  discs: ['three', '-', 'discs', 'e', w('s', 20, 12, 134, 104, 'm', 27, 3, INK, '', '#6b7690'), null, '', ''],
+  slab: ['three', '-', 'white', 'e', w('c', 0, 24, 224, 62, 'm', 27, 2, W, '', '#ffe3cf'), null, 'slab', 'pop'],
+  ring: ['three', 'R', 'white', 'e', w('e', 16, 14, 168, 100, 'm', 23, 3, INK, '', '#6b7690', 's'), null, 'ring', ''],
+  num3d: ['number', '#', 'white', 'e', w('c', 0, 88, 276, 32, 'm', 19, 1, INK, '', '#6b7690'), null, 'num3d', 'pop'],
+  numcut: ['number', '#', 'ink', 'e', w('s', 20, 20, 138, 90, 'b', 27, 3, W, '', '#aab6d6'), null, 'numcut', ''],
+  numbig: ['number', '#', 'orange', 'e', w('e', 18, 14, 134, 100, 'm', 24, 3, W, '#7c3208', '#ffe7d6', 's'), null, 'numbig', ''],
+  grid: ['number', 'G', 'cream', 'e', w('s', 20, 76, 272, 42, 'm', 20, 1, '#5a2a0c', '', '#a06a40'), null, 'grid', ''],
+  date: ['number', '-', 'sky', 's', w('e', 18, 12, 170, 104, 'm', 25, 3, INK, '', '#4f6b82', 's'), null, 'date', ''],
+  sayorange: ['words', '-', 'orange', 'e', w('c', 0, 12, 280, 104, 'm', 48, 2, W, '#7c3208', '#ffe7d6'), null, 'caps', 'pop'],
+  sayink: ['words', '-', 'ink', 'e', w('s', 20, 14, 272, 100, 'b', 42, 2, W, '#ff8c42', '#8e9bbd'), null, '', ''],
+  saysnow: ['words', '-', 'snow', 'e', w('s', 20, 12, 272, 104, 'm', 42, 2, INK, OR, '#6b7690'), null, '', ''],
+  sayyellow: ['words', '-', 'yellow', 'e', w('e', 20, 14, 272, 100, 'b', 42, 2, INK, '', '#6b4f00'), null, '', 'pop'],
+  sayblue: ['words', '-', 'blue', 'e', w('s', 20, 14, 272, 100, 't', 40, 2, W, '#ffe06b', '#dff3ff'), null, '', ''],
+  sayunder: ['words', '-', 'snow', 'e', w('c', 0, 12, 272, 88, 'm', 34, 2, INK, '', '#6b7690'), null, 'under', ''],
+  sayecho: ['words', '-', 'violet', 'e', w('c', 0, 44, 290, 40, 'm', 36, 1, W, '', W), null, 'echo', ''],
+  viewtop: ['view', 'V', '', '', w('s', 20, 14, 190, 100, 't', 24, 3, W), null, 'glow', ''],
+  viewlow: ['view', 'V', '', '', w('s', 20, 14, 200, 100, 'b', 24, 3, W), null, 'glow', ''],
+  viewflip: ['view', 'U', '', '', w('e', 20, 14, 190, 100, 't', 24, 3, W), null, 'glow', ''],
+  viewflop: ['view', 'U', '', '', w('e', 20, 14, 200, 100, 'b', 24, 3, W), null, 'glow', ''],
+  meshday: ['light', '-', 'meshday', 'e', w('c', 0, 12, 270, 104, 'm', 34, 2, W), null, '', 'rise'],
+  meshsun: ['light', '-', 'meshsun', 'e', w('s', 20, 14, 240, 100, 'b', 32, 2, W), null, '', ''],
+  meshnight: ['light', '-', 'meshnight', 'e', w('e', 20, 14, 240, 100, 't', 32, 2, W), null, '', 'rise'],
+  meshmilk: ['light', '-', 'meshmilk', 'e', w('c', 0, 12, 270, 104, 'm', 32, 2, INK, '', '#5b6272'), null, '', ''],
+  shapes: ['flat', '-', 'shapes', 'e', w('s', 20, 12, 122, 104, 'm', 25, 3, W), null, '', ''],
+  sunrise: ['flat', '-', 'sunrise', 'e', w('s', 18, 12, 146, 104, 't', 25, 3, '#6b2f08', '', '#a8622c'), null, '', ''],
+  stairs: ['flat', '-', 'stairs', 'e', w('s', 20, 12, 142, 104, 'm', 25, 3, W), null, '', ''],
+  blooms: ['flat', '-', 'blooms', 'e', w('s', 20, 12, 124, 104, 'b', 25, 3, W, '#ffc800'), null, '', ''],
+  pulse: ['flat', '-', 'pulse', 'e', w('s', 20, 14, 180, 54, 't', 20, 2, W), null, '', ''],
+  way: ['flat', '-', 'way', 'e', w('s', 20, 14, 196, 66, 't', 24, 2, W), null, '', ''],
+  ticks: ['flat', '-', 'ticks', 'e', w('s', 32, 36, 200, 56, 'm', 20, 1, '#c2500f', '', '#a8622c'), null, 'pill', 'pop'],
+  dots: ['flat', '-', 'dots', 'e', w('s', 20, 12, 126, 104, 'm', 26, 3, W), null, '', ''],
+  waves: ['flat', '-', 'waves', 'e', w('s', 20, 12, 250, 42, 't', 24, 1, W), null, '', ''],
+  says: ['noto', 'F', 'sky', 's', w('s', 130, 24, 160, 80, 'm', 21, 3, INK, '#1480c4', '#4f6b82'), o('s', 60, 64, .9), 'bubble', ''],
+  saysr: ['noto', 'F', 'cream', 'e', w('e', 130, 24, 160, 80, 'm', 21, 3, INK, OR, '#8a6a4c', 's'), o('e', 60, 64, .9), 'bubbler', ''],
+  peeks: ['noto', 'F', 'meshsun', 'e', w('s', 20, 12, 120, 104, 'm', 24, 3, W), o('e', 78, 0, 2), '', ''],
+  page: ['paper', '-', 'lines', 's', w('s', 84, 57, 212, 44, 'm', 22, 1, INK, '', '#6b7690'), null, 'page', ''],
+  note: ['paper', '-', 'blue', 'e', w('c', 0, 24, 180, 78, 'm', 23, 3, '#5a4300', '', '#8a6c10'), null, 'note', 'pop'],
+  chat: ['paper', '-', 'snow', 'e', w('e', 32, 66, 210, 40, 'm', 19, 1, W, '', W), null, 'chat', 'rise'],
+  onright: ['thing', 'T', '', '', w('s', 20, 14, 170, 100, 'b', 24, 3, W), o('e', 64, 62, .98), 'glow', ''],
+  onleft: ['thing', 'T', '', '', w('e', 18, 14, 166, 100, 'm', 24, 3, W, '', W, 's'), o('s', 66, 62, .98), 'glow', ''],
+  ontop: ['thing', 'T', '', '', w('c', 0, 80, 280, 38, 'm', 22, 1, W), o('c', 0, 41, .62), 'glow', ''],
+  onhuge: ['thing', 'T', '', '', w('s', 20, 14, 134, 100, 'm', 24, 3, W), o('e', 78, 0, 2), 'glow', ''],
   // a clock running down to the lock (C)
-  lockring: ['clock', 'C', '', '', w('s', 20, 78, 170, 34, 'm', 18, 2, W), o('e', 64, 62, .98), 'glow', '', ''],
-  lockink: ['clock', 'C', 'ink', 'e', w('c', 0, 80, 276, 30, 'm', 18, 1, '#ffb27a'), null, '', '', '#151b2c'],
-  lockorange: ['clock', 'C', 'orange', 'e', w('e', 20, 78, 250, 34, 'm', 18, 1, '#7c3208'), null, '', '', '#ff8c42'],
-  week: ['number', 'K', '', '', w('s', 20, 66, 272, 50, 'm', 24, 1, W), null, 'glow', '', '#12c79b']
+  lockring: ['clock', 'C', '', '', w('s', 20, 78, 170, 34, 'm', 18, 2, W), o('e', 64, 62, .98), 'glow', ''],
+  lockink: ['clock', 'C', 'ink', 'e', w('c', 0, 80, 276, 30, 'm', 18, 1, '#ffb27a'), null, '', ''],
+  lockorange: ['clock', 'C', 'orange', 'e', w('e', 20, 78, 250, 34, 'm', 18, 1, '#7c3208'), null, '', ''],
+  week: ['number', 'K', '', '', w('s', 20, 66, 272, 50, 'm', 24, 1, W), null, 'glow', '']
 };
 /** What you'd say instead, crossed out or answered */
 const LATER = ['Later.', 'Tomorrow.', 'Someday.', 'Maybe.', 'Not now.', 'In a minute.', 'Next week.'], PUT_OFF = ['I’ll do it later', 'Maybe tomorrow?', 'Not in the mood', 'Just 5 more minutes', 'I’m a bit tired'];
