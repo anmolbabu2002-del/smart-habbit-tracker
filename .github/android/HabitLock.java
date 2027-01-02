@@ -363,6 +363,22 @@ final class HabitLock {
         if (am != null) am.cancel(beatIntent(c));
     }
 
+    /** A message waits for someone to look at the phone: check again in a minute. Like the safety catch it never wakes a
+     *  sleeping phone, so it goes off when the phone is next picked up; then it looks again until it's unlocked */
+    static void lookSoon(Context c) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager) c.getSystemService(Context.POWER_SERVICE);
+            android.app.KeyguardManager km = (android.app.KeyguardManager) c.getSystemService(Context.KEYGUARD_SERVICE);
+            long at = android.os.SystemClock.elapsedRealtime() + (pm.isInteractive() && km.isKeyguardLocked() ? 10_000 : 60_000);
+            PendingIntent pi = PendingIntent.getBroadcast(c, ALARM_REQUEST + 5, new Intent(c, HabitLockReceiver.class).setAction("com.anmoljha.ultradian.HABIT_LOCK_CHECK"), PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0));
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) am.set(AlarmManager.ELAPSED_REALTIME, at, pi);
+            else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME, at, pi);
+            else am.setExact(AlarmManager.ELAPSED_REALTIME, at, pi);
+        } catch (Exception ignored) { /* the regular check looks too */ }
+    }
+
     /** The safety catch rang */
     static void onBeat(Context c) {
         if (!isLockActive(c)) return;

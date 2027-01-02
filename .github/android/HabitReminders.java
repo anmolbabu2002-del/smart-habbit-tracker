@@ -444,7 +444,7 @@ final class HabitReminders {
         try { b = NotoCard.draw(c, builder(c, CHANNEL), f); }
         catch (Exception | OutOfMemoryError e) { // (the words matter more than the picture)
             Diag.log(c, "no picture: " + e.getClass().getSimpleName());
-            f.design = "plain";
+            f.design = "plainly";
             b = NotoCard.draw(c, builder(c, CHANNEL), f);
         }
         b.setOngoing(fixed).setAutoCancel(!fixed); // (opened but not done: a fixed one is still true)
@@ -538,6 +538,7 @@ final class HabitReminders {
     private static android.content.BroadcastReceiver watching;
     /** One is waiting to be seen: look at the very moment the phone is unlocked (if the phone lets Noto live; else within minutes) */
     private static synchronized void watch(Context context) {
+        HabitLock.lookSoon(context.getApplicationContext()); // (newer phones tell a sleeping app about an unlock only much later)
         if (watching != null) return;
         final Context c = context.getApplicationContext();
         watching = new android.content.BroadcastReceiver() {

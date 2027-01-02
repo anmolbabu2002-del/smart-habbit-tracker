@@ -1,18 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A notification, folded: phones give it 48 dp. Its words, in the colour of its design -->
+<!-- A notification at the size it normally has (phones give it 48 dp), complete by itself. NotoCard.row fills in
+     the parts of its design: what's behind, the picture (it pops once), and the words, which always fit -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/card" android:layout_width="match_parent" android:layout_height="48dp">
-    <ImageView android:id="@+id/card_back" android:layout_width="match_parent" android:layout_height="48dp" android:scaleType="centerCrop" android:importantForAccessibility="no" />
-    <ImageView android:id="@+id/card_front" android:layout_width="match_parent" android:layout_height="48dp" android:scaleType="centerCrop" android:importantForAccessibility="no" />
-    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="13dp" android:paddingEnd="13dp">
-        <ImageView android:id="@+id/card_pic_s" android:layout_width="38dp" android:layout_height="38dp" android:scaleType="fitCenter" android:layout_marginEnd="10dp" android:visibility="gone" android:importantForAccessibility="no" />
-        <Chronometer android:id="@+id/card_timer" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="7dp"
-            android:fontFamily="sans-serif-black" android:textSize="17sp" android:textColor="#FFFFFF" android:includeFontPadding="false" android:maxLines="1" android:visibility="gone" />
-        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-            <TextView android:id="@+id/card_title" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-black" android:textSize="15sp" android:textColor="#FFFFFF" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" />
-            <TextView android:id="@+id/card_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="1dp"
-                android:fontFamily="sans-serif-medium" android:textSize="12sp" android:textColor="#E6FFFFFF" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:visibility="gone" />
-        </LinearLayout>
-        <ImageView android:id="@+id/card_pic_e" android:layout_width="38dp" android:layout_height="38dp" android:scaleType="fitCenter" android:layout_marginStart="10dp" android:visibility="gone" android:importantForAccessibility="no" />
-    </LinearLayout>
+    <ImageView android:id="@+id/row_back" android:layout_width="match_parent" android:layout_height="48dp" android:scaleType="fitXY" android:visibility="gone" android:importantForAccessibility="no" />
+    <ImageView android:id="@+id/row_wide" android:layout_width="420dp" android:layout_height="48dp" android:layout_gravity="end" android:scaleType="fitXY" android:visibility="gone" android:importantForAccessibility="no" />
+    <ImageView android:id="@+id/row_view" android:layout_width="match_parent" android:layout_height="48dp" android:scaleType="centerCrop" android:visibility="gone" android:importantForAccessibility="no" />
+    <ImageView android:id="@+id/row_flip" android:layout_width="match_parent" android:layout_height="48dp" android:scaleType="centerCrop" android:scaleX="-1" android:visibility="gone" android:importantForAccessibility="no" />
+    <FrameLayout android:id="@+id/row_at_s" android:layout_width="80dp" android:layout_height="48dp" android:layout_gravity="top|start" />
+    <FrameLayout android:id="@+id/row_at_e" android:layout_width="80dp" android:layout_height="48dp" android:layout_gravity="top|end" />
+    <ImageView android:id="@+id/row_words_s" android:layout_width="match_parent" android:layout_height="48dp" android:scaleType="fitStart" android:visibility="gone" android:importantForAccessibility="no" />
+    <ImageView android:id="@+id/row_words_c" android:layout_width="match_parent" android:layout_height="48dp" android:scaleType="fitCenter" android:visibility="gone" android:importantForAccessibility="no" />
+    <ImageView android:id="@+id/row_words_e" android:layout_width="match_parent" android:layout_height="48dp" android:scaleType="fitEnd" android:visibility="gone" android:importantForAccessibility="no" />
+    <Chronometer android:id="@+id/card_timer" android:layout_width="wrap_content" android:layout_height="48dp" android:layout_marginStart="14dp" android:gravity="center_vertical"
+        android:fontFamily="sans-serif-black" android:textSize="25dp" android:textColor="#FFFFFF" android:includeFontPadding="false" android:maxLines="1" android:visibility="gone" />
 </FrameLayout>

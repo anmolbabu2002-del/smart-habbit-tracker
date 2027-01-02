@@ -54,6 +54,14 @@ final class NotoCard {
             e.putString("day", HabitLock.today());
             b.addExtras(e);
         }
+        if (f.design.startsWith("plain") && !f.design.equals("plainly")) { // it must fit on its rows as it is
+            boolean goesOn = !f.sub.isEmpty() && Character.isLowerCase(f.sub.charAt(0));
+            String title = goesOn ? line : f.head, text = goesOn ? "" : f.sub;
+            int cut = Math.max(title.indexOf(". "), title.indexOf("? "));
+            if (!fits(c, title, true, 0) && text.isEmpty() && cut > 0) { f.head = title.substring(0, cut + 1); f.sub = text = title.substring(cut + 2); title = f.head; b.setContentTitle(title).setContentText(text); }
+            if (!fits(c, title, true, 0) || !fits(c, text, false, 0)) f.design = new String[] {"saysnow", "sayink", "sayblue"}[Math.floorMod(f.luck, 3)];
+            else if (!fits(c, title, true, 52) || !fits(c, text, false, 52)) f.design = "plain"; // (no room for the picture)
+        }
         if (f.design.startsWith("plain")) { // like any other notification
             if (!f.sub.isEmpty() && Character.isLowerCase(f.sub.charAt(0))) { f.head = line; f.sub = ""; b.setContentTitle(line).setContentText(""); } // (one sentence, one row)
             if (f.design.equals("plainpic")) {
@@ -105,30 +113,64 @@ final class NotoCard {
             clock(big, t, f.countdown);
         }
 
-        RemoteViews small = new RemoteViews(c.getPackageName(), R.layout.notif_card_small), pop = new RemoteViews(c.getPackageName(), R.layout.notif_card);
-        int colour = d.row.isEmpty() ? 0xFF1A2033 : Color.parseColor(d.row);
-        boolean light = !own && (Color.red(colour) * .299 + Color.green(colour) * .587 + Color.blue(colour) * .114) > 190;
-        for (RemoteViews v : new RemoteViews[] {small, pop}) {
-            v.setInt(R.id.card, "setBackgroundColor", colour);
-            if (own) { v.setImageViewResource(R.id.card_back, pic(c, s[1])); if (view && front != 0) v.setImageViewResource(R.id.card_front, front); }
-            if (!d.pic.isEmpty() || icon != null) {
-                int at = d.pic.startsWith("s") ? R.id.card_pic_s : R.id.card_pic_e;
-                if (icon != null) v.setImageViewBitmap(at, icon); else v.setImageViewResource(at, moves);
-                v.setViewVisibility(at, View.VISIBLE);
-            }
-            boolean one = v == small && f.countdown == 0 && !f.sub.isEmpty() && line.length() <= 32; // (short enough for one row)
-            v.setTextViewText(R.id.card_title, one ? line : f.head);
-            if (!f.sub.isEmpty() && !one) { v.setTextViewText(R.id.card_text, f.sub); v.setViewVisibility(R.id.card_text, View.VISIBLE); }
-            if (light) { v.setTextColor(R.id.card_title, 0xFF1D2433); v.setTextColor(R.id.card_text, 0xFF5B6272); v.setTextColor(R.id.card_timer, 0xFF1D2433); }
-            if (f.countdown > 0) clock(v, R.id.card_timer, f.countdown);
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) for (RemoteViews v : new RemoteViews[] {small, pop, big}) v.setViewOutlinePreferredRadius(R.id.card, v == big ? 18 : 14, TypedValue.COMPLEX_UNIT_DIP);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            b.setStyle(new Notification.DecoratedCustomViewStyle()).setCustomContentView(small).setCustomBigContentView(big).setCustomHeadsUpContentView(pop);
+        RemoteViews row = row(c, d, f, s, icon, line);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { big.setViewOutlinePreferredRadius(R.id.card, 18, TypedValue.COMPLEX_UNIT_DIP); row.setViewOutlinePreferredRadius(R.id.card, 11, TypedValue.COMPLEX_UNIT_DIP); }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) { // (the row is also what the phone pops up itself)
+            b.setStyle(new Notification.DecoratedCustomViewStyle()).setCustomContentView(row).setCustomBigContentView(big);
         } else {
-            b.setContent(small).setStyle(new Notification.BigTextStyle().bigText(f.sub));
+            b.setContent(row).setStyle(new Notification.BigTextStyle().bigText(f.sub));
         }
         return b;
+    }
+
+    /** Does this fit on one row of a plain notification? */
+    private static boolean fits(Context c, String t, boolean title, int less) {
+        android.util.DisplayMetrics m = c.getResources().getDisplayMetrics();
+        Paint p = new Paint();
+        p.setTypeface(title ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        p.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, title ? 15.5f : 14, m));
+        return p.measureText(t) / m.density <= room(c) - less - (title ? 8 : 0);
+    }
+
+    /** How wide a notification's own space is (dp): what's left of the screen beside the app's icon and the arrow */
+    private static float room(Context c) {
+        android.util.DisplayMetrics m = c.getResources().getDisplayMetrics();
+        return Math.max(190, Math.min(420, Math.min(m.widthPixels, m.heightPixels) / m.density - 126));
+    }
+
+    /** The design at the size a notification normally has (48 dp high): all of it at a glance, nothing to pull open */
+    private static RemoteViews row(Context c, NotoDesigns.D d, Face f, String[] s, Bitmap icon, String line) {
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.notif_card_small);
+        boolean view = d.needs.equals("V") || d.needs.equals("U");
+        if (!d.row.isEmpty()) v.setInt(R.id.card, "setBackgroundColor", Color.parseColor(d.row));
+        int at = view ? (d.needs.equals("U") ? R.id.row_flip : R.id.row_view) : d.behind.isEmpty() ? R.id.row_back : R.id.row_wide;
+        int behind = view ? pic(c, "row_" + s[0]) : d.behind.isEmpty() ? pic(c, s[1].startsWith("art_") ? "bg_ink" : s[1]) : pic(c, "row_" + d.behind);
+        if (d.needs.equals("K")) behind = pic(c, "bg_mint");
+        v.setImageViewResource(at, behind != 0 ? behind : pic(c, "bg_ink"));
+        v.setViewVisibility(at, View.VISIBLE);
+        if (!d.slimPic.isEmpty()) {
+            String[] p = d.slimPic.split(" ");
+            boolean left = p[0].equals("s");
+            float q = Float.parseFloat(p[3]), mid = Float.parseFloat(p[1]), cy = Float.parseFloat(p[2]);
+            if (icon != null) { q = 34; cy = 24; }
+            int still = icon != null ? 0 : pic(c, "art_" + s[0] + "_s"), moves = pic(c, "art_" + s[0] + "_m");
+            RemoteViews quiet = still == 0 ? null : new RemoteViews(c.getPackageName(), R.layout.notif_row_still), thing = new RemoteViews(c.getPackageName(), R.layout.notif_row_pop);
+            if (quiet != null) quiet.setImageViewResource(R.id.part_art, still);
+            if (icon != null) thing.setImageViewBitmap(R.id.part_art, icon); else thing.setImageViewResource(R.id.part_art, moves != 0 ? moves : pic(c, "art_i_star_m"));
+            // its place in the slot (80 x 80, of which 48 show: a big one is cut off below)
+            float cx = left ? mid : 80 - mid;
+            for (RemoteViews x : new RemoteViews[] {quiet, thing}) if (x != null) {
+                x.setViewPadding(R.id.part, px(c, cx - q / 2), px(c, cy - q / 2), px(c, 80 - cx - q / 2), px(c, 80 - cy - q / 2));
+                v.addView(left ? R.id.row_at_s : R.id.row_at_e, x);
+            }
+        }
+        char how = d.slim.charAt(d.slim.length() - 1);
+        int w = how == 's' ? R.id.row_words_s : how == 'e' ? R.id.row_words_e : R.id.row_words_c;
+        v.setImageViewBitmap(w, rowWords(c, d, f, s));
+        v.setViewVisibility(w, View.VISIBLE);
+        v.setContentDescription(R.id.card, line);
+        if (f.countdown > 0) { v.setTextColor(R.id.card_timer, Color.WHITE); clock(v, R.id.card_timer, f.countdown); }
+        return v;
     }
 
     private static RemoteViews part(Context c, String layout, int art, Bitmap icon) {
@@ -324,6 +366,158 @@ final class NotoCard {
             } else q.text(r, X, b, l.size, colour, true, how);
         }
         for (int i = 0; i < sr.size(); i++) q.text(sr.get(i), X, top + l.rows.size() * lh + 4 + small * (i * 1.2f + .85f), small, quiet, false, how);
+        return bmp;
+    }
+
+    /** The words of the row, and what's drawn with them (tools/notify-art/rows.cjs draws the same: change both together) */
+    private static Bitmap rowWords(Context c, NotoDesigns.D d, Face f, String[] scene) {
+        float k = Math.min(3, Math.max(2, c.getResources().getDisplayMetrics().density)), W = room(c);
+        Bitmap bmp = Bitmap.createBitmap(Math.round(W * k), Math.round(48 * k), Bitmap.Config.ARGB_8888);
+        Canvas g = new Canvas(bmp);
+        g.scale(k, k);
+        Pen q = new Pen(g, font(c, true), font(c, false));
+        String[] r = d.slim.split(" "), v = d.words.split(" ");
+        float x = Float.parseFloat(r[0]), w = W - Float.parseFloat(r[1]), max = Float.parseFloat(r[2]), y = 4, h = 40;
+        int most = Integer.parseInt(r[3]), colour = Color.parseColor(v[8]), last = v[9].equals("-") ? 0 : Color.parseColor(v[9]), quiet = Color.parseColor(v[10]);
+        char how = r[4].charAt(0);
+        String head = f.head, sub = f.sub, extra = d.slimExtra;
+        int marks = d.needs.equals("K") && scene[0].startsWith("week") ? scene[0].charAt(4) - '0' : 0;
+
+        if (extra.startsWith("num")) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\d+").matcher(head);
+            String num = m.find() ? m.group() : "1";
+            head = head.replaceFirst("\\d+", "").trim();
+            boolean deep = extra.equals("num3d"), cut = extra.equals("numcut");
+            float z = cut ? 78 : 42;
+            z *= Math.min(1, 84 / q.wide(num, z, true));
+            if (cut) q.text(num, W - 6, 24 + z * .37f + 6, z, 0xFFFFC800, true, 'e');
+            else {
+                if (deep) for (int i = 4; i > 0; i--) q.text(num, 14 + i * .6f, 22 + z * .36f + i, z, 0xFFC95312, true, 's');
+                q.text(num, 14, 24 + z * .36f - (deep ? 2 : 0), z, deep ? ORANGE : Color.WHITE, true, 's');
+                float nw = q.wide(num, z, true) + 12;
+                x += nw; w -= nw;
+            }
+            if (head.isEmpty()) { head = sub; sub = ""; }
+        }
+        boolean goesOn = !sub.isEmpty() && Character.isLowerCase(sub.charAt(0));
+        if (!sub.isEmpty() && (goesOn || extra.equals("grid") || extra.equals("chat") || extra.equals("page"))) { // one sentence
+            head += (goesOn || head.matches(".*[.?!…]") ? " " : ". ") + sub;
+            sub = "";
+        }
+        if (extra.equals("caps") && head.length() <= 22) head = head.toUpperCase(java.util.Locale.ROOT);
+        switch (extra) {
+            case "grid": h = 22; break;
+            case "chat": y = 22; h = 20; break;
+            case "page": y = 20; h = 22; break;
+            case "slab": y = 7; h = 31; break;
+            case "under": h = 36; break;
+            case "bubble": case "bubbler": y = 7; h = 34; break;
+            case "pill": case "note": y = 8; h = 32; break;
+            default: if (marks > 0) { y = 23; h = 22; }
+        }
+        List<String> sr = new ArrayList<>();
+        float small = 0;
+        if (!sub.isEmpty()) {
+            sr.add(sub);
+            small = Math.min(12, w / q.wide(sub, 1, false));
+            String[] ws = sub.split(" ");
+            if (small < 9.5f && ws.length > 1) { // two rows, about as long
+                float best = 1e9f;
+                for (int i = 1; i < ws.length; i++) {
+                    String a = android.text.TextUtils.join(" ", java.util.Arrays.copyOfRange(ws, 0, i)), b = android.text.TextUtils.join(" ", java.util.Arrays.copyOfRange(ws, i, ws.length));
+                    float wd = Math.max(q.wide(a, 1, false), q.wide(b, 1, false));
+                    if (wd < best) { best = wd; sr = new ArrayList<>(java.util.Arrays.asList(a, b)); }
+                }
+                small = Math.min(10.5f, w / best);
+            }
+        }
+        float sh = sr.isEmpty() ? 0 : sr.size() * small * 1.2f + 1;
+        Lay l = Lay.of(q, head, w, h - sh, max, sr.isEmpty() ? most : 1);
+        float lh = l.size * 1.08f, all = l.rows.size() * lh + sh, top = y + (h - all) / 2, X = how == 's' ? x : how == 'e' ? x + w : x + w / 2, wide = 0;
+        for (String t : l.rows) wide = Math.max(wide, q.wide(t, l.size, true));
+        for (String t : sr) wide = Math.max(wide, q.wide(t, small, false));
+        float left = how == 's' ? x : how == 'e' ? x + w - wide : x + (w - wide) / 2;
+
+        switch (extra) {
+            case "slab":
+                q.box(8, 8, W - 16, 36, 13, 0x12000000); q.box(8, 6, W - 16, 36, 13, 0xFFC9571A); q.box(8, 3, W - 16, 36, 13, ORANGE);
+                q.line(22, 6.5f, W - 22, 6.5f, 1.6f, 0x70FFFFFF);
+                break;
+            case "pill": q.box(left - 12, top - 4, wide + 24, all + 8, (all + 8) / 2, Color.WHITE); break;
+            case "bubble": case "bubbler": {
+                boolean e = extra.equals("bubbler");
+                float bx = e ? 8 : 64, bw = W - 72, t = e ? bx + bw : bx, o = e ? 1 : -1;
+                q.box(bx, 5, bw, 38, 12, Color.WHITE);
+                Path p = new Path(); p.moveTo(t - o * 2, 19); p.lineTo(t + o * 6, 24); p.lineTo(t - o * 2, 29); p.close(); g.drawPath(p, q.p);
+                break;
+            }
+            case "note":
+                g.save(); g.translate(W / 2, 24); g.rotate(-1.4f);
+                q.box(-wide / 2 - 17, -21, wide + 36, 45, 3, 0x22000000); q.box(-wide / 2 - 18, -22.5f, wide + 36, 45, 3, 0xFFFFE169);
+                g.translate(-W / 2, -24);
+                break;
+            case "chat": {
+                String no = NotoDesigns.PUT_OFF[Math.floorMod(f.luck, NotoDesigns.PUT_OFF.length)];
+                q.box(8, 3, q.wide(no, 10.5f, false) + 16, 17, 8.5f, 0xFFE9EDF4); q.text(no, 16, 15, 10.5f, 0xFF5B6272, false, 's');
+                q.box(left - 11, 22, wide + 22, 23, 11, 0xFF1CB0F6);
+                break;
+            }
+            case "page": {
+                String no = NotoDesigns.LATER[Math.floorMod(f.luck, NotoDesigns.LATER.length)];
+                q.text(no, 34, 15.5f, 12, 0xFF9AA4B8, true, 's'); q.line(33, 11.8f, 35 + q.wide(no, 12, true), 11.8f, 1.5f, 0xFF9AA4B8); q.frame(15, 25, 11.5f, 11.5f, 3.5f, 1.8f, INK);
+                break;
+            }
+            case "date": {
+                java.util.Calendar t = TrustedClock.calendar();
+                q.box(12, 6, 40, 39, 9, 0x223A4664); q.box(12, 4, 40, 39, 9, Color.WHITE);
+                g.save(); Path p = new Path(); p.addRoundRect(new RectF(12, 4, 52, 43), 9, 9, Path.Direction.CW); g.clipPath(p); q.p.setColor(0xFFFF5A5A); g.drawRect(12, 4, 52, 16, q.p); g.restore();
+                q.text(new String[] {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"}[t.get(java.util.Calendar.DAY_OF_WEEK) - 1], 32, 13.2f, 8.5f, Color.WHITE, true, 'c');
+                q.text("" + t.get(java.util.Calendar.DAY_OF_MONTH), 32, 37.5f, 23, INK, true, 'c');
+                break;
+            }
+            case "ring": {
+                float part = 360f * f.done / Math.max(1, f.total);
+                q.arc(30, 23, 15.5f, 0, 360, 6.5f, 0xFFDBE2EE);
+                if (part > 0) { q.arc(30, 24.5f, 15.5f, -90, part, 6.5f, 0xFFC95312); q.arc(30, 23, 15.5f, -90, part, 6.5f, ORANGE); }
+                q.text(f.done + "/" + f.total, 30, 26.5f, f.total > 9 ? 8 : 10, INK, true, 'c');
+                break;
+            }
+            case "grid": { // the last twelve days or so, and today
+                float a = (W - 24.5f) / 15;
+                int now = Math.min(12, f.streak);
+                for (int i = 0; i < 15; i++) {
+                    float bx = 14 + i * a, b = a - 3.5f;
+                    b = Math.min(b, 14);
+                    if (i == now) q.frame(bx + .9f, 30.9f, b - 1.8f, b - 1.8f, 3, 1.8f, ORANGE); else q.box(bx, 30, b, b, 3.2f, i < now ? ORANGE : 0xFFF3DCC5);
+                }
+                break;
+            }
+            case "echo": for (int o : new int[] {-1, 1}) q.text(l.rows.get(0), X, top + lh * .8f + o * lh * .95f, l.size, 0x38FFFFFF, true, how); break;
+            default:
+        }
+        for (int i = 0; i < (marks > 0 ? 7 : 0); i++) { // the week so far
+            float cx = 21 + i * 19;
+            if (i >= marks) { q.l.setStrokeWidth(1.8f); q.l.setColor(i == marks ? Color.WHITE : 0x55FFFFFF); g.drawCircle(cx, 13, 6.1f, q.l); continue; }
+            q.box(cx - 7, 6, 14, 14, 7, Color.WHITE);
+            Path p = new Path(); p.moveTo(cx - 3, 13.2f); p.lineTo(cx - .8f, 15.4f); p.lineTo(cx + 3.2f, 10.8f);
+            q.l.setStrokeWidth(2); q.l.setColor(0xFF0F9B76); g.drawPath(p, q.l);
+        }
+        if (extra.equals("glow") || f.countdown > 0 && colour == Color.WHITE) q.p.setShadowLayer(3, 0, .7f, 0x80000000);
+        for (int i = 0; i < l.rows.size(); i++) {
+            String t = l.rows.get(i);
+            float b = top + lh * (i + .8f);
+            int cut = t.lastIndexOf(' ') + 1;
+            if (last != 0 && i == l.rows.size() - 1 && (cut > 0 || l.rows.size() > 1)) {
+                float wd = q.wide(t, l.size, true), sx = how == 's' ? X : how == 'e' ? X - wd : X - wd / 2;
+                q.text(t.substring(0, cut), sx, b, l.size, colour, true, 's');
+                q.text(t.substring(cut), sx + q.wide(t.substring(0, cut), l.size, true), b, l.size, last, true, 's');
+            } else q.text(t, X, b, l.size, colour, true, how);
+        }
+        for (int i = 0; i < sr.size(); i++) q.text(sr.get(i), X, top + l.rows.size() * lh + 1 + small * (i * 1.2f + .9f), small, quiet, false, how);
+        if (extra.equals("under")) {
+            Path p = new Path(); p.moveTo(left + wide * .1f, top + all + 2.5f); p.quadTo(left + wide * .5f, top + all - 1.5f, left + wide * .9f, top + all + 2);
+            q.l.setStrokeWidth(3.6f); q.l.setColor(ORANGE); g.drawPath(p, q.l);
+        }
         return bmp;
     }
 }
