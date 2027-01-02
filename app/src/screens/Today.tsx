@@ -22,6 +22,8 @@ import { stepReady } from '../lib/trial';
 import { play } from '../lib/sound';
 import { readUsage, type Usage } from '../lib/usage';
 import { bubbleFor } from '../lib/bubble';
+import { turn } from '../lib/noto/turn';
+import { momentary } from '../lib/insight';
 import { NotoSays } from '../components/NotoSays';
 import { NotoSeat, type Voice } from '../components/NotoSeat';
 import { useTwo } from '../lib/two';
@@ -90,7 +92,7 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
   const bubble = bubbleFor({
     two,
     habits: s.habits.length, dueToday: required.length, optional: shown.filter(h => !required.includes(h) && !doneToday(h)).map(h => h.name.trim()), hadHabits: !!s.hadHabits, bestStreak: s.bestStreak, left: pendingHabits(s).map(h => h.name.trim()), allDone, lockOn, lockFrom: lockHours().start, lockUntil: lockHours().end,
-    lockApps: lockedAppNames(s).length, now, streak, focusMinutes: s.focus.lastPlanned || 50, usage, step: stepReady(s), cryo, name: s.name
+    lockApps: lockedAppNames(s).length, now, streak, focusMinutes: s.focus.lastPlanned || 50, usage, step: stepReady(s), turn: turn().n, seen: turn().seen, doable: pendingHabits(s).find(momentary)?.name.trim(), cryo, name: s.name
   });
 
   // Noto's visits: the next habit to do (in the order they're shown)

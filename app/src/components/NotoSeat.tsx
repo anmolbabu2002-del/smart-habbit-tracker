@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { NotoArt } from './NotoArt';
 import { stillMotion } from './NotoActor';
-import { REST, VISEMES, visemeAt, type Face } from '../lib/noto/face';
-import { FEELS, type Feel, type Move } from '../lib/noto/feel';
+import { REST, VISEMES, visemeAt, type Face, type Fx } from '../lib/noto/face';
+import { FEELS, RARE, STARTS, type Feel, type Move } from '../lib/noto/feel';
+import { round } from '../lib/noto/turn';
 import type { Pace } from '../lib/noto/pace';
 import { hop } from '../lib/noto/act';
 
@@ -17,7 +18,7 @@ const base: Full = { ...REST, blush: 0, wink: 0 };
 const poseOf = (feel: Feel): Full => ({ ...base, ...FEELS[feel].sit });
 
 export function NotoSeat({ feel, voice }: { feel: Feel; voice: RefObject<Voice | null> }) {
-  const [f, draw] = useState<Full>(() => poseOf(feel)), box = useRef<HTMLSpanElement>(null), mood = useRef(feel), wake = useRef<() => void>(() => {});
+  const [f, draw] = useState<Full>(() => poseOf(feel)), [fx, show] = useState<{ fx: Fx[]; t: number } | null>(null), box = useRef<HTMLSpanElement>(null), mood = useRef(feel), wake = useRef<() => void>(() => {});
   useEffect(() => { mood.current = feel; wake.current(); }, [feel]);
 
   useEffect(() => {
@@ -26,6 +27,7 @@ export function NotoSeat({ feel, voice }: { feel: Feel; voice: RefObject<Voice |
     const now: Full = poseOf(felt);
     const go = () => { if (!raf) { prev = 0; raf = requestAnimationFrame(step); } };
     const doze = (ms: number, first = false) => { clearTimeout(nap); nap = window.setTimeout(() => life(first), ms); };
+    let odd = 4 + Math.floor(Math.random() * 6); // small things until a rare one
     let quiet = 0; // blinks until the next small thing
     /** At rest: a blink every few seconds, and after two or three of them one small thing */
     const life = (first: boolean) => {
@@ -33,7 +35,7 @@ export function NotoSeat({ feel, voice }: { feel: Feel; voice: RefObject<Voice |
       if (!away && !said && !act) {
         const list = FEELS[mood.current].now, t = performance.now();
         if (first || quiet-- > 0 || !list.length) { if (first) quiet = 1; blink = t; }
-        else { const o = list.filter(x => x !== last), pick = o[Math.floor(Math.random() * o.length)] || list[0]; last = pick; act = { m: pick, from: t }; quiet = 1 + Math.floor(Math.random() * 2); }
+        else { const rare = RARE[mood.current], o = rare && odd-- <= 0 ? rare : list.filter(x => x !== last); if (o === rare) odd = 8 + Math.floor(Math.random() * 8); const pick = o[Math.floor(Math.random() * o.length)] || list[0]; last = pick; act = { m: pick, from: t }; quiet = 1 + Math.floor(Math.random() * 2); }
         go();
       }
       doze(2600 + Math.random() * 2000);
@@ -59,14 +61,14 @@ export function NotoSeat({ feel, voice }: { feel: Feel; voice: RefObject<Voice |
       if (act) { const s = t - act.from; if (s > act.m.ms) act = null; else if (s >= 0) { moving = true; const g = act.m.f(s / 1000); for (const k in g) { if (lips && MOUTH.includes(k)) continue; (want as Record<string, number>)[k] = (g as Record<string, number>)[k]; } } else moving = true; }
       if (blink >= 0) { const s = t - blink; if (s > 150) blink = -1; else { moving = true; want.eyeOpen = Math.min(want.eyeOpen, 0); if (now.eyeOpen > 0.5) want.eyeHappy = 0.15; } }
       let far = 0;
-      for (const k in want) { const K = k as keyof Full, tau = MOUTH.includes(k) ? (lips ? 26 : 70) : k === 'lift' ? 14 : QUICK.includes(k) ? 42 : 95, d = want[K] - now[K]; now[K] += d * (1 - Math.exp(-dt / tau)); far = Math.max(far, Math.abs(d) / (/^arm|tilt|lift/.test(k) ? 40 : 1)); }
+      for (const k in want) { const K = k as keyof Full, tau = MOUTH.includes(k) ? (lips ? 26 : 70) : k === 'lift' ? 14 : k === 'spin' ? 60 : QUICK.includes(k) ? 42 : 95, d = want[K] - now[K]; now[K] += d * (1 - Math.exp(-dt / tau)); far = Math.max(far, Math.abs(d) / (/^arm|tilt|lift/.test(k) ? 40 : 1)); }
       const end = !moving && far < 0.012; if (end) Object.assign(now, want);
-      if (end || t - shown > 1000 / (slow > 0.35 ? 20 : 40) - 4) { shown = t; draw({ ...now }); }
+      if (end || t - shown > 1000 / (slow > 0.35 ? 20 : 40) - 4) { shown = t; draw({ ...now }); show(act?.m.fx ? { fx: act.m.fx, t: (t - act.from) / 1000 } : null); }
       if (end) { cancelAnimationFrame(raf); raf = 0; }
     };
     wake.current = go;
     const me: Voice = {
-      say: p => { const t = performance.now(), start = FEELS[mood.current].start; said = { p, from: t }; act = start ? { m: start, from: t + Math.max(0, p.a[0] - 250) } : null; blink = -1; clearTimeout(nap); doze(p.end + 3200, true); go(); },
+      say: p => { const t = performance.now(), list = STARTS[mood.current], start = list?.[round(list.length)]; said = { p, from: t }; act = start ? { m: start, from: t + Math.max(0, p.a[0] - 250) } : null; blink = -1; clearTimeout(nap); doze(p.end + 3200, true); go(); },
       hush: () => { if (said) { said = null; act = null; go(); } }
     };
     voice.current = me;
@@ -74,5 +76,5 @@ export function NotoSeat({ feel, voice }: { feel: Feel; voice: RefObject<Voice |
     return () => { cancelAnimationFrame(raf); clearTimeout(nap); if (voice.current === me) voice.current = null; wake.current = () => {}; };
   }, [voice]);
 
-  return <span ref={box} className="noto-sit" aria-hidden="true"><NotoArt f={f} wink={f.wink} size={ART} /></span>;
+  return <span ref={box} className="noto-sit" aria-hidden="true"><NotoArt f={f} wink={f.wink} fx={fx?.fx} t={fx?.t} size={ART} /></span>;
 }

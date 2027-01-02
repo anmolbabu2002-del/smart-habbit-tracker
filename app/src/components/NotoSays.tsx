@@ -4,31 +4,40 @@
 // the tab. All of it is CSS on opacity and transform, so it stays smooth on any phone.
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { Bubble } from '../lib/bubble';
+import { gistOf, heard, nextTurn, round, turn } from '../lib/noto/turn';
 import { paceOf } from '../lib/noto/pace';
 import type { Voice } from './NotoSeat';
 import { SPARK_MS } from '../lib/tickfx';
 
 const AWAY = 15000, GROW = 480;                      // ms: back within this, nothing is said again; the bubble first, then the words (lib/noto/pace.ts)
 const words = (t?: string) => (t || '').split(/\s+/).filter(Boolean);
-/** The message without its numbers: "Apps lock in 34 min" counting down isn't a new one */
-const gist = (b: Bubble | null) => `${b?.title}|${b?.line}`.replace(/\d+ habits?/g, '# habit').replace(/\d+/g, '#');
+/** A countdown ("Apps lock in 34 min") isn't a new message */
+const gist = (b: Bubble | null) => gistOf(b?.title, b?.line);
+/** What matters in the title, lit up now and then: "3 habits", "10 days", or the habit in "Gym next?". Nothing else */
+const markOf = (w: string[]) => { const i = w.findIndex(x => /^\d+$/.test(x)); return i >= 0 ? [i, i + 1] : /^(next|now|first)\?$/.test(w[w.length - 1] || '') ? w.map((_, j) => j).slice(0, -1) : []; };
 const covered = () => !!document.querySelector('.party, .peek, .page');
 let said: string | null = null;                      // since the app was opened
 
 type How = 'open' | 'new' | 'still';
+// how the bubble comes in, and how its words do: 4 x 4 ways, a different one each time. Dots: Noto thinks for a moment first
+const COMES = ['grow', 'dots', 'unroll', 'drop'], WORDS = ['rise', 'pop', 'mouth', 'fall'], DOTS = 1250;
+const styleOf = (n: number) => ({ come: COMES[round(4, n)], word: WORDS[round(4, n + Math.floor(n / 8) + 1)], mark: round(3, n) === 0 });
 
 export function NotoSays({ bubble, ready, fed, cheer, voice, onTap }: { bubble: Bubble | null; ready: boolean; fed: number; cheer: string; voice: RefObject<Voice | null>; onTap: () => void }) {
   const text = gist(bubble), box = useRef<HTMLElement | null>(null);
   const [run, setRun] = useState<{ text: string | null; how: How; id: number }>(() => ({ text: said, how: 'still', id: 0 }));
   const told = run.text === text, opening = run.text === null, busy = fed > 0;
-  const a = words(bubble?.title), b = words(bubble?.line), pace = paceOf(a, b, run.how === 'open' ? GROW : 0);
+  const a = words(bubble?.title), b = words(bubble?.line), { n, k } = turn(), style = styleOf(n), dots = run.how === 'open' && style.come === 'dots';
+  const pace = paceOf(a, b, run.how === 'open' ? dots ? DOTS : GROW : 0, k > 4 ? 0.72 : 1); // opened often today: a bit quicker
+  const key = style.mark && run.how !== 'still' ? markOf(a) : [];
 
   // leaving the app: the bubble waits, empty, for the next time it's opened
   useEffect(() => {
     let left = 0, was: string | null = said;
     const v = () => {
-      if (document.hidden) { left = Date.now(); was = said; said = null; setRun(r => ({ ...r, text: null })); }
+      if (document.hidden) { left = Date.now(); was = said; said = null; /* a new greeting waits for the next time */ setRun(r => ({ ...r, text: null })); }
       else if (left && Date.now() - left < AWAY) { said = was; setRun(r => ({ ...r, text: was, how: 'still' })); }
+      else if (left) nextTurn();
     };
     document.addEventListener('visibilitychange', v);
     return () => document.removeEventListener('visibilitychange', v);
@@ -40,7 +49,7 @@ export function NotoSays({ bubble, ready, fed, cheer, voice, onTap }: { bubble: 
     let t = 0;
     const begin = () => {
       if (covered() || document.hidden) { t = window.setTimeout(begin, 350); return; }
-      said = text; setRun(r => ({ text, how: r.text === null ? 'open' : 'new', id: r.id + 1 }));
+      said = text; heard(text); setRun(r => ({ text, how: r.text === null ? 'open' : 'new', id: r.id + 1 }));
     };
     hero.dataset.say = 'wait'; // Noto doesn't jump off to a habit before it's said (NotoVisit)
     t = window.setTimeout(begin, opening ? 420 : SPARK_MS + 150);
@@ -59,10 +68,10 @@ export function NotoSays({ bubble, ready, fed, cheer, voice, onTap }: { bubble: 
     return () => { clearTimeout(hush); clearTimeout(end); clearInterval(look); voice.current?.hush(); delete hero.dataset.say; };
   }, [run.id, told]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const spell = (list: string[], at: number[]) => list.map((w, i) => <i key={i} style={{ animationDelay: `${Math.round(at[i])}ms` }}>{w}{' '}</i>);
-  const body = <><b>{spell(a, pace.a)}</b><span>{spell(b, pace.b)}</span>{busy && <b key={cheer} className="cheer">{cheer}</b>}</>;
-  const cls = 'bubble' + (told ? run.how === 'still' ? '' : ' say ' + run.how : opening ? ' hush shut' : ' hush'), key = run.id;
+  const spell = (list: string[], at: number[], mark: number[] = []) => list.map((w, i) => <i key={i} className={mark.includes(i) ? 'mark' + (mark.includes(i + 1) ? ' on' : '') : undefined} style={{ animationDelay: `${Math.round(at[i])}ms`, ...(mark.includes(i) ? { ['--mark' as string]: `${Math.round(pace.a[pace.a.length - 1] + 420 + 260 * mark.indexOf(i))}ms` } : {}) }}>{w}{' '}</i>);
+  const body = <><b>{spell(a, pace.a, key)}</b><span>{spell(b, pace.b)}</span>{dots && told && <em className="dots" aria-hidden="true"><u /><u /><u /></em>}{busy && <b key={cheer} className="cheer">{cheer}</b>}</>;
+  const cls = 'bubble' + (told ? run.how === 'still' ? '' : ` say ${run.how} w-${style.word} c-${style.come}` : opening ? ' hush shut' : ' hush');
   return bubble?.reflect
-    ? <button key={key} ref={e => { box.current = e; }} type="button" className={cls + ' tap'} onClick={onTap}>{body}</button>
-    : <div key={key} ref={e => { box.current = e; }} className={cls}>{body}</div>;
+    ? <button key={run.id} ref={e => { box.current = e; }} type="button" className={cls + ' tap'} onClick={onTap}>{body}</button>
+    : <div key={run.id} ref={e => { box.current = e; }} className={cls}>{body}</div>;
 }

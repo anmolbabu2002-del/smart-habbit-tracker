@@ -17,11 +17,11 @@ function shapes(word: string, ms: number): Viseme[] {
   return out.length ? out : all.slice(0, 1);
 }
 
-export function paceOf(title: string[], line: string[], from: number): Pace {
+export function paceOf(title: string[], line: string[], from: number, speed = 1): Pace {
   const track: Track = [], beats: number[] = []; let t = from, ask = -1, cry = -1;
   const say = (list: string[], base: number, per: number, most: number) => {
     const ms = list.map(w => base + per * Math.min(12, w.length)), rest = list.map((w, i) => (i === list.length - 1 ? 0 : /[.!?]$/.test(w) ? 230 : /[,;:]$/.test(w) ? 130 : 0));
-    const sum = [...ms, ...rest].reduce((a, b) => a + b, 0), k = Math.min(1, most / Math.max(1, sum));
+    const sum = [...ms, ...rest].reduce((a, b) => a + b, 0), k = speed * Math.min(1, most / Math.max(1, sum));
     return list.map((w, i) => {
       const at = t, d = ms[i] * k, v = shapes(w, d);
       v.forEach((x, j) => track.push({ at: at + (j * d * 0.92) / v.length, v: x }));
@@ -31,7 +31,7 @@ export function paceOf(title: string[], line: string[], from: number): Pace {
     });
   };
   const a = say(title, 120, 24, 1700); beats.push(...a);
-  if (line.length) t += 380;
+  if (line.length) t += 380 * speed;
   const b = say(line, 85, 19, 2900);
   return { a, b, end: t, track, beats, ask, cry };
 }

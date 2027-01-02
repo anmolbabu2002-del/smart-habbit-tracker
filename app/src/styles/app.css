@@ -1635,10 +1635,20 @@ button.bubble:active { transform: scale(0.985); }
 .bubble.say i { animation: say-word 0.62s cubic-bezier(0.22, 0.9, 0.3, 1) backwards; }
 .bubble.say.open { transform-origin: -6px 50%; animation: say-grow 0.72s cubic-bezier(0.3, 1.35, 0.5, 1) backwards; }
 .bubble.say::after { content: ''; position: absolute; inset: -2px; border-radius: inherit; pointer-events: none; border: 2px solid var(--orange); box-shadow: 0 0 0 5px color-mix(in srgb, var(--orange) 16%, transparent); opacity: 0; animation: say-glow 2.6s ease-in-out 0.45s backwards; }
+/* four ways in for the words, four for the bubble: another pair each time the app opens */
+.bubble.say.w-pop i { animation-name: say-pop; animation-duration: 0.5s; animation-timing-function: cubic-bezier(0.3, 1.7, 0.5, 1); } .bubble.say.w-mouth i { animation-name: say-mouth; } .bubble.say.w-fall i { animation-name: say-fall; animation-timing-function: cubic-bezier(0.3, 1.5, 0.5, 1); }
+.bubble.say.open.c-unroll { animation-name: say-unroll; animation-duration: 0.8s; animation-timing-function: cubic-bezier(0.25, 0.9, 0.3, 1); } .bubble.say.open.c-drop { transform-origin: 50% 0; animation-name: say-drop; animation-duration: 0.85s; animation-timing-function: ease-out; }
+@keyframes say-pop { from { opacity: 0; transform: scale(0.4); } } @keyframes say-mouth { from { opacity: 0; transform: translateX(-22px) scale(0.8); } } @keyframes say-fall { from { opacity: 0; transform: translateY(-12px) rotate(-4deg); } }
+@keyframes say-unroll { from { opacity: 0; transform: scaleX(0.08); } 30% { opacity: 1; } } @keyframes say-drop { 0% { opacity: 0; transform: translateY(-26px) rotate(-2deg); } 45% { opacity: 1; transform: translateY(5px) rotate(1deg); } 70% { transform: translateY(-2px); } 100% { transform: none; } }
+.bubble .dots { position: absolute; left: 16px; top: 50%; margin-top: -5px; display: flex; gap: 7px; animation: say-dots 1.25s linear both; } .bubble .dots u { width: 9px; height: 9px; border-radius: 50%; background: var(--ink-soft); opacity: 0.55; animation: say-dot 0.52s ease-in-out 0.3s 2; } .bubble .dots u:nth-child(2) { animation-delay: 0.4s; } .bubble .dots u:nth-child(3) { animation-delay: 0.5s; }
+@keyframes say-dots { 0%, 15% { opacity: 0; } 30%, 88% { opacity: 1; } 100% { opacity: 0; } } @keyframes say-dot { 50% { transform: translateY(-6px); } }
+.bubble i.mark { position: relative; z-index: 0; } .bubble i.mark::after { content: ''; position: absolute; z-index: -1; left: -2px; right: 2px; bottom: 1px; height: 42%; border-radius: 5px; background: color-mix(in srgb, var(--orange) 34%, transparent); transform-origin: 0 50%; animation: say-mark 0.34s ease-out var(--mark, 0s) backwards; }
+.bubble i.mark.on::after { right: 0; border-radius: 5px 0 0 5px; } .bubble i.mark.on + i.mark::after { left: 0; } .bubble i.mark.on + i.mark:not(.on)::after { border-radius: 0 5px 5px 0; }
+@keyframes say-mark { from { transform: scaleX(0); } }
 @keyframes say-word { from { opacity: 0; transform: translateY(9px) scale(0.94); } }
 @keyframes say-grow { from { opacity: 0; transform: scale(0.35); } 45% { opacity: 1; } }
 @keyframes say-glow { 0%, 100% { opacity: 0; } 40% { opacity: 0.55; } }
-@media (prefers-reduced-motion: reduce) { .bubble.say i, .bubble.say.open, .bubble.say::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .bubble.say i, .bubble.say.open, .bubble.say::after, .bubble .dots, .bubble i.mark::after { animation: none; } .bubble .dots { display: none; } }
 .hero[data-away] .bubble > * { opacity: 0; }
 
 .nv-layer { position: absolute; inset: 0; pointer-events: none; z-index: 15; }
