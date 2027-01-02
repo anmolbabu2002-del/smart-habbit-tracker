@@ -514,7 +514,7 @@ def page(name, looks):
     shots = []
     for s in looks:
         sh(f"am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.SHOW_CARD --es scene '{s}'"); time.sleep(2.2); sh('screencap -p /sdcard/card.png'); adb('pull', '/sdcard/card.png', 'card.png')
-        im = Image.open('card.png').convert('RGB'); shots.append(im.crop((0, int(28 * DP), im.width, int(208 * DP))).resize((im.width // 3, int(180 * DP) // 3)))
+        im = Image.open('card.png').convert('RGB'); shots.append(im.crop((0, int(28 * DP), im.width, int(228 * DP))).resize((im.width // 3, int(200 * DP) // 3)))
     w, h = shots[0].size; out = Image.new('RGB', (w * 3, h * ((len(shots) + 2) // 3)))
     for i, x in enumerate(shots): out.paste(x, (i % 3 * w, i // 3 * h))
     out.save('card.jpg', quality=72); text = base64.b64encode(open('card.jpg', 'rb').read()).decode()
