@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The alarm rattles, then is still -->
+<set xmlns:android="http://schemas.android.com/apk/res/android">
+    <rotate android:fromDegrees="0" android:toDegrees="8" android:pivotX="72%" android:pivotY="62%" android:startOffset="200" android:duration="1500" android:interpolator="@anim/card_cycle" />
+</set>

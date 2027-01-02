@@ -318,7 +318,7 @@ for i, late in enumerate([None, 0, 0.8, 2, 4]): # None: nothing woke it first, s
     stay.append(all(seen[-4:])); print('      opened', 'with an old icon' if late is None else f'{late} s after a change', ''.join('x' if s else '.' for s in seen), icon())
 note('opened just when its icon changes: it stays open', all(stay), stay)
 home(); time.sleep(3); sh(f'am force-stop {PKG}'); lock_on(DONE); allow(); time.sleep(4)
-for scene in ['flame', 'trophy', 'phone']:
+for scene in ['flame', 'gold', 'phone', 'night', 'dawn']:
     sent = sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.SHOW_CARD --es scene {scene}')
     card(f'pop-{scene}', 1.6)
     if scene == 'flame':
@@ -331,7 +331,7 @@ for scene in ['flame', 'trophy', 'phone']:
 
 show = lambda s: sh(f'am broadcast -f 32 -n {PKG}/.HabitLockReceiver -a {PKG}.SHOW_CARD --es scene {s}')
 time.sleep(10); note('it goes by itself', popup() is None, popup())
-home(); show('trophy'); time.sleep(2); sh(f'input tap {W // 2} {int(150 * DP)}'); time.sleep(5); note('a tap on it opens the app', front() == PKG and popup() is None, front()); home(); time.sleep(1)
+home(); show('gold'); time.sleep(2); sh(f'input tap {W // 2} {int(150 * DP)}'); time.sleep(5); note('a tap on it opens the app', front() == PKG and popup() is None, front()); home(); time.sleep(1)
 show('phone'); time.sleep(2); sh(f'input swipe {W // 2} {int(150 * DP)} {W // 2} {int(40 * DP)} 120'); time.sleep(1); note('a swipe sends it away', popup() is None, popup())
 sh('cmd statusbar expand-notifications'); card('shade', 2.5); sh('cmd statusbar collapse'); time.sleep(1)
 start(OPEN); sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1'); time.sleep(3); show('flame'); time.sleep(2); w = popup(); there = sh('dumpsys notification --noredact')
@@ -463,6 +463,54 @@ changed(); at(friday, '10:31'); widget('weekdone'); r = rows(); note('the week i
 state(**{**lost, 'more': 10}); uid = sh(f'stat -c %u /data/data/{PKG}'); sh(f'cd /data/data/{PKG}/files/habit_art; for k in 0 1 2 3 4 5 6 7 8 9; do cp gym.png more$k.png; done; chown {uid}:{uid} *; restorecon -R .')
 at(friday, '10:31'); widget('many'); r = rows(); note('twelve habits: all of them in a widget placed by Android', r[:1] == [('12', 'Tap to see today’s habits')] and 'widget: placed' in sh(f'cat {DIAG}'), r)
 
+def press(words):
+    """Taps a button or row of any screen by its words"""
+    for _ in range(8):
+        seen = sh('uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; cat /data/local/tmp/ui.xml')
+        for text, x1, y1, x2, y2 in re.findall(r'text="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', seen):
+            if any(w.lower() in text.lower() for w in words):
+                sh(f'input tap {(int(x1) + int(x2)) // 2} {(int(y1) + int(y2)) // 2}'); time.sleep(2)
+                return text
+        time.sleep(1.5)
+    print('      not on screen:', words, re.findall(r'text="([^"]+)"', seen)[:25], flush=True)
+    return None
+
+
+# a reminder is one card that stays: fixed, for half an hour, with its own Done button. After Done the next habit takes its place
+def cards():
+    """Noto's own reminders in the list: number, fixed or not, how long they stay (minutes)"""
+    out = []
+    for b in re.split(r'\n\s*NotificationRecord\(', sh('dumpsys notification --noredact'))[1:]:
+        m = re.search(r'pkg=' + re.escape(PKG) + r'[^\n]* id=(\d+)', b); f = re.search(r'flags=([^\n]*)', b); t = re.search(r'timeout=(\d+|[\w+]+)', b)
+        if m and 7330 <= int(m[1]) <= 7339: out.append((int(m[1]), 'ONGOING' in f[1] if f else None, t[1] if t else None, [x for x in re.findall(r'android\.(?:title|text)=\w+ \(([^)]*)\)', b)][:2]))
+    return out
+def frames(name, n=5):
+    """The card arriving, a few moments after each other: its picture moves once and then rests"""
+    sh('am broadcast -f 32 -n %s/.HabitLockReceiver -a %s.SHOW_CARD --es scene %s >/dev/null; for i in %s; do screencap -p /sdcard/f$i.png; done' % (PKG, PKG, name, ' '.join(map(str, range(n)))))
+    for i in range(n):
+        sh(f'cp /sdcard/f{i}.png /sdcard/card.png'); adb('pull', '/sdcard/card.png', 'card.png')
+        try:
+            from PIL import Image
+            im = Image.open('card.png').convert('RGB'); im.crop((0, 0, im.width, im.height // 4)).resize((im.width // 2, im.height // 8)).save('card.jpg', quality=80)
+            text = base64.b64encode(open('card.jpg', 'rb').read()).decode()
+            for k in range(0, len(text), 4000): print(f'LOOK-move-{name}-{i} ' + text[k:k + 4000])
+        except Exception as e: print('      no picture:', e)
+good = {**lost, 'did': True, 'streak': 12, 'streakIfDone': 13, 'cryos': 2, 'lastTick': iso(ago(1)), 'doneDay': iso(ago(1)), 'weekMarks': 'dddd...'}
+state(**good); home(); at(friday, '10:31'); c = cards(); card('fixed', 0)
+note('a reminder is fixed in the list', len(c) == 1 and c[0][1] is True, c)
+time.sleep(9); sh('cmd statusbar expand-notifications'); time.sleep(2); card('fixed-shade', 0)
+was = saved('widget').count('"done": true') + saved('widget').count('"done":true'); b = press(['Done']); card('fixed-done', 0)
+now = saved('widget').count('"done": true') + saved('widget').count('"done":true'); note('Done ticks the habit right in the list', b is not None and now > 0 and len(saved('widgetTicks')) > 4, [b, was, now, saved('widgetTicks')])
+time.sleep(3); c = cards(); card('fixed-next', 0); note('and the next habit takes its place', len(c) == 1 and c[0][1] is True and c[0][0] == 7330, c)
+b = press(['Done']); card('fixed-all', 0); time.sleep(6); c = cards(); f = icon(); note('the last one done: it says so and leaves', not c and f == ['IconDone'], [c, f]); sh('cmd statusbar collapse')
+state(**good); home(); at(friday, '10:31'); time.sleep(10); tick('read'); tick('gym'); note('done somewhere else: the card leaves too', not cards(), cards())
+state(**good); home(); at(friday, '15:31'); card('soon', 1); time.sleep(8); sh('cmd statusbar expand-notifications'); card('soon-shade', 2); sh('cmd statusbar collapse')
+at(friday, '16:05'); sh('cmd statusbar expand-notifications'); card('locked-shade', 3); c = cards(); note('the lock has its own card, and the countdown is gone', not c, c)
+b = press(['Done']); time.sleep(3); card('locked-next', 0); press(['Done']); time.sleep(1); card('locked-open', 0); time.sleep(6); start(LOCKED); time.sleep(3); note('everything done from the lock’s card: the apps are open', not covered(), ''); home()
+state(**good); at(friday, '10:02')
+for name in ['dawn', 'flame', 'ring']: frames(name); time.sleep(3)
+sh('cmd uimode night yes'); time.sleep(3); home(); show('night'); card('dark-night', 2); sh('cmd statusbar expand-notifications'); card('dark-shade', 2); sh('cmd statusbar collapse; cmd uimode night no'); time.sleep(3)
+
 # a habit's own time, set on its calendar or in its editor. The app hasn't been opened that day: only the phone's alarm wakes it
 def own(n, secs=75):
     """Waits for the n-th time habits' own times went off; what each one was"""
@@ -491,19 +539,6 @@ sh(f'am force-stop {PKG}; rm -f /data/data/{PKG}/shared_prefs/ultradian_clock.xm
 
 print('\nWhat the lock wrote down:\n' + sh(f'cat /data/data/{PKG}/shared_prefs/ultradian_diag.xml').replace('&#10;', '\n')[:9000])
 # uninstall protection: with it on Android refuses, and its own way out still works
-def press(words):
-    """Taps a button or row of any screen by its words"""
-    for _ in range(8):
-        seen = sh('uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; cat /data/local/tmp/ui.xml')
-        for text, x1, y1, x2, y2 in re.findall(r'text="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', seen):
-            if any(w.lower() in text.lower() for w in words):
-                sh(f'input tap {(int(x1) + int(x2)) // 2} {(int(y1) + int(y2)) // 2}'); time.sleep(2)
-                return text
-        time.sleep(1.5)
-    print('      not on screen:', words, re.findall(r'text="([^"]+)"', seen)[:25], flush=True)
-    return None
-
-
 home(); time.sleep(2)
 print('     ', sh(f'dpm set-active-admin --user 0 {PKG}/.NotoGuard'))
 said = sh(f'pm uninstall {PKG}'); note('protected: Android refuses to uninstall it', 'Success' not in said and PKG in sh('pm list packages'), said[-160:])

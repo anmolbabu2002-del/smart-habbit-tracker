@@ -1,28 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A notification, folded: phones give it 48 dp. The picture stands at the end of the card (tools/notify-art); a few scenes move (card_moving) -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/card"
-    android:layout_width="match_parent" android:layout_height="48dp" android:background="@drawable/card_wave">
-    <ImageView android:id="@+id/card_art" android:layout_width="64dp" android:layout_height="48dp"
-        android:layout_gravity="end|bottom" android:layout_marginEnd="2dp" android:scaleType="fitEnd" android:contentDescription="@null" />
-    <ViewFlipper android:id="@+id/card_moving" android:layout_width="64dp" android:layout_height="48dp"
-        android:layout_gravity="end|bottom" android:layout_marginEnd="2dp" android:autoStart="true" android:flipInterval="260" android:visibility="gone">
-        <ImageView android:id="@+id/anim_0" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitEnd" />
-        <ImageView android:id="@+id/anim_1" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitEnd" />
-        <ImageView android:id="@+id/anim_2" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitEnd" />
-        <ImageView android:id="@+id/anim_3" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitEnd" />
-    </ViewFlipper>
-    <ImageView android:id="@+id/card_icon" android:layout_width="36dp" android:layout_height="36dp"
-        android:layout_gravity="end|center_vertical" android:layout_marginEnd="14dp" android:scaleType="fitCenter" android:visibility="gone" android:contentDescription="@null" />
-    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
-        android:gravity="center_vertical" android:paddingStart="12dp" android:paddingEnd="66dp">
-        <TextView android:id="@+id/card_title" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:fontFamily="sans-serif-black" android:textSize="14sp" android:textColor="#FFFFFF" android:includeFontPadding="false"
-            android:maxLines="1" android:ellipsize="end" />
+<!-- A notification, folded: phones give it 48 dp. Just the habit, its line and a round button (drawn by NotoCard) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/card"
+    android:layout_width="match_parent" android:layout_height="48dp" android:background="@drawable/card_ink_row"
+    android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="8dp" android:paddingEnd="7dp">
+    <ImageView android:id="@+id/card_icon" android:layout_width="32dp" android:layout_height="32dp" android:layout_marginEnd="9dp"
+        android:scaleType="fitCenter" android:visibility="gone" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingStart="3dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="19dp" android:orientation="horizontal" android:gravity="center_vertical">
+            <Chronometer android:id="@+id/card_timer" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="5dp"
+                android:fontFamily="sans-serif-black" android:textSize="14sp" android:textColor="#FFB066" android:includeFontPadding="false" android:maxLines="1" android:visibility="gone" />
+            <TextView android:id="@+id/card_title" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center_vertical"
+                android:fontFamily="sans-serif-black" android:textSize="14sp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="10sp" android:autoSizeMaxTextSize="14sp" android:autoSizeStepGranularity="0.5sp"
+                android:textColor="#FFFFFF" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" />
+        </LinearLayout>
         <TextView android:id="@+id/card_text" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:fontFamily="sans-serif-medium" android:textSize="12sp" android:textColor="#FFFFFF" android:includeFontPadding="false"
-            android:maxLines="1" android:ellipsize="end" />
-        <Chronometer android:id="@+id/card_timer" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="2dp" android:fontFamily="sans-serif-black" android:textSize="15sp" android:textColor="#FFFFFF"
-            android:includeFontPadding="false" android:maxLines="1" android:visibility="gone" />
+            android:fontFamily="sans-serif-medium" android:textSize="12sp" android:textColor="#B4BBC9" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" />
     </LinearLayout>
-</FrameLayout>
+    <ImageView android:id="@+id/card_do" android:layout_width="36dp" android:layout_height="36dp" android:layout_marginStart="8dp"
+        android:src="@drawable/card_tick" android:contentDescription="Done" android:visibility="gone" />
+</LinearLayout>

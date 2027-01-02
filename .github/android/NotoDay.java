@@ -33,6 +33,8 @@ class NotoDay {
     String step = "";          // a small first step for it: "Shoes on and out the door."
     int best;                  // the longest streak so far
     String app = "";           // the app that eats time and is open right now: "Instagram"
+    int paceNow = -1, paceWas = -1; // habits done this week before today, and by the same day last week (-1 = not known)
+    int last7 = -1;            // an every-day habit: on how many of the last seven days it was done
 
     /** The streak is gone and nothing is finished yet: today can be day 1 */
     final boolean again() { return streak == 0 && best >= 2 && !allDone && !cryo; }

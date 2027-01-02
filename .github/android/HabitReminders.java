@@ -24,8 +24,10 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Every notification the app sends. They all pop up on screen (the whole card at once: NotoPopup), as coloured cards with Noto in a small scene, and
- * they come only while something is still left to do today:
+ * Every notification the app sends. They all pop up on screen (the whole card at once: NotoPopup), as one calm card
+ * (NotoCard) with one habit and a Done button, and then stay in the list, fixed, for half an hour or an hour: silent,
+ * not taken by "Clear all", and gone the moment their habit is done. A swipe sends one away, and it doesn't come back.
+ * After Done the next habit takes its place. They come only while something is still left to do today:
  *
  * - a habit's own time: its name, the time and its icon, or a real alarm (Stop / Snooze)
  * - for everything without its own time, at least three a day, whatever the streak is: when you mostly start, at
@@ -82,7 +84,11 @@ final class HabitReminders {
     private static boolean goodMoment(Context c, int late) {
         if (AppIcon.appVisible) return false; // (and not in the first minutes after it either)
         if (AppIcon.leftAt > 0 && SystemClock.elapsedRealtime() - AppIcon.leftAt < 10 * MIN) return false;
-        if (late >= PATIENCE) return true;
+        return late >= PATIENCE || inUse(c);
+    }
+
+    /** The phone is on and unlocked: someone is looking */
+    private static boolean inUse(Context c) {
         try {
             android.os.PowerManager pm = (android.os.PowerManager) c.getSystemService(Context.POWER_SERVICE);
             android.app.KeyguardManager km = (android.app.KeyguardManager) c.getSystemService(Context.KEYGUARD_SERVICE);
@@ -140,15 +146,11 @@ final class HabitReminders {
             p.edit().putString("fixSent" + i, HabitLock.today()).apply();
             NotoNudge n = NotoWidget.day(c, new NotoNudge());
             n.today = dayNumber();
-            n.lastScene = p.getString("fixScene", "");
             readLog(p, n);
             NotoNudge.Msg msg = n.pick(NotoNudge.Slot.FIX);
-            NotoNudge.Log l = n.log.computeIfAbsent(msg.id, k -> new NotoNudge.Log());
-            l.last = (int) n.today;
-            l.sent++;
+            n.sent(msg);
             writeLog(p, n);
-            p.edit().putString("fixScene", msg.scene).apply();
-            post(c, nm, FIX_ID, card(c, builder(c, CHANNEL), msg.scene, msg.title, msg.text, null, 0));
+            stay(c, nm, builder(c, CHANNEL), msg.scene, msg.title, msg.text, new NotoCard.Of(FIX_ID, NotoNudge.Slot.FIX.name(), until(c, NotoNudge.Slot.FIX)));
         }
     }
 
@@ -308,7 +310,7 @@ final class HabitReminders {
         int m = HabitLock.minutesNow();
         boolean allDone = done(c);
         learn(c, now);
-        if (allDone) { clear(nm, ID); clear(nm, LOCK_ID); clear(nm, LAST_ID); }
+        if (allDone) for (int id : new int[] {ID, LOCK_ID, LAST_ID}) if (!answering(id)) clear(nm, id);
         sweep(c, nm);
 
         // an alarm nobody answered: it stops after a minute and leaves a note
@@ -364,7 +366,7 @@ final class HabitReminders {
         boolean lock = i == 2 && locksToday(c) && !HabitLock.cryoToday(c);
         if (!lock && !goodMoment(c, m - slots(c)[i])) return;
         p.edit().putString("reminderSent" + i, HabitLock.today() + "#" + i).apply();
-        if (lock) { lockNote(c, nm, HabitLock.pending(c)); return; } // (the lock's warning always goes)
+        if (lock) { lockNote(c, nm); return; } // (the lock's warning always goes)
         // a habit's own reminder just went: don't pile another on
         if (now - p.getLong("lastHabitNote", 0) < 60 * MIN) return;
         boolean away = NotoWidget.day(c, new NotoDay()).quiet >= 7;
@@ -391,19 +393,103 @@ final class HabitReminders {
             n.app = appNow(c);
         }
         n.today = dayNumber();
-        n.lastScene = p.getString("nudgeScene", "");
         readLog(p, n);
         NotoNudge.Msg msg = n.pick(slot);
         if (msg == null) return;
         Diag.log(c, "reminder: " + msg.title);
-        NotoNudge.Log l = n.log.get(msg.id);
-        if (l == null) n.log.put(msg.id, l = new NotoNudge.Log());
-        l.last = (int) n.today;
-        l.sent++;
+        n.sent(msg);
         writeLog(p, n);
-        p.edit().putString("nudgeScene", msg.scene).putString("nudgeId", msg.id).putLong("nudgeAt", System.currentTimeMillis()).putInt("nudgeDone", n.done).apply();
-        boolean own = "habit".equals(msg.scene) && first != null; // the habit's own card, in its colour with its icon
-        post(c, nm, id, card(c, builder(c, CHANNEL), own ? "h_" + first.color : msg.scene, msg.title, msg.text, own ? habitIcon(c, first) : null, 0));
+        p.edit().putString("nudgeId", msg.id).putLong("nudgeAt", System.currentTimeMillis()).putInt("nudgeDone", n.done).apply();
+        NotoCard.Of of = new NotoCard.Of(id, slot.name(), until(c, slot));
+        of.habit = first;
+        stay(c, nm, builder(c, CHANNEL), msg.scene, msg.title, msg.text, of);
+    }
+
+    /** When it leaves by itself (epoch ms): half an hour or an hour; longer when nobody is there to see it yet. Never
+     *  past the start of the lock (that has its own) or midnight */
+    private static long until(Context c, NotoNudge.Slot slot) {
+        long now = System.currentTimeMillis(), stays = (slot == NotoNudge.Slot.START || slot == NotoNudge.Slot.MID ? 30 : 60) * MIN;
+        int from = HabitLock.prefs(c).getInt("lockFrom", 16 * 60);
+        if (!inUse(c)) stays += 90 * MIN;
+        long end = slot == NotoNudge.Slot.SAVER ? now + 120 * MIN : now + stays;
+        if (slot.ordinal() <= NotoNudge.Slot.EVE.ordinal() && locksToday(c) && HabitLock.minutesNow() < from) end = Math.min(end, todayAt(from, now));
+        return Math.max(now + MIN, Math.min(end, todayAt(24 * 60 - 1, now)));
+    }
+
+    /** Puts a card up and keeps it there until its time is over. The day's general ones take each other's place */
+    private static void stay(Context c, NotificationManager nm, Notification.Builder b, String scene, String title, String text, NotoCard.Of of) {
+        if (of.note == ID || of.note == LOCK_ID || of.note == LAST_ID) for (int id : new int[] {ID, LOCK_ID, LAST_ID}) if (id != of.note) clear(nm, id);
+        post(c, nm, of.note, fixed(NotoCard.draw(c, b, scene, title, text, of), of));
+    }
+
+    private static Notification.Builder fixed(Notification.Builder b, NotoCard.Of of) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) b.setOngoing(true).setTimeoutAfter(Math.max(MIN, of.until - System.currentTimeMillis())); // (older phones can't take it away again)
+        return b;
+    }
+
+    // ── Done, right on the card ──
+
+    private static int answered;      // the card whose Done was tapped: it says so for a moment
+    private static long answeredAt;
+    private static final long SAYS = 2400;
+    private static boolean answering(int id) { return id == answered && SystemClock.elapsedRealtime() - answeredAt < SAYS + 2000; }
+
+    /** Ticks the habit, says so, and then shows the next one (or leaves) */
+    static void answered(Context context, Intent i) {
+        final Context c = context.getApplicationContext();
+        final NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        final String id = i.getStringExtra("habit"), kind = String.valueOf(i.getStringExtra("kind")), habits = i.getStringExtra("habits");
+        final int note = i.getIntExtra("note", 0);
+        final long until = i.getLongExtra("until", 0);
+        if (nm == null || id == null) return;
+        boolean trying = "TRY".equals(kind), locked = NotoNudge.Slot.LOCKED.name().equals(kind);
+        if (!trying && !HabitLock.today().equals(i.getStringExtra("day"))) { clear(nm, note); HabitLock.refresh(c); return; } // yesterday's
+        final int card = locked ? ID : note; // (the lock's own notification belongs to the lock: it leaves with it)
+        answered = card;
+        answeredAt = SystemClock.elapsedRealtime();
+        if (!trying) {
+            NotoWidget.tick(c, id); // the widget, the lock and the icon follow
+            for (NotoWidget.Habit h : NotoWidget.habits(c)) if (h.id.equals(id) && !h.done) { answered = 0; return; } // it couldn't: the app opened instead
+        }
+        NotoNudge n = NotoWidget.day(c, new NotoNudge());
+        n.today = dayNumber();
+        if (locked && !n.allDone) return; // the lock's notification already shows the next one
+        String[] w = n.ticked();
+        String text = trying ? "Just a try. Nothing was ticked." : n.allDone && n.lockOn && n.now < n.lockFrom ? "No lock today" : n.allDone && locked ? "Your apps are open" : w[1];
+        Notification.Builder said = NotoCard.draw(c, builder(c, SHOWN), "done", trying ? "That’s one." : w[0], text, null);
+        if (locked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) said.setGroup("quiet").setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY); // (a new one, but without a sound)
+        update(c, nm, card, said, SAYS + 2000);
+        if (trying || locked || n.allDone) return;
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            answered = 0;
+            NotoWidget.Habit next = null;
+            if (!NotoNudge.Slot.OWN.name().equals(kind)) {
+                int m = NotoNudge.Slot.START.name().equals(kind) || NotoNudge.Slot.MID.name().equals(kind) || NotoNudge.Slot.EVE.name().equals(kind) ? HabitLock.minutesNow() : 24 * 60;
+                for (NotoWidget.Habit h : NotoWidget.owed(c)) if (h.at <= m) { next = h; break; }
+            } else for (NotoWidget.Habit h : pick(c, habits)) { next = h; break; }
+            long left = until - System.currentTimeMillis();
+            if (next == null || left < MIN) return; // it leaves by itself
+            NotoNudge d = NotoWidget.day(c, new NotoNudge());
+            d.today = dayNumber();
+            NotoCard.Of of = new NotoCard.Of(note, kind, until);
+            of.habit = next;
+            of.habits = habits == null ? "" : habits;
+            boolean clock = NotoNudge.Slot.SOON.name().equals(kind);
+            if (clock) of.countdown = left;
+            update(c, nm, note, fixed(NotoCard.draw(c, builder(c, SHOWN), clock ? "ring" : d.sky(), clock ? "until your apps lock" : d.next(), NotoNudge.discreet(next.name), of), of), 0);
+        }, SAYS);
+    }
+
+    /** The same card with something else on it: without a sound, also where it's still popped up. leaves: after this many ms, 0 = at its own time */
+    private static void update(Context c, NotificationManager nm, int id, Notification.Builder b, long leaves) {
+        b.setOnlyAlertOnce(true);
+        if (leaves > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) b.setTimeoutAfter(leaves);
+        onMain(() -> {
+            Notification n = b.build();
+            NotoPopup.update(c, id, n, leaves > 0 ? SAYS + 300 : 8000);
+            try { nm.notify(id, n); } catch (Exception ignored) { /* notifications turned off */ }
+            if (leaves > 0 && Build.VERSION.SDK_INT < Build.VERSION_CODES.O) new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> { if (answering(id)) clear(nm, id); }, leaves - 500);
+        });
     }
 
     /** A habit ticked within two hours of a message: that one worked. Counted on this phone, and never sent anywhere */
@@ -421,7 +507,7 @@ final class HabitReminders {
         p.edit().remove("nudgeId").apply();
     }
 
-    private static long dayNumber() {
+    static long dayNumber() {
         Calendar cal = TrustedClock.calendar();
         return Math.floorDiv(cal.getTimeInMillis() + cal.get(Calendar.ZONE_OFFSET) + cal.get(Calendar.DST_OFFSET), 86_400_000L);
     }
@@ -442,7 +528,7 @@ final class HabitReminders {
     private static void writeLog(SharedPreferences p, NotoNudge n) {
         JSONObject o = new JSONObject();
         try {
-            for (java.util.Map.Entry<String, NotoNudge.Log> e : n.log.entrySet()) o.put(e.getKey(), new JSONArray().put(e.getValue().last).put(e.getValue().sent).put(e.getValue().won));
+            for (java.util.Map.Entry<String, NotoNudge.Log> e : n.log.entrySet()) if (n.today - e.getValue().last < 120) o.put(e.getKey(), new JSONArray().put(e.getValue().last).put(e.getValue().sent).put(e.getValue().won));
         } catch (Exception ignored) { return; }
         p.edit().putString("nudgeLog", o.toString()).apply();
     }
@@ -541,7 +627,7 @@ final class HabitReminders {
             .putExtra("id", hs.get(0).id).putExtra("title", title).putExtra("text", text).putExtra("time", time).putExtra("snooze", again)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION);
         PendingIntent screen = PendingIntent.getActivity(c, 7341, full, flags);
-        Notification.Builder b = card(c, builder(c, ALARM_CHANNEL), "alarm", title, text, null, 0)
+        Notification.Builder b = NotoCard.draw(c, builder(c, ALARM_CHANNEL), "alarm", NotoNudge.discreet(title), text, null)
             .setCategory(Notification.CATEGORY_ALARM)
             .setOngoing(true).setAutoCancel(false)
             .setContentIntent(screen).setFullScreenIntent(screen, true)
@@ -588,27 +674,36 @@ final class HabitReminders {
     }
 
     private static void missed(Context c, NotificationManager nm, List<NotoWidget.Habit> hs) {
-        String title = "Missed: " + short_(hs);
-        String text = "Still time to do it.";
-        post(c, nm, idFor(0x80000, hs), about(card(c, builder(c, CHANNEL), "clock", title, text, null, 0), hs));
+        own(c, nm, NotoNudge.Slot.MISSED, idFor(0x80000, hs), hs);
     }
 
     // ── notifications ──
 
     private static void habitNote(Context c, NotificationManager nm, List<NotoWidget.Habit> hs) {
-        String text = clock(hs.get(0).at) + (hs.size() > 1 ? " · " + hs.size() + " due" : nudgeOf(hs));
-        post(c, nm, idFor(0x70000, hs), about(card(c, builder(c, CHANNEL), "h_" + hs.get(0).color, short_(hs), text, habitIcon(c, hs.get(0)), 0), hs));
+        own(c, nm, NotoNudge.Slot.OWN, idFor(0x70000, hs), hs);
+    }
+
+    /** At a habit's own time: its own words when it has some, else a line for the moment. Several at once: one after the other */
+    private static void own(Context c, NotificationManager nm, NotoNudge.Slot slot, int id, List<NotoWidget.Habit> hs) {
+        SharedPreferences p = HabitLock.prefs(c);
+        NotoWidget.Habit h = hs.get(0);
+        NotoNudge n = NotoWidget.day(c, new NotoNudge());
+        NotoWidget.about(n, h);
+        n.today = dayNumber();
+        readLog(p, n);
+        NotoNudge.Msg msg = n.pick(slot);
+        n.sent(msg);
+        writeLog(p, n);
+        String mine = h.nudge.trim();
+        boolean say = slot == NotoNudge.Slot.OWN && !mine.isEmpty() && mine.length() <= NotoNudge.LONGEST && !msg.text.equals("Your habit");
+        NotoCard.Of of = new NotoCard.Of(id, NotoNudge.Slot.OWN.name(), until(c, slot));
+        of.habit = h;
+        of.habits = idsOf(hs);
+        stay(c, nm, builder(c, CHANNEL), msg.scene, say ? mine : msg.title, msg.text, of);
     }
 
     /** Each habit's own note: a later one doesn't push it out of the list */
     private static int idFor(int kind, List<NotoWidget.Habit> hs) { return kind | idsOf(hs).hashCode() & 0xFFFF; }
-
-    private static Notification.Builder about(Notification.Builder b, List<NotoWidget.Habit> hs) {
-        android.os.Bundle e = new android.os.Bundle();
-        e.putString("habits", idsOf(hs));
-        e.putString("day", HabitLock.today());
-        return b.addExtras(e);
-    }
 
     /** Takes away the notes about habits that are done by now, and yesterday's */
     private static void sweep(Context c, NotificationManager nm) {
@@ -617,19 +712,25 @@ final class HabitReminders {
             for (android.service.notification.StatusBarNotification n : nm.getActiveNotifications()) {
                 android.os.Bundle e = n.getNotification().extras;
                 String ids = e == null ? null : e.getString("habits");
-                if (ids != null && (!HabitLock.today().equals(e.getString("day")) || pick(c, ids).isEmpty())) clear(nm, n.getId());
+                if (ids != null && (!HabitLock.today().equals(e.getString("day")) || pick(c, ids).isEmpty()) && !answering(n.getId())) clear(nm, n.getId());
             }
         } catch (Exception ignored) { /* they go when they're tapped */ }
     }
 
     /** 30 minutes before the lock: a countdown to it */
-    private static void lockNote(Context c, NotificationManager nm, List<String> left) {
+    private static void lockNote(Context c, NotificationManager nm) {
         SharedPreferences p = HabitLock.prefs(c);
         long now = System.currentTimeMillis(), lockAt = todayAt(p.getInt("lockFrom", 16 * 60), now) - 5000;
-        Notification.Builder b = card(c, builder(c, CHANNEL), "lock", "Apps lock in", few(left) + " left", null, Math.max(MIN, lockAt - now));
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) b.setTimeoutAfter(Math.max(MIN, lockAt - now));
+        List<NotoWidget.Habit> open = NotoWidget.owed(c);
+        if (open.isEmpty()) return;
+        NotoNudge n = NotoWidget.day(c, new NotoNudge());
+        n.today = dayNumber();
+        NotoCard.Of of = new NotoCard.Of(LOCK_ID, NotoNudge.Slot.SOON.name(), Math.max(now + MIN, lockAt));
+        of.habit = open.get(0);
+        of.countdown = Math.max(MIN, lockAt - now);
+        NotoNudge.Msg msg = n.pick(NotoNudge.Slot.SOON);
         Diag.log(c, "reminder: apps lock soon");
-        post(c, nm, LOCK_ID, b);
+        stay(c, nm, builder(c, CHANNEL), msg.scene, msg.title, NotoNudge.discreet(of.habit.name), of);
     }
 
     /** One card on its own, to see how they arrive */
@@ -638,14 +739,24 @@ final class HabitReminders {
         if (nm == null) return;
         if ("widget".equals(scene)) { NotoWidget.picture(c); return; }
         clear(nm, TRY_ID);
-        if ("lock".equals(scene)) { post(c, nm, TRY_ID, card(c, builder(c, CHANNEL), "lock", "Apps lock in", "Meditate left", null, 30 * MIN)); return; }
+        NotoNudge n = NotoWidget.day(c, new NotoNudge());
+        n.today = dayNumber() + n.now; // (another line every time)
+        NotoCard.Of of = new NotoCard.Of(TRY_ID, "TRY", System.currentTimeMillis() + 2 * MIN);
         if ("fix".equals(scene)) { // what it says while a phone setting is off
-            NotoNudge.Msg m = NotoWidget.day(c, new NotoNudge()).pick(NotoNudge.Slot.FIX);
-            post(c, nm, TRY_ID, card(c, builder(c, CHANNEL), m.scene, m.title, m.text, null, 0));
+            NotoNudge.Msg m = n.pick(NotoNudge.Slot.FIX);
+            stay(c, nm, builder(c, CHANNEL), m.scene, m.title, m.text, of);
             return;
         }
-        String s = scene == null || scene.isEmpty() ? "wave" : scene;
-        post(c, nm, TRY_ID, card(c, builder(c, CHANNEL), s, s.equals("wave") ? "This is how I’ll find you" : "Finish strong today", s.equals("wave") ? "At the right moments, and only while habits are left." : "First: Read 10 pages", null, 0));
+        List<NotoWidget.Habit> all = NotoWidget.habits(c), open = NotoWidget.owed(c);
+        NotoWidget.Habit h = !open.isEmpty() ? open.get(0) : !all.isEmpty() ? all.get(0) : new NotoWidget.Habit();
+        if (h.id == null) { h.id = "try"; h.name = "Read 10 pages"; }
+        of.habit = h;
+        NotoWidget.about(n, h);
+        NotoNudge.Msg m = null;
+        if (n.total > 0 && !n.allDone) m = n.pick(n.now < 12 * 60 ? NotoNudge.Slot.START : n.now < 17 * 60 ? NotoNudge.Slot.MID : n.now < 21 * 60 ? NotoNudge.Slot.EVE : NotoNudge.Slot.LAST);
+        if ("lock".equals(scene)) of.countdown = 30 * MIN;
+        boolean any = scene == null || scene.isEmpty() || scene.equals("wave");
+        stay(c, nm, builder(c, CHANNEL), !any ? "lock".equals(scene) ? "ring" : scene : m == null ? n.sky() : m.scene, "lock".equals(scene) ? "until your apps lock" : m == null ? "You said you would." : m.title, NotoNudge.discreet(h.name), of);
     }
 
     /** Do they pop up? (Some makers have a switch of their own that apps can't read) */
@@ -721,58 +832,6 @@ final class HabitReminders {
     }
 
     // ── pictures ──
-
-    private static final int[] FRAMES = {R.id.anim_0, R.id.anim_1, R.id.anim_2, R.id.anim_3};
-
-    private static int drawable(Context c, String name) {
-        return c.getResources().getIdentifier(name, "drawable", c.getPackageName());
-    }
-
-    /** The notification as a coloured card with a scene at its end (tools/notify-art): card_<scene> behind it and
-     *  scene_<scene> in it, or scene_<scene>_0..3 for the few that move. icon: a habit's own picture instead of a
-     *  scene. countdown: a clock running down from this many ms, 0 = none */
-    private static Notification.Builder card(Context c, Notification.Builder b, String scene, String title, String text, Bitmap icon, long countdown) {
-        RemoteViews small = new RemoteViews(c.getPackageName(), R.layout.notif_card_small);
-        RemoteViews pop = new RemoteViews(c.getPackageName(), R.layout.notif_card);
-        RemoteViews big = new RemoteViews(c.getPackageName(), R.layout.notif_card_big);
-        boolean moves = NotoNudge.Msg.moves(scene);
-        int bg = drawable(c, "card_" + scene);
-        for (RemoteViews v : new RemoteViews[] {small, pop, big}) {
-            v.setInt(R.id.card, "setBackgroundResource", bg != 0 ? bg : R.drawable.card_wave);
-            v.setTextViewText(R.id.card_title, title);
-            v.setTextViewText(R.id.card_text, text);
-            if (icon != null) {
-                v.setImageViewBitmap(R.id.card_icon, icon);
-                v.setViewVisibility(R.id.card_icon, View.VISIBLE);
-            } else if (moves && v != small) { // (folded away it rests)
-                v.setViewVisibility(R.id.card_art, View.GONE);
-                v.setViewVisibility(R.id.card_moving, View.VISIBLE);
-                for (int i = 0; i < FRAMES.length; i++) v.setImageViewResource(FRAMES[i], drawable(c, "scene_" + scene + "_" + i));
-            } else {
-                int art = drawable(c, "scene_" + scene + (moves ? "_0" : ""));
-                v.setImageViewResource(R.id.card_art, art != 0 ? art : R.drawable.scene_wave);
-            }
-            if (countdown > 0) {
-                v.setChronometer(R.id.card_timer, SystemClock.elapsedRealtime() + countdown, null, true);
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) v.setChronometerCountDown(R.id.card_timer, true);
-                v.setViewVisibility(R.id.card_timer, View.VISIBLE);
-                if (v != big) v.setViewVisibility(R.id.card_text, View.GONE); // the time says it all
-            }
-        }
-        if (text.length() > 30) { // folded in the shade: the whole line, on two rows
-            small.setInt(R.id.card_text, "setMaxLines", 2);
-            small.setTextViewTextSize(R.id.card_text, android.util.TypedValue.COMPLEX_UNIT_DIP, 11);
-            small.setTextViewTextSize(R.id.card_title, android.util.TypedValue.COMPLEX_UNIT_DIP, 14);
-        }
-        b.setContentTitle(title).setContentText(text); // (what a screen reader or a watch gets)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            b.setStyle(new Notification.DecoratedCustomViewStyle())
-                .setCustomContentView(small).setCustomBigContentView(big).setCustomHeadsUpContentView(pop);
-        } else {
-            b.setContent(small).setStyle(new Notification.BigTextStyle().bigText(text));
-        }
-        return b;
-    }
 
     /** The habit's own icon (drawn by the app), or null */
     static Bitmap habitIcon(Context c, NotoWidget.Habit h) {

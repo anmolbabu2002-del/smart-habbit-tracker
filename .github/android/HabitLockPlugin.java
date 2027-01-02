@@ -130,6 +130,8 @@ public class HabitLockPlugin extends Plugin {
         e.putInt("best", call.getInt("best", 0)); // the longest streak so far
         e.putString("peak", call.getString("peak", "")); // the mountain being climbed, and finished days to its top
         e.putInt("peakDays", call.getInt("peakDays", 0));
+        e.putInt("paceNow", call.getInt("paceNow", -1)); // habits done this week before today, and by the same day last week
+        e.putInt("paceWas", call.getInt("paceWas", -1));
         e.putInt("cryos", call.getInt("cryos", 0));
         e.putString("cryoWeek", call.getString("cryoWeek", "")); // the week they belong to: 2 new ones every Monday
         e.putString("lockWords", call.getArray("lockWords", new JSArray()).toString()); // why the app waits (lib/lockWords.ts)

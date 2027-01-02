@@ -91,6 +91,14 @@ export function focusLockUntil(s: State = getState()) {
 const lastTick = (s: State) => s.habits.reduce((m, h) => h.history.reduce((a, d) => d > a && d <= today() ? d : a, m), '') || (s.habits.length ? addDays(s.habits.map(h => h.createdAt).sort()[0], -1) : '');
 /** When the first habit of the day is mostly ticked (minutes after midnight), -1 while that isn't known */
 const usualAt = (s: State) => { const l = s.habits.map(usualOf).filter(m => m >= 0); return l.length ? Math.min(...l) : -1; };
+/** Habits done this week before today, and by the same day last week (only habits that were there for both), for how Noto's reminders speak */
+const pace = (s: State) => {
+  const mon = weekOf(today()), was = addDays(mon, -7), until = addDays(today(), -7), hs = s.habits.filter(h => h.createdAt <= was);
+  const count = (from: string, to: string) => hs.reduce((n, h) => n + h.history.filter(d => d >= from && d < to).length, 0);
+  return hs.length && today() > mon ? { paceNow: count(mon, today()), paceWas: count(was, until) } : { paceNow: -1, paceWas: -1 };
+};
+/** An every-day habit: on how many of the last seven days it was done (-1: too new, or not every day) */
+const last7 = (h: import('./types').Habit) => { const n = upcomingSchedule(h), from = addDays(today(), -7); return (n.kind === 'daily' || n.kind === 'days' && n.days.length === 7) && h.createdAt <= from ? h.history.filter(d => d >= from && d < today()).length : -1; };
 /** The mountain being climbed, and how many finished days it is to its top (today's the first of them) */
 const peak = (s: State) => { const m = heightOf(s, addDays(today(), -1)), p = goalOf(s, m).peak; return { peak: p.name, peakDays: Math.max(0, Math.ceil((p.m - m) / DAY_M)) }; };
 
@@ -122,6 +130,7 @@ export function syncLock() {
       usualAt: usualAt(s),
       best: bestRun(s), // the longest streak so far
       ...peak(s),
+      ...pace(s),
       streak: streakOf(s),
       streakIfDone: streakOf({ ...s, perfectDays: s.perfectDays.includes(today()) ? s.perfectDays : [...s.perfectDays, today()] }), // for the widget, when its tick finishes the day
       cryos: freezesOf(s), // left this week; the phone judges the days after this by itself (HabitLock.days)
@@ -134,7 +143,7 @@ export function syncLock() {
       focusAlarms: !!s.focus.silence && !!s.focus.blockCalls && !!s.focus.blockAlarms,
       // every habit: 'show' = on today's list; 'next' = its days from tomorrow (null = any day), 'wk' = its week as tomorrow's schedule counts it, so the
       // widget can show the right list after midnight even before the app is opened
-      widget: s.habits.map(h => { const n = upcomingSchedule(h); return { id: h.id, name: label(h), color: h.color, photo: needsPhoto(h.name), done: h.history.includes(today()), req: isRequired(h), show: isShown(h), week: weekLabel(h), wk: n.kind === 'weekly' ? `${doneThisWeek(h)}/${weekTarget(h, addDays(today(), 1))}` : '', who: identityOf(h), votes: votesOf(h), next: n.kind === 'days' ? n.days : null, times: n.kind === 'weekly' ? n.times : 0, ...timesOf(s, h), usual: usualOf(h), tiny: twoFits(h.name), slip: slipped(h, addDays(today(), -1)), weak: weakDays(h), steps: stepsFor(h), added: h.createdAt === today(), nudge: (planOf(s, h.id)?.at ?? h.at) != null ? nudgeFor(h, planOf(s, h.id)) : '' }; })
+      widget: s.habits.map(h => { const n = upcomingSchedule(h); return { id: h.id, name: label(h), color: h.color, photo: needsPhoto(h.name), done: h.history.includes(today()), req: isRequired(h), show: isShown(h), week: weekLabel(h), wk: n.kind === 'weekly' ? `${doneThisWeek(h)}/${weekTarget(h, addDays(today(), 1))}` : '', who: identityOf(h), votes: votesOf(h), last7: last7(h), next: n.kind === 'days' ? n.days : null, times: n.kind === 'weekly' ? n.times : 0, ...timesOf(s, h), usual: usualOf(h), tiny: twoFits(h.name), slip: slipped(h, addDays(today(), -1)), weak: weakDays(h), steps: stepsFor(h), added: h.createdAt === today(), nudge: (planOf(s, h.id)?.at ?? h.at) != null ? nudgeFor(h, planOf(s, h.id)) : '' }; })
     }).then(r => { heardNeeds(r?.needs); heardTwo(r?.two); }).catch(e => console.warn('Habit Lock: update failed', e));
     syncHabitArt(s.habits).catch(() => {});
   }, 250);

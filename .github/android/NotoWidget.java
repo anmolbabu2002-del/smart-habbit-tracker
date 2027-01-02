@@ -76,6 +76,7 @@ public class NotoWidget extends AppWidgetProvider {
         boolean tiny;            // two minutes of it still make sense (app/src/lib/two.ts)
         boolean slip;            // due yesterday and not done
         int times;               // times a week (its upcoming schedule), 0 = not a times-a-week habit
+        int last7 = -1;          // every-day habits: done on this many of the last seven days
         int usual = -1;          // when it is mostly done (minutes), -1 = not known
         int[] weak = {};         // weekdays it slips most (0 = Sunday)
         String[] steps = {};     // small first steps, for its reminders
@@ -141,6 +142,7 @@ public class NotoWidget extends AppWidgetProvider {
                 h.times = o.optInt("times", 0);
                 h.tiny = o.optBoolean("tiny", false);
                 h.usual = o.optInt("usual", -1);
+                h.last7 = fresh ? o.optInt("last7", -1) : -1; // (true on the day it was counted)
                 JSONArray wk = o.optJSONArray("weak"), st = o.optJSONArray("steps");
                 if (wk != null) { h.weak = new int[wk.length()]; for (int k = 0; k < h.weak.length; k++) h.weak[k] = wk.optInt(k, -1); }
                 if (st != null) { h.steps = new String[st.length()]; for (int k = 0; k < h.steps.length; k++) h.steps[k] = st.optString(k); }
@@ -427,6 +429,7 @@ public class NotoWidget extends AppWidgetProvider {
         if (!owed.isEmpty()) about(d, owed.get(0));
         d.peak = p.getString("peak", "");
         d.peakDays = peakDays(p, today);
+        if (today.equals(p.getString("day", ""))) { d.paceNow = p.getInt("paceNow", -1); d.paceWas = p.getInt("paceWas", -1); }
         return d;
     }
 
@@ -453,6 +456,7 @@ public class NotoWidget extends AppWidgetProvider {
     /** The habit to talk about */
     static void about(NotoDay d, Habit h) {
         d.first = h.name; d.votes = h.votes; d.who = h.who; d.at = h.at; d.slip = h.slip; d.tiny = h.tiny; d.usual = h.at >= 0 ? -1 : h.usual;
+        d.last7 = h.last7;
         d.weak = false;
         for (int w : h.weak) if (w == d.weekday) d.weak = true;
         d.step = h.steps.length == 0 ? "" : h.steps[Math.floorMod(d.day, h.steps.length)];
