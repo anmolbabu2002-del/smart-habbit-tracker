@@ -23,6 +23,7 @@ import { stepReady } from '../lib/trial';
 import { play } from '../lib/sound';
 import { readUsage, type Usage } from '../lib/usage';
 import { bubbleFor } from '../lib/bubble';
+import { NotoSays } from '../components/NotoSays';
 import { useTwo } from '../lib/two';
 import { GapArt } from '../components/GapArt';
 import type { Habit } from '../lib/types';
@@ -68,12 +69,13 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
   const weekList = withFirst(s, byTime(shown.filter(h => !isRequired(h))));
   const offToday = s.habits.filter(h => !shown.includes(h));
   const [showOff, setShowOff] = useState(false);
-  const [usage, setUsage] = useState<Usage | null>(null);
+  const [usage, setUsage] = useState<Usage | null>(null), [ready, setReady] = useState(false); // ready: screen time is known (or took too long), so what Noto says won't change halfway
+  useEffect(() => { const t = setTimeout(() => setReady(true), 900); return () => clearTimeout(t); }, []);
   const [now, setNow] = useState(() => nowDate());
   // screen time: on open, when coming back to the app, and every 2 minutes
   useEffect(() => {
     let alive = true;
-    const load = () => { setNow(nowDate()); askTwo(); readUsage().then(u => { if (alive) setUsage(u); }); };
+    const load = () => { setNow(nowDate()); askTwo(); readUsage().then(u => { if (alive) { setUsage(u); setReady(true); } }); };
     load();
     let n = 0;
     const t = setInterval(() => { if (++n % 2) setNow(nowDate()); else load(); }, 60000); // clock every minute, screen time every 2
@@ -116,9 +118,7 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
           <span className="noto-home" ref={notoHome}>
             <Mascot key={fed ? 'cheer' : 'rest'} size={58} mood={fed ? 'cheer' : bubble?.mood || 'happy'} arms={fed ? 'up' : undefined} className={fed ? 'jump' : undefined} />
           </span>
-          {bubble?.reflect
-            ? <button type="button" className="bubble tap" onClick={() => { play('tap'); openReflection(); }}><b>{bubble.title}</b><span>{bubble.line}</span>{fed > 0 && <b key={cheer} className="cheer">{cheer}</b>}</button>
-            : <div className="bubble"><b>{bubble?.title}</b><span>{bubble?.line}</span>{fed > 0 && <b key={cheer} className="cheer">{cheer}</b>}</div>}
+          <NotoSays bubble={bubble} ready={ready} fed={fed} cheer={cheer} onTap={() => { play('tap'); openReflection(); }} />
         </div>
         {required.length > 0 && (
           <div className="hero-progress">

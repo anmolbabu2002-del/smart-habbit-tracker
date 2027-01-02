@@ -163,6 +163,7 @@ export function NotoVisit({ targets, ctx, home, doneCount }: { targets: Habit[];
   const start = useCallback(async (force = false) => {
     if (busy.current || document.hidden || document.querySelector('.sheet-wrap, .party')) return;
     if (document.querySelector('.peek')) { later(() => void start(force), 1200); return; } // one thing at a time: first the climb
+    if (!force && home.current?.closest<HTMLElement>('.hero')?.dataset.say) { later(() => void start(), 400); return; } // Noto is saying something on the card: that first (NotoSays)
     const h = latest.current.targets[0];
     if (!h || !visitDue(force)) return;
     const el = document.querySelector<HTMLElement>(`[data-habit="${h.id}"]`), homeEl = home.current;
