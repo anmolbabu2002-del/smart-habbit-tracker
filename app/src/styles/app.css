@@ -1619,9 +1619,10 @@ button.bubble:active { transform: scale(0.985); }
 @container (max-height: 170px) { .gap-art svg { display: none; } }
 
 /* ── Noto's visit ── */
-.noto-home { position: relative; display: inline-flex; flex-shrink: 0; }
-.noto-home .mascot { transition: opacity 0.18s, transform 0.25s; }
-.hero[data-away] .noto-home .mascot { opacity: 0; transform: scale(0.5) translateY(-10px); }
+.noto-home { position: relative; display: inline-flex; flex-shrink: 0; width: 58px; height: 58px; z-index: 1; }
+.noto-sit { position: absolute; left: -10px; top: -14px; } .noto-sit svg { display: block; overflow: visible; }
+.noto-home .noto-sit { transition: opacity 0.18s, transform 0.25s; }
+.hero[data-away] .noto-home .noto-sit { opacity: 0; transform: scale(0.5) translateY(-10px); }
 .hero[data-away] .noto-home::after {
   content: ''; position: absolute; left: 10px; right: 10px; bottom: 3px; height: 7px; border-radius: 50%;
   background: color-mix(in srgb, var(--ink) 9%, transparent); animation: nv-seat 1.6s ease-in-out infinite;
@@ -1634,12 +1635,10 @@ button.bubble:active { transform: scale(0.985); }
 .bubble.say i { animation: say-word 0.62s cubic-bezier(0.22, 0.9, 0.3, 1) backwards; }
 .bubble.say.open { transform-origin: -6px 50%; animation: say-grow 0.72s cubic-bezier(0.3, 1.35, 0.5, 1) backwards; }
 .bubble.say::after { content: ''; position: absolute; inset: -2px; border-radius: inherit; pointer-events: none; border: 2px solid var(--orange); box-shadow: 0 0 0 5px color-mix(in srgb, var(--orange) 16%, transparent); opacity: 0; animation: say-glow 2.6s ease-in-out 0.45s backwards; }
-.hero[data-say='open'] .noto-home .mascot, .hero[data-say='new'] .noto-home .mascot { transform-origin: 50% 92%; animation: say-nod 1.15s ease-in-out infinite; }
 @keyframes say-word { from { opacity: 0; transform: translateY(9px) scale(0.94); } }
 @keyframes say-grow { from { opacity: 0; transform: scale(0.35); } 45% { opacity: 1; } }
 @keyframes say-glow { 0%, 100% { opacity: 0; } 40% { opacity: 0.55; } }
-@keyframes say-nod { 0%, 100% { transform: none; } 30% { transform: rotate(5deg) translateY(-2px); } 65% { transform: rotate(-2deg) scale(1.02, 0.98); } }
-@media (prefers-reduced-motion: reduce) { .bubble.say i, .bubble.say.open, .bubble.say::after, .hero[data-say] .noto-home .mascot { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .bubble.say i, .bubble.say.open, .bubble.say::after { animation: none; } }
 .hero[data-away] .bubble > * { opacity: 0; }
 
 .nv-layer { position: absolute; inset: 0; pointer-events: none; z-index: 15; }

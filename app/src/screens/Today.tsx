@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { LockSimple, Plus, ArrowRight, CaretDown } from '@phosphor-icons/react';
-import { Mascot } from '../components/Mascot';
 import { NotoVisit, type VisitCtx } from '../components/NotoVisit';
 import { HabitRow } from '../components/Rows';
 import { StreakFlame } from '../components/StreakFlame';
@@ -24,6 +23,7 @@ import { play } from '../lib/sound';
 import { readUsage, type Usage } from '../lib/usage';
 import { bubbleFor } from '../lib/bubble';
 import { NotoSays } from '../components/NotoSays';
+import { NotoSeat, type Voice } from '../components/NotoSeat';
 import { useTwo } from '../lib/two';
 import { GapArt } from '../components/GapArt';
 import type { Habit } from '../lib/types';
@@ -90,11 +90,11 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
   const bubble = bubbleFor({
     two,
     habits: s.habits.length, dueToday: required.length, optional: shown.filter(h => !required.includes(h) && !doneToday(h)).map(h => h.name.trim()), hadHabits: !!s.hadHabits, bestStreak: s.bestStreak, left: pendingHabits(s).map(h => h.name.trim()), allDone, lockOn, lockFrom: lockHours().start, lockUntil: lockHours().end,
-    lockApps: lockedAppNames(s).length, now, streak, focusMinutes: s.focus.lastPlanned || 50, usage, step: stepReady(s), name: s.name
+    lockApps: lockedAppNames(s).length, now, streak, focusMinutes: s.focus.lastPlanned || 50, usage, step: stepReady(s), cryo, name: s.name
   });
 
   // Noto's visits: the next habit to do (in the order they're shown)
-  const notoHome = useRef<HTMLSpanElement>(null);
+  const notoHome = useRef<HTMLSpanElement>(null), voice = useRef<Voice | null>(null);
   const todo = [...dueList.filter(h => !doneToday(h)), ...(dueList.some(h => !doneToday(h)) ? [] : weekList.filter(h => !doneToday(h)))];
   const visitCtx: VisitCtx = h => ({ left: Math.max(left, 1), streak, lit, plan: planOf(s, h.id) });
 
@@ -116,9 +116,9 @@ export function Today({ onProve }: { onProve: (h: Habit) => void }) {
       <section className={'card hero' + (allDone ? ' won' : '') + (fed ? ' fed' : '')}>
         <div className="hero-top">
           <span className="noto-home" ref={notoHome}>
-            <Mascot key={fed ? 'cheer' : 'rest'} size={58} mood={fed ? 'cheer' : bubble?.mood || 'happy'} arms={fed ? 'up' : undefined} className={fed ? 'jump' : undefined} />
+            <NotoSeat feel={fed ? 'cheer' : bubble?.feel || 'keen'} voice={voice} />
           </span>
-          <NotoSays bubble={bubble} ready={ready} fed={fed} cheer={cheer} onTap={() => { play('tap'); openReflection(); }} />
+          <NotoSays bubble={bubble} ready={ready} fed={fed} cheer={cheer} voice={voice} onTap={() => { play('tap'); openReflection(); }} />
         </div>
         {required.length > 0 && (
           <div className="hero-progress">
