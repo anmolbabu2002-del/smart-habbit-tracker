@@ -102,7 +102,7 @@ const last7 = (h: import('./types').Habit) => { const n = upcomingSchedule(h), f
 /** The mountain being climbed, and how many finished days it is to its top (today's the first of them) */
 const peak = (s: State) => { const m = heightOf(s, addDays(today(), -1)), p = goalOf(s, m).peak; return { peak: p.name, peakDays: Math.max(0, Math.ceil((p.m - m) / DAY_M)) }; };
 /** Last night and the start: what Noto's notifications speak about when it's true (NotoDay.java) */
-const story = (s: State) => {
+export const story = (s: State) => {
   const t = today(), y = addDays(t, -1), last = dayMark(s, y), ticks = [...new Set(s.habits.flatMap(h => h.history))].filter(d => d <= t).sort(), [b, a] = [ticks.at(-2), ticks.at(-1)];
   let clean = 0;
   while (clean < 400 && dayMark(s, addDays(y, -clean)) === 'done') clean++;

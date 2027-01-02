@@ -4,6 +4,7 @@ const call = f => (f ? f() : ''), W = +process.argv[4] || 324, only = process.ar
 const font = fs.readFileSync(path.resolve(__dirname, '../../.github/android/res/font/nunito_black.ttf')).toString('base64'), bold = fs.readFileSync(path.resolve(__dirname, '../../.github/android/res/font/nunito_bold.ttf')).toString('base64');
 // [head, small line, number], things, faces and views to try them with
 const SAY = [['You said you would.', ''], ['Boring works.', ''], ['Your turn.', ''], ['Small thing. Big pattern.', ''], ['Proof over plans.', ''], ['Before you feel like it.', ''], ['Steady wins.', ''], ['Gym', 'Your usual time.'], ['Less thinking. More doing.', ''], ['Noto is paused.', 'Turn on “Usage access” and I’m back.']];
+if (process.env.LONG) SAY.splice(0, 99, ['Nothing to explain. Just start.', ''], ['Drink two full litres of water', 'Right on time for day 365.'], ['You came back. That’s the hard part.', '']);
 const NUM = [['12 days', 'Tonight decides.'], ['12 days', 'Keep the flame.'], ['2 minutes', 'still counts.']];
 const TH = ['i_shoe', 'p_bonsai', 'i_target', 'p_cherry', 'flame3', 'hour', 'i_book', 'key', 'rocket', 'i_chess', 'p_maple', 'medal'], FA = ['n_smug', 'n_hi', 'n_proud', 'n_wink'], VI = ['lake', 'm_k2', 'city', 'm_fuji', 'aurora', 'pines'];
 const names = Object.keys(DESIGNS).filter(k => !only || new RegExp(only).test(k));
