@@ -159,7 +159,18 @@ def tap(words):
     return None
 
 
-def boot():
+def usable():
+    """The phone itself works: its own lock screen is away and stays away, and the screen isn't just black (its system screen can hang)"""
+    from PIL import Image
+    for _ in range(4):
+        time.sleep(4)
+        if phone() != 'screen Awake, its own lock screen false': return False
+    sh('screencap -p /sdcard/is.png'); adb('pull', '/sdcard/is.png', 'is.png')
+    try: return max(b for a, b in Image.open('is.png').convert('RGB').getextrema()) > 20
+    except Exception: return False
+
+
+def boot(again=3):
     adb('wait-for-device', timeout=240)
     for _ in range(120):
         if sh('getprop sys.boot_completed') == '1':
@@ -168,6 +179,9 @@ def boot():
     adb('root'); time.sleep(2); adb('wait-for-device')
     time.sleep(30)  # (it's very busy just after starting)
     sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'); settle(); home(); time.sleep(3)
+    if not usable():   # not the app's doing: the test phone hangs now and then
+        settle()
+        if not usable() and again: print('      the test phone itself hangs (black, or stuck on its own lock screen): started again', flush=True); adb('reboot'); time.sleep(5); boot(again - 1)
 
 
 def allow():
