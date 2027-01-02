@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A picture that moves once when the card appears (its place: padding) -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/part" android:layout_width="240dp" android:layout_height="128dp" android:layoutAnimation="@anim/card_swing_once">
+    <ImageView android:id="@+id/part_art" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" />
+</FrameLayout>

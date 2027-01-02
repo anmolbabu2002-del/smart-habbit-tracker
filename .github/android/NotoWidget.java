@@ -388,6 +388,23 @@ public class NotoWidget extends AppWidgetProvider {
         return v;
     }
 
+    private static String dayBefore(String ymd) {
+        try {
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US);
+            java.util.Calendar x = java.util.Calendar.getInstance();
+            x.setTime(f.parse(ymd));
+            x.add(java.util.Calendar.DAY_OF_YEAR, -1);
+            return f.format(x.getTime());
+        } catch (Exception e) { return ""; }
+    }
+    /** -1 when one of them isn't known */
+    private static int daysBetween(String from, String to) {
+        try {
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US);
+            return (int) Math.max(0, Math.round((f.parse(to).getTime() - f.parse(from).getTime()) / 86_400_000.0));
+        } catch (Exception e) { return -1; }
+    }
+
     /** How today stands (NotoDay): one answer for the widget's line, the app icon and the notifications */
     static <T extends NotoDay> T day(Context c, T d) {
         SharedPreferences p = HabitLock.prefs(c);
@@ -427,6 +444,22 @@ public class NotoWidget extends AppWidgetProvider {
         // (d.off, d.cryo and the rest are known by now) the first open habit a hard day makes small
         for (Habit h : owed) { about(d, h); if (d.small()) { d.two = h.name; break; } }
         if (!owed.isEmpty()) about(d, owed.get(0));
+        // last night, and how it started
+        boolean sentToday = today.equals(p.getString("day", ""));
+        String before = dayBefore(today);
+        HabitLock.Days kept = HabitLock.days(c);
+        Character mark = kept.marks.get(before);
+        d.saved = d.streak > 0 && (mark != null ? mark == 'c' : sentToday && "frozen".equals(p.getString("lastNight", "")));
+        d.ended = d.streak > 0 ? 0 : before.equals(kept.lostDay) ? kept.lost : sentToday ? p.getInt("lost", 0) : 0;
+        d.looked = today.equals(p.getString("openedDay", ""));
+        d.gap = d.quiet == 0 ? p.getInt("gap", 0) : 0;
+        d.never = p.getBoolean("never", false) && d.done == 0;
+        d.age = daysBetween(p.getString("born", ""), today);
+        d.clean = sentToday || before.equals(p.getString("day", "")) && before.equals(p.getString("doneDay", "")) ? p.getInt("clean", 0) : 0;
+        String top = p.getString("topDay", "");
+        d.newPeak = !top.isEmpty() && (top.equals(today) || top.equals(before));
+        d.date = cal.get(java.util.Calendar.DAY_OF_MONTH);
+        d.month = cal.get(java.util.Calendar.MONTH) + 1;
         d.peak = p.getString("peak", "");
         d.peakDays = peakDays(p, today);
         if (today.equals(p.getString("day", ""))) { d.paceNow = p.getInt("paceNow", -1); d.paceWas = p.getInt("paceWas", -1); }
@@ -460,8 +493,12 @@ public class NotoWidget extends AppWidgetProvider {
         d.weak = false;
         for (int w : h.weak) if (w == d.weekday) d.weak = true;
         d.step = h.steps.length == 0 ? "" : h.steps[Math.floorMod(d.day, h.steps.length)];
+        d.turn = false;
+        if (h.next != null && h.next.length > 0 && h.next.length <= 4) for (int w : h.next) if (w == d.weekday) d.turn = true;
+        d.weekDone = d.weekGoal = 0;
         int cut = h.week.indexOf('/');
         try { if (cut > 0) { d.weekDone = Integer.parseInt(h.week.substring(0, cut).trim()); d.weekGoal = Integer.parseInt(h.week.substring(cut + 1).trim()); } } catch (NumberFormatException ignored) { /* not known */ }
+        d.tight = h.req && !h.done && d.weekGoal > d.weekDone && d.weekGoal - d.weekDone >= 7 - (d.weekday + 6) % 7;
     }
 
     /** Days in a row before today with something due and nothing ticked (a day off isn't one of them).

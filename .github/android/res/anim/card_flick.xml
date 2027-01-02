@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The flame catches, flickers a few times, and rests -->
 <set xmlns:android="http://schemas.android.com/apk/res/android">
-    <scale android:fromXScale="0.5" android:toXScale="1" android:fromYScale="0.15" android:toYScale="1" android:pivotX="73%" android:pivotY="84%" android:startOffset="200" android:duration="520" android:interpolator="@android:interpolator/overshoot" />
-    <scale android:fromXScale="1" android:toXScale="0.96" android:fromYScale="1" android:toYScale="1.06" android:pivotX="73%" android:pivotY="84%" android:startOffset="720" android:duration="210" android:repeatCount="7" android:repeatMode="reverse" android:interpolator="@android:interpolator/accelerate_decelerate" />
+    <scale android:fromXScale="0.5" android:toXScale="1" android:fromYScale="0.15" android:toYScale="1" android:pivotX="50%" android:pivotY="86%" android:startOffset="200" android:duration="520" android:interpolator="@android:interpolator/overshoot" />
+    <scale android:fromXScale="1" android:toXScale="0.96" android:fromYScale="1" android:toYScale="1.06" android:pivotX="50%" android:pivotY="86%" android:startOffset="720" android:duration="210" android:repeatCount="7" android:repeatMode="reverse" android:interpolator="@android:interpolator/accelerate_decelerate" />
     <alpha android:fromAlpha="0" android:toAlpha="1" android:startOffset="200" android:duration="160" />
 </set>

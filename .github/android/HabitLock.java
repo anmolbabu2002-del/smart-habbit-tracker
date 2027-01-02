@@ -48,6 +48,7 @@ final class HabitLock {
 
     /** How things stand this morning. marks: each day since the app last looked, d done, c a Cryo, x missed, - nothing due */
     static final class Days {
+        int lost; String lostDay = ""; // the streak that ended since the app was last open, and on which day
         int cryos = 2, streak;
         final java.util.Map<String, Character> marks = new java.util.HashMap<>();
     }
@@ -86,7 +87,7 @@ final class HabitLock {
             for (NotoWidget.Habit h : NotoWidget.habits(c, -k)) if (h.req && !(h.added && o.streak > 0)) due = true; // a habit made that day can't cost a streak
             if (!due) { o.marks.put(d, '-'); continue; }
             if (o.streak > 0 && o.cryos > 0) { o.cryos--; o.marks.put(d, 'c'); }
-            else { o.streak = 0; o.marks.put(d, 'x'); }
+            else { if (o.streak > 0) { o.lost = o.streak; o.lostDay = d; } o.streak = 0; o.marks.put(d, 'x'); }
         }
         return o;
     }

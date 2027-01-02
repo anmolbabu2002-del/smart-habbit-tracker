@@ -1,61 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A notification, opened: also how Noto pops it up (NotoPopup). One picture, one line (drawn by NotoCard; pictures: tools/notify-art). One thing in it moves, once, when the card appears -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/card"
-    android:layout_width="match_parent" android:layout_height="128dp">
-    <ImageView android:id="@+id/card_back" android:layout_width="match_parent" android:layout_height="128dp" android:scaleType="fitXY" android:importantForAccessibility="no" />
-    <ImageView android:id="@+id/card_still" android:layout_width="200dp" android:layout_height="128dp" android:layout_gravity="end|top" android:scaleType="fitXY" android:importantForAccessibility="no" />
-    <FrameLayout android:id="@+id/card_rise" android:layout_width="200dp" android:layout_height="128dp" android:layout_gravity="end|top" android:layoutAnimation="@anim/card_rise_once" android:visibility="gone">
-        <ImageView android:id="@+id/card_rise_art" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" />
+<!-- A notification, opened, and how Noto pops it up (NotoPopup). NotoCard fills in the parts of its design:
+     what's behind, the picture, the words. Only one thing moves, once, when it appears -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/card" android:layout_width="match_parent" android:layout_height="128dp">
+    <ImageView android:id="@+id/card_wide_s" android:layout_width="420dp" android:layout_height="128dp" android:layout_gravity="start" android:scaleType="fitXY" android:importantForAccessibility="no" />
+    <ImageView android:id="@+id/card_wide_e" android:layout_width="420dp" android:layout_height="128dp" android:layout_gravity="end" android:scaleType="fitXY" android:importantForAccessibility="no" />
+    <FrameLayout android:id="@+id/card_view" android:layout_width="match_parent" android:layout_height="128dp" android:visibility="gone">
+        <ImageView android:id="@+id/card_back" android:layout_width="match_parent" android:layout_height="128dp" android:scaleType="fitXY" android:importantForAccessibility="no" />
+        <FrameLayout android:id="@+id/card_mid" android:layout_width="200dp" android:layout_height="128dp" android:layout_gravity="end" />
+        <ImageView android:id="@+id/card_front" android:layout_width="match_parent" android:layout_height="128dp" android:scaleType="fitXY" android:importantForAccessibility="no" />
     </FrameLayout>
-    <FrameLayout android:id="@+id/card_sink" android:layout_width="200dp" android:layout_height="128dp" android:layout_gravity="end|top" android:layoutAnimation="@anim/card_sink_once" android:visibility="gone">
-        <ImageView android:id="@+id/card_sink_art" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" />
+    <FrameLayout android:id="@+id/card_view_flip" android:layout_width="match_parent" android:layout_height="128dp" android:scaleX="-1" android:visibility="gone">
+        <ImageView android:id="@+id/card_back_flip" android:layout_width="match_parent" android:layout_height="128dp" android:scaleType="fitXY" android:importantForAccessibility="no" />
+        <FrameLayout android:id="@+id/card_mid_flip" android:layout_width="200dp" android:layout_height="128dp" android:layout_gravity="end" />
+        <ImageView android:id="@+id/card_front_flip" android:layout_width="match_parent" android:layout_height="128dp" android:scaleType="fitXY" android:importantForAccessibility="no" />
     </FrameLayout>
-    <FrameLayout android:id="@+id/card_pop" android:layout_width="200dp" android:layout_height="128dp" android:layout_gravity="end|top" android:layoutAnimation="@anim/card_pop_once" android:visibility="gone">
-        <ImageView android:id="@+id/card_pop_art" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" />
-    </FrameLayout>
-    <FrameLayout android:id="@+id/card_flick" android:layout_width="200dp" android:layout_height="128dp" android:layout_gravity="end|top" android:layoutAnimation="@anim/card_flick_once" android:visibility="gone">
-        <ImageView android:id="@+id/card_flick_art" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" />
-    </FrameLayout>
-    <FrameLayout android:id="@+id/card_turn" android:layout_width="200dp" android:layout_height="128dp" android:layout_gravity="end|top" android:layoutAnimation="@anim/card_turn_once" android:visibility="gone">
-        <ImageView android:id="@+id/card_turn_art" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" />
-    </FrameLayout>
-    <FrameLayout android:id="@+id/card_slide" android:layout_width="200dp" android:layout_height="128dp" android:layout_gravity="end|top" android:layoutAnimation="@anim/card_slide_once" android:visibility="gone">
-        <ImageView android:id="@+id/card_slide_art" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" />
-    </FrameLayout>
-    <FrameLayout android:id="@+id/card_shake" android:layout_width="200dp" android:layout_height="128dp" android:layout_gravity="end|top" android:layoutAnimation="@anim/card_shake_once" android:visibility="gone">
-        <ImageView android:id="@+id/card_shake_art" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" />
-    </FrameLayout>
-    <FrameLayout android:id="@+id/card_grow" android:layout_width="200dp" android:layout_height="128dp" android:layout_gravity="end|top" android:layoutAnimation="@anim/card_grow_once" android:visibility="gone">
-        <ImageView android:id="@+id/card_grow_art" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" />
-    </FrameLayout>
-    <FrameLayout android:id="@+id/card_swing" android:layout_width="200dp" android:layout_height="128dp" android:layout_gravity="end|top" android:layoutAnimation="@anim/card_swing_once" android:visibility="gone">
-        <ImageView android:id="@+id/card_swing_art" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" />
-    </FrameLayout>
-    <FrameLayout android:id="@+id/card_flag" android:layout_width="200dp" android:layout_height="128dp" android:layout_gravity="end|top" android:layoutAnimation="@anim/card_flag_once" android:visibility="gone">
-        <ImageView android:id="@+id/card_flag_art" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" />
-    </FrameLayout>
-    <FrameLayout android:id="@+id/card_launch" android:layout_width="200dp" android:layout_height="128dp" android:layout_gravity="end|top" android:layoutAnimation="@anim/card_launch_once" android:visibility="gone">
-        <ImageView android:id="@+id/card_launch_art" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" />
-    </FrameLayout>
-    <FrameLayout android:id="@+id/card_wide" android:layout_width="match_parent" android:layout_height="128dp" android:layout_gravity="end|top" android:layoutAnimation="@anim/card_wide_once" android:visibility="gone">
-        <ImageView android:id="@+id/card_wide_art" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" />
-    </FrameLayout>
-    <FrameLayout android:id="@+id/card_habit" android:layout_width="200dp" android:layout_height="128dp" android:layout_gravity="end|top" android:layoutAnimation="@anim/card_pop_once" android:visibility="gone">
-        <ImageView android:id="@+id/card_habit_art" android:layout_width="76dp" android:layout_height="76dp" android:layout_gravity="top|end" android:layout_marginTop="24dp" android:layout_marginEnd="16dp" android:scaleType="fitCenter" android:importantForAccessibility="no" />
-    </FrameLayout>
-    <ImageView android:id="@+id/card_front" android:layout_width="match_parent" android:layout_height="128dp" android:scaleType="fitXY" android:importantForAccessibility="no" />
-    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="bottom"
-        android:paddingStart="18dp" android:paddingEnd="104dp" android:paddingTop="10dp" android:paddingBottom="16dp">
-        <Chronometer android:id="@+id/card_timer" android:layout_width="wrap_content" android:layout_height="wrap_content" android:shadowColor="#66000000" android:shadowRadius="6" android:shadowDy="1"
-            android:fontFamily="sans-serif-black" android:textSize="40sp" android:textColor="#FFFFFF" android:includeFontPadding="false" android:maxLines="1" android:visibility="gone" />
-        <TextView android:id="@+id/card_big" android:layout_width="match_parent" android:layout_height="wrap_content" android:shadowColor="#66000000" android:shadowRadius="6" android:shadowDy="1"
-            android:fontFamily="sans-serif-black" android:textSize="38sp" android:textColor="#FFFFFF" android:includeFontPadding="false" android:maxLines="1" android:visibility="gone" />
-        <TextView android:id="@+id/card_sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:shadowColor="#66000000" android:shadowRadius="6" android:shadowDy="1"
-            android:fontFamily="sans-serif-black" android:textSize="15sp" android:textColor="#FFFFFF" android:includeFontPadding="false" android:maxLines="2" android:ellipsize="end" android:visibility="gone" />
-        <TextView android:id="@+id/card_title" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="bottom" android:shadowColor="#66000000" android:shadowRadius="6" android:shadowDy="1"
-            android:fontFamily="sans-serif-black" android:textSize="23sp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="15sp" android:autoSizeMaxTextSize="23sp" android:autoSizeStepGranularity="0.5sp"
-            android:textColor="#FFFFFF" android:includeFontPadding="false" android:maxLines="2" android:ellipsize="end" android:lineSpacingMultiplier="1.02" />
-        <TextView android:id="@+id/card_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:shadowColor="#66000000" android:shadowRadius="6" android:shadowDy="1"
-            android:fontFamily="sans-serif-medium" android:textSize="14sp" android:textColor="#F2F5FA" android:includeFontPadding="false" android:maxLines="2" android:ellipsize="end" android:visibility="gone" />
-    </LinearLayout>
+    <FrameLayout android:id="@+id/card_at_s" android:layout_width="240dp" android:layout_height="128dp" android:layout_gravity="start" />
+    <FrameLayout android:id="@+id/card_at_c" android:layout_width="240dp" android:layout_height="128dp" android:layout_gravity="center_horizontal" />
+    <FrameLayout android:id="@+id/card_at_e" android:layout_width="240dp" android:layout_height="128dp" android:layout_gravity="end" />
+    <FrameLayout android:id="@+id/card_huge" android:layout_width="250dp" android:layout_height="250dp" android:layout_gravity="top|end" android:layout_marginTop="-25dp" android:layout_marginEnd="-47dp" />
+    <FrameLayout android:id="@+id/card_words" android:layout_width="match_parent" android:layout_height="128dp" android:layout_gravity="top" />
+    <Chronometer android:id="@+id/card_timer_s" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="start" android:layout_marginTop="16dp" android:layout_marginStart="18dp" android:fontFamily="sans-serif-black" android:textSize="50sp" android:textColor="#FFFFFF" android:includeFontPadding="false" android:maxLines="1" android:visibility="gone" />
+    <Chronometer android:id="@+id/card_timer_c" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center_horizontal" android:layout_marginTop="16dp"  android:fontFamily="sans-serif-black" android:textSize="50sp" android:textColor="#FFFFFF" android:includeFontPadding="false" android:maxLines="1" android:visibility="gone" />
+    <Chronometer android:id="@+id/card_timer_e" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="end" android:layout_marginTop="16dp" android:layout_marginEnd="18dp" android:fontFamily="sans-serif-black" android:textSize="50sp" android:textColor="#FFFFFF" android:includeFontPadding="false" android:maxLines="1" android:visibility="gone" />
 </FrameLayout>

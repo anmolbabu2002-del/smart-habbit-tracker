@@ -132,6 +132,14 @@ public class HabitLockPlugin extends Plugin {
         e.putInt("peakDays", call.getInt("peakDays", 0));
         e.putInt("paceNow", call.getInt("paceNow", -1)); // habits done this week before today, and by the same day last week
         e.putInt("paceWas", call.getInt("paceWas", -1));
+        // last night and the start, for what the notifications say
+        e.putString("lastNight", call.getString("lastNight", ""));
+        e.putInt("lost", call.getInt("lost", 0)); // the streak that ended last night
+        e.putInt("gap", call.getInt("gap", 0)); // just back: days without a tick before
+        e.putInt("clean", call.getInt("clean", 0)); // finished days in a row, without a Cryo
+        e.putBoolean("never", call.getBoolean("never", false)); // not one tick yet
+        e.putString("born", call.getString("born", "")); // the day the first habit was made
+        e.putString("topDay", call.getString("topDay", "")); // the day the last mountain was climbed
         e.putInt("cryos", call.getInt("cryos", 0));
         e.putString("cryoWeek", call.getString("cryoWeek", "")); // the week they belong to: 2 new ones every Monday
         e.putString("lockWords", call.getArray("lockWords", new JSArray()).toString()); // why the app waits (lib/lockWords.ts)

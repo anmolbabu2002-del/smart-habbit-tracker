@@ -753,10 +753,10 @@ public class HabitLockService extends Service {
             if (!focus && !NotoWidget.owed(this).isEmpty()) {
                 NotoNudge n = NotoWidget.day(this, new NotoNudge());
                 n.today = HabitReminders.dayNumber();
-                f = new NotoCard.Face(n.pick(NotoNudge.Slot.LOCKED)); // (the same line until something is ticked)
+                f = new NotoCard.Face(n.pick(NotoNudge.Slot.LOCKED), n); // (the same line until something is ticked)
             } else {
-                f = new NotoCard.Face(focus ? "hour" : "key", focus ? "Focus is on." : "Your apps are resting.");
-                f.text = focus ? "Your apps are back when it ends" : "They open when today is done";
+                f = new NotoCard.Face("onright", focus ? "hour" : "key", focus ? "Focus is on." : "Your apps are resting.");
+                f.sub = focus ? "Your apps are back when it ends" : "They open when today is done";
             }
             NotoCard.draw(this, b, f);
         } catch (Exception e) { // (the lock needs a notification, whatever happens)

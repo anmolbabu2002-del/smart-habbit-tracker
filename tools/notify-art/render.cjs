@@ -1,29 +1,30 @@
-// Writes the pictures of the notification cards for Android, and NotoScenes.java (what belongs to which):
-//   bg_<colour>      a background several share        art_<name>_b  its own view
-//   art_<name>_s     what stands still on it          art_<name>_m  what moves once       art_<name>_f  in front of it
+// Writes the pictures of the notifications for Android, NotoScenes.java (the pictures) and NotoDesigns.java (the designs):
+//   bg_<colour>      a background several share        art_<name>_b  a view's own      dsg_<name>  what's behind a design's words
+//   art_<name>_s     what stands still on it          art_<name>_m  what moves once   art_<name>_f  in front of it
 // Needs Playwright, and python3 with Pillow for the webp files.
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
-const { S, BACK, wide, right, scrim, STAGES, PEAKS } = require('./scenes.cjs');
+const { S, BACK, wide, right, scrim, STAGES, PEAKS } = require('./scenes.cjs'), { BEHIND, DESIGNS, LATER, PUT_OFF, PALE } = require('./designs.cjs');
+const square = i => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="82 -2 128 128">${i}</svg>`, long = i => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 128">${i}</svg>`;
 const AND = path.resolve(__dirname, '../../.github/android'), OUT = `${AND}/res/drawable-nodpi`, TMP = fs.mkdtempSync(path.join(require('os').tmpdir(), 'cards-'));
-const round = i => `<defs><clipPath id="card"><rect x="-136" width="336" height="128" rx="18"/></clipPath></defs><g clip-path="url(#card)">${i}</g>`;
 (async () => {
   const jobs = [], rows = [];
-  for (const [k, make] of Object.entries(BACK)) jobs.push([`bg_${k}`, wide(round(make() + scrim()))]);
+  for (const [k, make] of Object.entries(BACK)) jobs.push([`bg_${k}`, wide(make())]);
+  for (const [k, make] of Object.entries(BEHIND)) jobs.push([`dsg_${k}`, long(make())]);
   for (const [k, s] of Object.entries(S)) {
-    const own = s.back || s.under, still = s.still && s.still(), move = s.wide || s.move;
-    if (own) jobs.push([`art_${k}_b`, wide(round((s.on ? BACK[s.on]() : '') + (s.back ? s.back() : s.under()) + (s.front ? '' : scrim(s.scrim))))]);
-    if (still) jobs.push([`art_${k}_s`, right(still)]);
-    if (move) jobs.push([`art_${k}_m`, s.wide ? wide(s.wide()) : right(s.move())]);
-    if (s.front) jobs.push([`art_${k}_f`, wide(round(s.front() + scrim()))]);
-    rows.push(`        {"${k}", "${own ? `art_${k}_b` : `bg_${s.on}`}", "${s.way}"}`);
+    const own = s.back || s.under, view = !!s.back, still = s.still && s.still(), frame = view ? right : square;
+    if (own) jobs.push([`art_${k}_b`, wide((s.on ? BACK[s.on]() : '') + (view ? s.back() : s.under()) + (s.wide ? s.wide() : '') + (s.front ? '' : scrim(s.scrim)))]);
+    if (still) jobs.push([`art_${k}_s`, frame(still)]);
+    if (s.move) jobs.push([`art_${k}_m`, frame(s.move())]);
+    if (s.front) jobs.push([`art_${k}_f`, wide(s.front() + scrim())]);
+    rows.push(`        {"${k}", "${own ? `art_${k}_b` : `bg_${s.on}`}", "${s.way || ''}"}`);
   }
   const br = await chromium.launch(), all = jobs.length;
   await Promise.all([0, 1, 2].map(async () => {
-    const p = await br.newPage({ viewport: { width: 840, height: 320 } }); // 2.5 times 336 x 128 dp
-    for (let j; (j = jobs.shift());) { const w = j[1].includes('viewBox="-136') ? 840 : 500; await p.setContent(`<body style="margin:0">${j[1].replace('<svg ', `<svg width="${w}" height="320" style="display:block" `)}</body>`); await p.screenshot({ path: `${TMP}/${j[0]}.png`, omitBackground: true, clip: { x: 0, y: 0, width: w, height: 320 } }); }
+    const p = await br.newPage({ viewport: { width: 1050, height: 320 } }); // 2.5 times 336 x 128 dp
+    for (let j; (j = jobs.shift());) { const w = Math.round(j[1].match(/viewBox="[-\d]+ [-\d]+ (\d+)/)[1] * 2.5); await p.setContent(`<body style="margin:0">${j[1].replace('<svg ', `<svg width="${w}" height="320" style="display:block" `)}</body>`); await p.screenshot({ path: `${TMP}/${j[0]}.png`, omitBackground: true, clip: { x: 0, y: 0, width: w, height: 320 } }); }
   }));
   await br.close();
-  for (const f of fs.readdirSync(OUT)) if (/^(art|bg)_.*\.webp$/.test(f)) fs.rmSync(`${OUT}/${f}`);
+  for (const f of fs.readdirSync(OUT)) if (/^(art|bg|dsg)_.*\.webp$/.test(f)) fs.rmSync(`${OUT}/${f}`);
   execFileSync('python3', ['-c', `import glob, os, sys
 from PIL import Image
 from concurrent.futures import ThreadPoolExecutor
@@ -46,10 +47,9 @@ ${rows.join(',\n')}
     /** From how many days each form of the flame is there (app/src/lib/streak.ts) */
     private static final int[] FORMS = {${STAGES.map(s => s.min).join(', ')}};
 
-    static String[] of(String name) {
-        for (String[] s : ALL) if (s[0].equals(name)) return s;
-        return null;
-    }
+    private static final java.util.Map<String, String[]> BY = new java.util.HashMap<>();
+    static { for (String[] s : ALL) BY.put(s[0], s); }
+    static String[] of(String name) { return BY.get(name); }
     static int form(int streak) {
         int f = 0;
         for (int i = 0; i < FORMS.length; i++) if (streak >= FORMS[i]) f = i;
@@ -61,5 +61,32 @@ ${rows.join(',\n')}
     }
 }
 `);
-  console.log(`${all} files, ${rows.length} pictures`);
+  const q = JSON.stringify, arr = a => `{${a.map(q).join(', ')}}`;
+  fs.writeFileSync(`${AND}/NotoDesigns.java`, `package com.anmoljha.ultradian;
+
+/** The designs of the notifications (tools/notify-art/designs.cjs explains each part). Written by tools/notify-art/render.cjs, not by hand */
+final class NotoDesigns {
+    private NotoDesigns() {}
+
+    static final class D {
+        final String name, family, needs, behind, side, extra, move, row;
+        final String words;     // "side x y width height up/down letters rows colour last small lined-up"
+        final String pic;       // "side x y size", or nothing
+        final int wide, high, rows; // of the words
+        D(String name, String family, String needs, String behind, String side, String words, String pic, String extra, String move, String row) { this.name = name; this.family = family; this.needs = needs; this.behind = behind; this.side = side; this.words = words; this.pic = pic; this.extra = extra; this.move = move; this.row = row; String[] w = words.split(" "); wide = Integer.parseInt(w[3]); high = Integer.parseInt(w[4]); rows = Integer.parseInt(w[7]); }
+    }
+    static final D[] ALL = {
+${Object.entries(DESIGNS).map(([k, [f, n, b, sd, w, pic, x, m, row]]) => `        new D(${[k, f, n, b, sd, w.map(v => v === '' ? '-' : v).join(' '), pic ? pic.join(' ') : '', x, m, row].map(q).join(', ')})`).join(',\n')}
+    };
+    static D of(String name) {
+        for (D d : ALL) if (d.name.equals(name)) return d;
+        return null;
+    }
+    /** What you'd say instead: crossed out, or answered */
+    static final String[] LATER = ${arr(LATER)}, PUT_OFF = ${arr(PUT_OFF)};
+    /** Too pale for a white card */
+    static final java.util.List<String> PALE = java.util.Arrays.asList(${PALE.map(q).join(', ')});
+}
+`);
+  console.log(`${Object.keys(DESIGNS).length} designs, ${all} files, ${rows.length} pictures`);
 })();

@@ -1,14 +1,14 @@
 // Habit Lock (Android app only): from 4 to 9 PM (the same for everyone, not changeable) until every
 // habit of the day is done, the 5 social apps below (always) and any apps the user added are covered by a lock screen. During a focus session with "Lock social apps" on, they are
 // locked until the timer ends. The blocking itself is native (.github/android/HabitLock*.java).
-import { DAY_M, goalOf, heightOf } from './climb';
+import { conquered, DAY_M, goalOf, heightOf } from './climb';
 import { LOCK_SMALL, LOCK_WORDS } from './lockWords';
 import { heardTwo, twoFits } from './two';
 import { slipped } from './improve';
 import { identityOf, votesOf } from './identity';
 import { nudgeFor, stepsFor } from './nudge';
 import { bestRun, usualOf, weakDays } from './patterns';
-import { cryoUnlocked, freezesOf, streakOf, weekDays } from './streak';
+import { cryoUnlocked, dayMark, freezesOf, streakBefore, streakOf, weekDays } from './streak';
 import { syncHabitArt } from './habitArt';
 import { needsPhoto } from './proof';
 import { livePlans, planOf } from './improve';
@@ -101,6 +101,21 @@ const pace = (s: State) => {
 const last7 = (h: import('./types').Habit) => { const n = upcomingSchedule(h), from = addDays(today(), -7); return (n.kind === 'daily' || n.kind === 'days' && n.days.length === 7) && h.createdAt <= from ? h.history.filter(d => d >= from && d < today()).length : -1; };
 /** The mountain being climbed, and how many finished days it is to its top (today's the first of them) */
 const peak = (s: State) => { const m = heightOf(s, addDays(today(), -1)), p = goalOf(s, m).peak; return { peak: p.name, peakDays: Math.max(0, Math.ceil((p.m - m) / DAY_M)) }; };
+/** Last night and the start: what Noto's notifications speak about when it's true (NotoDay.java) */
+const story = (s: State) => {
+  const t = today(), y = addDays(t, -1), last = dayMark(s, y), ticks = [...new Set(s.habits.flatMap(h => h.history))].filter(d => d <= t).sort(), [b, a] = [ticks.at(-2), ticks.at(-1)];
+  let clean = 0;
+  while (clean < 400 && dayMark(s, addDays(y, -clean)) === 'done') clean++;
+  return {
+    lastNight: last,
+    lost: last === 'missed' ? streakBefore(s, y) : 0,
+    gap: a && b && a >= y ? Math.round((Date.parse(a) - Date.parse(b)) / 86400000) - 1 : 0,
+    clean,
+    never: !ticks.length && !s.perfectDays.length,
+    born: [...s.habits, ...(s.gardenPast || [])].map(h => h.createdAt).filter(Boolean).sort()[0] || '',
+    topDay: conquered(s).at(-1)?.day || ''
+  };
+};
 
 let timer = 0;
 export function syncLock() {
@@ -131,6 +146,7 @@ export function syncLock() {
       best: bestRun(s), // the longest streak so far
       ...peak(s),
       ...pace(s),
+      ...story(s),
       streak: streakOf(s),
       streakIfDone: streakOf({ ...s, perfectDays: s.perfectDays.includes(today()) ? s.perfectDays : [...s.perfectDays, today()] }), // for the widget, when its tick finishes the day
       cryos: freezesOf(s), // left this week; the phone judges the days after this by itself (HabitLock.days)

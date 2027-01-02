@@ -24,11 +24,11 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Every notification the app sends. They all pop up on screen (the whole card at once: NotoPopup), as one picture with
- * one line (NotoCard), and then stay in the list, fixed: silent, and not taken by "Clear all". How long depends on how
- * much it matters (NotoNudge.stays): a passing thought a few minutes, a streak that ends tonight until midnight. That
- * time only starts once you've picked up the phone, so none comes and goes unseen. Most of the day there's none. A swipe
- * sends one away for good, a tap opens the app, and it's gone once the day is done. They come only while something is left:
+ * Every notification the app sends. They all pop up on screen (the whole card at once: NotoPopup) and look different
+ * every time (NotoCard). Most are like any notification: they wait in the list until the next one, a swipe, or a full
+ * day. The few that really matter (NotoNudge.fixed) stay there fixed, silent and not taken by "Clear all", for as long as
+ * they matter (NotoNudge.stays); that time only starts once the phone is picked up, so none of those goes by unseen.
+ * A tap opens the app. They come every single day, only while something is left:
  *
  * - a habit's own time: its name, the time and its icon, or a real alarm (Stop / Snooze)
  * - for everything without its own time, at least three a day, whatever the streak is: when you mostly start, at
@@ -151,7 +151,7 @@ final class HabitReminders {
             NotoNudge.Msg msg = n.pick(NotoNudge.Slot.FIX);
             n.sent(msg);
             writeLog(p, n);
-            stay(c, nm, FIX_ID, new NotoCard.Face(msg), NotoNudge.stays(NotoNudge.Slot.FIX, msg) * MIN, System.currentTimeMillis() + 120 * MIN);
+            stay(c, nm, FIX_ID, new NotoCard.Face(msg, n), 0, System.currentTimeMillis() + 180 * MIN, false);
         }
     }
 
@@ -404,12 +404,12 @@ final class HabitReminders {
         n.sent(msg);
         writeLog(p, n);
         p.edit().putString("nudgeId", msg.id).putLong("nudgeAt", System.currentTimeMillis()).putInt("nudgeDone", n.done).apply();
-        NotoCard.Face f = new NotoCard.Face(msg);
+        NotoCard.Face f = new NotoCard.Face(msg, n);
         if (msg.habit) {
             f.habit = first;
             for (NotoWidget.Habit h : open) if (msg.id.equals("two") && h.name.equals(n.two)) f.habit = h;
         }
-        stay(c, nm, id, f, NotoNudge.stays(slot, msg) * MIN, latest(c, slot));
+        stay(c, nm, id, f, NotoNudge.stays(slot, msg) * MIN, latest(c, slot), NotoNudge.fixed(slot, msg));
     }
 
     /** Nobody looked at the phone? Then it still waits, but never longer than this: until the next one, the lock or midnight */
@@ -428,16 +428,19 @@ final class HabitReminders {
         return todayAt(Math.max(m + 5, Math.min(end, 24 * 60 - 1)), now);
     }
 
-    /** Puts a card up and keeps it there: for so long once it's been seen. The day's general ones take each other's place */
-    private static void stay(Context c, NotificationManager nm, int id, NotoCard.Face f, long stays, long latest) {
+    /** Puts one up. stays: so long once it's been seen (0 = like any notification, until the next one comes).
+     *  The day's general ones take each other's place, so there's never a pile */
+    private static void stay(Context c, NotificationManager nm, int id, NotoCard.Face f, long stays, long latest, boolean fixed) {
         if (id == ID || id == LOCK_ID || id == LAST_ID) for (int other : new int[] {ID, LOCK_ID, LAST_ID}) if (other != id) clear(nm, other);
-        long now = System.currentTimeMillis(), end = Math.max(now + MIN, Math.min(latest, now + stays));
-        boolean seen = inUse(c);
+        long now = System.currentTimeMillis(), end = Math.max(now + MIN, stays > 0 ? Math.min(latest, now + stays) : latest);
+        boolean seen = stays == 0 || inUse(c);
         JSONObject up = upNow(c);
-        try { up.put("" + id, new JSONArray().put(seen ? end : 0).put(stays).put(now).put(latest)); } catch (Exception ignored) { /* can't be */ }
+        if (stays > 0) try { up.put("" + id, new JSONArray().put(seen ? end : 0).put(stays).put(now).put(latest)); } catch (Exception ignored) { /* can't be */ }
+        else up.remove("" + id);
         HabitLock.prefs(c).edit().putString("cardsUp", up.toString()).apply();
-        Notification.Builder b = NotoCard.draw(c, builder(c, CHANNEL), f).setOngoing(true);
+        Notification.Builder b = NotoCard.draw(c, builder(c, CHANNEL), f).setOngoing(fixed);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) b.setTimeoutAfter((seen ? end : Math.max(latest, now + MIN)) - now); // (Android takes it away, even if Noto is asleep)
+        Diag.log(c, "looks: " + f.design + " " + f.scene);
         post(c, nm, id, b);
     }
 
@@ -628,8 +631,8 @@ final class HabitReminders {
             .putExtra("id", hs.get(0).id).putExtra("title", title).putExtra("text", text).putExtra("time", time).putExtra("snooze", again)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION);
         PendingIntent screen = PendingIntent.getActivity(c, 7341, full, flags);
-        NotoCard.Face alarm = new NotoCard.Face("alarm", NotoNudge.discreet(title));
-        alarm.text = text;
+        NotoCard.Face alarm = new NotoCard.Face("onright", "alarm", NotoNudge.discreet(title));
+        alarm.sub = text;
         Notification.Builder b = NotoCard.draw(c, builder(c, ALARM_CHANNEL), alarm)
             .setCategory(Notification.CATEGORY_ALARM)
             .setOngoing(true).setAutoCancel(false)
@@ -697,13 +700,13 @@ final class HabitReminders {
         NotoNudge.Msg msg = n.pick(slot);
         n.sent(msg);
         writeLog(p, n);
-        NotoCard.Face f = new NotoCard.Face(msg);
+        NotoCard.Face f = new NotoCard.Face(msg, n);
         f.habit = h;
         f.habits = idsOf(hs);
-        if (hs.size() > 1 && !f.title.equals("Your habit") && f.title.length() <= 18) f.title += " +" + (hs.size() - 1);
+        if (hs.size() > 1 && !f.head.equals("Your habit") && f.head.length() <= 18) f.head += " +" + (hs.size() - 1);
         String mine = h.nudge.trim();
-        if (slot == NotoNudge.Slot.OWN && !mine.isEmpty() && mine.length() <= 62 && !f.title.equals("Your habit")) f.text = mine;
-        stay(c, nm, id, f, NotoNudge.stays(slot, msg) * MIN, latest(c, slot));
+        if (slot == NotoNudge.Slot.OWN && !mine.isEmpty() && mine.length() <= 62 && !f.head.equals("Your habit")) f.sub = mine;
+        stay(c, nm, id, f, NotoNudge.stays(slot, msg) * MIN, latest(c, slot), NotoNudge.fixed(slot, msg));
     }
 
     /** Each habit's own note: a later one doesn't push it out of the list */
@@ -728,11 +731,14 @@ final class HabitReminders {
         if (NotoWidget.owed(c).isEmpty()) return;
         NotoNudge n = NotoWidget.day(c, new NotoNudge());
         n.today = dayNumber();
+        readLog(p, n);
         NotoNudge.Msg msg = n.pick(NotoNudge.Slot.SOON);
-        NotoCard.Face f = new NotoCard.Face(msg);
+        n.sent(msg);
+        writeLog(p, n);
+        NotoCard.Face f = new NotoCard.Face(msg, n);
         f.countdown = Math.max(MIN, lockAt - now);
         Diag.log(c, "reminder: apps lock soon");
-        stay(c, nm, LOCK_ID, f, f.countdown, Math.max(now + MIN, lockAt));
+        stay(c, nm, LOCK_ID, f, f.countdown, Math.max(now + MIN, lockAt), true);
     }
 
     /** One card on its own, to see how they arrive */
@@ -754,11 +760,19 @@ final class HabitReminders {
             n.log.put("habit", l); // (a line about you)
             m = n.pick(n.now < 12 * 60 ? NotoNudge.Slot.START : n.now < 17 * 60 ? NotoNudge.Slot.MID : n.now < 21 * 60 ? NotoNudge.Slot.EVE : NotoNudge.Slot.LAST);
         }
-        NotoCard.Face f = m == null ? new NotoCard.Face(n.now < 18 * 60 ? "pines" : "night", "You said you would.") : new NotoCard.Face(m);
+        NotoCard.Face f = m == null ? new NotoCard.Face("viewtop", n.now < 18 * 60 ? "pines" : "night", "You said you would.") : new NotoCard.Face(m, n);
         if (m != null && m.habit) f.habit = all.get(0);
-        if ("lock".equals(scene)) { f = new NotoCard.Face("ring", "until your apps lock"); f.countdown = 30 * MIN; }
-        else if (scene != null && NotoScenes.of(scene) != null) f.scene = scene;
-        stay(c, nm, TRY_ID, f, 2 * MIN, System.currentTimeMillis() + 10 * MIN);
+        String[] as = scene == null ? new String[0] : scene.split(":"); // "design:picture:words", for looking at one of them
+        if ("lock".equals(scene)) { f = new NotoCard.Face("lockring", "ring", "until your apps lock"); f.countdown = 30 * MIN; }
+        else if (as.length > 1) {
+            f.design = as[0]; f.scene = as[1];
+            if (as.length > 2) { String[] say = as[2].replace('_', ' ').split("~"); f.head = say[0]; f.sub = say.length > 1 ? say[1] : ""; }
+            if (!as[1].equals("habit")) f.habit = null; else if (!all.isEmpty()) f.habit = all.get(0);
+            if (as[0].startsWith("lock")) f.countdown = 30 * MIN;
+            if (f.total < 2) { f.total = 4; f.done = 3; }
+            if (f.streak < 1) f.streak = 12;
+        } else if (scene != null && NotoScenes.of(scene) != null) { f.scene = scene; f.design = NotoScenes.of(scene)[1].startsWith("art_") ? "viewtop" : "onright"; }
+        stay(c, nm, TRY_ID, f, 2 * MIN, System.currentTimeMillis() + 10 * MIN, false);
     }
 
     /** Do they pop up? (Some makers have a switch of their own that apps can't read) */

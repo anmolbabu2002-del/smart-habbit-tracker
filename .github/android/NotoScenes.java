@@ -143,10 +143,9 @@ final class NotoScenes {
     /** From how many days each form of the flame is there (app/src/lib/streak.ts) */
     private static final int[] FORMS = {0, 1, 3, 7, 14, 30, 60, 100, 200, 365};
 
-    static String[] of(String name) {
-        for (String[] s : ALL) if (s[0].equals(name)) return s;
-        return null;
-    }
+    private static final java.util.Map<String, String[]> BY = new java.util.HashMap<>();
+    static { for (String[] s : ALL) BY.put(s[0], s); }
+    static String[] of(String name) { return BY.get(name); }
     static int form(int streak) {
         int f = 0;
         for (int i = 0; i < FORMS.length; i++) if (streak >= FORMS[i]) f = i;

@@ -8,13 +8,14 @@ import java.util.Random;
 
 /**
  * What a notification says and shows: one line and one picture, about you and not about a list (that's the widget's job).
+ * How it looks changes as much as what it says: the design comes by luck too, never one you just saw (design).
  * Once a day at most it suggests one habit, with its icon. Nothing anyone would mind others seeing. It knows how you're
  * doing (all counted on this phone, never sent): the streak, the last seven days, this week against the last one, when
  * a habit is mostly done, the weekday it slips, the mountain you're on, and the app you're in right now.
  *   - a group of lines is only in the running when it's true for you right now (a streak line needs a streak)
  *   - inside a group it's luck which line and which picture come, but never ones you saw lately
  *   - the groups you act on (a habit ticked within two hours) come more often
- *   - the more it matters, the longer it stays (stays)
+ *   - most are like any notification; the ones that matter most stay fixed for a while (fixed, stays)
  * The tone: short, calm, sure of you. No blame, no exclamation marks, no slang that gets old.
  * A line is written "big words~line @picture"; both extras are optional. Pictures: NotoScenes, made by tools/notify-art.
  * No Android in here. Tested in every situation: test/NotoNudgeTest.java
@@ -23,11 +24,13 @@ final class NotoNudge extends NotoDay {
     enum Slot { START, MID, EVE, SOON, LOCKED, LAST, SAVER, AWAY, EMPTY, FIX, OWN, MISSED }
 
     static final class Msg {
-        final String id, key, scene, big, title, text;
+        final String id, key, scene, big, title, text, design;
         final double extra;   // how special the moment is: rare ones win over the everyday lines
         final boolean habit;  // about one habit: title is its name, text the line, and its icon is the picture
-        Msg(String id, String key, String scene, String big, String title, String text, double extra, boolean habit) { this.id = id; this.key = key; this.scene = scene; this.big = big; this.title = title; this.text = text; this.extra = extra; this.habit = habit; }
-        /** All it says, in one line (for a folded card and a screen reader) */
+        Msg(String id, String key, String scene, String big, String title, String text, double extra, boolean habit, String design) { this.id = id; this.key = key; this.scene = scene; this.big = big; this.title = title; this.text = text; this.extra = extra; this.habit = habit; this.design = design; }
+        /** What's written big, and the small line under it ("" = none) */
+        String head() { return big.isEmpty() ? title : big; }
+        String sub() { return big.isEmpty() ? text : title; }
         String all() { return big.isEmpty() ? title : big + (Character.isUpperCase(title.charAt(0)) ? ". " : " ") + title; }
     }
     /** What's known about a group or a line: the day it last went out, how often, and how often a habit followed */
@@ -42,6 +45,8 @@ final class NotoNudge extends NotoDay {
     static final int[] ROUND = {10, 25, 50, 75, 100, 150, 200, 250, 300, 365, 400, 500, 600, 700, 730, 800, 900, 1000};
     private static final int[] BIG = {7, 14, 21, 30, 50, 60, 75, 100, 150, 200, 250, 300, 365, 500, 730, 1000};
     private static final String[] DAYS = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
+
+    private static final String[] MONTHS = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"};
 
     /** A name as it may be seen by whoever sits next to you: a few habits are nobody else's business */
     static String discreet(String name) {
@@ -64,7 +69,7 @@ final class NotoNudge extends NotoDay {
         for (String l : lines.split("\\|")) {
             int at = l.lastIndexOf('@'), cut = l.indexOf('~');
             String own = at > 0 ? l.substring(at + 1).trim() : scene, big = cut > 0 ? fill(l.substring(0, cut).trim()) : "", t = fill((at > 0 ? l.substring(cut + 1, at) : l.substring(cut + 1)).trim());
-            if (t.length() <= LONGEST && big.length() <= 10) out.add(new Msg(id, id + "." + i, own, big, habit ? about : t, habit ? t : "", extra, habit));
+            if (t.length() <= LONGEST && big.length() <= 10) out.add(new Msg(id, id + "." + i, own, big, habit ? about : t, habit ? t : "", extra, habit, ""));
             i++;
         }
     }
@@ -73,11 +78,12 @@ final class NotoNudge extends NotoDay {
         return l.replace("{s}", "" + streak).replace("{s1}", "" + (streak + 1)).replace("{best}", "" + best).replace("{done}", "" + done).replace("{done1}", "" + (done + 1))
             .replace("{n}", "" + left()).replace("{total}", "" + total).replace("{votes}", "" + votes).replace("{r}", "" + (votes + 1)).replace("{who}", who).replace("{Who}", who.isEmpty() ? "" : Character.toUpperCase(who.charAt(0)) + who.substring(1))
             .replace("{app}", app).replace("{peak}", peak).replace("{pd}", "" + peakDays).replace("{day}", DAYS[weekday]).replace("{lock}", NotoLine.clock(lockFrom)).replace("{p}", "" + perfect())
-            .replace("{now}", "" + paceNow).replace("{was}", "" + paceWas).replace("{l7}", "" + last7).replace("{more}", "" + (weekGoal - weekDone)).replace("{it}", about);
+            .replace("{now}", "" + paceNow).replace("{was}", "" + paceWas).replace("{l7}", "" + last7).replace("{more}", "" + (weekGoal - weekDone)).replace("{it}", about)
+            .replace("{lost}", "" + ended).replace("{d}", "" + (age + 1)).replace("{month}", month < 1 ? "" : MONTHS[month - 1]);
     }
     /** Lines with a sentence under them */
     private void tell(boolean fits, String id, String scene, String title, String text, double extra) {
-        if (fits) out.add(new Msg(id, id, scene, "", title, text, extra, false));
+        if (fits) out.add(new Msg(id, id, scene, "", title, text, extra, false, ""));
     }
 
     /** Time for "just 2 minutes" (when: NotoDay.small), and not said yet today */
@@ -113,6 +119,7 @@ final class NotoNudge extends NotoDay {
         }
         if (slot == Slot.AWAY) {
             say(true, "away", "p_lavender,p_bonsai,lake,pines,p_lotus", 0, "Your spot is saved.@i_home|Still here. No rush.|One small thing. That’s all.@p_sprout|No catching up. Just today.|Today can be day one.@i_sunrise|Pick it up where you like.@i_book|It’s been quiet. Start small.|Nothing to explain. Just begin.|The door’s open.@i_home|Seeds wait. So do I.@p_sprout");
+            say(quiet >= 21, "away.long", "lake,i_home,p_sprout,pines,page", .25, "Everything’s where you left it.|The page kept your place.|It’s been a while. That’s okay.|Start from zero. Zero’s fine.@p_sprout|One tick and you’re back.@match");
             say(true, "away.noto", "n_hi,n_listen,n_wink", .1, "Hey. Good to see you.|Still got your page.|Saved you a seat.|Ready when you are.");
             return out;
         }
@@ -150,6 +157,18 @@ final class NotoNudge extends NotoDay {
         }
         if (flex > 0) { free(slot); return out; }
 
+        // ── last night, and how it started ──
+        say(ended >= 2 && fresh, "r.ended", "match,flame0,i_sunrise,p_phoenix,p_sprout", .95, "{lost} days~Still yours. Start again.|{lost} days~You did that. Go again.|{lost} days~was no accident.|It ended. You didn’t.|The run is over. You’re not.|{lost} days~Now build the next one.@bricks");
+        say(saved && fresh && streak >= 2 && !cryo, "c.saved", "ice", .8, "Your Cryo saved {s} days.|Saved by a Cryo. Back to it.|{s} days~kept on ice.|The streak lived. Your turn.|{s} days~still alive. Barely.");
+        say(looked && fresh && slot != Slot.START && !never, "o.looked", "n_smug,n_wink,i_target,i_checklist", .35, "You looked. Now do one.|You opened it. Now do it.|Checking isn’t ticking.@i_checklist|You were this close.@i_target|The list won’t tick itself.@n_smug|Seen it? Do it.");
+        say(gap >= 7, "b.back", "n_hi,n_proud,i_sunrise,p_sprout", .6, "Good to have you back.|Look who’s back.|Back like you never left.|You came back. That’s the hard part.|Right where you belong.@i_home");
+        say(never, "n.first", "page,match,domino,p_sprout,i_pencil", .9, "The first one is the hardest.|First tick. Then it’s real.@i_pencil|One tick starts it all.@match|Make the first mark.@page|Push the first one.@domino|Everything starts as day one.@p_sprout");
+        say(!never && age >= 1 && age <= 3 && !again() && quiet == 0, "n.early", "p_sprout,steps,bricks,i_footsteps,match", .55, "Day {d}~This is where it gets real.|Day {d}~Still here. Good.|Day {d}~Keep it small. Keep it going.|Fresh habit. Handle with care.@p_sprout|The start is the hard part.@i_footsteps|Roots first.@p_sprout");
+        say(weekday == 1 && clean >= 7 && !cryo, "y.full", "medal,i_trophy,gold,p_golden", .75, "7 for 7~last week. Again?|Last week was perfect. Again?|A perfect week behind you.|That was a clean week. Next.");
+        say(newPeak && !peak.isEmpty(), "peak.new", "peak,peak,i_mountain", .65, "New mountain. Same you.|Next up: {peak}.|{peak} starts today.|One summit down. Next.");
+        say(date == 1 && month == 1, "n.year", "page,i_calendar,dawn,rocket", .9, "New year. Skip the speech.|The year starts with one tick.|Page one of the year.@page|New year. Same you, sharper.");
+        say(date == 1 && month > 1, "n.month", "page,i_calendar,dawn", .55, "New month. First mark.|{month}, page one.@page|Start {month} with a tick.|A whole month, still blank.@i_calendar");
+
         // ── how you're doing ──
         for (int b : BIG) if (streak + 1 == b && open) say(true, "y.big", "gold,medal,i_trophy,p_golden", .65, "Day {s1}~Enjoy this one.|{s1} days~if you finish today.|{s1} days~is within reach.|Tonight it says {s1}.");
         say(open && best >= 5 && streak == best, "y.record", "gold,medal,i_trophy,rocket,p_phoenix", .6, "Today is a new record.|Day {s1}~Your longest run ever.|New ground today.@compass|Day {s1}~Further than ever.@rocket|Beat your best today.");
@@ -167,6 +186,10 @@ final class NotoNudge extends NotoDay {
         habit(usualNow() && slot != Slot.LAST, "h.usual", .42, "Your usual time.|Right on time.|You usually do this now.|Same time as always.|This is your hour for it.|Like clockwork.");
         habit(last7 >= 6, "h.solid", .15, "{l7} of the last 7 days. Solid.|You barely miss this one.|Automatic by now.|{l7} out of 7. Keep the tone.");
         habit(last7 >= 0 && last7 <= 2 && votes >= 3, "h.rare", .38, "It’s been waiting.|Give it some love.|The one you keep skipping.|It needs you today.|Start with the hard one.|Overdue. In a good way.");
+        int more = weekGoal - weekDone;
+        habit(tight && more >= 2, "h.tight", .6, "{more} days left, {more} to go.|No spare days left this week.|From here, every day counts.");
+        habit(tight && more == 1, "h.tight1", .6, "Last day for it this week.|Today closes its week.|This week’s last chance.");
+        habit(turn && slot != Slot.LAST, "h.day", .4, "It’s {day}. This one’s up.|Its day is here.|{day} is for this.|Back on the list today.");
         habit(!step.isEmpty() && step.length() <= LONGEST, "h.step", .18, step.replace("|", " "));
         habit(slot != Slot.LAST, "h.any", .05, "Good time for it.|How about now?|Start here.|One small thing.|This one first.|Quick win.|Fits right here.|Your move.|Worth a few minutes.|Nobody’s stopping you.");
         say(tiny && about.length() <= 14 && !about.equals("Your habit"), "h.name", sky(), .14, slot == Slot.START ? "{it} first. Then the world.|{it}, then everything else.|{it} before the noise.|The day starts with {it}."
@@ -224,19 +247,14 @@ final class NotoNudge extends NotoDay {
         say(slot == Slot.EVE, "w.eve", "dusk,sea,city", .1, "The evening is still open.|No rush. Nice way to end it.|A calm one for tonight.");
     }
 
-    /** How long it stays once you've seen it (minutes): a passing thought goes soon, a streak that ends tonight stays */
+    /** Stays in the list, fixed, for a while: only when it really matters. The others are like any notification */
+    static boolean fixed(Slot slot, Msg m) { return slot == Slot.SAVER || slot == Slot.SOON || m.id.equals("l.streak") || m.id.equals("p.last") && slot.ordinal() >= Slot.EVE.ordinal(); }
+
+    /** How long it stays once you've seen it (minutes). 0 = like any notification: until the next one, a swipe or a full day */
     static int stays(Slot slot, Msg m) {
-        switch (slot) {
-            case SAVER: return 105;                        // (until midnight)
-            case OWN: case MISSED: case AWAY: return 30;
-            case LAST: return m.id.equals("l.streak") ? 60 : 20;
-            case EMPTY: case FIX: return 10;
-            default:
-        }
-        if (m.id.equals("y.app")) return 3;               // (about the app that's open this minute)
-        if (m.habit || m.id.equals("two")) return 20;
-        if (m.id.equals("y.big") || m.id.equals("y.record") || m.id.equals("peak.one") || m.id.startsWith("r.")) return 30;
-        return m.id.startsWith("a.") || m.id.startsWith("w.") ? 5 : m.id.startsWith("k.") || m.id.startsWith("peak.") ? 10 : 15;
+        if (slot == Slot.SAVER) return 105;            // (until midnight)
+        if (m.id.equals("y.app")) return 3;            // (about the app that's open this minute)
+        return m.id.equals("l.streak") ? 60 : fixed(slot, m) ? 30 : 0;
     }
 
     // ── the picture ──
@@ -259,6 +277,59 @@ final class NotoNudge extends NotoDay {
         java.util.Collections.shuffle(l, luck);
         l.sort((a, b) -> Integer.compare(Math.max(was("s." + a), (int) today - 14), Math.max(was("s." + b), (int) today - 14)));
         return l.get(0);
+    }
+    /** How it looks: by luck, one that hasn't been there for long and isn't like the last one */
+    private String design(Slot slot, Msg m, String pic, Random luck) {
+        boolean heavy = slot == Slot.SAVER || slot == Slot.SOON || slot == Slot.LOCKED || slot == Slot.EMPTY || m.id.equals("l.streak");
+        if (!heavy && luck.nextDouble() < .3 && was("f.plain") < (int) today - 1) return m.habit || !pic.startsWith("m_") && !NotoScenes.of(pic)[1].startsWith("art_") && luck.nextBoolean() ? "plainpic" : "plain";
+        List<NotoDesigns.D> all = new ArrayList<>(java.util.Arrays.asList(NotoDesigns.ALL));
+        java.util.Collections.shuffle(all, luck);
+        String best = "onright";
+        double top = -99;
+        for (NotoDesigns.D d : all) {
+            if (!suits(d, slot, m, pic)) continue;
+            int rest = (int) today - was("d." + d.name), kin = (int) today - was("f." + d.family);
+            double v = Math.min(rest, 30) / 30. + luck.nextDouble() * .45 - (kin <= 0 ? .8 : kin == 1 ? .25 : 0) - (was("a." + d.words.charAt(0)) == (int) today ? .12 : 0);
+            switch (d.needs) { // made for just this
+                case "#": case "G": case "F": v += .2; break;
+                case "R": case "K": v += .3; break;
+                case "V": case "U": v += .1; break;
+                default:
+            }
+            if (v > top) { top = v; best = d.name; }
+        }
+        return best;
+    }
+    /** Can this be said in that design? */
+    final boolean suits(NotoDesigns.D d, Slot slot, Msg m, String pic) {
+        String head = m.head(), sub = m.sub(), id = m.id;
+        boolean view = NotoScenes.of(pic)[1].startsWith("art_") && !pic.startsWith("week"), face = pic.startsWith("n_"), own = slot == Slot.OWN || slot == Slot.MISSED;
+        int wide = d.wide, high = d.high, rows = d.rows;
+        if (d.needs.equals("C") != (slot == Slot.SOON)) return false;
+        if (m.habit && !d.needs.equals("L") && !d.needs.equals("T")) return false;              // (its icon is the picture)
+        if (own && (high < 80 || wide < 150)) return false;                                     // (your own words can be long)
+        if (head.length() > 26 && (rows == 1 || high < 60) || sub.length() > 30 && (high < 60 || wide < 150)) return false;
+        switch (d.name) { // the ones with a joke or a meaning of their own
+            case "chat": case "page": return (id.equals("a.any") || id.equals("a.scroll") || id.equals("a.mid") || id.equals("a.eve") || id.equals("o.looked") || id.equals("h.name")) && sub.isEmpty() && head.length() <= 24;
+            case "sayecho": return sub.isEmpty() && head.length() <= 18;
+            case "sayunder": case "note": if (!sub.isEmpty()) return false; break;
+            case "sayorange": if (head.length() > 24) return false; break;
+            case "date": return id.equals("a.monday") || id.equals("a.friday") || id.equals("a.weekend") || id.startsWith("n.m") || id.startsWith("n.y") || id.equals("a.early");
+            case "num3d": case "numbig": return !m.big.isEmpty() && head.matches("\\d+ .+");
+            case "numcut": return !m.big.isEmpty() && head.matches("(\\d+ .+|Day \\d+)");
+            default:
+        }
+        switch (d.needs) {
+            case "L": return !view && !pic.startsWith("week") && !NotoDesigns.PALE.contains(pic);
+            case "T": return !view && !pic.startsWith("week");
+            case "V": case "U": return view;
+            case "F": return face;
+            case "K": return pic.startsWith("week");
+            case "G": return streak >= 2 && streak < 30 && (id.startsWith("k.") || id.startsWith("x.") || id.equals("l.streak") || id.equals("y.record"));
+            case "R": return total >= 2 && done >= 1 && id.startsWith("p.");
+            case "C": return true;
+            default: return !face;                                                              // (Noto is there to be seen)
+        }
     }
     private int was(String key) { Log l = log.get(key); return l == null ? -999 : l.last; }
     private boolean shownToday(Msg m) { return m.habit && was("habit") == (int) today; }
@@ -284,18 +355,19 @@ final class NotoNudge extends NotoDay {
             if (rested < 21) v -= .7;
             if (v > top) { top = v; best = g; }
         }
-        return best == null ? null : line(best, luck);
+        return best == null ? null : line(slot, best, luck);
     }
 
     /** By luck, one that hasn't been seen for three weeks; else one of the half that has rested longest */
-    private Msg line(List<Msg> g, Random luck) {
+    private Msg line(Slot slot, List<Msg> g, Random luck) {
         List<Msg> l = new ArrayList<>(g);
         java.util.Collections.shuffle(l, luck);
         l.sort((a, b) -> Integer.compare(seen(a), seen(b)));
         int fresh = 0;
         for (Msg m : l) if (today - seen(m) >= 21) fresh++;
         Msg m = l.get(luck.nextInt(fresh > 0 ? fresh : (l.size() + 1) / 2));
-        return new Msg(m.id, m.key, scene(m.scene, luck), m.big, m.title, m.text, m.extra, m.habit);
+        String pic = scene(m.scene, luck);
+        return new Msg(m.id, m.key, pic, m.big, m.title, m.text, m.extra, m.habit, design(slot, m, pic, luck));
     }
     private int seen(Msg m) { Log l = log.get(m.key); return l == null ? -999 : l.last; }
 
@@ -303,6 +375,10 @@ final class NotoNudge extends NotoDay {
     void sent(Msg m) {
         java.util.Set<String> keys = new java.util.HashSet<>(java.util.Arrays.asList(m.id, m.key, "s." + m.scene));
         if (m.habit) keys.add("habit");
+        NotoDesigns.D d = NotoDesigns.of(m.design);
+        keys.add("d." + m.design);
+        keys.add("f." + (d == null ? "plain" : d.family));
+        if (d != null) keys.add("a." + d.words.charAt(0));
         for (String k : keys) {
             Log l = log.computeIfAbsent(k, x -> new Log());
             l.last = (int) today;
